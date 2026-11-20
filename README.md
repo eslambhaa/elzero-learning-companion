@@ -41,3 +41,5 @@ CI runs the same checks using the lockfile. `pnpm format` formats the repository
 - `docs`: architecture notes. The PRD, technical design, and backlog in the project root are the source of truth.
 
 See [architecture](docs/architecture.md) for the hybrid architecture and grading boundary. Tailwind/shadcn, localization, themes, auth, database schema, and deployment configuration are future work, not part of this bootstrap.
+
+Contributors and coding agents should follow the [project and contributor guide](AGENTS.md).
