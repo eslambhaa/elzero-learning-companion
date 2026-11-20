@@ -1,10 +1,7 @@
-import { Heading } from '@elzero/ui';
-
+import { PageContent, pageMetadata } from './page-content';
+export async function generateMetadata() {
+  return pageMetadata('welcome');
+}
 export default function Home() {
-  return (
-    <main>
-      <Heading>Elzero Learning Companion</Heading>
-      <p>Project bootstrap is ready.</p>
-    </main>
-  );
+  return <PageContent page="welcome" />;
 }
