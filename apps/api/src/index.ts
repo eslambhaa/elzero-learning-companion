@@ -1,12 +1,24 @@
+import { createDatabase, createProfileStore } from '@elzero/database';
 import { createApp } from './app.js';
 import { authConfigFromSupabaseUrl } from './auth.js';
 
 const auth = authConfigFromSupabaseUrl(process.env.SUPABASE_URL);
-const app = createApp({ auth });
+const database = process.env.DATABASE_URL
+  ? createDatabase(process.env.DATABASE_URL)
+  : null;
+const app = createApp({
+  auth,
+  profiles: database && createProfileStore(database.db),
+});
 if (!auth) {
   app.log.warn(
     'SUPABASE_URL is missing or invalid; protected routes will return 401.',
   );
+}
+if (database) {
+  app.addHook('onClose', () => database.close());
+} else {
+  app.log.warn('DATABASE_URL is missing; GET /v1/me will return 503.');
 }
 const port = Number(process.env.PORT ?? 3001);
 if (!Number.isInteger(port) || port < 1 || port > 65535) {
