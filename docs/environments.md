@@ -15,7 +15,12 @@
 
 ## Owner setup
 
-Require the GitHub Actions check named **Secret scan** in the branch protection rule or repository ruleset for `main` after the check has run. This setting is what makes a failed scan block merges covered by the rule. GitHub Actions runs after GitHub accepts a push. GitHub push protection, if separately enabled, can reject a push before GitHub accepts its commits.
+Configure a branch protection rule or repository ruleset for `main` after this workflow and `.github/CODEOWNERS` are on `main` and **Secret scan (pull request)** has run successfully.
+
+1. Require pull requests and reviews from code owners. Apply the rule to everyone who can merge, including administrators, and dismiss stale approvals when new commits are pushed. The PR run uses the proposed merge commit's workflow definition, so enforced owner approval protects changes to every definition in `.github/workflows/` and to `.github/CODEOWNERS` itself. Arrange an eligible second code owner when a code owner authors a workflow change.
+2. Require the GitHub Actions status check named **Secret scan (pull request)** and require branches to be up to date before merging. This check covers the current PR range and runs again when its base changes. **Secret scan (push)** reports the scan of commits introduced by a push.
+
+These rules make a failed PR scan block merges covered by the rule. GitHub Actions runs after GitHub accepts a push. GitHub push protection, if separately enabled, can reject a push before GitHub accepts its commits.
 
 Provision the staging and production services and Supabase projects separately, then configure their endpoints and provider secrets. The workflow runs the repository checks and secret scan without connecting to either hosted environment.
 

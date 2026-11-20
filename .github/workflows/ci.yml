@@ -2,6 +2,7 @@ name: CI
 on:
   push:
   pull_request:
+    types: [opened, synchronize, reopened, edited]
 permissions:
   contents: read
 jobs:
@@ -21,7 +22,7 @@ jobs:
       - run: pnpm test
       - run: pnpm build
   secret-scan:
-    name: Secret scan
+    name: ${{ github.event_name == 'pull_request' && 'Secret scan (pull request)' || 'Secret scan (push)' }}
     runs-on: ubuntu-latest
     steps:
       - name: Scan introduced commits
