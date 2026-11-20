@@ -11,6 +11,17 @@
 - Every `NEXT_PUBLIC_` value is browser-visible. Set `NEXT_PUBLIC_API_URL` to the matching environment's public API URL and keep credentials out of these variables.
 - Keep `DATABASE_URL`, database passwords, service-role keys, and other server credentials server-side. Store hosted API secrets in that environment's Render service settings and Supabase-managed secrets in that environment's Supabase project settings.
 - The web app reads local settings from `apps/web/.env.local`. The API reads `PORT` and `HOST` from its process environment. On Render, set `HOST=0.0.0.0` and use the supplied `PORT`. `DATABASE_URL` is reserved for future server integration.
+
+### Authentication variables
+
+| Variable                               | Read by | Value                                                                                |
+| -------------------------------------- | ------- | ------------------------------------------------------------------------------------ |
+| `NEXT_PUBLIC_SUPABASE_URL`             | Web     | The environment's Supabase project URL, such as `https://<project-ref>.supabase.co`. |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Web     | The project's publishable key (or legacy anon key). It is browser-safe.              |
+| `SUPABASE_URL`                         | API     | The same project URL. The API derives the token issuer and JWKS URL from it.         |
+
+- The publishable or anon key is designed to be public and is the only Supabase key the web app uses. Never give the service-role key to the web app or the API for this flow, and never put it in a `NEXT_PUBLIC_` variable.
+- Without the web variables, the app runs signed out and `/login` reports that sign-in is unavailable. Without a valid `SUPABASE_URL` (`https:`, or `http:` only for `localhost` or `127.0.0.1`), the API starts, logs a warning, and every `/v1` route returns 401.
 - Commit only safe values or placeholders in `.env.example` files. Local bootstrap and CI need no live Supabase or Render credentials.
 
 ## Owner setup
@@ -23,6 +34,16 @@ Configure a branch protection rule or repository ruleset for `main` after this w
 These rules make a failed PR scan block merges covered by the rule. GitHub Actions runs after GitHub accepts a push. GitHub push protection, if separately enabled, can reject a push before GitHub accepts its commits.
 
 Provision the staging and production services and Supabase projects separately, then configure their endpoints and provider secrets. The workflow runs the repository checks and secret scan without connecting to either hosted environment.
+
+## Authentication setup
+
+Repeat these steps for each environment's Supabase project (local development, staging and production).
+
+1. Create a Google OAuth client and a GitHub OAuth app for the environment. Set each provider's authorized callback URL to `https://<project-ref>.supabase.co/auth/v1/callback`.
+2. In the Supabase project, enable the Google and GitHub providers under Authentication and enter each provider's client ID and secret there. These secrets stay in Supabase and never go in this repository or in Render.
+3. Set the Site URL to the environment's web URL, and add the web app's callback to the redirect allowlist: `http://localhost:3000/auth/callback` for local development, and the staging, preview and production `/auth/callback` URLs for their projects.
+4. Enable asymmetric JWT signing keys (ES256 or RS256) on the project and make one the current signing key. The API accepts only ES256 and RS256 tokens verified through the project's JWKS, and rejects HS256 tokens signed with the legacy shared secret.
+5. Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` for the web deployment and `SUPABASE_URL` for the API service.
 
 ## Reproduce the scan
 
