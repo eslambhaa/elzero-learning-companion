@@ -156,7 +156,7 @@ export function OnboardingForm({
             {t.chooseTimeZone}
           </option>
           {zones.map((zone) => (
-            <option key={zone} value={zone} dir="ltr">
+            <option key={zone} value={zone}>
               {zone}
             </option>
           ))}

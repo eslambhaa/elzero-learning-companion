@@ -194,7 +194,12 @@ a.button {
   margin-block-start: 0.5rem;
 }
 .onboarding-done {
+  max-width: 36rem;
   margin-block-start: 2rem;
+}
+/* Focus moves here only so the confirmation is read; it is not a control. */
+.onboarding-done:focus {
+  outline: none;
 }
 .field {
   display: grid;
