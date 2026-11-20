@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { getPreferences } from './server-preferences';
 import { Shell } from './shell';
+import { getSignedIn } from './supabase-server';
 import './styles.css';
 
 export default async function RootLayout({
@@ -9,6 +10,7 @@ export default async function RootLayout({
   children: ReactNode;
 }) {
   const { locale, theme } = await getPreferences();
+  const signedIn = await getSignedIn();
   return (
     <html
       lang={locale}
@@ -16,7 +18,7 @@ export default async function RootLayout({
       data-theme={theme}
     >
       <body>
-        <Shell locale={locale} theme={theme}>
+        <Shell locale={locale} theme={theme} signedIn={signedIn}>
           {children}
         </Shell>
       </body>
