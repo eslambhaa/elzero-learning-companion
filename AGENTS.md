@@ -20,6 +20,7 @@ The grading worker must be a separate isolation boundary. Its hosting, isolation
 ## Security and owner review
 
 - Keep credentials and secrets out of commits, logs, prompts and client code, including `NEXT_PUBLIC_` variables. `.env.example` files contain only safe examples or placeholders.
+- Follow the [environment guide](docs/environments.md) for environment boundaries, secret scan verification, and the owner's required-check and provider setup.
 - Validate untrusted input at API boundaries with Zod. Enforce authentication and ownership or role checks on the server; do not trust client-side progress or authorization decisions. When data access changes, verify isolation with applicable RLS and authorization tests.
 - Escalate changes to approved scope or architecture; security-sensitive work including authentication, authorization, RLS, grading, secrets and deployment; costs or paid services; privacy, rights and public release; and product-facing design decisions without an approved reference.
 - Do not present the platform or certificates as officially issued by Elzero Web School.
