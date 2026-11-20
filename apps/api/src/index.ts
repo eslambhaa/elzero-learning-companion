@@ -1,4 +1,8 @@
-import { createDatabase, createProfileStore } from '@elzero/database';
+import {
+  createDatabase,
+  createPreferenceStore,
+  createProfileStore,
+} from '@elzero/database';
 import { createApp } from './app.js';
 import { authConfigFromSupabaseUrl } from './auth.js';
 
@@ -9,6 +13,7 @@ const database = process.env.DATABASE_URL
 const app = createApp({
   auth,
   profiles: database && createProfileStore(database.db),
+  preferences: database && createPreferenceStore(database.db),
 });
 if (!auth) {
   app.log.warn(
@@ -18,7 +23,9 @@ if (!auth) {
 if (database) {
   app.addHook('onClose', () => database.close());
 } else {
-  app.log.warn('DATABASE_URL is missing; GET /v1/me will return 503.');
+  app.log.warn(
+    'DATABASE_URL is missing; GET /v1/me and GET/PATCH /v1/me/preferences will return 503.',
+  );
 }
 const port = Number(process.env.PORT ?? 3001);
 if (!Number.isInteger(port) || port < 1 || port > 65535) {
