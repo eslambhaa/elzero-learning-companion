@@ -35,6 +35,9 @@ importers:
 
   apps/api:
     dependencies:
+      '@elzero/database':
+        specifier: workspace:*
+        version: link:../../packages/database
       '@elzero/shared':
         specifier: workspace:*
         version: link:../../packages/shared
@@ -81,10 +84,17 @@ importers:
     dependencies:
       drizzle-orm:
         specifier: ^0.44.7
-        version: 0.44.7(postgres@3.4.9)
+        version: 0.44.7(@electric-sql/pglite@0.5.17)(postgres@3.4.9)
       postgres:
         specifier: ^3.4.7
         version: 3.4.9
+    devDependencies:
+      '@electric-sql/pglite':
+        specifier: ^0.5.17
+        version: 0.5.17
+      tsx:
+        specifier: ^4.20.6
+        version: 4.23.15
 
   packages/shared:
     dependencies:
@@ -106,6 +116,9 @@ importers:
         version: 19.3.1
 
 packages:
+
+  '@electric-sql/pglite@0.5.17':
+    resolution: {integrity: sha512-8SvKjiUjaU+0O0dbxjOfN+jXz14TEqDWbwDkYOW1aQ11y/ph2JvFVI27ABBo5nfw+ZfSqy4hKCNlbnbB1TDE+g==}
 
   '@emnapi/runtime@1.11.3':
     resolution: {integrity: sha512-Xz4Tpyki7XyrpbUK1jR1AhdAdaXyhhY4lZ3neLodmhpuWfy2PAQN5B46sAiU4liOXGLkHypn/qU+jvfWSCYYLA==}
@@ -1419,6 +1432,8 @@ packages:
 
 snapshots:
 
+  '@electric-sql/pglite@0.5.17': {}
+
   '@emnapi/runtime@1.11.3':
     dependencies:
       tslib: 2.9.1
@@ -1992,8 +2007,9 @@ snapshots:
   detect-libc@2.1.2:
     optional: true
 
-  drizzle-orm@0.44.7(postgres@3.4.9):
+  drizzle-orm@0.44.7(@electric-sql/pglite@0.5.17)(postgres@3.4.9):
     optionalDependencies:
+      '@electric-sql/pglite': 0.5.17
       postgres: 3.4.9
 
   esbuild@0.28.2:
