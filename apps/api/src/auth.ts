@@ -5,7 +5,7 @@ import {
   jwtVerify,
   type JWTVerifyGetKey,
 } from 'jose';
-import { meResponseSchema, problemDetailsSchema } from '@elzero/shared';
+import { problemDetailsSchema, userIdSchema } from '@elzero/shared';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -69,8 +69,8 @@ async function verify(
       audience: 'authenticated',
       requiredClaims: ['exp', 'sub'],
     });
-    const me = meResponseSchema.safeParse({ id: payload.sub });
-    return me.success ? { userId: me.data.id } : { reason: 'invalid_subject' };
+    const sub = userIdSchema.safeParse(payload.sub);
+    return sub.success ? { userId: sub.data } : { reason: 'invalid_subject' };
   } catch (error) {
     // jose error codes are fixed categories such as ERR_JWT_EXPIRED.
     return {

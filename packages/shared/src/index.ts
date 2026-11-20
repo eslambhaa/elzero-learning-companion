@@ -8,5 +8,12 @@ export const problemDetailsSchema = z.object({
   details: z.unknown().optional(),
 });
 export type ProblemDetails = z.infer<typeof problemDetailsSchema>;
-export const meResponseSchema = z.object({ id: z.string().uuid() });
+export const userIdSchema = z.string().uuid();
+export const meResponseSchema = z.object({
+  id: userIdSchema,
+  profile: z.object({
+    createdAt: z.string().datetime(),
+    updatedAt: z.string().datetime(),
+  }),
+});
 export type MeResponse = z.infer<typeof meResponseSchema>;

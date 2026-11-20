@@ -7,11 +7,16 @@ import {
   SignJWT,
   type CryptoKey,
 } from 'jose';
+import type { ProfileStore } from '@elzero/database';
 import { createApp } from './app.js';
 
 const issuer = 'https://project-ref.supabase.co/auth/v1';
 const kid = 'test-key';
 const userId = '0f8fad5b-d9cb-469f-a165-70867728950e';
+const createdAt = new Date('2026-11-20T10:00:00.000Z');
+const profiles: ProfileStore = {
+  getOrCreate: async (id) => ({ userId: id, createdAt, updatedAt: createdAt }),
+};
 const logs: string[] = [];
 const tokens: string[] = [];
 let privateKey: CryptoKey;
@@ -23,6 +28,7 @@ before(async () => {
   const jwk = { ...(await exportJWK(pair.publicKey)), kid, alg: 'ES256' };
   app = createApp({
     auth: { issuer, keys: createLocalJWKSet({ keys: [jwk] }) },
+    profiles,
     logStream: { write: (line: string) => logs.push(line) },
   });
 });
@@ -69,10 +75,16 @@ async function assertUnauthorized(authorization?: string) {
   assert.notEqual(body.requestId, '');
 }
 
-test('a valid token returns the verified user id', async () => {
+test('a valid token returns the verified user id and profile', async () => {
   const response = await me(`Bearer ${await sign()}`);
   assert.equal(response.statusCode, 200);
-  assert.deepEqual(response.json(), { id: userId });
+  assert.deepEqual(response.json(), {
+    id: userId,
+    profile: {
+      createdAt: createdAt.toISOString(),
+      updatedAt: createdAt.toISOString(),
+    },
+  });
 });
 test('the bearer scheme is case-insensitive', async () => {
   const response = await me(`bearer ${await sign()}`);
@@ -113,7 +125,10 @@ test('a non-UUID subject is rejected', async () => {
   await assertUnauthorized(`Bearer ${await sign({ sub: 'user-1' })}`);
 });
 test('protected routes fail closed without auth configuration', async () => {
-  const unconfigured = createApp({ logStream: { write: () => undefined } });
+  const unconfigured = createApp({
+    profiles,
+    logStream: { write: () => undefined },
+  });
   try {
     const response = await unconfigured.inject({
       method: 'GET',
