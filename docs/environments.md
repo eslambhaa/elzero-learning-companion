@@ -10,7 +10,7 @@
 
 - Every `NEXT_PUBLIC_` value is browser-visible. Set `NEXT_PUBLIC_API_URL` to the matching environment's public API URL and keep credentials out of these variables.
 - Keep `DATABASE_URL`, database passwords, service-role keys, and other server credentials server-side. Store hosted API secrets in that environment's Render service settings and Supabase-managed secrets in that environment's Supabase project settings.
-- The web app reads local settings from `apps/web/.env.local`. The API reads `PORT` and `HOST` from its process environment. On Render, set `HOST=0.0.0.0` and use the supplied `PORT`. `DATABASE_URL` is reserved for future server integration.
+- The web app reads local settings from `apps/web/.env.local`. The API reads `PORT` and `HOST` from its process environment. On Render, set `HOST=0.0.0.0` and use the supplied `PORT`. The API reads `DATABASE_URL` to store profiles; see [database variables](#database-variables).
 
 ### Authentication variables
 
@@ -23,6 +23,13 @@
 - The publishable or anon key is designed to be public and is the only Supabase key the web app uses. Never give the service-role key to the web app or the API for this flow, and never put it in a `NEXT_PUBLIC_` variable.
 - Without the web variables, the app runs signed out and `/login` reports that sign-in is unavailable. Without a valid `SUPABASE_URL` (`https:`, or `http:` only for `localhost` or `127.0.0.1`), the API starts, logs a warning, and every `/v1` route returns 401.
 - Commit only safe values or placeholders in `.env.example` files. Local bootstrap and CI need no live Supabase or Render credentials.
+
+### Database variables
+
+| Variable                 | Read by                     | Value                                                                                                                                                                                       |
+| ------------------------ | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`           | API                         | A connection string that logs in as the `elzero_api` role. Never use the `postgres` owner or the service-role key. Without it the API starts, logs a warning, and `GET /v1/me` returns 503. |
+| `MIGRATION_DATABASE_URL` | `db:migrate` script (local) | The owner (`postgres`) connection string, used only to apply migrations. Never set it on Render or in the API's environment.                                                                |
 
 ## Owner setup
 
@@ -44,6 +51,14 @@ Repeat these steps for each environment's Supabase project (local development, s
 3. Set the Site URL to the environment's web URL, and add the web app's callback to the redirect allowlist: `http://localhost:3000/auth/callback` for local development, and the staging, preview and production `/auth/callback` URLs for their projects.
 4. Enable asymmetric JWT signing keys (ES256 or RS256) on the project and make one the current signing key. The API accepts only ES256 and RS256 tokens verified through the project's JWKS, and rejects HS256 tokens signed with the legacy shared secret.
 5. Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` for the web deployment and `SUPABASE_URL` for the API service.
+
+## Database setup
+
+Applying migrations to staging and production is an owner step; CI never runs migrations. Repeat these steps for each environment's Supabase project:
+
+1. Apply the migrations with the project's owner connection string: `MIGRATION_DATABASE_URL=<owner connection string> pnpm --filter @elzero/database db:migrate`. This creates `public.profiles` with forced row level security and the `elzero_api` role, which cannot log in yet.
+2. In the Supabase SQL editor, run `alter role elzero_api with login password '<secret>';` with a newly generated password. The password stays out of this repository.
+3. Set the API service's `DATABASE_URL` to a connection string for `elzero_api` with that password, for example through the project's connection pooler. Verify that `GET /v1/me` with a real access token returns the caller's profile.
 
 ## Reproduce the scan
 
