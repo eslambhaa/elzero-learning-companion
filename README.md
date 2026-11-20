@@ -40,6 +40,10 @@ CI runs the same checks using the lockfile. `pnpm format` formats the repository
 - `packages/ui`: shared React components.
 - `docs`: architecture notes. The PRD, technical design, and backlog in the project root are the source of truth.
 
-See [architecture](docs/architecture.md) for the hybrid architecture and grading boundary. Tailwind/shadcn, localization, themes, auth, database schema, and deployment configuration are future work, not part of this bootstrap.
+See [architecture](docs/architecture.md) for the hybrid architecture and grading boundary. Tailwind/shadcn, auth, database schema, and deployment configuration are future work.
 
 Contributors and coding agents should follow the [project and contributor guide](AGENTS.md).
+
+## Web shell verification
+
+Visit `/`, `/dashboard`, and `/roadmap`. The latter two are placeholders. Use the language and appearance controls to switch Arabic/RTL and English/LTR and light/dark. Navigate between routes, reload, and open a direct route to verify both browser preferences persist independently. On mobile and desktop, use Tab to reach the skip link, navigation, and controls; verify visible focus and the active page. Preferences are stored in same-site cookies and are not synced between devices.

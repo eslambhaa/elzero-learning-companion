@@ -9,7 +9,7 @@ This guide applies to people and coding agents working on Elzero Learning Compan
 
 ## Workspace and architecture
 
-- `apps/web`: Next.js App Router frontend and user interface.
+- `apps/web`: Next.js App Router frontend and user interface. The shared shell and preferences live in `apps/web/app`; see the README web shell verification steps for browser checks.
 - `apps/api`: separate Fastify REST API, intended for Render; server-side business logic and authorization belong here.
 - `packages/database`: Drizzle access to Supabase PostgreSQL; Supabase Auth provides authentication.
 - `packages/shared`: shared TypeScript types and Zod contracts; validate at API boundaries.
