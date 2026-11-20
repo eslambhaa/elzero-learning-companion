@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { content } from './content';
 import type { Locale, Theme } from './preferences';
@@ -17,6 +17,7 @@ export function Shell({
 }) {
   const t = content[locale];
   const pathname = usePathname();
+  const router = useRouter();
   const links = [
     ['/', t.welcome],
     ['/dashboard', t.dashboard],
@@ -24,7 +25,7 @@ export function Shell({
   ];
   function save(name: string, value: string) {
     document.cookie = `${name}=${value}; Path=/; Max-Age=31536000; SameSite=Lax`;
-    window.location.reload();
+    router.refresh();
   }
   return (
     <>
