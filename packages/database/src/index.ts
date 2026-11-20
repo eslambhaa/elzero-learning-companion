@@ -2,9 +2,9 @@ import { eq, sql } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
-import { profiles } from './schema.js';
+import { profiles, userPreferences } from './schema.js';
 
-export { profiles } from './schema.js';
+export { profiles, userPreferences } from './schema.js';
 
 // The caller owns the connection and must close it during shutdown.
 export function createDatabase(connectionString: string) {
@@ -52,6 +52,56 @@ export function createProfileStore(db: Database): ProfileStore {
           .where(eq(profiles.userId, userId));
         if (!profile) throw new Error('Profile is not visible to its user.');
         return profile;
+      }),
+  };
+}
+
+export type Preferences = typeof userPreferences.$inferSelect;
+export type PreferenceChanges = Partial<
+  Pick<
+    Preferences,
+    'locale' | 'theme' | 'timeZone' | 'dailyMinutesGoal' | 'dailyTasksGoal'
+  >
+> & { completeOnboarding?: boolean };
+export type PreferenceStore = {
+  get(userId: string): Promise<Preferences | null>;
+  update(userId: string, changes: PreferenceChanges): Promise<Preferences>;
+};
+
+export function createPreferenceStore(db: Database): PreferenceStore {
+  return {
+    get: (userId) =>
+      withUserContext(db, userId, async (tx) => {
+        const [row] = await tx
+          .select()
+          .from(userPreferences)
+          .where(eq(userPreferences.userId, userId));
+        return row ?? null;
+      }),
+    // Upserts so concurrent first updates leave one row. Only the given
+    // columns change, and the first completion time is kept.
+    update: (userId, { completeOnboarding, ...fields }) =>
+      withUserContext(db, userId, async (tx) => {
+        const [row] = await tx
+          .insert(userPreferences)
+          .values({
+            userId,
+            ...fields,
+            ...(completeOnboarding && { onboardingCompletedAt: sql`now()` }),
+          })
+          .onConflictDoUpdate({
+            target: userPreferences.userId,
+            set: {
+              ...fields,
+              updatedAt: sql`now()`,
+              ...(completeOnboarding && {
+                onboardingCompletedAt: sql`coalesce(${userPreferences.onboardingCompletedAt}, now())`,
+              }),
+            },
+          })
+          .returning();
+        if (!row) throw new Error('Preferences are not visible to their user.');
+        return row;
       }),
   };
 }
