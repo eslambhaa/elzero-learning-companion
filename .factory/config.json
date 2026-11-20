@@ -1,0 +1,73 @@
+{
+  "concurrency": 1,
+  "max_rounds": 3,
+  "base_branch": "main",
+  "merge_method": "merge",
+  "routing": {
+    "low": {
+      "builder": "sonnet",
+      "code": "haiku"
+    },
+    "medium": {
+      "builder": "sonnet",
+      "code": "sonnet"
+    },
+    "high": {
+      "builder": "opus",
+      "code": "sonnet"
+    }
+  },
+  "surface_reviewers": {
+    "ui": {
+      "ux": "sonnet",
+      "ui": "sonnet"
+    },
+    "security": {
+      "security": "opus"
+    }
+  },
+  "protected_paths": [],
+  "policy": {
+    "low_risk": [],
+    "sensitive": [
+      ".factory/**",
+      "factory/**",
+      ".claude/**",
+      ".codex/**",
+      ".agents/**",
+      ".github/**",
+      "package.json",
+      "package-lock.json",
+      "pnpm-lock.yaml",
+      "yarn.lock",
+      "bun.lock*",
+      "requirements*.txt",
+      "pyproject.toml",
+      "poetry.lock",
+      "uv.lock",
+      "Gemfile*",
+      "go.mod",
+      "go.sum",
+      "Cargo.toml",
+      "Cargo.lock",
+      "Dockerfile*",
+      "docker-compose*",
+      "*.config.*",
+      "vercel.json",
+      "netlify.toml",
+      "firebase.json",
+      "*.rules",
+      "supabase/**",
+      "migrations/**",
+      "**/migrations/**",
+      ".gitignore",
+      ".env*",
+      "**/.env*",
+      "**/*Credential*",
+      "**/*Secret*",
+      "**/*Token*",
+      "**/*.key",
+      "**/*.pem"
+    ]
+  }
+}
