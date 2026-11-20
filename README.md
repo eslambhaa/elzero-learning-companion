@@ -15,7 +15,16 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Web: http://localhost:3000. API: http://127.0.0.1:3001/health (returns `{ "status": "ok" }`). `GET /v1/me` with `Authorization: Bearer <Supabase access token>` returns the caller's profile as `{ "id": "<uuid>", "profile": { "createdAt": "<ISO date>", "updatedAt": "<ISO date>" } }`, creating the profile on the first call; a missing or invalid token gets 401 `{ "code": "unauthorized", "message": "Authentication required.", "requestId": "..." }`. Without `DATABASE_URL`, an authenticated `GET /v1/me` returns 503 `{ "code": "service_unavailable", "message": "Profile storage is not configured.", "requestId": "..." }`. Stop both with Ctrl+C. Run an individual app with `pnpm --filter @elzero/web dev` or `pnpm --filter @elzero/api dev`; build workspace dependencies first with `pnpm build` for these individual commands.
+Web: http://localhost:3000. API: http://127.0.0.1:3001/health (returns `{ "status": "ok" }`). `GET /v1/me` with `Authorization: Bearer <Supabase access token>` returns the caller's profile as `{ "id": "<uuid>", "profile": { "createdAt": "<ISO date>", "updatedAt": "<ISO date>" } }`, creating the profile on the first call; a missing or invalid token gets 401 `{ "code": "unauthorized", "message": "Authentication required.", "requestId": "..." }`. Without `DATABASE_URL`, an authenticated `GET /v1/me` returns 503 `{ "code": "service_unavailable", "message": "Profile storage is not configured.", "requestId": "..." }`.
+
+The caller's private preferences live at `/v1/me/preferences`, scoped only by the verified token; any user id in the query, body or headers is ignored or rejected:
+
+- `GET /v1/me/preferences` returns `{ "locale": "ar" | "en" | null, "theme": "light" | "dark" | null, "timeZone": "<IANA zone>" | null, "dailyMinutesGoal": <integer> | null, "dailyTasksGoal": <integer> | null, "onboardingCompletedAt": "<ISO date>" | null }`. Before the first `PATCH` every field is `null`; `GET` never creates a row.
+- `PATCH /v1/me/preferences` takes a JSON object with at least one of `locale`, `theme`, `timeZone` (a valid IANA zone such as `Africa/Cairo`; UTC offsets such as `+02:00` are rejected), `dailyMinutesGoal` (whole minutes, 5–480), `dailyTasksGoal` (whole tasks, 1–20) and `completeOnboarding: true`. It changes only the fields sent and returns the updated preferences. `completeOnboarding` sets `onboardingCompletedAt` once and keeps the first time, so repeating the same `PATCH` returns the same body. The goal bounds are provisional and await owner review.
+- An empty, malformed, non-JSON or unknown-key body (including `userId`) gets 400 `{ "code": "invalid_request", "message": "The request is invalid.", "requestId": "...", "details": [{ "path": "dailyMinutesGoal", "code": "too_small" }] }`; `details` lists only field paths and validation codes, never the values sent.
+- A missing or invalid token gets the same 401 as `/v1/me`. Without `DATABASE_URL`, both routes return the same 503 as `/v1/me`; a storage failure returns 500 `{ "code": "internal_error", "message": "Something went wrong.", "requestId": "..." }` and is logged only.
+
+Stop both with Ctrl+C. Run an individual app with `pnpm --filter @elzero/web dev` or `pnpm --filter @elzero/api dev`; build workspace dependencies first with `pnpm build` for these individual commands.
 
 The optional `.env.example` files provide safe configuration examples. See the [environment guide](docs/environments.md) for local, staging, and production settings, secret scan verification, and the owner's required-check and provider setup.
 
@@ -35,7 +44,7 @@ CI runs the same checks using the lockfile. `pnpm format` formats the repository
 
 - `apps/web`: Next.js App Router application.
 - `apps/api`: Fastify API and health check.
-- `packages/database`: Drizzle/PostgreSQL connection factory, `profiles` schema, SQL migrations in `packages/database/migrations`, the per-user transaction helper and profile store, and a test-only PGlite harness (`@elzero/database/testing`).
+- `packages/database`: Drizzle/PostgreSQL connection factory, `profiles` and `user_preferences` schemas, SQL migrations in `packages/database/migrations`, the per-user transaction helper, the profile and preference stores, and a test-only PGlite harness (`@elzero/database/testing`).
 - `packages/shared`: Zod contracts and TypeScript types.
 - `packages/ui`: shared React components.
 - `docs`: architecture notes. The PRD, technical design, and backlog in the project root are the source of truth.
@@ -52,7 +61,7 @@ Migrations are hand-written SQL in `packages/database/migrations`, applied with 
 MIGRATION_DATABASE_URL=postgres://... pnpm --filter @elzero/database db:migrate
 ```
 
-The script exits with an error when `MIGRATION_DATABASE_URL` is missing. CI never runs it. The profile isolation tests run on an in-memory PGlite database with a small Supabase stand-in, so they need no credentials or network database. Run them with `pnpm test`, or individually with `pnpm --filter @elzero/database test` (database-level RLS) and `pnpm --filter @elzero/api test` (API-level). Build workspace dependencies with `pnpm build` before the API tests.
+The script exits with an error when `MIGRATION_DATABASE_URL` is missing. CI never runs it. `0000_profiles` creates `public.profiles` and the `elzero_api` role; `0001_user_preferences` creates `public.user_preferences` (locale, theme, time zone, daily minutes and tasks goals, and the onboarding completion time) with the same forced row level security: each user can select, insert and update only their own row, nobody can delete, and `anon` has no access. The database checks only that goals are positive, so the provisional upper bounds in the API contract can change without a migration. The profile and preference isolation tests run on an in-memory PGlite database with a small Supabase stand-in, so they need no credentials or network database. Run them with `pnpm test`, or individually with `pnpm --filter @elzero/database test` (database-level RLS) and `pnpm --filter @elzero/api test` (API-level). Build workspace dependencies with `pnpm build` before the API tests.
 
 ## Web shell verification
 
@@ -61,3 +70,19 @@ Visit `/`, `/dashboard`, and `/roadmap`. The latter two are placeholders. Use th
 ## Auth verification
 
 Without Supabase configuration, every page shows a "Sign in" link, and both buttons on `/login` return to `/login` with a "Sign-in is not available" message. With real configuration (see the [environment guide](docs/environments.md#authentication-setup)), the owner checks that Google and GitHub sign-in land on `/dashboard`, that the header shows "Signed in", that sign-out returns to `/`, and that `/v1/me` accepts a real access token and rejects a modified one.
+
+## Onboarding verification
+
+`/onboarding` lets a signed-in learner choose a language, appearance, time zone and separate daily minutes and tasks goals. The web app reads and saves them only from server code through the API, with the learner's access token. Check each state in English/LTR and Arabic/RTL, in light and dark, at 375px and on desktop:
+
+1. **Signed out** (for example with no Supabase configuration): `/onboarding` shows the explanation and a "Sign in" link to `/login?next=/onboarding`, and no form fields.
+2. **Loading**: while the server reads saved preferences, the page announces "Loading your settings…".
+3. **Load failed**: signed in with the API stopped, `NEXT_PUBLIC_API_URL` unset or the API's `DATABASE_URL` unset, the page shows an alert with "Try again" (reloads `/onboarding`) and "Skip for now" (`/roadmap`), and no form, so guesses cannot overwrite saved settings.
+4. **Form**: signed in with the API running, the page shows labelled language, theme, time zone, minutes goal and tasks goal controls. Language and theme start from the current cookies, the time zone from the browser, and both goals start empty with only their allowed range as a hint. Reloading after a save shows the saved values.
+5. **Validation**: out-of-range or fractional goals are blocked by the browser; if they reach the API, the page announces the invalid-input alert and keeps every value.
+6. **Saving and success**: submitting disables the button, shows "Saving…" and announces the save. Then the page confirms the save with one "Go to the roadmap" link. Choosing Arabic and dark switches the shell to RTL and dark straight away, and the choice persists after reload.
+7. **Save failed**: stopping the API before submitting shows an announced alert, keeps every value and leaves the button enabled for a retry. An expired session shows a sign-in link.
+8. **Skip**: "Skip for now" goes to `/roadmap` and saves nothing, so onboarding is offered again on the next sign-in.
+9. **Keyboard**: every control is reachable with Tab in visual order with a visible focus ring, and the form submits with Enter.
+10. **Shell link**: when signed in, the header shows "Learning setup" linking to `/onboarding`; signed out it does not.
+11. **Sign-in redirect**: a new user (no `onboardingCompletedAt`) lands on `/onboarding` after the auth callback, even when `next` names another page. After onboarding has been saved, sign-in lands on `/dashboard` or the safe `next`. With the API down or slower than 3 seconds, sign-in lands on `/dashboard` (or the safe `next`) as before.
