@@ -72,6 +72,7 @@ export function Shell({
                 {signedIn ? (
                   <>
                     <span>{t.signedIn}</span>
+                    <Link href="/onboarding">{t.learningSetup}</Link>
                     <form method="post" action="/auth/sign-out">
                       <button type="submit">{t.signOut}</button>
                     </form>
