@@ -81,11 +81,12 @@ export function OnboardingForm({
     event.preventDefault();
     setError(null);
     startTransition(async () => {
+      // A failed call to the server action itself counts as a generic error.
       const result = await saveOnboarding({
         ...values,
         dailyMinutesGoal: Number(values.dailyMinutesGoal),
         dailyTasksGoal: Number(values.dailyTasksGoal),
-      });
+      }).catch(() => ({ ok: false, error: 'failed' }) as const);
       if (result.ok) {
         setDone(true);
         router.refresh();
