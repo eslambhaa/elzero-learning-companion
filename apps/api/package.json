@@ -13,7 +13,8 @@
   },
   "dependencies": {
     "@elzero/shared": "workspace:*",
-    "fastify": "^5.6.2"
+    "fastify": "^5.6.2",
+    "jose": "^6.2.18"
   },
   "devDependencies": {
     "tsx": "^4.20.6"
