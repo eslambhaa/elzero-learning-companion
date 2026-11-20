@@ -1,32 +1,45 @@
 # Factory notes
 
-Rules every factory agent (intake, spec writer, builder, reviewers, approver)
-reads for this project, on top of `AGENTS.md` / `CLAUDE.md`. Keep it short and
-specific. Delete the sections you don't need.
+## Project
 
-## What this project is
+Elzero Learning Companion is an independent learning companion for the Elzero
+Web School Front-End roadmap. The source of truth is PRD v1.2, Technical Design
+v0.1 and Development Backlog v0.1 in the repository root.
 
-One paragraph: what it is, who uses it, what is in scope right now.
+## Development and checks
 
-## How to run and look at it
+- Use Node.js 24 and pnpm 11.25.0.
+- Install with `pnpm install --frozen-lockfile`.
+- Run locally with `pnpm dev`; web defaults to port 3000 and API to 3001.
+- Run `.factory/checks.sh` before review.
+- Use the assigned port when running a web server for a factory job.
 
-The dev-server command, with a port placeholder (`--port <port>`), and the
-pages or screens to open. Agents get their own port from the factory.
+## Architecture and rules
 
-## Must-follow rules
-
-- Example: every library comes from npm, no CDN links.
-- Example: all user-facing text is Arabic, the layout is right-to-left.
+- Keep Next.js web and Fastify API as separate applications.
+- Supabase provides PostgreSQL and Auth; use Drizzle for database access.
+- Validate API boundaries with Zod. Authorization and progress decisions
+  belong on the server.
+- Never run untrusted learner code in the API process or on the developer's
+  machine. A grading worker requires separate isolation and security review.
+- No PWA. Support Arabic and English, RTL/LTR, responsive layouts and
+  accessibility as those features are implemented.
+- Never commit credentials or expose server secrets in browser variables.
+- Do not present the platform or its certificates as officially issued by
+  Elzero Web School.
 
 ## Always escalate to the owner
 
-Changes the approver must never merge on its own, beyond the factory's
-defaults (auth, payments, dependencies, CI, data):
-
-- Example: any change to how a page looks; the owner checks it against the design.
+- Changes to approved product requirements or architecture.
+- Security-sensitive changes, including authentication, authorization, RLS,
+  grading isolation, secrets and deployment.
+- Changes affecting cost, paid services, privacy, content rights or public
+  release.
+- Product-facing design decisions without an approved reference.
 
 ## Reviewer focus
 
-- UI: what the design reference is (Figma file, screenshots in `design/`) and
-  the widths to check.
-- Security: this project's hot spots.
+- Security: ownership checks, data isolation, server-side validation, secrets
+  and the boundary around untrusted code.
+- UI and UX: Arabic/English, RTL/LTR, keyboard access, responsive behavior,
+  and clear loading, empty and error states.
