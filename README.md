@@ -17,7 +17,7 @@ pnpm dev
 
 Web: http://localhost:3000. API: http://127.0.0.1:3001/health (returns `{ "status": "ok" }`). Stop both with Ctrl+C. Run an individual app with `pnpm --filter @elzero/web dev` or `pnpm --filter @elzero/api dev`; build workspace dependencies first with `pnpm build` for these individual commands.
 
-Optional examples are in `apps/web/.env.example`, `apps/api/.env.example`, and `packages/database/.env.example`. Copy them to a local `.env` file only when needed. The API reads `PORT` and `HOST` from its process environment; export them or provide them through your hosting environment. The web example uses Next.js's `.env.local` convention. The database URL is for future server-side integration and is not loaded or used by this bootstrap. Never put credentials in `NEXT_PUBLIC_` variables or commit actual env files. For Render set `HOST=0.0.0.0` and use the supplied `PORT`.
+The optional `.env.example` files provide safe configuration examples. See the [environment guide](docs/environments.md) for local, staging, and production settings, secret scan verification, and the owner's required-check and provider setup.
 
 ## Checks
 
