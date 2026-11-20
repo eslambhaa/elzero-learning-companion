@@ -9,10 +9,12 @@ import type { Locale, Theme } from './preferences';
 export function Shell({
   locale,
   theme,
+  signedIn,
   children,
 }: {
   locale: Locale;
   theme: Theme;
+  signedIn: boolean;
   children: ReactNode;
 }) {
   const t = content[locale];
@@ -66,6 +68,18 @@ export function Shell({
                   <option value="dark">{t.dark}</option>
                 </select>
               </label>
+              <div className="account">
+                {signedIn ? (
+                  <>
+                    <span>{t.signedIn}</span>
+                    <form method="post" action="/auth/sign-out">
+                      <button type="submit">{t.signOut}</button>
+                    </form>
+                  </>
+                ) : (
+                  <Link href="/login">{t.signIn}</Link>
+                )}
+              </div>
             </div>
           </div>
           <nav className="navigation" aria-label={t.nav}>
