@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { safeNextPath } from '../../redirect';
+import { getSavedPreferences } from '../../api-client';
+import { postSignInPath } from '../../post-sign-in';
 import { createSupabaseServerClient } from '../../supabase-server';
 
 export async function GET(request: NextRequest) {
@@ -13,10 +14,16 @@ export async function GET(request: NextRequest) {
   if (error || !code) return toLogin('failed');
   const supabase = await createSupabaseServerClient();
   if (!supabase) return toLogin('unavailable');
-  const { error: exchangeError } =
+  const { data, error: exchangeError } =
     await supabase.auth.exchangeCodeForSession(code);
   if (exchangeError) return toLogin('failed');
+  // Learners who have not finished onboarding go there first; if the API
+  // cannot answer within its timeout, sign-in lands where it did before.
+  const accessToken = data.session?.access_token;
+  const preferences = accessToken
+    ? await getSavedPreferences(accessToken)
+    : ({ ok: false, error: 'unauthenticated' } as const);
   return NextResponse.redirect(
-    new URL(safeNextPath(params.get('next')), request.url),
+    new URL(postSignInPath(params.get('next'), preferences), request.url),
   );
 }
