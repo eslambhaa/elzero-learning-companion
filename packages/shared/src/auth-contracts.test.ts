@@ -1,6 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { meResponseSchema, problemDetailsSchema } from './index.js';
+import {
+  meResponseSchema,
+  problemDetailsSchema,
+  userIdSchema,
+} from './index.js';
 
 test('problem details contract requires code, message and requestId', () => {
   const problem = {
@@ -24,12 +28,33 @@ test('problem details contract requires code, message and requestId', () => {
     false,
   );
 });
-test('me contract accepts only a uuid id', () => {
+test('me contract requires a uuid id and profile timestamps', () => {
+  const me = {
+    id: '0f8fad5b-d9cb-469f-a165-70867728950e',
+    profile: {
+      createdAt: '2026-11-20T10:00:00.000Z',
+      updatedAt: '2026-11-20T10:00:00.000Z',
+    },
+  };
+  assert.equal(meResponseSchema.safeParse(me).success, true);
+  assert.equal(meResponseSchema.safeParse({ id: me.id }).success, false);
   assert.equal(
-    meResponseSchema.safeParse({ id: '0f8fad5b-d9cb-469f-a165-70867728950e' })
-      .success,
+    meResponseSchema.safeParse({ ...me, id: 'not-a-uuid' }).success,
+    false,
+  );
+  assert.equal(
+    meResponseSchema.safeParse({
+      ...me,
+      profile: { ...me.profile, createdAt: 'yesterday' },
+    }).success,
+    false,
+  );
+  assert.equal(meResponseSchema.safeParse({}).success, false);
+});
+test('user id contract accepts only a uuid', () => {
+  assert.equal(
+    userIdSchema.safeParse('0f8fad5b-d9cb-469f-a165-70867728950e').success,
     true,
   );
-  assert.equal(meResponseSchema.safeParse({ id: 'not-a-uuid' }).success, false);
-  assert.equal(meResponseSchema.safeParse({}).success, false);
+  assert.equal(userIdSchema.safeParse('user-1').success, false);
 });
