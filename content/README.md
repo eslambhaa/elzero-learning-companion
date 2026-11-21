@@ -1,0 +1,31 @@
+# Content inventory
+
+`front-end-development.inventory.json` is a reviewed inventory of the Elzero Web School Front-End roadmap, kept as data. It is the input for a later import into the content registry; nothing is published to the database yet.
+
+## What it holds
+
+- The roadmap link, https://elzero.org/roadmaps/front-end-development, and the stated totals for its 8 courses: 8 courses, 437 lessons and 461 assignments.
+- One row per course in source order (HTML, CSS, JavaScript, Command Line, Reactjs, Jest, TypeScript, SASS), with the roadmap's `main`/`extra` label, the stated counts and the course page link.
+- Item-level entries for HTML only so far: 37 lessons (linked to their elzero.org lesson pages) and 7 assignment groups, each with a lesson range and an elzero.org assignment page, plus the 32 numbered assignments those pages list. The other 7 courses have `items: null`.
+
+## Where the data came from
+
+The pages were retrieved on 2026-11-21 in a normal browser: the roadmap above, the HTML course page https://elzero.org/courses/html, its lesson pages, its assignment group pages under https://elzero.org/courses/html/assignments/, and the linked YouTube playlist https://www.youtube.com/playlist?list=PLDoPjvoNmBAw_t_XWUFbBX-c9MafPk9ji. The totals are a dated snapshot (`snapshotOn` 2026-11-21), not live values. They differ from the earlier 2026-11-19 PRD snapshot (431 lessons), because the Reactjs course now states 20 lessons instead of 14.
+
+The HTML course states 47 assignments, but its 7 assignment pages list 32. The inventory keeps what the pages show, leaves the stated count at 47, and the validator reports the difference as a gap, not an error.
+
+## What it does not hold
+
+Titles, kinds, order and links only. There are no lesson or video text, transcripts, descriptions or thumbnails. Assignment titles are only the number the page shows ("Assignment 1").
+
+## Status
+
+This is an independent companion's snapshot that the owner reviews against the source. It is not an official Elzero Web School list.
+
+## Checking it
+
+```sh
+pnpm --filter @elzero/shared test
+```
+
+The test reads this file and runs `validateContentInventory` from `@elzero/shared`. It expects no errors and exactly the known HTML assignment gap.

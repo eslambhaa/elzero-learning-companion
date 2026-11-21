@@ -47,6 +47,7 @@ CI runs the same checks using the lockfile. `pnpm format` formats the repository
 - `packages/database`: Drizzle/PostgreSQL connection factory, `profiles` and `user_preferences` schemas, the content registry schemas (`tracks`, `content_versions`, `stage_versions`, `content_items` and `source_links`), SQL migrations in `packages/database/migrations`, the per-user transaction helper, the profile and preference stores, and a test-only PGlite harness (`@elzero/database/testing`).
 - `packages/shared`: Zod contracts and TypeScript types.
 - `packages/ui`: shared React components.
+- `content`: the reviewed Front-End roadmap inventory (`front-end-development.inventory.json`) and its README.
 - `docs`: architecture notes. The PRD, technical design, and backlog in the project root are the source of truth.
 
 See [architecture](docs/architecture.md) for the hybrid architecture and grading boundary. Tailwind/shadcn and deployment configuration are future work.
