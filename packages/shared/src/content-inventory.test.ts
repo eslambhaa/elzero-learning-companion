@@ -14,7 +14,8 @@ import {
 // assignment pages list 25. The Reactjs course page states 8 and its 2 assignment
 // pages list 8, so it has no gap. The Jest course page states 23, but its 3
 // assignment pages list 18. The TypeScript course page states 36, but its 4 assignment
-// pages list 26 (sources retrieved 2026-11-21).
+// pages list 26. The SASS course page states 39, but its 4 assignment pages list
+// 24 (sources retrieved 2026-11-21).
 const expectedGaps: InventoryGap[] = [
   { courseKey: 'html', kind: 'assignment', expected: 47, found: 32 },
   { courseKey: 'css', kind: 'assignment', expected: 99, found: 74 },
@@ -22,6 +23,7 @@ const expectedGaps: InventoryGap[] = [
   { courseKey: 'command-line', kind: 'assignment', expected: 40, found: 25 },
   { courseKey: 'jest', kind: 'assignment', expected: 23, found: 18 },
   { courseKey: 'typescript', kind: 'assignment', expected: 36, found: 26 },
+  { courseKey: 'sass', kind: 'assignment', expected: 39, found: 24 },
 ];
 
 const file = new URL(
@@ -414,5 +416,34 @@ test('the committed TypeScript course has its pinned item counts', () => {
           .length,
     ),
     [8, 8, 7, 3],
+  );
+});
+
+test('the committed SASS course has its pinned item counts', () => {
+  const data = JSON.parse(readFileSync(file, 'utf8')) as {
+    courses: {
+      courseKey: string;
+      assignmentGroups: {
+        groupKey: string;
+        firstLesson: number;
+        lastLesson: number;
+      }[];
+      items: { kind: string; assignmentGroupKey?: string }[];
+    }[];
+  };
+  const sass = data.courses.find((course) => course.courseKey === 'sass')!;
+  assert.equal(sass.items.filter((i) => i.kind === 'lesson').length, 19);
+  assert.equal(sass.items.filter((i) => i.kind === 'assignment').length, 24);
+  assert.equal(sass.assignmentGroups.length, 4);
+  const first = sass.assignmentGroups[0]!;
+  const last = sass.assignmentGroups[3]!;
+  assert.deepEqual([first.firstLesson, first.lastLesson], [1, 6]);
+  assert.deepEqual([last.firstLesson, last.lastLesson], [16, 19]);
+  assert.deepEqual(
+    sass.assignmentGroups.map(
+      (g) =>
+        sass.items.filter((i) => i.assignmentGroupKey === g.groupKey).length,
+    ),
+    [10, 5, 7, 2],
   );
 });

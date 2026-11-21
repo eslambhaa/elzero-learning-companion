@@ -12355,10 +12355,751 @@
           "sourceName": "Elzero Web School",
           "retrievedOn": "2026-11-21",
           "attributionNote": null
+        },
+        {
+          "url": "https://www.youtube.com/playlist?list=PLDoPjvoNmBAzlpyFHOaB3b-eubmF0TAV2",
+          "sourceName": "YouTube",
+          "retrievedOn": "2026-11-21",
+          "attributionNote": null
         }
       ],
-      "assignmentGroups": null,
-      "items": null
+      "assignmentGroups": [
+        {
+          "groupKey": "sass.assignments-01-06",
+          "position": 1,
+          "firstLesson": 1,
+          "lastLesson": 6,
+          "titleEn": "Nesting, Variables",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/sass/assignments/nesting-variables",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "groupKey": "sass.assignments-07-10",
+          "position": 2,
+          "firstLesson": 7,
+          "lastLesson": 10,
+          "titleEn": "Control Flow, Interpolation",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/sass/assignments/control-flow-interpolation",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "groupKey": "sass.assignments-11-15",
+          "position": 3,
+          "firstLesson": 11,
+          "lastLesson": 15,
+          "titleEn": "Mixin, Loop",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/sass/assignments/mixin-loop",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "groupKey": "sass.assignments-16-19",
+          "position": 4,
+          "firstLesson": 16,
+          "lastLesson": 19,
+          "titleEn": "Function",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/sass/assignments/function",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        }
+      ],
+      "items": [
+        {
+          "itemKey": "sass.lesson-01",
+          "kind": "lesson",
+          "position": 1,
+          "titleEn": "Introduction and What Is SASS",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/sass/introduction-and-what-is-sass",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "sass.lesson-02",
+          "kind": "lesson",
+          "position": 2,
+          "titleEn": "Sass Compilation Tools",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/sass/sass-compilation-tools",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "sass.lesson-03",
+          "kind": "lesson",
+          "position": 3,
+          "titleEn": "Import And Use And Advanced Architecture",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/sass/import-and-use-and-advanced-architecture",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "sass.lesson-04",
+          "kind": "lesson",
+          "position": 4,
+          "titleEn": "Variables",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/sass/variables",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "sass.lesson-05",
+          "kind": "lesson",
+          "position": 5,
+          "titleEn": "Nesting And Parent Element",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/sass/nesting-and-parent-element",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "sass.lesson-06",
+          "kind": "lesson",
+          "position": 6,
+          "titleEn": "Property Declarations And Placeholder",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/sass/property-declarations-and-placeholder",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "sass.assignment-01",
+          "kind": "assignment",
+          "position": 7,
+          "titleEn": "Assignment 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/sass/assignments/nesting-variables",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "sass.assignments-01-06"
+        },
+        {
+          "itemKey": "sass.assignment-02",
+          "kind": "assignment",
+          "position": 8,
+          "titleEn": "Assignment 2",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/sass/assignments/nesting-variables",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "sass.assignments-01-06"
+        },
+        {
+          "itemKey": "sass.assignment-03",
+          "kind": "assignment",
+          "position": 9,
+          "titleEn": "Assignment 3",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/sass/assignments/nesting-variables",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "sass.assignments-01-06"
+        },
+        {
+          "itemKey": "sass.assignment-04",
+          "kind": "assignment",
+          "position": 10,
+          "titleEn": "Assignment 4",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/sass/assignments/nesting-variables",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "sass.assignments-01-06"
+        },
+        {
+          "itemKey": "sass.assignment-05",
+          "kind": "assignment",
+          "position": 11,
+          "titleEn": "Assignment 5",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/sass/assignments/nesting-variables",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "sass.assignments-01-06"
+        },
+        {
+          "itemKey": "sass.assignment-06",
+          "kind": "assignment",
+          "position": 12,
+          "titleEn": "Assignment 6",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/sass/assignments/nesting-variables",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "sass.assignments-01-06"
+        },
+        {
+          "itemKey": "sass.assignment-07",
+          "kind": "assignment",
+          "position": 13,
+          "titleEn": "Assignment 7",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/sass/assignments/nesting-variables",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "sass.assignments-01-06"
+        },
+        {
+          "itemKey": "sass.assignment-08",
+          "kind": "assignment",
+          "position": 14,
+          "titleEn": "Assignment 8",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/sass/assignments/nesting-variables",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "sass.assignments-01-06"
+        },
+        {
+          "itemKey": "sass.assignment-09",
+          "kind": "assignment",
+          "position": 15,
+          "titleEn": "Assignment 9",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/sass/assignments/nesting-variables",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "sass.assignments-01-06"
+        },
+        {
+          "itemKey": "sass.assignment-10",
+          "kind": "assignment",
+          "position": 16,
+          "titleEn": "Assignment 10",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/sass/assignments/nesting-variables",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "sass.assignments-01-06"
+        },
+        {
+          "itemKey": "sass.lesson-07",
+          "kind": "lesson",
+          "position": 17,
+          "titleEn": "Control Flow – If, Else",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/sass/control-flow-if-else",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "sass.lesson-08",
+          "kind": "lesson",
+          "position": 18,
+          "titleEn": "Create Triangle With If and Else",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/sass/create-triangle-with-if-and-else",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "sass.lesson-09",
+          "kind": "lesson",
+          "position": 19,
+          "titleEn": "Interpolation",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/sass/interpolation",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "sass.lesson-10",
+          "kind": "lesson",
+          "position": 20,
+          "titleEn": "Comments And Documenting",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/sass/comments-and-documenting",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "sass.assignment-11",
+          "kind": "assignment",
+          "position": 21,
+          "titleEn": "Assignment 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/sass/assignments/control-flow-interpolation",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "sass.assignments-07-10"
+        },
+        {
+          "itemKey": "sass.assignment-12",
+          "kind": "assignment",
+          "position": 22,
+          "titleEn": "Assignment 2",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/sass/assignments/control-flow-interpolation",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "sass.assignments-07-10"
+        },
+        {
+          "itemKey": "sass.assignment-13",
+          "kind": "assignment",
+          "position": 23,
+          "titleEn": "Assignment 3",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/sass/assignments/control-flow-interpolation",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "sass.assignments-07-10"
+        },
+        {
+          "itemKey": "sass.assignment-14",
+          "kind": "assignment",
+          "position": 24,
+          "titleEn": "Assignment 4",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/sass/assignments/control-flow-interpolation",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "sass.assignments-07-10"
+        },
+        {
+          "itemKey": "sass.assignment-15",
+          "kind": "assignment",
+          "position": 25,
+          "titleEn": "Assignment 5",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/sass/assignments/control-flow-interpolation",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "sass.assignments-07-10"
+        },
+        {
+          "itemKey": "sass.lesson-11",
+          "kind": "lesson",
+          "position": 26,
+          "titleEn": "Mixin And Include",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/sass/mixin-and-include",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "sass.lesson-12",
+          "kind": "lesson",
+          "position": 27,
+          "titleEn": "Loop - For",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/sass/loop-for",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "sass.lesson-13",
+          "kind": "lesson",
+          "position": 28,
+          "titleEn": "Loop - Each And Maps",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/sass/loop-each-and-maps",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "sass.lesson-14",
+          "kind": "lesson",
+          "position": 29,
+          "titleEn": "Loop - While",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/sass/loop-while",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "sass.lesson-15",
+          "kind": "lesson",
+          "position": 30,
+          "titleEn": "Create Bootstrap Grid System",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/sass/create-bootstrap-grid-system",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "sass.assignment-16",
+          "kind": "assignment",
+          "position": 31,
+          "titleEn": "Assignment 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/sass/assignments/mixin-loop",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "sass.assignments-11-15"
+        },
+        {
+          "itemKey": "sass.assignment-17",
+          "kind": "assignment",
+          "position": 32,
+          "titleEn": "Assignment 2",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/sass/assignments/mixin-loop",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "sass.assignments-11-15"
+        },
+        {
+          "itemKey": "sass.assignment-18",
+          "kind": "assignment",
+          "position": 33,
+          "titleEn": "Assignment 3",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/sass/assignments/mixin-loop",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "sass.assignments-11-15"
+        },
+        {
+          "itemKey": "sass.assignment-19",
+          "kind": "assignment",
+          "position": 34,
+          "titleEn": "Assignment 4",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/sass/assignments/mixin-loop",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "sass.assignments-11-15"
+        },
+        {
+          "itemKey": "sass.assignment-20",
+          "kind": "assignment",
+          "position": 35,
+          "titleEn": "Assignment 5",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/sass/assignments/mixin-loop",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "sass.assignments-11-15"
+        },
+        {
+          "itemKey": "sass.assignment-21",
+          "kind": "assignment",
+          "position": 36,
+          "titleEn": "Assignment 6",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/sass/assignments/mixin-loop",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "sass.assignments-11-15"
+        },
+        {
+          "itemKey": "sass.assignment-22",
+          "kind": "assignment",
+          "position": 37,
+          "titleEn": "Assignment 7",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/sass/assignments/mixin-loop",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "sass.assignments-11-15"
+        },
+        {
+          "itemKey": "sass.lesson-16",
+          "kind": "lesson",
+          "position": 38,
+          "titleEn": "Function",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/sass/function",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "sass.lesson-17",
+          "kind": "lesson",
+          "position": 39,
+          "titleEn": "Practice Mixin With Content",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/sass/practice-mixin-with-content",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "sass.lesson-18",
+          "kind": "lesson",
+          "position": 40,
+          "titleEn": "Practice Create Media Queries Mixin",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/sass/practice-create-media-queries-mixin",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "sass.lesson-19",
+          "kind": "lesson",
+          "position": 41,
+          "titleEn": "The End And How To Master SASS",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/sass/the-end-and-how-to-master-sass",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "sass.assignment-23",
+          "kind": "assignment",
+          "position": 42,
+          "titleEn": "Assignment 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/sass/assignments/function",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "sass.assignments-16-19"
+        },
+        {
+          "itemKey": "sass.assignment-24",
+          "kind": "assignment",
+          "position": 43,
+          "titleEn": "Assignment 2",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/sass/assignments/function",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "sass.assignments-16-19"
+        }
+      ]
     }
   ]
 }
