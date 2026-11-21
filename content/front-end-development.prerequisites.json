@@ -1,0 +1,69 @@
+{
+  "schemaVersion": 1,
+  "trackKey": "front-end",
+  "courses": [
+    {
+      "courseKey": "html",
+      "position": 1,
+      "sourceLabel": "main"
+    },
+    {
+      "courseKey": "css",
+      "position": 2,
+      "sourceLabel": "main"
+    },
+    {
+      "courseKey": "javascript",
+      "position": 3,
+      "sourceLabel": "main"
+    },
+    {
+      "courseKey": "command-line",
+      "position": 4,
+      "sourceLabel": "extra"
+    },
+    {
+      "courseKey": "reactjs",
+      "position": 5,
+      "sourceLabel": "main"
+    },
+    {
+      "courseKey": "jest",
+      "position": 6,
+      "sourceLabel": "extra"
+    },
+    {
+      "courseKey": "typescript",
+      "position": 7,
+      "sourceLabel": "extra"
+    },
+    {
+      "courseKey": "sass",
+      "position": 8,
+      "sourceLabel": "extra"
+    }
+  ],
+  "edges": [
+    {
+      "courseKey": "reactjs",
+      "requiresCourseKey": "html",
+      "status": "pending",
+      "sourceUrl": "https://docs.google.com/presentation/d/1MUbzBkYBrd8JxWhafP-zvGJGuhKXIpEq48aVn1lWU0A/htmlpresent",
+      "evidence": "The React prerequisite slides list HTML under Main Skills; they do not require course completion."
+    },
+    {
+      "courseKey": "reactjs",
+      "requiresCourseKey": "css",
+      "status": "pending",
+      "sourceUrl": "https://docs.google.com/presentation/d/1MUbzBkYBrd8JxWhafP-zvGJGuhKXIpEq48aVn1lWU0A/htmlpresent",
+      "evidence": "The React prerequisite slides list CSS under Main Skills; they do not require course completion."
+    },
+    {
+      "courseKey": "reactjs",
+      "requiresCourseKey": "javascript",
+      "status": "pending",
+      "sourceUrl": "https://docs.google.com/presentation/d/1MUbzBkYBrd8JxWhafP-zvGJGuhKXIpEq48aVn1lWU0A/htmlpresent",
+      "evidence": "The React prerequisite slides list JavaScript under Main Skills; they do not require course completion."
+    }
+  ]
+}
