@@ -3,25 +3,44 @@
 }
 :root {
   color-scheme: light;
-  --bg: #f7f8f6;
-  --surface: #fff;
-  --text: #162520;
-  --muted: #475b53;
-  --border: #c8d2cc;
-  --accent: #155e45;
-  --accent-soft: #e2f1e8;
-  --focus: #005fcc;
+  /* Material Design 3 (M3) — Academy Blue & Amber Seed */
+  --bg: #faf9fd;
+  --surface: #ffffff;
+  --surface-container-low: #f3f4fa;
+  --surface-container: #edeff7;
+  --surface-container-high: #e7e9f2;
+  --text: #1a1b20;
+  --muted: #5c5f68;
+  --border: #c4c6d0;
+  --accent: #005ac1;
+  --accent-hover: #004799;
+  --accent-soft: #d8e2ff;
+  --secondary-container: #dbe2f9;
+  --warning: #924c00;
+  --warning-soft: #ffdcbe;
+  --success: #146c2e;
+  --danger: #ba1a1a;
+  --focus: #005ac1;
 }
 html[data-theme='dark'] {
   color-scheme: dark;
-  --bg: #111d19;
-  --surface: #1b2b25;
-  --text: #edf5ef;
-  --muted: #c1d0c6;
-  --border: #536c5d;
-  --accent: #9fe0b8;
-  --accent-soft: #243d30;
-  --focus: #91c5ff;
+  --bg: #111318;
+  --surface: #191c22;
+  --surface-container-low: #191c22;
+  --surface-container: #1d2026;
+  --surface-container-high: #282a31;
+  --text: #e2e2e9;
+  --muted: #9da1ad;
+  --border: #44474f;
+  --accent: #adc6ff;
+  --accent-hover: #c5d6ff;
+  --accent-soft: #004494;
+  --secondary-container: #3e4759;
+  --warning: #ffb870;
+  --warning-soft: #6f3800;
+  --success: #6dd58c;
+  --danger: #ffb4ab;
+  --focus: #adc6ff;
 }
 html,
 body {

@@ -5,6 +5,7 @@ This guide applies to people and coding agents working on Elzero Learning Compan
 ## Sources and setup
 
 - [PRD v1.2](Elzero%20Learning%20Companion%20-%20PRD%20v1.2.md), [Technical Design v0.1](Elzero%20Learning%20Companion%20-%20Technical%20Design%20v0.1.md), and [Development Backlog v0.1](Elzero%20Learning%20Companion%20-%20Development%20Backlog%20v0.1.md) are the project sources of truth. Distinguish approved decisions from proposals and open decisions.
+- For UI/UX implementation, follow the approved design reference in `docs/design/` ([design tokens](docs/design/design-tokens.json), [design system](docs/design/design-system.md), [screens spec](docs/design/screens-spec.md), and [agent handoff](docs/design/agent-handoff.md)) and the clickable visual prototype in `prototype/index.html` (do not import `prototype/` files into `apps/web`).
 - Follow the [README](README.md) for setup and checks, and [architecture notes](docs/architecture.md) for service boundaries.
 
 ## Workspace and architecture
