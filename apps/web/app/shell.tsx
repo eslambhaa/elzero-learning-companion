@@ -2,9 +2,10 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import type { ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { content } from './content';
 import type { Locale, Theme } from './preferences';
+import { isActiveRoute, isPublicRoute } from './shell-routes';
 
 export function Shell({
   locale,
@@ -20,88 +21,255 @@ export function Shell({
   const t = content[locale];
   const pathname = usePathname();
   const router = useRouter();
+  const publicRoute = isPublicRoute(pathname);
+  const [expanded, setExpanded] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [mobile, setMobile] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const canvas = useRef<HTMLDivElement>(null);
+  const close = useRef<HTMLButtonElement>(null);
+  const sidebar = useRef<HTMLElement>(null);
   const links = [
     ['/', t.welcome],
     ['/dashboard', t.dashboard],
     ['/roadmap', t.roadmap],
   ];
+  const labels =
+    locale === 'ar'
+      ? { menu: 'القائمة', open: 'فتح القائمة', close: 'إغلاق القائمة' }
+      : { menu: 'Menu', open: 'Open menu', close: 'Close menu' };
+
+  useEffect(() => {
+    const query = window.matchMedia('(max-width: 920px)');
+    const update = () => {
+      setMobile(query.matches);
+      setDrawerOpen(false);
+    };
+    update();
+    query.addEventListener('change', update);
+    return () => query.removeEventListener('change', update);
+  }, []);
+  useEffect(() => {
+    setDrawerOpen(false);
+    if (canvas.current) canvas.current.scrollTop = 0;
+  }, [pathname]);
+  useEffect(() => {
+    if (!drawerOpen) return;
+    close.current?.focus();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setDrawerOpen(false);
+        trigger.current?.focus();
+      } else if (event.key === 'Tab') {
+        const items = sidebar.current?.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled])',
+        );
+        if (!items?.length) return;
+        const first = items[0];
+        const last = items[items.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [drawerOpen]);
+  function dismiss() {
+    setDrawerOpen(false);
+    trigger.current?.focus();
+  }
   function save(name: string, value: string) {
     document.cookie = `${name}=${value}; Path=/; Max-Age=31536000; SameSite=Lax`;
     router.refresh();
   }
+  const preferences = (
+    <div className="preferences shell-preferences">
+      <label>
+        {t.language}
+        <select
+          value={locale}
+          onChange={(e) => save('elzero-locale', e.target.value)}
+        >
+          <option value="en">English</option>
+          <option value="ar">العربية</option>
+        </select>
+      </label>
+      <label>
+        {t.theme}
+        <select
+          value={theme}
+          onChange={(e) => save('elzero-theme', e.target.value)}
+        >
+          <option value="light">{t.light}</option>
+          <option value="dark">{t.dark}</option>
+        </select>
+      </label>
+      <div className="account">
+        {signedIn ? (
+          <>
+            <span>{t.signedIn}</span>
+            <Link href="/onboarding">{t.learningSetup}</Link>
+            <form method="post" action="/auth/sign-out">
+              <button type="submit">{t.signOut}</button>
+            </form>
+          </>
+        ) : (
+          <Link href="/login">{t.signIn}</Link>
+        )}
+      </div>
+    </div>
+  );
+  const brand = (
+    <Link className="brand" href="/">
+      <span className="brand-mark" aria-hidden="true">
+        E
+      </span>
+      <span>
+        Elzero <small>Learning Companion</small>
+      </span>
+    </Link>
+  );
+  const nav = (
+    <nav aria-label={t.nav} className="shell-nav">
+      {links.map(([href, label], index) => (
+        <Link
+          key={href}
+          href={href}
+          aria-current={isActiveRoute(pathname, href) ? 'page' : undefined}
+          title={label}
+          aria-label={label}
+        >
+          <span className="shell-icon" aria-hidden="true">
+            <svg
+              width="24"
+              height="24"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              {index === 0 ? (
+                <path d="M3 11.5 12 4l9 7.5M5.5 10v9h13v-9M10 19v-5h4v5" />
+              ) : index === 1 ? (
+                <>
+                  <rect x="4" y="4" width="6" height="6" rx="2" />
+                  <rect x="14" y="4" width="6" height="6" rx="2" />
+                  <rect x="4" y="14" width="6" height="6" rx="2" />
+                  <rect x="14" y="14" width="6" height="6" rx="2" />
+                </>
+              ) : (
+                <>
+                  <path d="M5 5h5l4 14h5M5 19h4" />
+                  <circle cx="5" cy="5" r="2" />
+                  <circle cx="19" cy="19" r="2" />
+                </>
+              )}
+            </svg>
+          </span>
+          <span className="shell-nav-label">{label}</span>
+        </Link>
+      ))}
+    </nav>
+  );
+
   return (
     <>
       <a className="skip" href="#main">
         {t.skip}
       </a>
-      <div className="app-frame">
-        <header className="site-header">
-          <div className="header-inner">
-            <Link className="brand" href="/">
-              <span className="brand-mark" aria-hidden="true">
-                E
-              </span>
-              <span>
-                Elzero <small>Learning Companion</small>
-              </span>
-            </Link>
-            <div className="preferences">
-              <label>
-                {t.language}
-                <select
-                  value={locale}
-                  onChange={(event) =>
-                    save('elzero-locale', event.target.value)
-                  }
-                >
-                  <option value="en">English</option>
-                  <option value="ar">العربية</option>
-                </select>
-              </label>
-              <label>
-                {t.theme}
-                <select
-                  value={theme}
-                  onChange={(event) => save('elzero-theme', event.target.value)}
-                >
-                  <option value="light">{t.light}</option>
-                  <option value="dark">{t.dark}</option>
-                </select>
-              </label>
-              <div className="account">
-                {signedIn ? (
-                  <>
-                    <span>{t.signedIn}</span>
-                    <Link href="/onboarding">{t.learningSetup}</Link>
-                    <form method="post" action="/auth/sign-out">
-                      <button type="submit">{t.signOut}</button>
-                    </form>
-                  </>
-                ) : (
-                  <Link href="/login">{t.signIn}</Link>
+      {publicRoute ? (
+        <div className="app-frame public-shell">
+          <header className="site-header">
+            <div className="header-inner">
+              {brand}
+              {preferences}
+            </div>
+            <div className="public-navigation">{nav}</div>
+          </header>
+          <main id="main" tabIndex={-1}>
+            {children}
+          </main>
+          <footer>{t.footer}</footer>
+        </div>
+      ) : (
+        <div className={`academy-shell${expanded ? ' is-expanded' : ''}`}>
+          <header className="academy-topbar">
+            <button
+              ref={trigger}
+              className="menu-trigger"
+              type="button"
+              aria-label={
+                mobile ? (drawerOpen ? labels.close : labels.open) : labels.menu
+              }
+              aria-controls="app-navigation"
+              aria-expanded={mobile ? drawerOpen : expanded}
+              onClick={() =>
+                mobile ? setDrawerOpen(!drawerOpen) : setExpanded(!expanded)
+              }
+            >
+              <svg
+                aria-hidden="true"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+              >
+                <path d="M4 6h16M4 12h16M4 18h16" />
+              </svg>
+            </button>
+            {brand}
+            {preferences}
+          </header>
+          <div className="academy-body">
+            {mobile && drawerOpen && (
+              <button
+                className="drawer-backdrop"
+                aria-label={labels.close}
+                onClick={dismiss}
+              />
+            )}
+            {(!mobile || drawerOpen) && (
+              <aside
+                id="app-navigation"
+                ref={sidebar}
+                role={mobile ? 'dialog' : undefined}
+                aria-modal={mobile ? true : undefined}
+                aria-label={mobile ? t.nav : undefined}
+                className={`academy-sidebar${drawerOpen ? ' drawer-open' : ''}`}
+              >
+                {mobile && (
+                  <button
+                    ref={close}
+                    type="button"
+                    className="drawer-close"
+                    onClick={dismiss}
+                  >
+                    {labels.close}
+                  </button>
                 )}
-              </div>
+                {nav}
+                <span className="sidebar-footer">{t.footer}</span>
+              </aside>
+            )}
+            <div className="academy-canvas" ref={canvas}>
+              <main id="main" tabIndex={-1}>
+                {children}
+              </main>
+              <footer>{t.footer}</footer>
             </div>
           </div>
-          <nav className="navigation" aria-label={t.nav}>
-            <div className="nav-inner">
-              {links.map(([href, label]) => (
-                <Link
-                  key={href}
-                  href={href}
-                  aria-current={pathname === href ? 'page' : undefined}
-                >
-                  {label}
-                </Link>
-              ))}
-            </div>
-          </nav>
-        </header>
-        <main id="main" tabIndex={-1}>
-          {children}
-        </main>
-        <footer>{t.footer}</footer>
-      </div>
+        </div>
+      )}
     </>
   );
 }

@@ -419,3 +419,198 @@ footer {
 .roadmap-dialog::backdrop {
   background: rgb(0 0 0 / 0.4);
 }
+
+/* Responsive Academy shell; page-level styles keep their semantic tokens. */
+.public-navigation {
+  width: min(100% - 2rem, 72rem);
+  margin-inline: auto;
+}
+.public-navigation .shell-nav {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+}
+.public-navigation .shell-nav a {
+  padding: 0.5rem 1rem;
+}
+.public-navigation .shell-icon {
+  display: none;
+}
+.academy-shell {
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface-container-low);
+}
+.academy-topbar {
+  height: 58px;
+  flex: 0 0 58px;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding-inline: 1rem;
+  min-width: 0;
+}
+.academy-topbar .brand-mark {
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.75rem;
+}
+.academy-topbar .shell-preferences {
+  margin-inline-start: auto;
+  align-items: center;
+}
+.academy-topbar .shell-preferences label {
+  font-size: 0.75rem;
+}
+.menu-trigger {
+  flex: none;
+  border: 0;
+  background: transparent;
+  border-radius: 50%;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  font-size: 1.3rem;
+}
+.academy-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+.academy-sidebar {
+  width: 68px;
+  flex: 0 0 68px;
+  display: flex;
+  flex-direction: column;
+  padding: 0.5rem;
+  transition:
+    width 0.2s,
+    flex-basis 0.2s;
+  overflow: hidden;
+}
+.is-expanded .academy-sidebar {
+  width: 236px;
+  flex-basis: 236px;
+}
+.shell-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.shell-nav a {
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 999px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.shell-nav a[aria-current='page'] {
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+  font-weight: 750;
+  box-shadow: inset 3px 0 var(--accent);
+}
+.shell-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 28px;
+  font-size: 1.3rem;
+  line-height: 1;
+}
+.academy-sidebar .shell-nav-label,
+.academy-sidebar .sidebar-footer {
+  display: none;
+}
+.is-expanded .academy-sidebar .shell-nav-label,
+.is-expanded .academy-sidebar .sidebar-footer {
+  display: block;
+}
+.sidebar-footer {
+  color: var(--muted);
+  font-size: 0.75rem;
+  white-space: normal;
+  margin-block-start: auto;
+  padding: 0.75rem;
+}
+.academy-canvas {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  background: var(--bg);
+  border-radius: 20px;
+  margin: 0 12px 12px 0;
+  scrollbar-width: thin;
+  scrollbar-color: var(--outline) transparent;
+}
+[dir='rtl'] .academy-canvas {
+  margin: 0 0 12px 12px;
+}
+.academy-canvas main {
+  min-height: calc(100% - 4rem);
+}
+.academy-canvas footer {
+  padding-block: 1rem;
+}
+.drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 19;
+  border: 0;
+  border-radius: 0;
+  background: color-mix(in srgb, var(--text) 40%, transparent);
+}
+.drawer-close {
+  align-self: flex-start;
+  margin: 0.5rem;
+}
+@media (max-width: 920px) {
+  .academy-shell {
+    height: auto;
+    min-height: 100dvh;
+  }
+  .academy-topbar {
+    height: auto;
+    min-height: 58px;
+    flex: none;
+    flex-wrap: wrap;
+    padding-block: 0.5rem;
+  }
+  .academy-topbar .shell-preferences {
+    width: 100%;
+    margin: 0;
+  }
+  .academy-body {
+    display: block;
+  }
+  .academy-sidebar,
+  .is-expanded .academy-sidebar {
+    position: fixed;
+    z-index: 20;
+    inset-block: 0;
+    inset-inline-start: 0;
+    width: min(236px, 85vw);
+    background: var(--surface-container-low);
+    box-shadow: 0 0 20px color-mix(in srgb, var(--text) 25%, transparent);
+    overflow-y: auto;
+  }
+  .academy-sidebar .shell-nav-label,
+  .academy-sidebar .sidebar-footer {
+    display: block;
+  }
+  .academy-canvas,
+  [dir='rtl'] .academy-canvas {
+    margin: 0 0.5rem 0.5rem;
+    overflow: visible;
+    min-height: calc(100dvh - 5rem);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .academy-sidebar {
+    transition: none;
+  }
+}
