@@ -95,9 +95,15 @@ jobs:
           printf '%s  %s\n' 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb gitleaks.tar.gz | sha256sum -c -
           tar -xzf gitleaks.tar.gz gitleaks
 
+          # Only these reviewed historical fingerprints may be ignored. The pinned
+          # digest prevents branch content from changing the scanner's exceptions.
+          git -C history.git show "$head:.github/security/gitleaks-historical.ignore" > historical.ignore
+          printf '%s  %s\n' 4ec1a879b048030fe825904bb412dc7358514090b19e25ca5d43f66ec97eb036 historical.ignore | sha256sum -c -
+
           # Scanner diagnostics can include commit-controlled text. Publish only fixed messages.
           result=0
           ./gitleaks git --redact=100 --ignore-gitleaks-allow --exit-code=42 \
+            --gitleaks-ignore-path historical.ignore \
             --log-opts="${log_options[*]}" history.git >/dev/null 2>&1 || result=$?
           case "$result" in
             0) echo 'Secret scan passed.' ;;

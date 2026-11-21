@@ -64,6 +64,8 @@ Applying migrations to staging and production is an owner step; CI never runs mi
 
 CI runs Gitleaks v8.30.1 with its built-in rules in a bare repository. For an existing ref or PR, the scan uses `base..head`, where the base is the previous pushed head or the PR base tip. This excludes the commits already reachable from the base. For a new ref, it scans all commits reachable from the head. CI displays only the scan outcome and suppresses the scanner's raw diagnostics.
 
+The scanner excludes a pinned list of exact historical fingerprints for content inventory identifiers, which the generic API-key rule reports as false positives. The exceptions identify specific commits and findings, rather than excluding files, fields, or future commits. The workflow verifies the list's SHA-256 before use; changes to the list and digest require security review. Never add a finding without investigating it, and never put secret values into the list.
+
 Install [Gitleaks v8.30.1](https://github.com/gitleaks/gitleaks/releases/tag/v8.30.1) for your platform and verify its release checksum. With Gitleaks, Git, and OpenSSL on your path, run this Bash snippet to verify the rules, range scanning, and redaction in a temporary Git repository. It generates an inert sample in memory and uses it only in the disposable repository.
 
 ```bash
