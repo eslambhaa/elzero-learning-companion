@@ -88,7 +88,7 @@ export function RoadmapView({
             {t.version}: {result.data.version.label}
           </p>
           <div className="roadmap-controls">
-            <div role="group" aria-label={t.title}>
+            <div className="roadmap-segments" role="group" aria-label={t.title}>
               <button
                 type="button"
                 aria-pressed={view === 'list'}
@@ -135,6 +135,7 @@ export function RoadmapView({
                 </span>
                 {stage.access.state === 'locked' && (
                   <button
+                    className="roadmap-preview-button"
                     type="button"
                     onClick={() => {
                       if (stage.access.state === 'locked') {
@@ -149,7 +150,11 @@ export function RoadmapView({
               </li>
             ))}
           </ol>
-          <dialog ref={dialog} aria-label={t.preview}>
+          <dialog
+            className="roadmap-dialog"
+            ref={dialog}
+            aria-label={t.preview}
+          >
             <p>{preview}</p>
             <button type="button" onClick={() => dialog.current?.close()}>
               {t.close}
