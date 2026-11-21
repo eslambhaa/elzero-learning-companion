@@ -9,10 +9,12 @@ import {
 
 // The HTML course page states 47 assignments, but its 7 linked assignment
 // pages list 32. The CSS course page states 99, but its 20 linked assignment
-// pages list 74 (sources retrieved 2026-11-21).
+// pages list 74. The JavaScript course page states 169, but its 25 linked
+// assignment pages list 119 (sources retrieved 2026-11-21).
 const expectedGaps: InventoryGap[] = [
   { courseKey: 'html', kind: 'assignment', expected: 47, found: 32 },
   { courseKey: 'css', kind: 'assignment', expected: 99, found: 74 },
+  { courseKey: 'javascript', kind: 'assignment', expected: 169, found: 119 },
 ];
 
 const file = new URL(
@@ -129,6 +131,24 @@ test('the committed CSS course has its pinned item counts', () => {
   const last = css.assignmentGroups[19]!;
   assert.deepEqual([first.firstLesson, first.lastLesson], [1, 4]);
   assert.deepEqual([last.firstLesson, last.lastLesson], [86, 88]);
+});
+
+test('the committed JavaScript course has its pinned item counts', () => {
+  const data = JSON.parse(readFileSync(file, 'utf8')) as {
+    courses: {
+      courseKey: string;
+      assignmentGroups: { firstLesson: number; lastLesson: number }[];
+      items: { kind: string }[];
+    }[];
+  };
+  const js = data.courses.find((course) => course.courseKey === 'javascript')!;
+  assert.equal(js.items.filter((i) => i.kind === 'lesson').length, 188);
+  assert.equal(js.items.filter((i) => i.kind === 'assignment').length, 119);
+  assert.equal(js.assignmentGroups.length, 25);
+  const first = js.assignmentGroups[0]!;
+  const last = js.assignmentGroups[24]!;
+  assert.deepEqual([first.firstLesson, first.lastLesson], [1, 9]);
+  assert.deepEqual([last.firstLesson, last.lastLesson], [179, 188]);
 });
 
 test('a valid fixture passes and a course with null items has no gaps', () => {
