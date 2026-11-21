@@ -36,6 +36,13 @@
       "when": 1764028800000,
       "tag": "0004_official_quiz",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1764115200000,
+      "tag": "0005_stage_access",
+      "breakpoints": true
     }
   ]
 }

@@ -18,11 +18,16 @@ const supabaseStandIn = `
 `;
 
 // Test-only: an in-memory database with the real migrations and two users.
-export async function createTestDatabase() {
+export async function createTestDatabase(folder = migrationsFolder) {
   const client = new PGlite();
   await client.exec(supabaseStandIn);
   const db = drizzle(client);
-  await migrate(db, { migrationsFolder });
+  try {
+    await migrate(db, { migrationsFolder: folder });
+  } catch (error) {
+    await client.close();
+    throw error;
+  }
   const userA = randomUUID();
   const userB = randomUUID();
   await client.query('insert into auth.users (id) values ($1), ($2)', [

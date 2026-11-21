@@ -60,6 +60,14 @@ Applying migrations to staging and production is an owner step; CI never runs mi
 2. In the Supabase SQL editor, run `alter role elzero_api with login password '<secret>';` with a newly generated password. The password stays out of this repository.
 3. Set the API service's `DATABASE_URL` to a connection string for `elzero_api` with that password, for example through the project's connection pooler. Verify that `GET /v1/me` with a real access token returns the caller's profile, and that `GET /v1/me/preferences` returns the caller's preferences (all `null` before onboarding).
 
+### Stage access migration
+
+Migration `0005_stage_access` adds `stage_progress`, `stage_prerequisite_rules` and `stage_prerequisites` after the existing content and roadmap migrations. It leaves current registry rows intact and adds no default rules or progress. Run `pnpm --filter @elzero/database test` to exercise the migration from the preceding version and verify the real policies, grants and access decisions through two isolated learners in the PGlite harness. The suite also checks published rule immutability and preservation of historical progress.
+
+After security and owner review, apply the migration to the separate staging database with the owner command above. On staging, verify the three tables have forced RLS, the API connection can still use its authenticated role and the existing roadmap returns its normal response. Test qualifying evidence and reviewed rules only in isolated fixtures. This change was verified locally with PGlite, and staging and production were not exercised.
+
+For an application rollback, revert the store code and keep the additive tables and their policies in place so all progress and authored rules are preserved. If the schema must be removed, first stop any consumers. Use a restricted backup of the three tables and verify restoration with their original content and stage version IDs. Then use a separately reviewed forward migration to drop the three tables in dependency order (edges, rules, progress), which also removes their triggers, policies and grants. Keep the shared content guard and the original migration history.
+
 ## Reproduce the scan
 
 CI runs Gitleaks v8.30.1 with its built-in rules in a bare repository. For an existing ref or PR, the scan uses `base..head`, where the base is the previous pushed head or the PR base tip. This excludes the commits already reachable from the base. For a new ref, it scans all commits reachable from the head. CI displays only the scan outcome and suppresses the scanner's raw diagnostics.
