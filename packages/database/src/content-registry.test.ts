@@ -592,7 +592,9 @@ for (const table of contentTables) {
       ['authenticated', database.userA],
     ] as const) {
       for (const sql of [
-        `select * from public.${table}`,
+        ...(table === 'stage_versions' && role === 'authenticated'
+          ? []
+          : [`select * from public.${table}`]),
         `insert into public.${table} default values`,
         `update public.${table} set id = id`,
         `delete from public.${table}`,
@@ -613,6 +615,7 @@ for (const table of contentTables) {
       ),
       permissionDenied,
     );
+    if (table === 'stage_versions') return; // Published-only authenticated reads are covered in roadmap.test.ts.
     await assert.rejects(
       as('elzero_api', database.userA, async (tx) => {
         await tx.query('set local role authenticated');

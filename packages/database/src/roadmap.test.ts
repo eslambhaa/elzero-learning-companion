@@ -42,6 +42,7 @@ test('published summaries only, fail closed on conflicting versions, deny direct
           position: 1,
           titleAr: null,
           titleEn: 'stage-0',
+          quiz: { state: 'unknown' },
           access: { state: 'unknown' },
         },
       ],

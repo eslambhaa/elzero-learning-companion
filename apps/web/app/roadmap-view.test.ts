@@ -12,6 +12,7 @@ const fixture = {
       position: 1,
       titleAr: null,
       titleEn: 'Unknown',
+      quiz: { state: 'unknown' as const },
       access: { state: 'unknown' as const },
     },
     {
@@ -19,6 +20,7 @@ const fixture = {
       position: 2,
       titleAr: null,
       titleEn: 'Locked',
+      quiz: { state: 'unknown' as const },
       access: {
         state: 'locked' as const,
         preview: 'Authorized fixture preview',
@@ -51,4 +53,42 @@ test('missing version, unavailable service and signed-out state are distinct', (
     /service is unavailable/,
   );
   assert.match(render({ ok: false, error: 'unauthenticated' }), /Sign in/);
+});
+
+test('quiz states show provenance without a fabricated learner result', () => {
+  const evidence = {
+    sourceUrl: 'https://example.org/source',
+    sourceName: 'Evidence',
+    retrievedOn: '2026-01-02',
+  };
+  const data = {
+    version: { label: 'v' },
+    stages: [
+      { ...fixture.stages[0]!, quiz: { state: 'unknown' as const } },
+      {
+        ...fixture.stages[0]!,
+        key: 'b',
+        quiz: { state: 'absent' as const, ...evidence },
+      },
+      {
+        ...fixture.stages[0]!,
+        key: 'c',
+        quiz: {
+          state: 'available' as const,
+          ...evidence,
+          quizUrl: 'https://example.org/quiz',
+        },
+      },
+    ],
+  };
+  for (const locale of ['en', 'ar'] as const) {
+    const html = renderToStaticMarkup(
+      createElement(RoadmapView, { locale, result: { ok: true, data } }),
+    );
+    assert.match(html, /https:\/\/example.org\/quiz/);
+    assert.match(html, /Evidence/);
+    assert.match(html, /2026-01-02/);
+    assert.doesNotMatch(html, />\s*(?:XP|verified score)\s*</i);
+    assert.match(html, /noopener noreferrer/);
+  }
 });

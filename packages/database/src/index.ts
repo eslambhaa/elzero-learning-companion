@@ -4,6 +4,7 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 import {
   contentVersions,
+  officialQuizAvailability,
   stageVersions,
   tracks,
   profiles,
@@ -136,6 +137,21 @@ export type RoadmapStore = {
       titleAr: string | null;
       titleEn: string | null;
       access: { state: 'unknown' };
+      quiz:
+        | { state: 'unknown' }
+        | {
+            state: 'absent';
+            sourceUrl: string;
+            sourceName: string;
+            retrievedOn: string;
+          }
+        | {
+            state: 'available';
+            sourceUrl: string;
+            sourceName: string;
+            retrievedOn: string;
+            quizUrl: string;
+          };
     }[];
   }>;
 };
@@ -161,6 +177,7 @@ export function createRoadmapStore(db: Database): RoadmapStore {
           if (!version) return { version: null, stages: [] };
           const stages = await tx
             .select({
+              id: stageVersions.id,
               key: stageVersions.stageKey,
               position: stageVersions.position,
               titleAr: stageVersions.titleAr,
@@ -169,12 +186,41 @@ export function createRoadmapStore(db: Database): RoadmapStore {
             .from(stageVersions)
             .where(eq(stageVersions.contentVersionId, version.id))
             .orderBy(stageVersions.position);
+          const facts = await tx
+            .select()
+            .from(officialQuizAvailability)
+            .where(eq(officialQuizAvailability.contentVersionId, version.id))
+            .limit(1001);
+          if (facts.length > 1000) throw new Error('Too many quiz facts');
+          const byStage = new Map(
+            facts.map((fact) => [fact.stageVersionId, fact]),
+          );
           return {
             version: { label: version.label },
-            stages: stages.map((stage) => ({
-              ...stage,
-              access: { state: 'unknown' as const },
-            })),
+            stages: stages.map(({ id, ...stage }) => {
+              const fact = byStage.get(id);
+              const quiz = !fact
+                ? { state: 'unknown' as const }
+                : fact.state === 'available' && fact.quizUrl
+                  ? {
+                      state: 'available' as const,
+                      quizUrl: fact.quizUrl,
+                      sourceUrl: fact.sourceUrl,
+                      sourceName: fact.sourceName,
+                      retrievedOn: fact.retrievedOn,
+                    }
+                  : fact.state === 'absent' && fact.quizUrl === null
+                    ? {
+                        state: 'absent' as const,
+                        sourceUrl: fact.sourceUrl,
+                        sourceName: fact.sourceName,
+                        retrievedOn: fact.retrievedOn,
+                      }
+                    : (() => {
+                        throw new Error('Invalid quiz record');
+                      })();
+              return { ...stage, quiz, access: { state: 'unknown' as const } };
+            }),
           };
         },
         'repeatable read',

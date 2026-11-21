@@ -29,6 +29,7 @@ test('roadmap authenticates, validates and fails closed on malformed or failed s
                 position: 1,
                 titleAr: null,
                 titleEn: 'x',
+                quiz: { state: 'unknown' },
                 access: { state: 'unknown' },
               },
             ],
