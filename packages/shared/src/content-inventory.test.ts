@@ -12,12 +12,14 @@ import {
 // pages list 74. The JavaScript course page states 169, but its 25 linked
 // assignment pages list 119. The Command Line course page states 40, but its 5
 // assignment pages list 25. The Reactjs course page states 8 and its 2 assignment
-// pages list 8, so it has no gap (sources retrieved 2026-11-21).
+// pages list 8, so it has no gap. The Jest course page states 23, but its 3
+// assignment pages list 18 (sources retrieved 2026-11-21).
 const expectedGaps: InventoryGap[] = [
   { courseKey: 'html', kind: 'assignment', expected: 47, found: 32 },
   { courseKey: 'css', kind: 'assignment', expected: 99, found: 74 },
   { courseKey: 'javascript', kind: 'assignment', expected: 169, found: 119 },
   { courseKey: 'command-line', kind: 'assignment', expected: 40, found: 25 },
+  { courseKey: 'jest', kind: 'assignment', expected: 23, found: 18 },
 ];
 
 const file = new URL(
@@ -347,4 +349,33 @@ test('reports a gap for items that differ from the course counts', () => {
     errors: [],
     gaps: [{ courseKey: 'html', kind: 'lesson', expected: 5, found: 2 }],
   });
+});
+
+test('the committed Jest course has its pinned item counts', () => {
+  const data = JSON.parse(readFileSync(file, 'utf8')) as {
+    courses: {
+      courseKey: string;
+      assignmentGroups: {
+        groupKey: string;
+        firstLesson: number;
+        lastLesson: number;
+      }[];
+      items: { kind: string; assignmentGroupKey?: string }[];
+    }[];
+  };
+  const jest = data.courses.find((course) => course.courseKey === 'jest')!;
+  assert.equal(jest.items.filter((i) => i.kind === 'lesson').length, 20);
+  assert.equal(jest.items.filter((i) => i.kind === 'assignment').length, 18);
+  assert.equal(jest.assignmentGroups.length, 3);
+  const first = jest.assignmentGroups[0]!;
+  const last = jest.assignmentGroups[2]!;
+  assert.deepEqual([first.firstLesson, first.lastLesson], [1, 10]);
+  assert.deepEqual([last.firstLesson, last.lastLesson], [16, 20]);
+  assert.deepEqual(
+    jest.assignmentGroups.map(
+      (g) =>
+        jest.items.filter((i) => i.assignmentGroupKey === g.groupKey).length,
+    ),
+    [8, 6, 4],
+  );
 });
