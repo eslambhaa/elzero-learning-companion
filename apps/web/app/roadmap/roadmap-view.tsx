@@ -11,6 +11,11 @@ import type { Locale } from '../preferences';
 
 const text = {
   en: {
+    quizUnknown: 'Official quiz availability has not been established.',
+    quizAbsent: 'Official quiz unavailable.',
+    quizAvailable: 'Open external official quiz',
+    quizWarning: 'External results are not automatically verified.',
+    source: 'Source',
     preview: 'Preview locked stage',
     close: 'Close',
     title: 'Roadmap',
@@ -34,6 +39,11 @@ const text = {
       'Access status is not available yet. Stage details and completion are unavailable.',
   },
   ar: {
+    quizUnknown: 'لم يتم تحديد توفر الاختبار الرسمي بعد.',
+    quizAbsent: 'الاختبار الرسمي غير متاح.',
+    quizAvailable: 'افتح الاختبار الرسمي الخارجي',
+    quizWarning: 'النتائج الخارجية لا يتم التحقق منها تلقائيًا.',
+    source: 'المصدر',
     preview: 'معاينة المرحلة المقفولة',
     close: 'إغلاق',
     title: 'المسار',
@@ -133,6 +143,42 @@ export function RoadmapView({
                     ? (stage.titleAr ?? stage.titleEn)
                     : (stage.titleEn ?? stage.titleAr)}
                 </span>
+                <div>
+                  {stage.quiz.state === 'unknown' ? (
+                    t.quizUnknown
+                  ) : (
+                    <>
+                      {stage.quiz.state === 'absent' ? (
+                        t.quizAbsent
+                      ) : (
+                        <>
+                          <a
+                            href={stage.quiz.quizUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            {t.quizAvailable}
+                          </a>
+                          <p>{t.quizWarning}</p>
+                        </>
+                      )}
+                      <p>
+                        {t.source}:{' '}
+                        <a
+                          href={stage.quiz.sourceUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          {stage.quiz.sourceName}
+                        </a>{' '}
+                        ·{' '}
+                        <time dateTime={stage.quiz.retrievedOn}>
+                          {stage.quiz.retrievedOn}
+                        </time>
+                      </p>
+                    </>
+                  )}
+                </div>
                 {stage.access.state === 'locked' && (
                   <button
                     className="roadmap-preview-button"

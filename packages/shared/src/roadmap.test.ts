@@ -6,7 +6,9 @@ test('roadmap accepts explicit unknown or locked preview and rejects invalid res
   const stage = { key: 'intro', position: 1, titleAr: null, titleEn: 'Intro' };
   const base = {
     version: { label: 'v1' },
-    stages: [{ ...stage, access: { state: 'unknown' } }],
+    stages: [
+      { ...stage, quiz: { state: 'unknown' }, access: { state: 'unknown' } },
+    ],
   };
   assert.equal(roadmapResponseSchema.safeParse(base).success, true);
   assert.equal(
@@ -15,6 +17,7 @@ test('roadmap accepts explicit unknown or locked preview and rejects invalid res
       stages: [
         {
           ...stage,
+          quiz: { state: 'unknown' },
           access: {
             state: 'locked',
             preview: 'Preview from test access source',
@@ -27,7 +30,9 @@ test('roadmap accepts explicit unknown or locked preview and rejects invalid res
   assert.equal(
     roadmapResponseSchema.safeParse({
       ...base,
-      stages: [{ ...stage, access: { state: 'unlocked' } }],
+      stages: [
+        { ...stage, quiz: { state: 'unknown' }, access: { state: 'unlocked' } },
+      ],
     }).success,
     false,
   );
@@ -36,4 +41,62 @@ test('roadmap accepts explicit unknown or locked preview and rejects invalid res
       .success,
     false,
   );
+});
+
+test('quiz evidence distinguishes unknown, sourced absence and safe external quizzes', () => {
+  const evidence = {
+    sourceUrl: 'https://example.org/source',
+    sourceName: 'Example',
+    retrievedOn: '2026-01-02',
+  };
+  for (const quiz of [
+    { state: 'unknown' },
+    { state: 'absent', ...evidence },
+    { state: 'available', ...evidence, quizUrl: 'https://example.org/quiz' },
+  ]) {
+    assert.equal(
+      roadmapResponseSchema.safeParse({
+        version: { label: 'v' },
+        stages: [
+          {
+            key: 'a',
+            position: 1,
+            titleAr: null,
+            titleEn: 'A',
+            access: { state: 'unknown' },
+            quiz,
+          },
+        ],
+      }).success,
+      true,
+    );
+  }
+  for (const quiz of [
+    { state: 'absent', ...evidence, quizUrl: 'https://example.org' },
+    { state: 'available', ...evidence, quizUrl: 'javascript:alert(1)' },
+    {
+      state: 'available',
+      ...evidence,
+      quizUrl: 'https://user:pass@example.org',
+    },
+    { state: 'absent', ...evidence, retrievedOn: '2026-02-30' },
+    { state: 'absent' },
+  ]) {
+    assert.equal(
+      roadmapResponseSchema.safeParse({
+        version: { label: 'v' },
+        stages: [
+          {
+            key: 'a',
+            position: 1,
+            titleAr: null,
+            titleEn: 'A',
+            access: { state: 'unknown' },
+            quiz,
+          },
+        ],
+      }).success,
+      false,
+    );
+  }
 });

@@ -89,6 +89,34 @@ export const roadmapTrackKeySchema = z
   .min(1)
   .max(100)
   .regex(/^[a-z0-9]+([._-][a-z0-9]+)*$/);
+const httpsUrl = z
+  .string()
+  .max(2048)
+  .url()
+  .refine((value) => {
+    try {
+      const url = new URL(value);
+      return url.protocol === 'https:' && !url.username && !url.password;
+    } catch {
+      return false;
+    }
+  });
+const quizEvidence = {
+  sourceUrl: httpsUrl,
+  sourceName: z.string().trim().min(1).max(200),
+  retrievedOn: z.string().date(),
+};
+export const quizAvailabilitySchema = z.discriminatedUnion('state', [
+  z.object({ state: z.literal('unknown') }).strict(),
+  z.object({ state: z.literal('absent'), ...quizEvidence }).strict(),
+  z
+    .object({
+      state: z.literal('available'),
+      ...quizEvidence,
+      quizUrl: httpsUrl,
+    })
+    .strict(),
+]);
 export const roadmapResponseSchema = z
   .object({
     version: z
@@ -103,6 +131,7 @@ export const roadmapResponseSchema = z
             position: z.number().int().positive(),
             titleAr: z.string().min(1).max(300).nullable(),
             titleEn: z.string().min(1).max(300).nullable(),
+            quiz: quizAvailabilitySchema,
             access: z.discriminatedUnion('state', [
               z.object({ state: z.literal('unknown') }).strict(),
               z

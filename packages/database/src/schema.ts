@@ -144,3 +144,23 @@ export const sourceLinks = pgTable(
     unique().on(table.contentItemId, table.url),
   ],
 );
+
+export const officialQuizAvailability = pgTable(
+  'official_quiz_availability',
+  {
+    stageVersionId: uuid('stage_version_id').notNull(),
+    contentVersionId: uuid('content_version_id').notNull(),
+    state: text('state', { enum: ['available', 'absent'] }).notNull(),
+    quizUrl: text('quiz_url'),
+    sourceUrl: text('source_url').notNull(),
+    sourceName: text('source_name').notNull(),
+    retrievedOn: date('retrieved_on').notNull(),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.stageVersionId, table.contentVersionId],
+      foreignColumns: [stageVersions.id, stageVersions.contentVersionId],
+    }).onDelete('cascade'),
+    unique().on(table.stageVersionId, table.contentVersionId),
+  ],
+);
