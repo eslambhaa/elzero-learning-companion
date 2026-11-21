@@ -10139,8 +10139,470 @@
           "attributionNote": null
         }
       ],
-      "assignmentGroups": null,
-      "items": null
+      "assignmentGroups": [
+        {
+          "groupKey": "reactjs.assignments-01-06",
+          "position": 1,
+          "firstLesson": 1,
+          "lastLesson": 6,
+          "titleEn": "Introduction And Setup",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/reactjs/assignments/introduction-and-setup",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "groupKey": "reactjs.assignments-07-10",
+          "position": 2,
+          "firstLesson": 7,
+          "lastLesson": 10,
+          "titleEn": "JSX And Components",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/reactjs/assignments/jsx-and-components",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        }
+      ],
+      "items": [
+        {
+          "itemKey": "reactjs.lesson-01",
+          "kind": "lesson",
+          "position": 1,
+          "titleEn": "Introduction To The Course",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/reactjs/introduction-to-the-course",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-02",
+          "kind": "lesson",
+          "position": 2,
+          "titleEn": "What You Need to Know Before You Start",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/reactjs/what-you-need-to-know-before-you-start",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-03",
+          "kind": "lesson",
+          "position": 3,
+          "titleEn": "Setting Up The Development Environment",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/reactjs/setting-up-the-development-environment",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-04",
+          "kind": "lesson",
+          "position": 4,
+          "titleEn": "Creating Your First React App",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/reactjs/creating-your-first-react-app",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-05",
+          "kind": "lesson",
+          "position": 5,
+          "titleEn": "Understanding And Managing Packages",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/reactjs/understanding-and-managing-packages",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-06",
+          "kind": "lesson",
+          "position": 6,
+          "titleEn": "Understanding The Project Structure",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/reactjs/understanding-the-project-structure",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.assignment-01",
+          "kind": "assignment",
+          "position": 7,
+          "titleEn": "Assignment 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/reactjs/assignments/introduction-and-setup",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "reactjs.assignments-01-06"
+        },
+        {
+          "itemKey": "reactjs.assignment-02",
+          "kind": "assignment",
+          "position": 8,
+          "titleEn": "Assignment 2",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/reactjs/assignments/introduction-and-setup",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "reactjs.assignments-01-06"
+        },
+        {
+          "itemKey": "reactjs.assignment-03",
+          "kind": "assignment",
+          "position": 9,
+          "titleEn": "Assignment 3",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/reactjs/assignments/introduction-and-setup",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "reactjs.assignments-01-06"
+        },
+        {
+          "itemKey": "reactjs.assignment-04",
+          "kind": "assignment",
+          "position": 10,
+          "titleEn": "Assignment 4",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/reactjs/assignments/introduction-and-setup",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "reactjs.assignments-01-06"
+        },
+        {
+          "itemKey": "reactjs.lesson-07",
+          "kind": "lesson",
+          "position": 11,
+          "titleEn": "Introduction To JSX",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/reactjs/introduction-to-jsx",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-08",
+          "kind": "lesson",
+          "position": 12,
+          "titleEn": "JavaScript Inside JSX",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/reactjs/javascript-inside-jsx",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-09",
+          "kind": "lesson",
+          "position": 13,
+          "titleEn": "Start Using Components",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/reactjs/start-using-components",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-10",
+          "kind": "lesson",
+          "position": 14,
+          "titleEn": "Separating Components into Files",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/reactjs/separating-components-into-files",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.assignment-05",
+          "kind": "assignment",
+          "position": 15,
+          "titleEn": "Assignment 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/reactjs/assignments/jsx-and-components",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "reactjs.assignments-07-10"
+        },
+        {
+          "itemKey": "reactjs.assignment-06",
+          "kind": "assignment",
+          "position": 16,
+          "titleEn": "Assignment 2",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/reactjs/assignments/jsx-and-components",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "reactjs.assignments-07-10"
+        },
+        {
+          "itemKey": "reactjs.assignment-07",
+          "kind": "assignment",
+          "position": 17,
+          "titleEn": "Assignment 3",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/reactjs/assignments/jsx-and-components",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "reactjs.assignments-07-10"
+        },
+        {
+          "itemKey": "reactjs.assignment-08",
+          "kind": "assignment",
+          "position": 18,
+          "titleEn": "Assignment 4",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/reactjs/assignments/jsx-and-components",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "reactjs.assignments-07-10"
+        },
+        {
+          "itemKey": "reactjs.lesson-11",
+          "kind": "lesson",
+          "position": 19,
+          "titleEn": "Props Basics",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/reactjs/props-basics",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-12",
+          "kind": "lesson",
+          "position": 20,
+          "titleEn": "Build A Page And Organize Components",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/reactjs/build-a-page-and-organize-components",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-13",
+          "kind": "lesson",
+          "position": 21,
+          "titleEn": "Create Design And Discussion",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/reactjs/create-design-and-discussion",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-14",
+          "kind": "lesson",
+          "position": 22,
+          "titleEn": "Destructuring Props",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/reactjs/destructuring-props",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-15",
+          "kind": "lesson",
+          "position": 23,
+          "titleEn": "Default Values For Props",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/reactjs/default-values-for-props",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-16",
+          "kind": "lesson",
+          "position": 24,
+          "titleEn": "Passing Objects As Props",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/reactjs/passing-objects-as-props",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-17",
+          "kind": "lesson",
+          "position": 25,
+          "titleEn": "Passing Objects Training",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/reactjs/passing-objects-training",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-18",
+          "kind": "lesson",
+          "position": 26,
+          "titleEn": "Spreading Props",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/reactjs/spreading-props",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-19",
+          "kind": "lesson",
+          "position": 27,
+          "titleEn": "The Children Prop",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/reactjs/the-children-prop",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-20",
+          "kind": "lesson",
+          "position": 28,
+          "titleEn": "Conditional Rendering",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/reactjs/conditional-rendering",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        }
+      ]
     },
     {
       "courseKey": "jest",
