@@ -2,7 +2,13 @@ import { eq, sql } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
-import { profiles, userPreferences } from './schema.js';
+import {
+  contentVersions,
+  stageVersions,
+  tracks,
+  profiles,
+  userPreferences,
+} from './schema.js';
 
 export {
   contentItems,
@@ -32,15 +38,19 @@ export function withUserContext<T>(
   db: Database,
   userId: string,
   fn: (tx: UserTransaction) => Promise<T>,
+  isolationLevel?: 'repeatable read',
 ): Promise<T> {
   const claims = JSON.stringify({ sub: userId, role: 'authenticated' });
-  return db.transaction(async (tx) => {
-    await tx.execute(sql`set local role authenticated`);
-    await tx.execute(
-      sql`select set_config('request.jwt.claims', ${claims}, true)`,
-    );
-    return fn(tx);
-  });
+  return db.transaction(
+    async (tx) => {
+      await tx.execute(sql`set local role authenticated`);
+      await tx.execute(
+        sql`select set_config('request.jwt.claims', ${claims}, true)`,
+      );
+      return fn(tx);
+    },
+    isolationLevel ? { isolationLevel } : undefined,
+  );
 }
 
 export type Profile = { userId: string; createdAt: Date; updatedAt: Date };
@@ -111,5 +121,63 @@ export function createPreferenceStore(db: Database): PreferenceStore {
         if (!row) throw new Error('Preferences are not visible to their user.');
         return row;
       }),
+  };
+}
+
+export type RoadmapStore = {
+  get(
+    userId: string,
+    trackKey: string,
+  ): Promise<{
+    version: { label: string } | null;
+    stages: {
+      key: string;
+      position: number;
+      titleAr: string | null;
+      titleEn: string | null;
+      access: { state: 'unknown' };
+    }[];
+  }>;
+};
+
+export function createRoadmapStore(db: Database): RoadmapStore {
+  return {
+    get: (userId, trackKey) =>
+      withUserContext(
+        db,
+        userId,
+        async (tx) => {
+          const versions = await tx
+            .select({ id: contentVersions.id, label: contentVersions.label })
+            .from(contentVersions)
+            .innerJoin(tracks, eq(contentVersions.trackId, tracks.id))
+            .where(
+              sql`${tracks.key} = ${trackKey} and ${contentVersions.status} = 'published'`,
+            )
+            .limit(2);
+          if (versions.length > 1)
+            throw new Error('Conflicting published versions');
+          const version = versions[0];
+          if (!version) return { version: null, stages: [] };
+          const stages = await tx
+            .select({
+              key: stageVersions.stageKey,
+              position: stageVersions.position,
+              titleAr: stageVersions.titleAr,
+              titleEn: stageVersions.titleEn,
+            })
+            .from(stageVersions)
+            .where(eq(stageVersions.contentVersionId, version.id))
+            .orderBy(stageVersions.position);
+          return {
+            version: { label: version.label },
+            stages: stages.map((stage) => ({
+              ...stage,
+              access: { state: 'unknown' as const },
+            })),
+          };
+        },
+        'repeatable read',
+      ),
   };
 }

@@ -2,6 +2,7 @@ import {
   createDatabase,
   createPreferenceStore,
   createProfileStore,
+  createRoadmapStore,
 } from '@elzero/database';
 import { createApp } from './app.js';
 import { authConfigFromSupabaseUrl } from './auth.js';
@@ -14,6 +15,7 @@ const app = createApp({
   auth,
   profiles: database && createProfileStore(database.db),
   preferences: database && createPreferenceStore(database.db),
+  roadmap: database && createRoadmapStore(database.db),
 });
 if (!auth) {
   app.log.warn(

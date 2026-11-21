@@ -83,3 +83,41 @@ export * from './content-registry.js';
 export * from './content-inventory.js';
 
 export * from './prerequisite-graph.js';
+
+export const roadmapTrackKeySchema = z
+  .string()
+  .min(1)
+  .max(100)
+  .regex(/^[a-z0-9]+([._-][a-z0-9]+)*$/);
+export const roadmapResponseSchema = z
+  .object({
+    version: z
+      .object({ label: z.string().min(1).max(100) })
+      .strict()
+      .nullable(),
+    stages: z
+      .array(
+        z
+          .object({
+            key: roadmapTrackKeySchema,
+            position: z.number().int().positive(),
+            titleAr: z.string().min(1).max(300).nullable(),
+            titleEn: z.string().min(1).max(300).nullable(),
+            access: z.discriminatedUnion('state', [
+              z.object({ state: z.literal('unknown') }).strict(),
+              z
+                .object({
+                  state: z.literal('locked'),
+                  preview: z.string().min(1).max(2000),
+                })
+                .strict(),
+            ]),
+          })
+          .strict()
+          .refine((stage) => stage.titleAr !== null || stage.titleEn !== null),
+      )
+      .max(1000),
+  })
+  .strict()
+  .refine((value) => value.version !== null || value.stages.length === 0);
+export type RoadmapResponse = z.infer<typeof roadmapResponseSchema>;

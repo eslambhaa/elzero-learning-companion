@@ -7,6 +7,7 @@ import type {
   PreferenceStore,
   Preferences,
   ProfileStore,
+  RoadmapStore,
 } from '@elzero/database';
 import {
   healthResponseSchema,
@@ -14,6 +15,8 @@ import {
   preferencesPatchSchema,
   preferencesResponseSchema,
   problemDetailsSchema,
+  roadmapResponseSchema,
+  roadmapTrackKeySchema,
 } from '@elzero/shared';
 import { authenticate, type AuthConfig } from './auth.js';
 
@@ -21,6 +24,7 @@ export type AppOptions = {
   auth?: AuthConfig | null;
   profiles?: ProfileStore | null;
   preferences?: PreferenceStore | null;
+  roadmap?: RoadmapStore | null;
   logStream?: FastifyLoggerOptions['stream'];
 };
 
@@ -80,6 +84,7 @@ export function createApp({
   auth = null,
   profiles = null,
   preferences = null,
+  roadmap = null,
   logStream,
 }: AppOptions = {}) {
   const app = Fastify({
@@ -93,6 +98,41 @@ export function createApp({
   app.register(
     async (v1) => {
       v1.addHook('onRequest', authenticate(auth));
+      v1.get('/tracks/:trackKey', async (request, reply) => {
+        const params = request.params as { trackKey?: unknown };
+        const key = roadmapTrackKeySchema.safeParse(params.trackKey);
+        if (!key.success)
+          return problem(
+            request,
+            reply,
+            400,
+            'invalid_request',
+            'The request is invalid.',
+          );
+        if (!roadmap)
+          return problem(
+            request,
+            reply,
+            503,
+            'service_unavailable',
+            'Roadmap storage is not configured.',
+          );
+        try {
+          if (!request.userId) throw new Error('Unauthenticated request');
+          return roadmapResponseSchema.parse(
+            await roadmap.get(request.userId, key.data),
+          );
+        } catch (error) {
+          request.log.error({ err: error }, 'roadmap lookup failed');
+          return problem(
+            request,
+            reply,
+            500,
+            'internal_error',
+            'Something went wrong.',
+          );
+        }
+      });
       // The profile is looked up only by the verified token's user id.
       v1.get('/me', async (request, reply) => {
         if (!profiles) {
