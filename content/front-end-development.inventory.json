@@ -11279,10 +11279,1068 @@
           "sourceName": "Elzero Web School",
           "retrievedOn": "2026-11-21",
           "attributionNote": null
+        },
+        {
+          "url": "https://www.youtube.com/playlist?list=PLDoPjvoNmBAy532K9M_fjiAmrJ0gkCyLJ",
+          "sourceName": "YouTube",
+          "retrievedOn": "2026-11-21",
+          "attributionNote": null
         }
       ],
-      "assignmentGroups": null,
-      "items": null
+      "assignmentGroups": [
+        {
+          "groupKey": "typescript.assignments-01-11",
+          "position": 1,
+          "firstLesson": 1,
+          "lastLesson": 11,
+          "titleEn": "Intro & Type Annotations",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/typescript/assignments/intro-type-annotations",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "groupKey": "typescript.assignments-12-21",
+          "position": 2,
+          "firstLesson": 12,
+          "lastLesson": 21,
+          "titleEn": "Data Types",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/typescript/assignments/data-types",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "groupKey": "typescript.assignments-22-31",
+          "position": 3,
+          "firstLesson": 22,
+          "lastLesson": 31,
+          "titleEn": "Interfaces & Class Part 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/typescript/assignments/interfaces-class-part-1",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "groupKey": "typescript.assignments-32-38",
+          "position": 4,
+          "firstLesson": 32,
+          "lastLesson": 38,
+          "titleEn": "Class Part 2 And Generics",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/typescript/assignments/class-part-2-and-generics",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        }
+      ],
+      "items": [
+        {
+          "itemKey": "typescript.lesson-01",
+          "kind": "lesson",
+          "position": 1,
+          "titleEn": "Introduction And What Is Typescript",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/typescript/introduction-and-what-is-typescript",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "typescript.lesson-02",
+          "kind": "lesson",
+          "position": 2,
+          "titleEn": "Install Typescript And Transpile Files",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/typescript/install-typescript-and-transpile-files",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "typescript.lesson-03",
+          "kind": "lesson",
+          "position": 3,
+          "titleEn": "Create Configuration And Watch Files",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/typescript/create-configuration-and-watch-files",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "typescript.lesson-04",
+          "kind": "lesson",
+          "position": 4,
+          "titleEn": "Statically vs Dynamically Typed Languages",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/typescript/statically-vs-dynamically-typed-languages",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "typescript.lesson-05",
+          "kind": "lesson",
+          "position": 5,
+          "titleEn": "Type Annotations And Any Type",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/typescript/type-annotations-and-any-type",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "typescript.lesson-06",
+          "kind": "lesson",
+          "position": 6,
+          "titleEn": "Type Annotations With Array",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/typescript/type-annotations-with-array",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "typescript.lesson-07",
+          "kind": "lesson",
+          "position": 7,
+          "titleEn": "Type Annotations With Multi-Dimensional Array",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/typescript/type-annotations-with-multi-dimensional-array",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "typescript.lesson-08",
+          "kind": "lesson",
+          "position": 8,
+          "titleEn": "Type Annotations With Function",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/typescript/type-annotations-with-function",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "typescript.lesson-09",
+          "kind": "lesson",
+          "position": 9,
+          "titleEn": "Optional And Default Parameter",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/typescript/optional-and-default-parameter",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "typescript.lesson-10",
+          "kind": "lesson",
+          "position": 10,
+          "titleEn": "Function Rest Parameter",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/typescript/function-rest-parameter",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "typescript.lesson-11",
+          "kind": "lesson",
+          "position": 11,
+          "titleEn": "Anonymous And Arrow Function",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/typescript/anonymous-and-arrow-function",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "typescript.assignment-01",
+          "kind": "assignment",
+          "position": 12,
+          "titleEn": "Assignment 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/typescript/assignments/intro-type-annotations",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "typescript.assignments-01-11"
+        },
+        {
+          "itemKey": "typescript.assignment-02",
+          "kind": "assignment",
+          "position": 13,
+          "titleEn": "Assignment 2",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/typescript/assignments/intro-type-annotations",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "typescript.assignments-01-11"
+        },
+        {
+          "itemKey": "typescript.assignment-03",
+          "kind": "assignment",
+          "position": 14,
+          "titleEn": "Assignment 3",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/typescript/assignments/intro-type-annotations",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "typescript.assignments-01-11"
+        },
+        {
+          "itemKey": "typescript.assignment-04",
+          "kind": "assignment",
+          "position": 15,
+          "titleEn": "Assignment 4",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/typescript/assignments/intro-type-annotations",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "typescript.assignments-01-11"
+        },
+        {
+          "itemKey": "typescript.assignment-05",
+          "kind": "assignment",
+          "position": 16,
+          "titleEn": "Assignment 5",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/typescript/assignments/intro-type-annotations",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "typescript.assignments-01-11"
+        },
+        {
+          "itemKey": "typescript.assignment-06",
+          "kind": "assignment",
+          "position": 17,
+          "titleEn": "Assignment 6",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/typescript/assignments/intro-type-annotations",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "typescript.assignments-01-11"
+        },
+        {
+          "itemKey": "typescript.assignment-07",
+          "kind": "assignment",
+          "position": 18,
+          "titleEn": "Assignment 7",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/typescript/assignments/intro-type-annotations",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "typescript.assignments-01-11"
+        },
+        {
+          "itemKey": "typescript.assignment-08",
+          "kind": "assignment",
+          "position": 19,
+          "titleEn": "Assignment 8",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/typescript/assignments/intro-type-annotations",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "typescript.assignments-01-11"
+        },
+        {
+          "itemKey": "typescript.lesson-12",
+          "kind": "lesson",
+          "position": 20,
+          "titleEn": "Type Alias",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/typescript/type-alias",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "typescript.lesson-13",
+          "kind": "lesson",
+          "position": 21,
+          "titleEn": "Type Alias Advanced",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/typescript/type-alias-advanced",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "typescript.lesson-14",
+          "kind": "lesson",
+          "position": 22,
+          "titleEn": "Literal Types",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/typescript/literal-types",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "typescript.lesson-15",
+          "kind": "lesson",
+          "position": 23,
+          "titleEn": "Tuple",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/typescript/tuple",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "typescript.lesson-16",
+          "kind": "lesson",
+          "position": 24,
+          "titleEn": "Void And Never",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/typescript/void-and-never",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "typescript.lesson-17",
+          "kind": "lesson",
+          "position": 25,
+          "titleEn": "Enums Part 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/typescript/enums-part-1",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "typescript.lesson-18",
+          "kind": "lesson",
+          "position": 26,
+          "titleEn": "Enums Part 2",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/typescript/enums-part-2",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "typescript.lesson-19",
+          "kind": "lesson",
+          "position": 27,
+          "titleEn": "Type Assertions",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/typescript/type-assertions",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "typescript.lesson-20",
+          "kind": "lesson",
+          "position": 28,
+          "titleEn": "Union And Intersection Types",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/typescript/union-and-intersection-types",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "typescript.lesson-21",
+          "kind": "lesson",
+          "position": 29,
+          "titleEn": "Type Annotations With Object",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/typescript/type-annotations-with-object",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "typescript.assignment-09",
+          "kind": "assignment",
+          "position": 30,
+          "titleEn": "Assignment 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/typescript/assignments/data-types",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "typescript.assignments-12-21"
+        },
+        {
+          "itemKey": "typescript.assignment-10",
+          "kind": "assignment",
+          "position": 31,
+          "titleEn": "Assignment 2",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/typescript/assignments/data-types",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "typescript.assignments-12-21"
+        },
+        {
+          "itemKey": "typescript.assignment-11",
+          "kind": "assignment",
+          "position": 32,
+          "titleEn": "Assignment 3",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/typescript/assignments/data-types",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "typescript.assignments-12-21"
+        },
+        {
+          "itemKey": "typescript.assignment-12",
+          "kind": "assignment",
+          "position": 33,
+          "titleEn": "Assignment 4",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/typescript/assignments/data-types",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "typescript.assignments-12-21"
+        },
+        {
+          "itemKey": "typescript.assignment-13",
+          "kind": "assignment",
+          "position": 34,
+          "titleEn": "Assignment 5",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/typescript/assignments/data-types",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "typescript.assignments-12-21"
+        },
+        {
+          "itemKey": "typescript.assignment-14",
+          "kind": "assignment",
+          "position": 35,
+          "titleEn": "Assignment 6",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/typescript/assignments/data-types",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "typescript.assignments-12-21"
+        },
+        {
+          "itemKey": "typescript.assignment-15",
+          "kind": "assignment",
+          "position": 36,
+          "titleEn": "Assignment 7",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/typescript/assignments/data-types",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "typescript.assignments-12-21"
+        },
+        {
+          "itemKey": "typescript.assignment-16",
+          "kind": "assignment",
+          "position": 37,
+          "titleEn": "Assignment 8",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/typescript/assignments/data-types",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "typescript.assignments-12-21"
+        },
+        {
+          "itemKey": "typescript.lesson-22",
+          "kind": "lesson",
+          "position": 38,
+          "titleEn": "Interface Declaration",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/typescript/interface-declaration",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "typescript.lesson-23",
+          "kind": "lesson",
+          "position": 39,
+          "titleEn": "Interface Method And Parameters",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/typescript/interface-method-and-parameters",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "typescript.lesson-24",
+          "kind": "lesson",
+          "position": 40,
+          "titleEn": "Interface ReOpen And Use Cases",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/typescript/interface-reopen-and-use-cases",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "typescript.lesson-25",
+          "kind": "lesson",
+          "position": 41,
+          "titleEn": "Interface Extend",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/typescript/interface-extend",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "typescript.lesson-26",
+          "kind": "lesson",
+          "position": 42,
+          "titleEn": "Interface Final Discussion",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/typescript/interface-final-discussion",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "typescript.lesson-27",
+          "kind": "lesson",
+          "position": 43,
+          "titleEn": "Class Type Annotations",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/typescript/class-type-annotations",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "typescript.lesson-28",
+          "kind": "lesson",
+          "position": 44,
+          "titleEn": "Class Access Modifiers",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/typescript/class-access-modifiers",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "typescript.lesson-29",
+          "kind": "lesson",
+          "position": 45,
+          "titleEn": "Class Accessors",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/typescript/class-accessors",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "typescript.lesson-30",
+          "kind": "lesson",
+          "position": 46,
+          "titleEn": "Class Static Members",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/typescript/class-static-members",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "typescript.lesson-31",
+          "kind": "lesson",
+          "position": 47,
+          "titleEn": "Class Implement Interface",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/typescript/class-implement-interface",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "typescript.assignment-17",
+          "kind": "assignment",
+          "position": 48,
+          "titleEn": "Assignment 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/typescript/assignments/interfaces-class-part-1",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "typescript.assignments-22-31"
+        },
+        {
+          "itemKey": "typescript.assignment-18",
+          "kind": "assignment",
+          "position": 49,
+          "titleEn": "Assignment 2",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/typescript/assignments/interfaces-class-part-1",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "typescript.assignments-22-31"
+        },
+        {
+          "itemKey": "typescript.assignment-19",
+          "kind": "assignment",
+          "position": 50,
+          "titleEn": "Assignment 3",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/typescript/assignments/interfaces-class-part-1",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "typescript.assignments-22-31"
+        },
+        {
+          "itemKey": "typescript.assignment-20",
+          "kind": "assignment",
+          "position": 51,
+          "titleEn": "Assignment 4",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/typescript/assignments/interfaces-class-part-1",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "typescript.assignments-22-31"
+        },
+        {
+          "itemKey": "typescript.assignment-21",
+          "kind": "assignment",
+          "position": 52,
+          "titleEn": "Assignment 5",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/typescript/assignments/interfaces-class-part-1",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "typescript.assignments-22-31"
+        },
+        {
+          "itemKey": "typescript.assignment-22",
+          "kind": "assignment",
+          "position": 53,
+          "titleEn": "Assignment 6",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/typescript/assignments/interfaces-class-part-1",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "typescript.assignments-22-31"
+        },
+        {
+          "itemKey": "typescript.assignment-23",
+          "kind": "assignment",
+          "position": 54,
+          "titleEn": "Assignment 7",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/typescript/assignments/interfaces-class-part-1",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "typescript.assignments-22-31"
+        },
+        {
+          "itemKey": "typescript.lesson-32",
+          "kind": "lesson",
+          "position": 55,
+          "titleEn": "Abstract Classes And Members",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/typescript/abstract-classes-and-members",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "typescript.lesson-33",
+          "kind": "lesson",
+          "position": 56,
+          "titleEn": "Polymorphism & Method Override",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/typescript/polymorphism-method-override",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "typescript.lesson-34",
+          "kind": "lesson",
+          "position": 57,
+          "titleEn": "Generics Introduction",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/typescript/generics-introduction",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "typescript.lesson-35",
+          "kind": "lesson",
+          "position": 58,
+          "titleEn": "Generics Multiple Types",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/typescript/generics-multiple-types",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "typescript.lesson-36",
+          "kind": "lesson",
+          "position": 59,
+          "titleEn": "Generics Classes",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/typescript/generics-classes",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "typescript.lesson-37",
+          "kind": "lesson",
+          "position": 60,
+          "titleEn": "Generics And Interfaces",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/typescript/generics-and-interfaces",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "typescript.lesson-38",
+          "kind": "lesson",
+          "position": 61,
+          "titleEn": "The End And How To Master Typescript",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/typescript/the-end-and-how-to-master-typescript",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "typescript.assignment-24",
+          "kind": "assignment",
+          "position": 62,
+          "titleEn": "Assignment 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/typescript/assignments/class-part-2-and-generics",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "typescript.assignments-32-38"
+        },
+        {
+          "itemKey": "typescript.assignment-25",
+          "kind": "assignment",
+          "position": 63,
+          "titleEn": "Assignment 2",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/typescript/assignments/class-part-2-and-generics",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "typescript.assignments-32-38"
+        },
+        {
+          "itemKey": "typescript.assignment-26",
+          "kind": "assignment",
+          "position": 64,
+          "titleEn": "Assignment 3",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/typescript/assignments/class-part-2-and-generics",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "typescript.assignments-32-38"
+        }
+      ]
     },
     {
       "courseKey": "sass",
