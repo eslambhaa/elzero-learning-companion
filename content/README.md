@@ -43,3 +43,13 @@ pnpm --filter @elzero/shared test
 ```
 
 The test reads this file and runs `validateContentInventory` from `@elzero/shared`. It expects no errors and exactly the known HTML, CSS, JavaScript, Command Line, Jest, TypeScript and SASS assignment gaps (Reactjs has none).
+
+## Prerequisite audit
+
+`front-end-development.prerequisites.json` is a version 1 audit keyed by the inventory. The inventory remains authoritative for source classification and display position. An edge `courseKey -> requiresCourseKey` proposes a **skill** relationship, not a course-completion gate. All committed edges are pending content review; there are no approved gates. A later content decision must explicitly approve and reference any course-completion requirement before activation. This file does not drive live availability or progress.
+
+The [React prerequisite lesson](https://elzero.org/courses/reactjs/what-you-need-to-know-before-you-start) links to [slides](https://docs.google.com/presentation/d/1MUbzBkYBrd8JxWhafP-zvGJGuhKXIpEq48aVn1lWU0A/htmlpresent) listing HTML, CSS and JavaScript as main skills. The slides list TypeScript, Command Line and Git/GitHub as optional skills; these do not create edges. A stated skill does not establish that the corresponding course must be completed. Command Line's earlier display position and Extra classification do not make it a prerequisite for React.
+
+For HTML, CSS, JavaScript, Command Line, Jest, TypeScript and SASS, the inventory provides course and lesson links, but this audit has not established a source statement sufficient for another prerequisite edge. Content review must inspect the relevant course material and resolve any missing or disputed relationships; absence of an edge is not proof that a skill is unnecessary. React's optional skills also need review before any alternative use. The source was inspected on 2026-11-21.
+
+Run `pnpm --filter @elzero/shared test` to validate the committed graph against the inventory and exercise synthetic progress and gating examples. Those fixtures do not define production progress or required content.

@@ -81,3 +81,5 @@ export const preferencesPatchSchema = z
 export type PreferencesPatch = z.infer<typeof preferencesPatchSchema>;
 export * from './content-registry.js';
 export * from './content-inventory.js';
+
+export * from './prerequisite-graph.js';
