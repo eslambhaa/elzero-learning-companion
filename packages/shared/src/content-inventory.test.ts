@@ -1,0 +1,262 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import {
+  contentInventorySchema,
+  validateContentInventory,
+  type InventoryGap,
+} from './index.js';
+
+// The HTML course page states 47 assignments, but its 7 linked assignment
+// pages list 32 (source retrieved 2026-11-21).
+const expectedGaps: InventoryGap[] = [
+  { courseKey: 'html', kind: 'assignment', expected: 47, found: 32 },
+];
+
+const file = new URL(
+  '../../../content/front-end-development.inventory.json',
+  import.meta.url,
+);
+
+const link = (url = 'https://elzero.org/courses/html') => ({
+  url,
+  sourceName: 'Elzero Web School',
+  retrievedOn: '2026-11-21',
+  attributionNote: null,
+});
+const fixture = () => ({
+  schemaVersion: 1,
+  trackKey: 'front-end',
+  roadmap: link('https://elzero.org/roadmaps/front-end-development'),
+  snapshot: {
+    snapshotOn: '2026-11-21',
+    courseCount: 2,
+    lessonCount: 3,
+    assignmentCount: 2,
+  },
+  courses: [
+    {
+      courseKey: 'html',
+      position: 1,
+      titleEn: 'HTML',
+      sourceLabel: 'main',
+      lessonCount: 2,
+      assignmentCount: 1,
+      sources: [link()],
+      assignmentGroups: [
+        {
+          groupKey: 'html.assignments-01-02',
+          position: 1,
+          firstLesson: 1,
+          lastLesson: 2,
+          titleEn: 'Basics',
+          titleAr: null,
+          sources: [link('https://elzero.org/courses/html/assignments/basics')],
+        },
+      ],
+      items: [
+        {
+          itemKey: 'html.lesson-01',
+          kind: 'lesson',
+          position: 1,
+          titleEn: 'One',
+          titleAr: null,
+          sources: [link()],
+        },
+        {
+          itemKey: 'html.lesson-02',
+          kind: 'lesson',
+          position: 2,
+          titleEn: 'Two',
+          titleAr: null,
+          sources: [link()],
+        },
+        {
+          itemKey: 'html.assignment-01',
+          kind: 'assignment',
+          position: 3,
+          titleEn: 'Assignment 1',
+          titleAr: null,
+          sources: [link()],
+          assignmentGroupKey: 'html.assignments-01-02',
+        },
+      ],
+    },
+    {
+      courseKey: 'css',
+      position: 2,
+      titleEn: 'CSS',
+      sourceLabel: 'main',
+      lessonCount: 1,
+      assignmentCount: 1,
+      sources: [link('https://elzero.org/courses/css')],
+      assignmentGroups: null,
+      items: null,
+    },
+  ],
+});
+type Fixture = ReturnType<typeof fixture>;
+const errorsFor = (change: (data: Fixture) => void) => {
+  const data = fixture();
+  change(data);
+  return validateContentInventory(data).errors;
+};
+const items = (data: Fixture) => data.courses[0]!.items!;
+
+test('the committed inventory file is valid and has the expected gaps', () => {
+  const result = validateContentInventory(
+    JSON.parse(readFileSync(file, 'utf8')),
+  );
+  assert.deepEqual(result.errors, []);
+  assert.deepEqual(result.gaps, expectedGaps);
+});
+
+test('a valid fixture passes and a course with null items has no gaps', () => {
+  assert.deepEqual(validateContentInventory(fixture()), {
+    errors: [],
+    gaps: [],
+  });
+  assert.equal(contentInventorySchema.safeParse(fixture()).success, true);
+});
+
+test('rejects data that does not match the schema', () => {
+  const errors = errorsFor((data) => {
+    items(data)[0]!.titleEn = '';
+  });
+  assert.ok(errors.some((error) => error.startsWith('html.lesson-01:')));
+  assert.ok(validateContentInventory(null).errors.length > 0);
+});
+
+test('rejects duplicate keys', () => {
+  assert.ok(
+    errorsFor((data) => {
+      items(data)[1]!.itemKey = 'html.lesson-01';
+    }).some((error) => error === 'html.lesson-01: duplicate key'),
+  );
+  assert.ok(
+    errorsFor((data) => {
+      data.courses[1]!.courseKey = 'html';
+    }).some((error) => error === 'html: duplicate key'),
+  );
+  assert.ok(
+    errorsFor((data) => {
+      data.courses[0]!.assignmentGroups![0]!.groupKey = 'html.lesson-01';
+    }).some((error) => error === 'html.lesson-01: duplicate key'),
+  );
+});
+
+test('rejects duplicate positions', () => {
+  assert.ok(
+    errorsFor((data) => {
+      items(data)[1]!.position = 1;
+    }).some((error) => error.includes('html items: duplicate position 1')),
+  );
+  assert.ok(
+    errorsFor((data) => {
+      data.courses[1]!.position = 1;
+    }).some((error) => error.includes('courses: duplicate position 1')),
+  );
+  assert.ok(
+    errorsFor((data) => {
+      const groups = data.courses[0]!.assignmentGroups!;
+      groups.push({
+        ...groups[0]!,
+        groupKey: 'html.assignments-01-02-b',
+      });
+    }).some((error) => error.includes('html groups: duplicate position 1')),
+  );
+});
+
+test('rejects missing sources and an invalid retrievedOn', () => {
+  assert.ok(
+    errorsFor((data) => {
+      items(data)[0]!.sources = [];
+    }).some((error) => error.startsWith('html.lesson-01:')),
+  );
+  assert.ok(
+    errorsFor((data) => {
+      items(data)[0]!.sources[0]!.retrievedOn = '2026-13-45';
+    }).some((error) => error.startsWith('html.lesson-01:')),
+  );
+});
+
+test('rejects source hosts that are not allowed, including lookalikes', () => {
+  for (const url of [
+    'https://example.com/a',
+    'https://elzero.org.example.com/a',
+    'https://notelzero.org/a',
+  ]) {
+    assert.ok(
+      errorsFor((data) => {
+        items(data)[0]!.sources[0]!.url = url;
+      }).some((error) => error.startsWith('html.lesson-01: source host')),
+      url,
+    );
+  }
+  assert.deepEqual(
+    errorsFor((data) => {
+      items(data)[0]!.sources[0]!.url = 'https://youtu.be/abc';
+    }),
+    [],
+  );
+});
+
+test('rejects a dangling assignmentGroupKey', () => {
+  assert.ok(
+    errorsFor((data) => {
+      items(data)[2]!.assignmentGroupKey = 'html.assignments-09-09';
+    }).some((error) =>
+      error.includes('html.assignment-01: assignmentGroupKey'),
+    ),
+  );
+});
+
+test('rejects course and total count mismatches', () => {
+  assert.ok(
+    errorsFor((data) => {
+      data.snapshot.courseCount = 3;
+    }).some((error) => error.includes('courseCount')),
+  );
+  assert.ok(
+    errorsFor((data) => {
+      data.snapshot.lessonCount = 9;
+    }).some((error) => error.includes('lessonCount')),
+  );
+  assert.ok(
+    errorsFor((data) => {
+      data.snapshot.assignmentCount = 9;
+    }).some((error) => error.includes('assignmentCount')),
+  );
+});
+
+test('rejects official-claim wording in English and Arabic', () => {
+  for (const text of [
+    'Official HTML course',
+    'officially listed',
+    'Endorsed by someone',
+    'Certified by a body',
+    'Verified by Elzero',
+    'Accredited path',
+    'قائمة رسمية',
+    'درس رسمي',
+    'رسميًا',
+    'مسار معتمد',
+  ]) {
+    assert.ok(
+      errorsFor((data) => {
+        items(data)[0]!.titleEn = text;
+      }).some((error) => error.includes('official or endorsed')),
+      text,
+    );
+  }
+});
+
+test('reports a gap for items that differ from the course counts', () => {
+  const data = fixture();
+  data.courses[0]!.lessonCount = 5;
+  data.snapshot.lessonCount = 6;
+  assert.deepEqual(validateContentInventory(data), {
+    errors: [],
+    gaps: [{ courseKey: 'html', kind: 'lesson', expected: 5, found: 2 }],
+  });
+});

@@ -1,0 +1,1349 @@
+{
+  "schemaVersion": 1,
+  "trackKey": "front-end",
+  "roadmap": {
+    "url": "https://elzero.org/roadmaps/front-end-development",
+    "sourceName": "Elzero Web School",
+    "retrievedOn": "2026-11-21",
+    "attributionNote": null
+  },
+  "snapshot": {
+    "snapshotOn": "2026-11-21",
+    "courseCount": 8,
+    "lessonCount": 437,
+    "assignmentCount": 461
+  },
+  "courses": [
+    {
+      "courseKey": "html",
+      "position": 1,
+      "titleEn": "HTML",
+      "sourceLabel": "main",
+      "lessonCount": 37,
+      "assignmentCount": 47,
+      "sources": [
+        {
+          "url": "https://elzero.org/courses/html",
+          "sourceName": "Elzero Web School",
+          "retrievedOn": "2026-11-21",
+          "attributionNote": null
+        },
+        {
+          "url": "https://www.youtube.com/playlist?list=PLDoPjvoNmBAw_t_XWUFbBX-c9MafPk9ji",
+          "sourceName": "YouTube",
+          "retrievedOn": "2026-11-21",
+          "attributionNote": null
+        }
+      ],
+      "assignmentGroups": [
+        {
+          "groupKey": "html.assignments-01-05",
+          "position": 1,
+          "firstLesson": 1,
+          "lastLesson": 5,
+          "titleEn": "Elements And Comments",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/html/assignments/elements-and-comments",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "groupKey": "html.assignments-06-10",
+          "position": 2,
+          "firstLesson": 6,
+          "lastLesson": 10,
+          "titleEn": "Heading And Attributes",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/html/assignments/heading-and-attributes",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "groupKey": "html.assignments-11-14",
+          "position": 3,
+          "firstLesson": 11,
+          "lastLesson": 14,
+          "titleEn": "Link, Image, List",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/html/assignments/link-image-list",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "groupKey": "html.assignments-15-18",
+          "position": 4,
+          "firstLesson": 15,
+          "lastLesson": 18,
+          "titleEn": "Table, Div",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/html/assignments/table-div",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "groupKey": "html.assignments-19-23",
+          "position": 5,
+          "firstLesson": 19,
+          "lastLesson": 23,
+          "titleEn": "Audio, Video",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/html/assignments/audio-video",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "groupKey": "html.assignments-24-34",
+          "position": 6,
+          "firstLesson": 24,
+          "lastLesson": 34,
+          "titleEn": "Form",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/html/assignments/form",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "groupKey": "html.assignments-35-37",
+          "position": 7,
+          "firstLesson": 35,
+          "lastLesson": 37,
+          "titleEn": "iFrame, ARIA",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/html/assignments/iframe-aria",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        }
+      ],
+      "items": [
+        {
+          "itemKey": "html.lesson-01",
+          "kind": "lesson",
+          "position": 1,
+          "titleEn": "Introduction And What You Need To Learn ?",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/html/introduction-and-what-you-need-to-learn",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "html.lesson-02",
+          "kind": "lesson",
+          "position": 2,
+          "titleEn": "Elements And Browser",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/html/elements-and-browser",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "html.lesson-03",
+          "kind": "lesson",
+          "position": 3,
+          "titleEn": "First Project And First Page",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/html/first-project-and-first-page",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "html.lesson-04",
+          "kind": "lesson",
+          "position": 4,
+          "titleEn": "Head And Nested Elements",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/html/head-and-nested-elements",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "html.lesson-05",
+          "kind": "lesson",
+          "position": 5,
+          "titleEn": "Comments And Use Cases",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/html/comments-and-use-cases",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "html.assignment-01",
+          "kind": "assignment",
+          "position": 6,
+          "titleEn": "Assignment 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/html/assignments/elements-and-comments",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "html.assignments-01-05"
+        },
+        {
+          "itemKey": "html.assignment-02",
+          "kind": "assignment",
+          "position": 7,
+          "titleEn": "Assignment 2",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/html/assignments/elements-and-comments",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "html.assignments-01-05"
+        },
+        {
+          "itemKey": "html.assignment-03",
+          "kind": "assignment",
+          "position": 8,
+          "titleEn": "Assignment 3",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/html/assignments/elements-and-comments",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "html.assignments-01-05"
+        },
+        {
+          "itemKey": "html.assignment-04",
+          "kind": "assignment",
+          "position": 9,
+          "titleEn": "Assignment 4",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/html/assignments/elements-and-comments",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "html.assignments-01-05"
+        },
+        {
+          "itemKey": "html.lesson-06",
+          "kind": "lesson",
+          "position": 10,
+          "titleEn": "Doctype And Standard And Quirks Mode",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/html/doctype-and-standard-and-quirks-mode",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "html.lesson-07",
+          "kind": "lesson",
+          "position": 11,
+          "titleEn": "Headings And Use Cases",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/html/headings-and-use-cases",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "html.lesson-08",
+          "kind": "lesson",
+          "position": 12,
+          "titleEn": "Syntax And Tests",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/html/syntax-and-tests",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "html.lesson-09",
+          "kind": "lesson",
+          "position": 13,
+          "titleEn": "Paragraph Element",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/html/paragraph-element",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "html.lesson-10",
+          "kind": "lesson",
+          "position": 14,
+          "titleEn": "Elements Attributes",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/html/elements-attributes",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "html.assignment-05",
+          "kind": "assignment",
+          "position": 15,
+          "titleEn": "Assignment 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/html/assignments/heading-and-attributes",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "html.assignments-06-10"
+        },
+        {
+          "itemKey": "html.assignment-06",
+          "kind": "assignment",
+          "position": 16,
+          "titleEn": "Assignment 2",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/html/assignments/heading-and-attributes",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "html.assignments-06-10"
+        },
+        {
+          "itemKey": "html.assignment-07",
+          "kind": "assignment",
+          "position": 17,
+          "titleEn": "Assignment 3",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/html/assignments/heading-and-attributes",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "html.assignments-06-10"
+        },
+        {
+          "itemKey": "html.assignment-08",
+          "kind": "assignment",
+          "position": 18,
+          "titleEn": "Assignment 4",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/html/assignments/heading-and-attributes",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "html.assignments-06-10"
+        },
+        {
+          "itemKey": "html.assignment-09",
+          "kind": "assignment",
+          "position": 19,
+          "titleEn": "Assignment 5",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/html/assignments/heading-and-attributes",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "html.assignments-06-10"
+        },
+        {
+          "itemKey": "html.assignment-10",
+          "kind": "assignment",
+          "position": 20,
+          "titleEn": "Assignment 6",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/html/assignments/heading-and-attributes",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "html.assignments-06-10"
+        },
+        {
+          "itemKey": "html.assignment-11",
+          "kind": "assignment",
+          "position": 21,
+          "titleEn": "Assignment 7",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/html/assignments/heading-and-attributes",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "html.assignments-06-10"
+        },
+        {
+          "itemKey": "html.lesson-11",
+          "kind": "lesson",
+          "position": 22,
+          "titleEn": "Formatting Elements",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/html/formatting-elements",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "html.lesson-12",
+          "kind": "lesson",
+          "position": 23,
+          "titleEn": "Links – Anchor Tag",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/html/links-anchor-tag",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "html.lesson-13",
+          "kind": "lesson",
+          "position": 24,
+          "titleEn": "Image And Deal With Paths",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/html/image-and-deal-with-paths",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "html.lesson-14",
+          "kind": "lesson",
+          "position": 25,
+          "titleEn": "Lists – Ul, Ol, DL",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/html/lists-ul-ol-dl",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "html.assignment-12",
+          "kind": "assignment",
+          "position": 26,
+          "titleEn": "Assignment 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/html/assignments/link-image-list",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "html.assignments-11-14"
+        },
+        {
+          "itemKey": "html.assignment-13",
+          "kind": "assignment",
+          "position": 27,
+          "titleEn": "Assignment 2",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/html/assignments/link-image-list",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "html.assignments-11-14"
+        },
+        {
+          "itemKey": "html.assignment-14",
+          "kind": "assignment",
+          "position": 28,
+          "titleEn": "Assignment 3",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/html/assignments/link-image-list",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "html.assignments-11-14"
+        },
+        {
+          "itemKey": "html.assignment-15",
+          "kind": "assignment",
+          "position": 29,
+          "titleEn": "Assignment 4",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/html/assignments/link-image-list",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "html.assignments-11-14"
+        },
+        {
+          "itemKey": "html.lesson-15",
+          "kind": "lesson",
+          "position": 30,
+          "titleEn": "Table",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/html/table",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "html.lesson-16",
+          "kind": "lesson",
+          "position": 31,
+          "titleEn": "Span And Break And Horizontal Rule",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/html/span-and-break-and-horizontal-rule",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "html.lesson-17",
+          "kind": "lesson",
+          "position": 32,
+          "titleEn": "Div And How To Use",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/html/div-and-how-to-use",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "html.lesson-18",
+          "kind": "lesson",
+          "position": 33,
+          "titleEn": "HTML Entities",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/html/html-entities",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "html.assignment-16",
+          "kind": "assignment",
+          "position": 34,
+          "titleEn": "Assignment 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/html/assignments/table-div",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "html.assignments-15-18"
+        },
+        {
+          "itemKey": "html.assignment-17",
+          "kind": "assignment",
+          "position": 35,
+          "titleEn": "Assignment 2",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/html/assignments/table-div",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "html.assignments-15-18"
+        },
+        {
+          "itemKey": "html.assignment-18",
+          "kind": "assignment",
+          "position": 36,
+          "titleEn": "Assignment 3",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/html/assignments/table-div",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "html.assignments-15-18"
+        },
+        {
+          "itemKey": "html.lesson-19",
+          "kind": "lesson",
+          "position": 37,
+          "titleEn": "Semantic Elements",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/html/semantic-elements",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "html.lesson-20",
+          "kind": "lesson",
+          "position": 38,
+          "titleEn": "Layout With Div And Classes",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/html/layout-with-div-and-classes",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "html.lesson-21",
+          "kind": "lesson",
+          "position": 39,
+          "titleEn": "Layout With Semantic Elements",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/html/layout-with-semantic-elements",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "html.lesson-22",
+          "kind": "lesson",
+          "position": 40,
+          "titleEn": "Audio",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/html/audio",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "html.lesson-23",
+          "kind": "lesson",
+          "position": 41,
+          "titleEn": "Video",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/html/video",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "html.assignment-19",
+          "kind": "assignment",
+          "position": 42,
+          "titleEn": "Assignment 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/html/assignments/audio-video",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "html.assignments-19-23"
+        },
+        {
+          "itemKey": "html.assignment-20",
+          "kind": "assignment",
+          "position": 43,
+          "titleEn": "Assignment 2",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/html/assignments/audio-video",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "html.assignments-19-23"
+        },
+        {
+          "itemKey": "html.assignment-21",
+          "kind": "assignment",
+          "position": 44,
+          "titleEn": "Assignment 3",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/html/assignments/audio-video",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "html.assignments-19-23"
+        },
+        {
+          "itemKey": "html.assignment-22",
+          "kind": "assignment",
+          "position": 45,
+          "titleEn": "Assignment 4",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/html/assignments/audio-video",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "html.assignments-19-23"
+        },
+        {
+          "itemKey": "html.lesson-24",
+          "kind": "lesson",
+          "position": 46,
+          "titleEn": "Form Part 1 – Input Types And Label",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/html/form-part-1-input-types-and-label",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "html.lesson-25",
+          "kind": "lesson",
+          "position": 47,
+          "titleEn": "Form Part 2 – Required, Placeholder, Value",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/html/form-part-2-required-placeholder-value",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "html.lesson-26",
+          "kind": "lesson",
+          "position": 48,
+          "titleEn": "Form Part 3 – Action, Name, Method",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/html/form-part-3-action-name-method",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "html.lesson-27",
+          "kind": "lesson",
+          "position": 49,
+          "titleEn": "Form Part 4 – Hidden, Reset, Color, Range, Number",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/html/form-part-4-hidden-reset-color-range-number",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "html.lesson-28",
+          "kind": "lesson",
+          "position": 50,
+          "titleEn": "Form Part 5 – Read Only, Disabled, Auto Focus",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/html/form-part-5-read-only-disabled-auto-focus",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "html.lesson-29",
+          "kind": "lesson",
+          "position": 51,
+          "titleEn": "Form Part 6 – Radio And Checkbox",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/html/form-part-6-radio-and-checkbox",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "html.lesson-30",
+          "kind": "lesson",
+          "position": 52,
+          "titleEn": "Form Part 7 – Select And Textarea",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/html/form-part-7-select-and-textarea",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "html.lesson-31",
+          "kind": "lesson",
+          "position": 53,
+          "titleEn": "Form Part 8 – File, Search, URL, Time",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/html/form-part-8-file-search-url-time",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "html.lesson-32",
+          "kind": "lesson",
+          "position": 54,
+          "titleEn": "Form Part 9 – Data List, NoValidate, Target",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/html/form-part-9-data-list-novalidate-target",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "html.lesson-33",
+          "kind": "lesson",
+          "position": 55,
+          "titleEn": "Q, BlockQuote, Wbr, Bdi, Button",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/html/q-blockquote-wbr-bdi-button",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "html.lesson-34",
+          "kind": "lesson",
+          "position": 56,
+          "titleEn": "iFrame, Pre, Code",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/html/iframe-pre-code",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "html.assignment-23",
+          "kind": "assignment",
+          "position": 57,
+          "titleEn": "Assignment 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/html/assignments/form",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "html.assignments-24-34"
+        },
+        {
+          "itemKey": "html.assignment-24",
+          "kind": "assignment",
+          "position": 58,
+          "titleEn": "Assignment 2",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/html/assignments/form",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "html.assignments-24-34"
+        },
+        {
+          "itemKey": "html.assignment-25",
+          "kind": "assignment",
+          "position": 59,
+          "titleEn": "Assignment 3",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/html/assignments/form",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "html.assignments-24-34"
+        },
+        {
+          "itemKey": "html.assignment-26",
+          "kind": "assignment",
+          "position": 60,
+          "titleEn": "Assignment 4",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/html/assignments/form",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "html.assignments-24-34"
+        },
+        {
+          "itemKey": "html.assignment-27",
+          "kind": "assignment",
+          "position": 61,
+          "titleEn": "Assignment 5",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/html/assignments/form",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "html.assignments-24-34"
+        },
+        {
+          "itemKey": "html.assignment-28",
+          "kind": "assignment",
+          "position": 62,
+          "titleEn": "Assignment 6",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/html/assignments/form",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "html.assignments-24-34"
+        },
+        {
+          "itemKey": "html.assignment-29",
+          "kind": "assignment",
+          "position": 63,
+          "titleEn": "Assignment 7",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/html/assignments/form",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "html.assignments-24-34"
+        },
+        {
+          "itemKey": "html.assignment-30",
+          "kind": "assignment",
+          "position": 64,
+          "titleEn": "Assignment 8",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/html/assignments/form",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "html.assignments-24-34"
+        },
+        {
+          "itemKey": "html.lesson-35",
+          "kind": "lesson",
+          "position": 65,
+          "titleEn": "Accessibility Intro",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/html/accessibility-intro",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "html.lesson-36",
+          "kind": "lesson",
+          "position": 66,
+          "titleEn": "ARIA And Screen Readers",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/html/aria-and-screen-readers",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "html.lesson-37",
+          "kind": "lesson",
+          "position": 67,
+          "titleEn": "The End And What To Do",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/html/the-end-and-what-to-do",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "html.assignment-31",
+          "kind": "assignment",
+          "position": 68,
+          "titleEn": "Assignment 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/html/assignments/iframe-aria",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "html.assignments-35-37"
+        },
+        {
+          "itemKey": "html.assignment-32",
+          "kind": "assignment",
+          "position": 69,
+          "titleEn": "Assignment 2",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/html/assignments/iframe-aria",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "html.assignments-35-37"
+        }
+      ]
+    },
+    {
+      "courseKey": "css",
+      "position": 2,
+      "titleEn": "CSS",
+      "sourceLabel": "main",
+      "lessonCount": 88,
+      "assignmentCount": 99,
+      "sources": [
+        {
+          "url": "https://elzero.org/courses/css",
+          "sourceName": "Elzero Web School",
+          "retrievedOn": "2026-11-21",
+          "attributionNote": null
+        }
+      ],
+      "assignmentGroups": null,
+      "items": null
+    },
+    {
+      "courseKey": "javascript",
+      "position": 3,
+      "titleEn": "JavaScript",
+      "sourceLabel": "main",
+      "lessonCount": 188,
+      "assignmentCount": 169,
+      "sources": [
+        {
+          "url": "https://elzero.org/courses/javascript-bootcamp",
+          "sourceName": "Elzero Web School",
+          "retrievedOn": "2026-11-21",
+          "attributionNote": null
+        }
+      ],
+      "assignmentGroups": null,
+      "items": null
+    },
+    {
+      "courseKey": "command-line",
+      "position": 4,
+      "titleEn": "Command Line",
+      "sourceLabel": "extra",
+      "lessonCount": 27,
+      "assignmentCount": 40,
+      "sources": [
+        {
+          "url": "https://elzero.org/courses/command-line",
+          "sourceName": "Elzero Web School",
+          "retrievedOn": "2026-11-21",
+          "attributionNote": null
+        }
+      ],
+      "assignmentGroups": null,
+      "items": null
+    },
+    {
+      "courseKey": "reactjs",
+      "position": 5,
+      "titleEn": "Reactjs",
+      "sourceLabel": "main",
+      "lessonCount": 20,
+      "assignmentCount": 8,
+      "sources": [
+        {
+          "url": "https://elzero.org/courses/reactjs",
+          "sourceName": "Elzero Web School",
+          "retrievedOn": "2026-11-21",
+          "attributionNote": null
+        }
+      ],
+      "assignmentGroups": null,
+      "items": null
+    },
+    {
+      "courseKey": "jest",
+      "position": 6,
+      "titleEn": "Jest",
+      "sourceLabel": "extra",
+      "lessonCount": 20,
+      "assignmentCount": 23,
+      "sources": [
+        {
+          "url": "https://elzero.org/courses/jest",
+          "sourceName": "Elzero Web School",
+          "retrievedOn": "2026-11-21",
+          "attributionNote": null
+        }
+      ],
+      "assignmentGroups": null,
+      "items": null
+    },
+    {
+      "courseKey": "typescript",
+      "position": 7,
+      "titleEn": "TypeScript",
+      "sourceLabel": "extra",
+      "lessonCount": 38,
+      "assignmentCount": 36,
+      "sources": [
+        {
+          "url": "https://elzero.org/courses/typescript",
+          "sourceName": "Elzero Web School",
+          "retrievedOn": "2026-11-21",
+          "attributionNote": null
+        }
+      ],
+      "assignmentGroups": null,
+      "items": null
+    },
+    {
+      "courseKey": "sass",
+      "position": 8,
+      "titleEn": "SASS",
+      "sourceLabel": "extra",
+      "lessonCount": 19,
+      "assignmentCount": 39,
+      "sources": [
+        {
+          "url": "https://elzero.org/courses/sass",
+          "sourceName": "Elzero Web School",
+          "retrievedOn": "2026-11-21",
+          "attributionNote": null
+        }
+      ],
+      "assignmentGroups": null,
+      "items": null
+    }
+  ]
+}
