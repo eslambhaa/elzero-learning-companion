@@ -1232,10 +1232,2842 @@
           "sourceName": "Elzero Web School",
           "retrievedOn": "2026-11-21",
           "attributionNote": null
+        },
+        {
+          "url": "https://www.youtube.com/playlist?list=PLDoPjvoNmBAzjsz06gkzlSrlev53MGIKe",
+          "sourceName": "YouTube",
+          "retrievedOn": "2026-11-21",
+          "attributionNote": null
         }
       ],
-      "assignmentGroups": null,
-      "items": null
+      "assignmentGroups": [
+        {
+          "groupKey": "css.assignments-01-04",
+          "position": 1,
+          "firstLesson": 1,
+          "lastLesson": 4,
+          "titleEn": "Elements And Naming",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/elements-and-naming",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "groupKey": "css.assignments-05-08",
+          "position": 2,
+          "firstLesson": 5,
+          "lastLesson": 8,
+          "titleEn": "Background, Margin, Padding",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/background-margin-padding",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "groupKey": "css.assignments-09-12",
+          "position": 3,
+          "firstLesson": 9,
+          "lastLesson": 12,
+          "titleEn": "Border, Outline, Display",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/border-outline-display",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "groupKey": "css.assignments-13-16",
+          "position": 4,
+          "firstLesson": 13,
+          "lastLesson": 16,
+          "titleEn": "Nesting, Dimensions, Overflow",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/nesting-dimensions-overflow",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "groupKey": "css.assignments-17-21",
+          "position": 5,
+          "firstLesson": 17,
+          "lastLesson": 21,
+          "titleEn": "Text Formatting",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/text-formatting",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "groupKey": "css.assignments-22-26",
+          "position": 6,
+          "firstLesson": 22,
+          "lastLesson": 26,
+          "titleEn": "Inheritance, Typography",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/inheritance-typography",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "groupKey": "css.assignments-27-29",
+          "position": 7,
+          "firstLesson": 27,
+          "lastLesson": 29,
+          "titleEn": "Float, Opacity",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/float-opacity",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "groupKey": "css.assignments-30-33",
+          "position": 8,
+          "firstLesson": 30,
+          "lastLesson": 33,
+          "titleEn": "Position, List, Table",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/position-list-table",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "groupKey": "css.assignments-34-37",
+          "position": 9,
+          "firstLesson": 34,
+          "lastLesson": 37,
+          "titleEn": "Pseudo Classes, Pseudo Elements",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/pseudo-classes-pseudo-elements",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "groupKey": "css.assignments-38-41",
+          "position": 10,
+          "firstLesson": 38,
+          "lastLesson": 41,
+          "titleEn": "Border Radius, Box Shadow",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/border-radius-box-shadow",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "groupKey": "css.assignments-42-45",
+          "position": 11,
+          "firstLesson": 42,
+          "lastLesson": 45,
+          "titleEn": "Transitions, Variables",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/transitions-variables",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "groupKey": "css.assignments-46-53",
+          "position": 12,
+          "firstLesson": 46,
+          "lastLesson": 53,
+          "titleEn": "Flex Box",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/flex-box",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "groupKey": "css.assignments-54-56",
+          "position": 13,
+          "firstLesson": 54,
+          "lastLesson": 56,
+          "titleEn": "Filters, Gradient",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/filters-gradient",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "groupKey": "css.assignments-57-64",
+          "position": 14,
+          "firstLesson": 57,
+          "lastLesson": 64,
+          "titleEn": "Grid",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/grid",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "groupKey": "css.assignments-65-67",
+          "position": 15,
+          "firstLesson": 65,
+          "lastLesson": 67,
+          "titleEn": "Scale, Rotate, Translate",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/scale-rotate-translate",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "groupKey": "css.assignments-68-73",
+          "position": 16,
+          "firstLesson": 68,
+          "lastLesson": 73,
+          "titleEn": "Skew, Matrix, 3D Transform",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/skew-matrix-3d-transform",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "groupKey": "css.assignments-74-77",
+          "position": 17,
+          "firstLesson": 74,
+          "lastLesson": 77,
+          "titleEn": "Animation",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/animation",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "groupKey": "css.assignments-78-82",
+          "position": 18,
+          "firstLesson": 78,
+          "lastLesson": 82,
+          "titleEn": "Selectors",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/selectors",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "groupKey": "css.assignments-83-85",
+          "position": 19,
+          "firstLesson": 83,
+          "lastLesson": 85,
+          "titleEn": "Media Queries",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/media-queries",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "groupKey": "css.assignments-86-88",
+          "position": 20,
+          "firstLesson": 86,
+          "lastLesson": 88,
+          "titleEn": "Global Values",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/global-values",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        }
+      ],
+      "items": [
+        {
+          "itemKey": "css.lesson-01",
+          "kind": "lesson",
+          "position": 1,
+          "titleEn": "Introduction And What I Need To Learn ?",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/introduction-and-what-i-need-to-learn",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.lesson-02",
+          "kind": "lesson",
+          "position": 2,
+          "titleEn": "Your First Project And Syntax",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/your-first-project-and-syntax",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.lesson-03",
+          "kind": "lesson",
+          "position": 3,
+          "titleEn": "Elements Styling",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/elements-styling",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.lesson-04",
+          "kind": "lesson",
+          "position": 4,
+          "titleEn": "Name Conventions And Rules",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/name-conventions-and-rules",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.assignment-01",
+          "kind": "assignment",
+          "position": 5,
+          "titleEn": "Assignment 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/elements-and-naming",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "css.assignments-01-04"
+        },
+        {
+          "itemKey": "css.assignment-02",
+          "kind": "assignment",
+          "position": 6,
+          "titleEn": "Assignment 2",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/elements-and-naming",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "css.assignments-01-04"
+        },
+        {
+          "itemKey": "css.assignment-03",
+          "kind": "assignment",
+          "position": 7,
+          "titleEn": "Assignment 3",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/elements-and-naming",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "css.assignments-01-04"
+        },
+        {
+          "itemKey": "css.assignment-04",
+          "kind": "assignment",
+          "position": 8,
+          "titleEn": "Assignment 4",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/elements-and-naming",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "css.assignments-01-04"
+        },
+        {
+          "itemKey": "css.assignment-05",
+          "kind": "assignment",
+          "position": 9,
+          "titleEn": "Assignment 5",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/elements-and-naming",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "css.assignments-01-04"
+        },
+        {
+          "itemKey": "css.assignment-06",
+          "kind": "assignment",
+          "position": 10,
+          "titleEn": "Assignment 6",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/elements-and-naming",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "css.assignments-01-04"
+        },
+        {
+          "itemKey": "css.lesson-05",
+          "kind": "lesson",
+          "position": 11,
+          "titleEn": "Background – Color, Image, Repeat",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/background-color-image-repeat",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.lesson-06",
+          "kind": "lesson",
+          "position": 12,
+          "titleEn": "Background – Attachment, Position, Size",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/background-attachment-position-size",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.lesson-07",
+          "kind": "lesson",
+          "position": 13,
+          "titleEn": "Padding",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/padding",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.lesson-08",
+          "kind": "lesson",
+          "position": 14,
+          "titleEn": "Margin",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/margin",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.assignment-07",
+          "kind": "assignment",
+          "position": 15,
+          "titleEn": "Assignment 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/background-margin-padding",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "css.assignments-05-08"
+        },
+        {
+          "itemKey": "css.assignment-08",
+          "kind": "assignment",
+          "position": 16,
+          "titleEn": "Assignment 2",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/background-margin-padding",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "css.assignments-05-08"
+        },
+        {
+          "itemKey": "css.assignment-09",
+          "kind": "assignment",
+          "position": 17,
+          "titleEn": "Assignment 3",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/background-margin-padding",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "css.assignments-05-08"
+        },
+        {
+          "itemKey": "css.assignment-10",
+          "kind": "assignment",
+          "position": 18,
+          "titleEn": "Assignment 4",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/background-margin-padding",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "css.assignments-05-08"
+        },
+        {
+          "itemKey": "css.lesson-09",
+          "kind": "lesson",
+          "position": 19,
+          "titleEn": "Border",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/border",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.lesson-10",
+          "kind": "lesson",
+          "position": 20,
+          "titleEn": "Outline",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/outline",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.lesson-11",
+          "kind": "lesson",
+          "position": 21,
+          "titleEn": "Display – Block, Inline-Block, Inline",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/display-block-inline-block-inline",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.lesson-12",
+          "kind": "lesson",
+          "position": 22,
+          "titleEn": "Element Visibility And Use Case",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/element-visibility-and-use-case",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.assignment-11",
+          "kind": "assignment",
+          "position": 23,
+          "titleEn": "Assignment 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/border-outline-display",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "css.assignments-09-12"
+        },
+        {
+          "itemKey": "css.assignment-12",
+          "kind": "assignment",
+          "position": 24,
+          "titleEn": "Assignment 2",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/border-outline-display",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "css.assignments-09-12"
+        },
+        {
+          "itemKey": "css.lesson-13",
+          "kind": "lesson",
+          "position": 25,
+          "titleEn": "Grouping Multiple Selectors",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/grouping-multiple-selectors",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.lesson-14",
+          "kind": "lesson",
+          "position": 26,
+          "titleEn": "Nesting",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/nesting",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.lesson-15",
+          "kind": "lesson",
+          "position": 27,
+          "titleEn": "Dimensions – Width And Height",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/dimensions-width-and-height",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.lesson-16",
+          "kind": "lesson",
+          "position": 28,
+          "titleEn": "Overflow – Overflow-X And Overflow-Y",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/overflow-overflow-x-and-overflow-y",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.assignment-13",
+          "kind": "assignment",
+          "position": 29,
+          "titleEn": "Assignment 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/nesting-dimensions-overflow",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "css.assignments-13-16"
+        },
+        {
+          "itemKey": "css.assignment-14",
+          "kind": "assignment",
+          "position": 30,
+          "titleEn": "Assignment 2",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/nesting-dimensions-overflow",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "css.assignments-13-16"
+        },
+        {
+          "itemKey": "css.lesson-17",
+          "kind": "lesson",
+          "position": 31,
+          "titleEn": "Text – Color And Shadow",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/text-color-and-shadow",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.lesson-18",
+          "kind": "lesson",
+          "position": 32,
+          "titleEn": "Text - Alignment",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/text-alignment",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.lesson-19",
+          "kind": "lesson",
+          "position": 33,
+          "titleEn": "Text – Decoration And Transform",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/text-decoration-and-transform",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.lesson-20",
+          "kind": "lesson",
+          "position": 34,
+          "titleEn": "Text – Spacing",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/text-spacing",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.lesson-21",
+          "kind": "lesson",
+          "position": 35,
+          "titleEn": "Text – Overflow And Use Cases",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/text-overflow-and-use-cases",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.assignment-15",
+          "kind": "assignment",
+          "position": 36,
+          "titleEn": "Assignment 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/text-formatting",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "css.assignments-17-21"
+        },
+        {
+          "itemKey": "css.assignment-16",
+          "kind": "assignment",
+          "position": 37,
+          "titleEn": "Assignment 2",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/text-formatting",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "css.assignments-17-21"
+        },
+        {
+          "itemKey": "css.assignment-17",
+          "kind": "assignment",
+          "position": 38,
+          "titleEn": "Assignment 3",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/text-formatting",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "css.assignments-17-21"
+        },
+        {
+          "itemKey": "css.assignment-18",
+          "kind": "assignment",
+          "position": 39,
+          "titleEn": "Assignment 4",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/text-formatting",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "css.assignments-17-21"
+        },
+        {
+          "itemKey": "css.lesson-22",
+          "kind": "lesson",
+          "position": 40,
+          "titleEn": "Inheritance",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/inheritance",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.lesson-23",
+          "kind": "lesson",
+          "position": 41,
+          "titleEn": "Typography – Font Family",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/typography-font-family",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.lesson-24",
+          "kind": "lesson",
+          "position": 42,
+          "titleEn": "Typography – Font Size And CSS Units",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/typography-font-size-and-css-units",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.lesson-25",
+          "kind": "lesson",
+          "position": 43,
+          "titleEn": "Typography – Font Style And Variant And Weight",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/typography-font-style-and-variant-and-weight",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.lesson-26",
+          "kind": "lesson",
+          "position": 44,
+          "titleEn": "Mouse Cursor",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/mouse-cursor",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.assignment-19",
+          "kind": "assignment",
+          "position": 45,
+          "titleEn": "Assignment 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/inheritance-typography",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "css.assignments-22-26"
+        },
+        {
+          "itemKey": "css.assignment-20",
+          "kind": "assignment",
+          "position": 46,
+          "titleEn": "Assignment 2",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/inheritance-typography",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "css.assignments-22-26"
+        },
+        {
+          "itemKey": "css.assignment-21",
+          "kind": "assignment",
+          "position": 47,
+          "titleEn": "Assignment 3",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/inheritance-typography",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "css.assignments-22-26"
+        },
+        {
+          "itemKey": "css.lesson-27",
+          "kind": "lesson",
+          "position": 48,
+          "titleEn": "Float And Clear",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/float-and-clear",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.lesson-28",
+          "kind": "lesson",
+          "position": 49,
+          "titleEn": "Mastering The CSS Calculation",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/mastering-the-css-calculation",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.lesson-29",
+          "kind": "lesson",
+          "position": 50,
+          "titleEn": "Opacity",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/opacity",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.assignment-22",
+          "kind": "assignment",
+          "position": 51,
+          "titleEn": "Assignment 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/float-opacity",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "css.assignments-27-29"
+        },
+        {
+          "itemKey": "css.assignment-23",
+          "kind": "assignment",
+          "position": 52,
+          "titleEn": "Assignment 2",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/float-opacity",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "css.assignments-27-29"
+        },
+        {
+          "itemKey": "css.lesson-30",
+          "kind": "lesson",
+          "position": 53,
+          "titleEn": "Position",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/position",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.lesson-31",
+          "kind": "lesson",
+          "position": 54,
+          "titleEn": "Z-Index",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/z-index",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.lesson-32",
+          "kind": "lesson",
+          "position": 55,
+          "titleEn": "List Styling",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/list-styling",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.lesson-33",
+          "kind": "lesson",
+          "position": 56,
+          "titleEn": "Table Styling",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/table-styling",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.assignment-24",
+          "kind": "assignment",
+          "position": 57,
+          "titleEn": "Assignment 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/position-list-table",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "css.assignments-30-33"
+        },
+        {
+          "itemKey": "css.assignment-25",
+          "kind": "assignment",
+          "position": 58,
+          "titleEn": "Assignment 2",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/position-list-table",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "css.assignments-30-33"
+        },
+        {
+          "itemKey": "css.assignment-26",
+          "kind": "assignment",
+          "position": 59,
+          "titleEn": "Assignment 3",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/position-list-table",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "css.assignments-30-33"
+        },
+        {
+          "itemKey": "css.assignment-27",
+          "kind": "assignment",
+          "position": 60,
+          "titleEn": "Assignment 4",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/position-list-table",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "css.assignments-30-33"
+        },
+        {
+          "itemKey": "css.lesson-34",
+          "kind": "lesson",
+          "position": 61,
+          "titleEn": "Pseudo Classes",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/pseudo-classes",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.lesson-35",
+          "kind": "lesson",
+          "position": 62,
+          "titleEn": "Pseudo Elements – First Letter, First Line, Selection",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/pseudo-elements-first-letter-first-line-selection",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.lesson-36",
+          "kind": "lesson",
+          "position": 63,
+          "titleEn": "Pseudo Elements – Before, After, Content",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/pseudo-elements-before-after-content",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.lesson-37",
+          "kind": "lesson",
+          "position": 64,
+          "titleEn": "Pseudo Elements – Content And Training’s",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/pseudo-elements-content-and-trainings",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.assignment-28",
+          "kind": "assignment",
+          "position": 65,
+          "titleEn": "Assignment 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/pseudo-classes-pseudo-elements",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "css.assignments-34-37"
+        },
+        {
+          "itemKey": "css.assignment-29",
+          "kind": "assignment",
+          "position": 66,
+          "titleEn": "Assignment 2",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/pseudo-classes-pseudo-elements",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "css.assignments-34-37"
+        },
+        {
+          "itemKey": "css.assignment-30",
+          "kind": "assignment",
+          "position": 67,
+          "titleEn": "Assignment 3",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/pseudo-classes-pseudo-elements",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "css.assignments-34-37"
+        },
+        {
+          "itemKey": "css.assignment-31",
+          "kind": "assignment",
+          "position": 68,
+          "titleEn": "Assignment 4",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/pseudo-classes-pseudo-elements",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "css.assignments-34-37"
+        },
+        {
+          "itemKey": "css.lesson-38",
+          "kind": "lesson",
+          "position": 69,
+          "titleEn": "Vendors Prefixes",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/vendors-prefixes",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.lesson-39",
+          "kind": "lesson",
+          "position": 70,
+          "titleEn": "Border Radius",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/border-radius",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.lesson-40",
+          "kind": "lesson",
+          "position": 71,
+          "titleEn": "Box Shadows And Examples",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/box-shadows-and-examples",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.lesson-41",
+          "kind": "lesson",
+          "position": 72,
+          "titleEn": "The Box Model And Box Sizing",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/the-box-model-and-box-sizing",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.assignment-32",
+          "kind": "assignment",
+          "position": 73,
+          "titleEn": "Assignment 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/border-radius-box-shadow",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "css.assignments-38-41"
+        },
+        {
+          "itemKey": "css.assignment-33",
+          "kind": "assignment",
+          "position": 74,
+          "titleEn": "Assignment 2",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/border-radius-box-shadow",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "css.assignments-38-41"
+        },
+        {
+          "itemKey": "css.assignment-34",
+          "kind": "assignment",
+          "position": 75,
+          "titleEn": "Assignment 3",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/border-radius-box-shadow",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "css.assignments-38-41"
+        },
+        {
+          "itemKey": "css.lesson-42",
+          "kind": "lesson",
+          "position": 76,
+          "titleEn": "Transition",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/transition",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.lesson-43",
+          "kind": "lesson",
+          "position": 77,
+          "titleEn": "!Important Declaration And Use Cases",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/important-declaration-and-use-cases",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.lesson-44",
+          "kind": "lesson",
+          "position": 78,
+          "titleEn": "The Margin Collapse",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/the-margin-collapse",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.lesson-45",
+          "kind": "lesson",
+          "position": 79,
+          "titleEn": "CSS Variables And Training’s",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/css-variables-and-trainings",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.assignment-35",
+          "kind": "assignment",
+          "position": 80,
+          "titleEn": "Assignment 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/transitions-variables",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "css.assignments-42-45"
+        },
+        {
+          "itemKey": "css.assignment-36",
+          "kind": "assignment",
+          "position": 81,
+          "titleEn": "Assignment 2",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/transitions-variables",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "css.assignments-42-45"
+        },
+        {
+          "itemKey": "css.assignment-37",
+          "kind": "assignment",
+          "position": 82,
+          "titleEn": "Assignment 3",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/transitions-variables",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "css.assignments-42-45"
+        },
+        {
+          "itemKey": "css.lesson-46",
+          "kind": "lesson",
+          "position": 83,
+          "titleEn": "Flex Box – Parent – Direction, Wrap, Flow",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/flex-box-parent-direction-wrap-flow",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.lesson-47",
+          "kind": "lesson",
+          "position": 84,
+          "titleEn": "Flex Box – Parent – Justify Content",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/flex-box-parent-justify-content",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.lesson-48",
+          "kind": "lesson",
+          "position": 85,
+          "titleEn": "Flex Box – Parent – Align Items",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/flex-box-parent-align-items",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.lesson-49",
+          "kind": "lesson",
+          "position": 86,
+          "titleEn": "Flex Box – Parent – Align Content",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/flex-box-parent-align-content",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.lesson-50",
+          "kind": "lesson",
+          "position": 87,
+          "titleEn": "Flex Box – Child – Grow, Shrink, Order",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/flex-box-child-grow-shrink-order",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.lesson-51",
+          "kind": "lesson",
+          "position": 88,
+          "titleEn": "Flex Box – Child – Flex Basis, Flex Shorthand",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/flex-box-child-flex-basis-flex-shorthand",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.lesson-52",
+          "kind": "lesson",
+          "position": 89,
+          "titleEn": "Flex Box – Child – Align Self And Task",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/flex-box-child-align-self-and-task",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.lesson-53",
+          "kind": "lesson",
+          "position": 90,
+          "titleEn": "Flex Box – Finish The Flex Froggy Game",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/flex-box-finish-the-flex-froggy-game",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.assignment-38",
+          "kind": "assignment",
+          "position": 91,
+          "titleEn": "Assignment 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/flex-box",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "css.assignments-46-53"
+        },
+        {
+          "itemKey": "css.assignment-39",
+          "kind": "assignment",
+          "position": 92,
+          "titleEn": "Assignment 2",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/flex-box",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "css.assignments-46-53"
+        },
+        {
+          "itemKey": "css.assignment-40",
+          "kind": "assignment",
+          "position": 93,
+          "titleEn": "Assignment 3",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/flex-box",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "css.assignments-46-53"
+        },
+        {
+          "itemKey": "css.assignment-41",
+          "kind": "assignment",
+          "position": 94,
+          "titleEn": "Assignment 4",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/flex-box",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "css.assignments-46-53"
+        },
+        {
+          "itemKey": "css.assignment-42",
+          "kind": "assignment",
+          "position": 95,
+          "titleEn": "Assignment 5",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/flex-box",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "css.assignments-46-53"
+        },
+        {
+          "itemKey": "css.assignment-43",
+          "kind": "assignment",
+          "position": 96,
+          "titleEn": "Assignment 6",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/flex-box",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "css.assignments-46-53"
+        },
+        {
+          "itemKey": "css.lesson-54",
+          "kind": "lesson",
+          "position": 97,
+          "titleEn": "Filters",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/filters",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.lesson-55",
+          "kind": "lesson",
+          "position": 98,
+          "titleEn": "Gradients",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/gradients",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.lesson-56",
+          "kind": "lesson",
+          "position": 99,
+          "titleEn": "Pointer Event and Caret Color",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/pointer-event-and-caret-color",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.assignment-44",
+          "kind": "assignment",
+          "position": 100,
+          "titleEn": "Assignment 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/filters-gradient",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "css.assignments-54-56"
+        },
+        {
+          "itemKey": "css.assignment-45",
+          "kind": "assignment",
+          "position": 101,
+          "titleEn": "Assignment 2",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/filters-gradient",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "css.assignments-54-56"
+        },
+        {
+          "itemKey": "css.lesson-57",
+          "kind": "lesson",
+          "position": 102,
+          "titleEn": "Grid – Parent – Template Columns",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/grid-parent-template-columns",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.lesson-58",
+          "kind": "lesson",
+          "position": 103,
+          "titleEn": "Grid – Parent – Template Rows And Gap",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/grid-parent-template-rows-and-gap",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.lesson-59",
+          "kind": "lesson",
+          "position": 104,
+          "titleEn": "Grid – Parent – Justify And Align Content",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/grid-parent-justify-and-align-content",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.lesson-60",
+          "kind": "lesson",
+          "position": 105,
+          "titleEn": "Grid – Parent – Complete Layout With Template Areas",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/grid-parent-complete-layout-with-template-areas",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.lesson-61",
+          "kind": "lesson",
+          "position": 106,
+          "titleEn": "Grid – Child – Grid Column And Row",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/grid-child-grid-column-and-row",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.lesson-62",
+          "kind": "lesson",
+          "position": 107,
+          "titleEn": "Grid – Child – Grid Area And Trainings",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/grid-child-grid-area-and-trainings",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.lesson-63",
+          "kind": "lesson",
+          "position": 108,
+          "titleEn": "Grid – Min, Max And Autofill",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/grid-min-max-and-autofill",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.lesson-64",
+          "kind": "lesson",
+          "position": 109,
+          "titleEn": "Finish The Grid Garden Game",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/finish-the-grid-garden-game",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.assignment-46",
+          "kind": "assignment",
+          "position": 110,
+          "titleEn": "Assignment 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/grid",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "css.assignments-57-64"
+        },
+        {
+          "itemKey": "css.assignment-47",
+          "kind": "assignment",
+          "position": 111,
+          "titleEn": "Assignment 2",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/grid",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "css.assignments-57-64"
+        },
+        {
+          "itemKey": "css.assignment-48",
+          "kind": "assignment",
+          "position": 112,
+          "titleEn": "Assignment 3",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/grid",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "css.assignments-57-64"
+        },
+        {
+          "itemKey": "css.assignment-49",
+          "kind": "assignment",
+          "position": 113,
+          "titleEn": "Assignment 4",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/grid",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "css.assignments-57-64"
+        },
+        {
+          "itemKey": "css.assignment-50",
+          "kind": "assignment",
+          "position": 114,
+          "titleEn": "Assignment 5",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/grid",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "css.assignments-57-64"
+        },
+        {
+          "itemKey": "css.lesson-65",
+          "kind": "lesson",
+          "position": 115,
+          "titleEn": "2D Transform – Scale",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/2d-transform-scale",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.lesson-66",
+          "kind": "lesson",
+          "position": 116,
+          "titleEn": "2D Transform – Rotate",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/2d-transform-rotate",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.lesson-67",
+          "kind": "lesson",
+          "position": 117,
+          "titleEn": "2D Transform – Translate",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/2d-transform-translate",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.assignment-51",
+          "kind": "assignment",
+          "position": 118,
+          "titleEn": "Assignment 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/scale-rotate-translate",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "css.assignments-65-67"
+        },
+        {
+          "itemKey": "css.assignment-52",
+          "kind": "assignment",
+          "position": 119,
+          "titleEn": "Assignment 2",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/scale-rotate-translate",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "css.assignments-65-67"
+        },
+        {
+          "itemKey": "css.assignment-53",
+          "kind": "assignment",
+          "position": 120,
+          "titleEn": "Assignment 3",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/scale-rotate-translate",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "css.assignments-65-67"
+        },
+        {
+          "itemKey": "css.lesson-68",
+          "kind": "lesson",
+          "position": 121,
+          "titleEn": "2D Transform – Skew",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/2d-transform-skew",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.lesson-69",
+          "kind": "lesson",
+          "position": 122,
+          "titleEn": "2D Transform – Matrix",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/2d-transform-matrix",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.lesson-70",
+          "kind": "lesson",
+          "position": 123,
+          "titleEn": "Transform – Origin",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/transform-origin",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.lesson-71",
+          "kind": "lesson",
+          "position": 124,
+          "titleEn": "3D Transform – Rotate",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/3d-transform-rotate",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.lesson-72",
+          "kind": "lesson",
+          "position": 125,
+          "titleEn": "3D Transform – Translate, Perspective, Perspective Origin",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/3d-transform-translate-perspective-perspective-origin",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.lesson-73",
+          "kind": "lesson",
+          "position": 126,
+          "titleEn": "3D Transform – Backface Visibility And Flip Product",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/3d-transform-backface-visibility-and-flip-product",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.assignment-54",
+          "kind": "assignment",
+          "position": 127,
+          "titleEn": "Assignment 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/skew-matrix-3d-transform",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "css.assignments-68-73"
+        },
+        {
+          "itemKey": "css.assignment-55",
+          "kind": "assignment",
+          "position": 128,
+          "titleEn": "Assignment 2",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/skew-matrix-3d-transform",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "css.assignments-68-73"
+        },
+        {
+          "itemKey": "css.assignment-56",
+          "kind": "assignment",
+          "position": 129,
+          "titleEn": "Assignment 3",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/skew-matrix-3d-transform",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "css.assignments-68-73"
+        },
+        {
+          "itemKey": "css.assignment-57",
+          "kind": "assignment",
+          "position": 130,
+          "titleEn": "Assignment 4",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/skew-matrix-3d-transform",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "css.assignments-68-73"
+        },
+        {
+          "itemKey": "css.assignment-58",
+          "kind": "assignment",
+          "position": 131,
+          "titleEn": "Assignment 5",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/skew-matrix-3d-transform",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "css.assignments-68-73"
+        },
+        {
+          "itemKey": "css.lesson-74",
+          "kind": "lesson",
+          "position": 132,
+          "titleEn": "Animation – KeyFrames, Name, Duration",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/animation-keyframes-name-duration",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.lesson-75",
+          "kind": "lesson",
+          "position": 133,
+          "titleEn": "Animation – Iteration Count, Timing Function, Spinner Loading",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/animation-iteration-count-timing-function-spinner-loading",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.lesson-76",
+          "kind": "lesson",
+          "position": 134,
+          "titleEn": "Animation – Direction, Fill Mode, Play State, Delay",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/animation-direction-fill-mode-play-state-delay",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.lesson-77",
+          "kind": "lesson",
+          "position": 135,
+          "titleEn": "Up And Down Loading Animation Training",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/up-and-down-loading-animation-training",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.assignment-59",
+          "kind": "assignment",
+          "position": 136,
+          "titleEn": "Assignment 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/animation",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "css.assignments-74-77"
+        },
+        {
+          "itemKey": "css.assignment-60",
+          "kind": "assignment",
+          "position": 137,
+          "titleEn": "Assignment 2",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/animation",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "css.assignments-74-77"
+        },
+        {
+          "itemKey": "css.assignment-61",
+          "kind": "assignment",
+          "position": 138,
+          "titleEn": "Assignment 3",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/animation",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "css.assignments-74-77"
+        },
+        {
+          "itemKey": "css.lesson-78",
+          "kind": "lesson",
+          "position": 139,
+          "titleEn": "Selectors Reference Part 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/selectors-reference-part-1",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.lesson-79",
+          "kind": "lesson",
+          "position": 140,
+          "titleEn": "Selectors Reference Part 2",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/selectors-reference-part-2",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.lesson-80",
+          "kind": "lesson",
+          "position": 141,
+          "titleEn": "Selectors Reference Part 3",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/selectors-reference-part-3",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.lesson-81",
+          "kind": "lesson",
+          "position": 142,
+          "titleEn": "Selectors Reference Part 4",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/selectors-reference-part-4",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.lesson-82",
+          "kind": "lesson",
+          "position": 143,
+          "titleEn": "Selectors Reference Part 5",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/selectors-reference-part-5",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.assignment-62",
+          "kind": "assignment",
+          "position": 144,
+          "titleEn": "Assignment 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/selectors",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "css.assignments-78-82"
+        },
+        {
+          "itemKey": "css.assignment-63",
+          "kind": "assignment",
+          "position": 145,
+          "titleEn": "Assignment 2",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/selectors",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "css.assignments-78-82"
+        },
+        {
+          "itemKey": "css.assignment-64",
+          "kind": "assignment",
+          "position": 146,
+          "titleEn": "Assignment 3",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/selectors",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "css.assignments-78-82"
+        },
+        {
+          "itemKey": "css.assignment-65",
+          "kind": "assignment",
+          "position": 147,
+          "titleEn": "Assignment 4",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/selectors",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "css.assignments-78-82"
+        },
+        {
+          "itemKey": "css.assignment-66",
+          "kind": "assignment",
+          "position": 148,
+          "titleEn": "Assignment 5",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/selectors",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "css.assignments-78-82"
+        },
+        {
+          "itemKey": "css.assignment-67",
+          "kind": "assignment",
+          "position": 149,
+          "titleEn": "Assignment 6",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/selectors",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "css.assignments-78-82"
+        },
+        {
+          "itemKey": "css.assignment-68",
+          "kind": "assignment",
+          "position": 150,
+          "titleEn": "Assignment 7",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/selectors",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "css.assignments-78-82"
+        },
+        {
+          "itemKey": "css.assignment-69",
+          "kind": "assignment",
+          "position": 151,
+          "titleEn": "Assignment 8",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/selectors",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "css.assignments-78-82"
+        },
+        {
+          "itemKey": "css.lesson-83",
+          "kind": "lesson",
+          "position": 152,
+          "titleEn": "Media Queries And Responsive Design – Intro",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/media-queries-and-responsive-design-intro",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.lesson-84",
+          "kind": "lesson",
+          "position": 153,
+          "titleEn": "Media Queries And Responsive Design – Standards",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/media-queries-and-responsive-design-standards",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.lesson-85",
+          "kind": "lesson",
+          "position": 154,
+          "titleEn": "Media Queries And Responsive Design – Practice",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/media-queries-and-responsive-design-practice",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.assignment-70",
+          "kind": "assignment",
+          "position": 155,
+          "titleEn": "Assignment 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/media-queries",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "css.assignments-83-85"
+        },
+        {
+          "itemKey": "css.assignment-71",
+          "kind": "assignment",
+          "position": 156,
+          "titleEn": "Assignment 2",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/media-queries",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "css.assignments-83-85"
+        },
+        {
+          "itemKey": "css.assignment-72",
+          "kind": "assignment",
+          "position": 157,
+          "titleEn": "Assignment 3",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/media-queries",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "css.assignments-83-85"
+        },
+        {
+          "itemKey": "css.lesson-86",
+          "kind": "lesson",
+          "position": 158,
+          "titleEn": "Create Your Framework",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/create-your-framework",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.lesson-87",
+          "kind": "lesson",
+          "position": 159,
+          "titleEn": "CSS Global Values",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/global-values",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.lesson-88",
+          "kind": "lesson",
+          "position": 160,
+          "titleEn": "The End And How To Master HTML And CSS",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/the-end-and-how-to-master-html-and-css",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "css.assignment-73",
+          "kind": "assignment",
+          "position": 161,
+          "titleEn": "Assignment 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/global-values",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "css.assignments-86-88"
+        },
+        {
+          "itemKey": "css.assignment-74",
+          "kind": "assignment",
+          "position": 162,
+          "titleEn": "Assignment 2",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/css/assignments/global-values",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "css.assignments-86-88"
+        }
+      ]
     },
     {
       "courseKey": "javascript",
