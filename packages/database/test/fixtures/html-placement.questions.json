@@ -1,0 +1,29 @@
+[
+  {
+    "questionKey": "seed-library-heading",
+    "revision": 1,
+    "kind": "theory",
+    "skillKeys": ["heading-hierarchy"],
+    "prompt": "A seed-library page has an h1 titled Saturday Seed Swap. Its Drop-off Times and Seed Sorting sections are siblings under that title. Which heading element should both section titles use, and why?",
+    "expectedAnswer": "Use h2 for both because they are sibling sections directly under the h1.",
+    "rubric": null
+  },
+  {
+    "questionKey": "seed-library-reminder",
+    "revision": 1,
+    "kind": "practical",
+    "skillKeys": ["main-landmark", "label-form-control"],
+    "prompt": "Write an HTML fragment for the Saturday Seed Swap reminder. Put the form inside a main element. Add an email input with a visible label connected through matching for and id values.",
+    "expectedAnswer": null,
+    "rubric": [
+      {
+        "key": "main-contains-form",
+        "observation": "One main element exists and contains a form element."
+      },
+      {
+        "key": "label-targets-email",
+        "observation": "The form contains an input of type email with a unique nonempty id and a label with visible text whose for value equals that id."
+      }
+    ]
+  }
+]

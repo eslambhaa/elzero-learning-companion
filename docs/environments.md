@@ -70,6 +70,59 @@ After security and owner review, apply the migration to the separate staging dat
 
 For an application rollback, revert the store code and keep the additive tables and their policies in place so all progress and authored rules are preserved. If the schema must be removed, first stop any consumers. Use a restricted backup of the three tables and verify restoration with their original content and stage version IDs. Then use a separately reviewed forward migration to drop the three tables in dependency order (edges, rules, progress), which also removes their triggers, policies and grants. Keep the shared content guard and the original migration history.
 
+### Private placement migration
+
+Migration `0006_private_placement` is additive. It creates an empty bank with three tables and three trigger functions in `placement_private`. It leaves existing registry and progress rows intact. Run `pnpm --filter @elzero/database test` for the populated 0005 upgrade, pinned revisions, mutation guards and role checks. Build the workspace dependencies and run `pnpm --filter @elzero/api test` for the learner contract and log checks. Both suites use isolated synthetic data.
+
+#### Verify staging after security and owner review
+
+1. Before applying the owner migration command above, capture owner-only row counts and key sets for the registry and stage progress. Compare them after migration and confirm all three bank tables are empty on first application. Run the verification during a quiet period or account for ordinary learner writes. Leave fixture data in the isolated tests.
+2. Under **Integrations → Data API → Settings** in the staging Supabase Dashboard, verify `placement_private` is absent from the exposed schemas and any extra search path. If the Data API is enabled, send a read-only request to `/rest/v1/question_revisions?select=question_key&limit=1` with the staging publishable key and `Accept-Profile: placement_private`. Expect a schema rejection. Keep keys and tokens in local environment variables and record only the status and error code. [Supabase custom schemas](https://supabase.com/docs/guides/api/using-custom-schemas) · [Supabase API security](https://supabase.com/docs/guides/api/securing-your-api)
+3. Run the catalog checks below over the owner connection. Expect three tables with both RLS flags enabled, policies for the recorded table owner only and zero rows from the grant query. The grant query inspects schema, relation, column and function ACLs, including the implicit function default. Check that the four named roles have no membership in the owner or in provider-wide read/write roles such as `pg_read_all_data` and `pg_write_all_data`. Inspect existing default ACLs before adding objects, and explicitly revoke application and provider grants on any new private objects in the migration that creates them.
+4. Using the existing staging API and authorized test learner, check `GET /v1/me`, `GET /v1/me/preferences` and `GET /v1/tracks/front-end` against their existing contracts. Confirm that the API connection still uses its authenticated role switch. Keep the staging smoke check read-only with respect to the bank.
+
+```sql
+select c.relname, c.relrowsecurity, c.relforcerowsecurity,
+       pg_get_userbyid(c.relowner) as table_owner, p.roles
+from pg_class c
+join pg_namespace n on n.oid = c.relnamespace
+left join pg_policies p on p.schemaname = n.nspname and p.tablename = c.relname
+where n.nspname = 'placement_private' and c.relkind = 'r'
+order by c.relname;
+
+with objects as (
+  select 'schema' as object_kind, nspname as object_name, nspowner as owner,
+         coalesce(nspacl, acldefault('n', nspowner)) as acl
+  from pg_namespace where nspname = 'placement_private'
+  union all
+  select 'table', relname, relowner, coalesce(relacl, acldefault('r', relowner))
+  from pg_class where relnamespace = 'placement_private'::regnamespace and relkind = 'r'
+  union all
+  select 'column', c.relname || '.' || a.attname, c.relowner, a.attacl
+  from pg_class c join pg_attribute a on a.attrelid = c.oid
+  where c.relnamespace = 'placement_private'::regnamespace and c.relkind = 'r'
+    and a.attnum > 0 and not a.attisdropped
+  union all
+  select 'function', proname, proowner, coalesce(proacl, acldefault('f', proowner))
+  from pg_proc where pronamespace = 'placement_private'::regnamespace
+)
+select object_kind, object_name, grantee, privilege_type
+from objects cross join lateral aclexplode(acl)
+where grantee <> owner;
+```
+
+#### Verify concurrent writes in isolated PostgreSQL
+
+Review updates the assessment row. A membership insert first updates that same row, so it must finish before review can commit or wait for the reviewing transaction. The guard rejects the update if the row is already reviewed. At higher isolation, PostgreSQL rejects a concurrent update based on an older snapshot with a serialization failure. The update creates a new tuple even when the draft state is unchanged, so a concurrent review cannot use an older snapshot and still commit. [PostgreSQL transaction isolation](https://www.postgresql.org/docs/current/transaction-iso.html)
+
+To reproduce, use two owner sessions against a disposable PostgreSQL database with migration 0006. Create a draft with one pinned question and a second unpinned question revision using the synthetic fixtures. In session A, begin a transaction and set the draft's `review_state` to `reviewed` without committing. In session B, begin a transaction and insert another membership row for that same draft revision using a new position. B should wait for A. Commit A and confirm B receives SQLSTATE `55000` and cannot add the member. Roll back B and repeat on a fresh draft with the membership insert first. Review should wait, then commit with both pins after the insert commits. Repeat with `BEGIN ISOLATION LEVEL REPEATABLE READ` and a snapshot taken before the other commit. Expect SQLSTATE `40001` on the waiting writer and verify the final committed pins. PGlite exercises the guards in one session. The separate two-session verification and hosted checks remain pending.
+
+#### Preserve the bank during rollback
+
+Keep the additive schema in place for an application rollback. If schema removal is needed, stop authoring and future bank consumers first. From the owner connection, use `pg_dump --schema=placement_private --format=custom` to back up the schema and data. Restrict access to the encrypted archive as for production answers. Restore the archive into an empty, restricted database with the required roles using `pg_restore --exit-on-error --single-transaction` and verify ownership, grants and forced RLS. Compare both databases' owner-only snapshots for assessment and question key/revision pairs, exact membership positions and pins, review states, scope, answers and rubric contents. Keep the comparison output private.
+
+Once verified, use a separately reviewed forward migration to drop the three tables in dependency order (membership, questions, assessments), then remove the trigger functions and schema. Retain the migration history and backup. Recovery uses the verified archive to restore the schema and data before re-enabling consumers. A full archive restores triggers after loading the stored revisions, so reviewed states and pins retain their original identities.
+
 ## Reproduce the scan
 
 CI runs Gitleaks v8.30.1 with its built-in rules in a bare repository. For an existing ref or PR, the scan uses `base..head`, where the base is the previous pushed head or the PR base tip. This excludes the commits already reachable from the base. For a new ref, it scans all commits reachable from the head. CI displays only the scan outcome and suppresses the scanner's raw diagnostics.

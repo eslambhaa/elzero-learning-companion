@@ -1,0 +1,29 @@
+{
+  "assessmentKey": "html-placement",
+  "revision": 1,
+  "reviewStatus": "pending-human-review",
+  "skillScope": {
+    "inventory": {
+      "trackKey": "front-end",
+      "courseKey": "html",
+      "snapshotOn": "2026-11-21"
+    },
+    "skills": [
+      {
+        "key": "heading-hierarchy",
+        "outcome": "Choose heading levels that represent a page title and its subordinate sections.",
+        "lessonKeys": ["html.lesson-07"]
+      },
+      {
+        "key": "main-landmark",
+        "outcome": "Identify the page's primary content with a main landmark.",
+        "lessonKeys": ["html.lesson-19"]
+      },
+      {
+        "key": "label-form-control",
+        "outcome": "Give an email input a visible label programmatically associated by matching for and id values.",
+        "lessonKeys": ["html.lesson-24"]
+      }
+    ]
+  }
+}
