@@ -1,9 +1,12 @@
 import {
+  date,
+  foreignKey,
   integer,
   pgSchema,
   pgTable,
   text,
   timestamp,
+  unique,
   uuid,
 } from 'drizzle-orm/pg-core';
 
@@ -43,3 +46,101 @@ export const userPreferences = pgTable('user_preferences', {
     .notNull()
     .defaultNow(),
 });
+
+// The content registry. Checks and the immutability triggers live in
+// migrations/0002_content_registry.sql.
+export const tracks = pgTable('tracks', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  key: text('key').notNull().unique(),
+  createdAt: timestamp('created_at', { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+export const contentVersions = pgTable(
+  'content_versions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    trackId: uuid('track_id')
+      .notNull()
+      .references(() => tracks.id, { onDelete: 'restrict' }),
+    label: text('label').notNull(),
+    status: text('status', { enum: ['draft', 'published', 'archived'] })
+      .notNull()
+      .default('draft'),
+    sourceSnapshotOn: date('source_snapshot_on'),
+    sourceCourseCount: integer('source_course_count'),
+    sourceLessonCount: integer('source_lesson_count'),
+    sourceAssignmentCount: integer('source_assignment_count'),
+    publishedAt: timestamp('published_at', { withTimezone: true }),
+    archivedAt: timestamp('archived_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [unique().on(table.trackId, table.label)],
+);
+
+export const stageVersions = pgTable(
+  'stage_versions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    contentVersionId: uuid('content_version_id')
+      .notNull()
+      .references(() => contentVersions.id, { onDelete: 'cascade' }),
+    stageKey: text('stage_key').notNull(),
+    position: integer('position').notNull(),
+    titleAr: text('title_ar'),
+    titleEn: text('title_en'),
+  },
+  (table) => [
+    unique().on(table.contentVersionId, table.stageKey),
+    unique().on(table.contentVersionId, table.position),
+    unique().on(table.id, table.contentVersionId),
+  ],
+);
+
+export const contentItems = pgTable(
+  'content_items',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    stageVersionId: uuid('stage_version_id').notNull(),
+    contentVersionId: uuid('content_version_id').notNull(),
+    itemKey: text('item_key').notNull(),
+    kind: text('kind', {
+      enum: ['lesson', 'assignment', 'project', 'resource'],
+    }).notNull(),
+    position: integer('position').notNull(),
+    titleAr: text('title_ar'),
+    titleEn: text('title_en'),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.stageVersionId, table.contentVersionId],
+      foreignColumns: [stageVersions.id, stageVersions.contentVersionId],
+    }).onDelete('cascade'),
+    unique().on(table.contentVersionId, table.itemKey),
+    unique().on(table.stageVersionId, table.position),
+    unique().on(table.id, table.contentVersionId),
+  ],
+);
+
+export const sourceLinks = pgTable(
+  'source_links',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    contentItemId: uuid('content_item_id').notNull(),
+    contentVersionId: uuid('content_version_id').notNull(),
+    url: text('url').notNull(),
+    sourceName: text('source_name').notNull(),
+    retrievedOn: date('retrieved_on').notNull(),
+    attributionNote: text('attribution_note'),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.contentItemId, table.contentVersionId],
+      foreignColumns: [contentItems.id, contentItems.contentVersionId],
+    }).onDelete('cascade'),
+    unique().on(table.contentItemId, table.url),
+  ],
+);
