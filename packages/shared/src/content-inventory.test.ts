@@ -13,13 +13,15 @@ import {
 // assignment pages list 119. The Command Line course page states 40, but its 5
 // assignment pages list 25. The Reactjs course page states 8 and its 2 assignment
 // pages list 8, so it has no gap. The Jest course page states 23, but its 3
-// assignment pages list 18 (sources retrieved 2026-11-21).
+// assignment pages list 18. The TypeScript course page states 36, but its 4 assignment
+// pages list 26 (sources retrieved 2026-11-21).
 const expectedGaps: InventoryGap[] = [
   { courseKey: 'html', kind: 'assignment', expected: 47, found: 32 },
   { courseKey: 'css', kind: 'assignment', expected: 99, found: 74 },
   { courseKey: 'javascript', kind: 'assignment', expected: 169, found: 119 },
   { courseKey: 'command-line', kind: 'assignment', expected: 40, found: 25 },
   { courseKey: 'jest', kind: 'assignment', expected: 23, found: 18 },
+  { courseKey: 'typescript', kind: 'assignment', expected: 36, found: 26 },
 ];
 
 const file = new URL(
@@ -377,5 +379,40 @@ test('the committed Jest course has its pinned item counts', () => {
         jest.items.filter((i) => i.assignmentGroupKey === g.groupKey).length,
     ),
     [8, 6, 4],
+  );
+});
+
+test('the committed TypeScript course has its pinned item counts', () => {
+  const data = JSON.parse(readFileSync(file, 'utf8')) as {
+    courses: {
+      courseKey: string;
+      assignmentGroups: {
+        groupKey: string;
+        firstLesson: number;
+        lastLesson: number;
+      }[];
+      items: { kind: string; assignmentGroupKey?: string }[];
+    }[];
+  };
+  const typescript = data.courses.find(
+    (course) => course.courseKey === 'typescript',
+  )!;
+  assert.equal(typescript.items.filter((i) => i.kind === 'lesson').length, 38);
+  assert.equal(
+    typescript.items.filter((i) => i.kind === 'assignment').length,
+    26,
+  );
+  assert.equal(typescript.assignmentGroups.length, 4);
+  const first = typescript.assignmentGroups[0]!;
+  const last = typescript.assignmentGroups[3]!;
+  assert.deepEqual([first.firstLesson, first.lastLesson], [1, 11]);
+  assert.deepEqual([last.firstLesson, last.lastLesson], [32, 38]);
+  assert.deepEqual(
+    typescript.assignmentGroups.map(
+      (g) =>
+        typescript.items.filter((i) => i.assignmentGroupKey === g.groupKey)
+          .length,
+    ),
+    [8, 8, 7, 3],
   );
 });
