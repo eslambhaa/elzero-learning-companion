@@ -146,6 +146,7 @@ export function Shell({
         >
           <span className="shell-icon" aria-hidden="true">
             <svg
+              className="shell-icon-outline"
               width="24"
               height="24"
               viewBox="0 0 24 24"
@@ -170,6 +171,24 @@ export function Shell({
                   <circle cx="5" cy="5" r="2" />
                   <circle cx="19" cy="19" r="2" />
                 </>
+              )}
+            </svg>
+            <svg
+              className="shell-icon-filled"
+              width="24"
+              height="24"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+              fill="currentColor"
+              fillRule="evenodd"
+              clipRule="evenodd"
+            >
+              {index === 0 ? (
+                <path d="M10.6 3.8a2 2 0 0 1 2.8 0l8 7a1 1 0 0 1-1.3 1.5l-.6-.5v6.7A2.5 2.5 0 0 1 17 21H7a2.5 2.5 0 0 1-2.5-2.5v-6.7l-.6.5a1 1 0 1 1-1.3-1.5l8-7ZM10 15a2 2 0 1 1 4 0v4h-4v-4Z" />
+              ) : index === 1 ? (
+                <path d="M3 6a3 3 0 0 1 3-3h3a3 3 0 0 1 3 3v3a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6Zm3 1v1h3V7H6Zm7-1a3 3 0 0 1 3-3h2a3 3 0 0 1 3 3v3a3 3 0 0 1-3 3h-2a3 3 0 0 1-3-3V6Zm3 1v1h2V7h-2ZM3 16a3 3 0 0 1 3-3h3a3 3 0 0 1 3 3v2a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3v-2Zm3 0v2h3v-2H6Zm7 0a3 3 0 0 1 3-3h2a3 3 0 0 1 3 3v2a3 3 0 0 1-3 3h-2a3 3 0 0 1-3-3v-2Zm3 0v2h2v-2h-2Z" />
+              ) : (
+                <path d="M5 2a3 3 0 0 1 2.83 2H10a2 2 0 0 1 1.92 1.45l3.2 11.1a.6.6 0 0 0 .58.45h1.47a3 3 0 1 1 0 2h-1.47a2.6 2.6 0 0 1-2.5-1.88L10 6H7.83A3 3 0 1 1 5 2Zm0 2a1 1 0 1 0 0 2 1 1 0 0 0 0-2Zm14 13a1 1 0 1 0 0 2 1 1 0 0 0 0-2ZM4 18a1 1 0 0 1 1-1h4a1 1 0 1 1 0 2H5a1 1 0 0 1-1-1Z" />
               )}
             </svg>
           </span>
@@ -261,11 +280,13 @@ export function Shell({
                 <span className="sidebar-footer">{t.footer}</span>
               </aside>
             )}
-            <div className="academy-canvas" ref={canvas}>
-              <main id="main" tabIndex={-1}>
-                {children}
-              </main>
-              <footer>{t.footer}</footer>
+            <div className="academy-canvas-frame">
+              <div className="academy-canvas" ref={canvas}>
+                <main id="main" tabIndex={-1}>
+                  {children}
+                </main>
+                <footer>{t.footer}</footer>
+              </div>
             </div>
           </div>
         </div>

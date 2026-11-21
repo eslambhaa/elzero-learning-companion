@@ -504,8 +504,8 @@ footer {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  padding: 0.5rem 0.75rem;
-  border-radius: 999px;
+  padding: 0.2rem;
+  border-radius: 12px;
   text-decoration: none;
   white-space: nowrap;
 }
@@ -518,9 +518,25 @@ footer {
 .shell-icon {
   display: grid;
   place-items: center;
-  flex: 0 0 28px;
+  flex: 0 0 42px;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
   font-size: 1.3rem;
   line-height: 1;
+}
+.shell-icon-filled {
+  display: none;
+}
+.shell-nav a[aria-current='page'] .shell-icon {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.shell-nav a[aria-current='page'] .shell-icon-outline {
+  display: none;
+}
+.shell-nav a[aria-current='page'] .shell-icon-filled {
+  display: block;
 }
 .academy-sidebar .shell-nav-label,
 .academy-sidebar .sidebar-footer {
@@ -537,18 +553,34 @@ footer {
   margin-block-start: auto;
   padding: 0.75rem;
 }
-.academy-canvas {
+.academy-canvas-frame {
   flex: 1;
   min-width: 0;
-  overflow: auto;
+  min-height: 0;
   background: var(--bg);
   border-radius: 20px;
   margin: 0 12px 12px 0;
+  padding-block: 16px;
+}
+[dir='rtl'] .academy-canvas-frame {
+  margin: 0 0 12px 12px;
+}
+.academy-canvas {
+  height: 100%;
+  overflow: auto;
   scrollbar-width: thin;
   scrollbar-color: var(--outline) transparent;
+  scrollbar-gutter: stable;
 }
-[dir='rtl'] .academy-canvas {
-  margin: 0 0 12px 12px;
+.academy-canvas::-webkit-scrollbar {
+  width: 8px;
+}
+.academy-canvas::-webkit-scrollbar-track {
+  background: transparent;
+}
+.academy-canvas::-webkit-scrollbar-thumb {
+  background: var(--outline);
+  border-radius: 999px;
 }
 .academy-canvas main {
   min-height: calc(100% - 4rem);
@@ -602,11 +634,15 @@ footer {
   .academy-sidebar .sidebar-footer {
     display: block;
   }
-  .academy-canvas,
-  [dir='rtl'] .academy-canvas {
+  .academy-canvas-frame,
+  [dir='rtl'] .academy-canvas-frame {
     margin: 0 0.5rem 0.5rem;
-    overflow: visible;
+    padding-block: 0;
     min-height: calc(100dvh - 5rem);
+  }
+  .academy-canvas {
+    height: auto;
+    overflow: visible;
   }
 }
 @media (prefers-reduced-motion: reduce) {
