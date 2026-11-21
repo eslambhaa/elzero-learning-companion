@@ -2,6 +2,7 @@ import { eq, sql } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
+import { evaluateStageAccess, type StageAccess } from './stage-access.js';
 import {
   contentVersions,
   officialQuizAvailability,
@@ -10,6 +11,8 @@ import {
   profiles,
   userPreferences,
 } from './schema.js';
+
+export type { StageAccess } from './stage-access.js';
 
 export {
   contentItems,
@@ -52,6 +55,43 @@ export function withUserContext<T>(
     },
     isolationLevel ? { isolationLevel } : undefined,
   );
+}
+
+const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
+
+export function createStageAccessStore(db: Database) {
+  return {
+    // The server must supply the verified learner identity.
+    async get(
+      userId: string,
+      contentVersionId: string,
+      stageVersionId: string,
+    ): Promise<StageAccess> {
+      if (
+        ![userId, contentVersionId, stageVersionId].every(
+          (id) => typeof id === 'string' && uuid.test(id),
+        )
+      ) {
+        return 'unknown';
+      }
+      try {
+        return await withUserContext(
+          db,
+          userId,
+          (tx) =>
+            evaluateStageAccess(
+              tx,
+              userId,
+              contentVersionId,
+              stageVersionId.toLowerCase(),
+            ),
+          'repeatable read',
+        );
+      } catch {
+        throw new Error('Stage access storage is unavailable.');
+      }
+    },
+  };
 }
 
 export type Profile = { userId: string; createdAt: Date; updatedAt: Date };

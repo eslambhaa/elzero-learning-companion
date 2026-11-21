@@ -4,6 +4,7 @@ import {
   integer,
   pgSchema,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   unique,
@@ -162,5 +163,83 @@ export const officialQuizAvailability = pgTable(
       foreignColumns: [stageVersions.id, stageVersions.contentVersionId],
     }).onDelete('cascade'),
     unique().on(table.stageVersionId, table.contentVersionId),
+  ],
+);
+
+export const stageProgress = pgTable(
+  'stage_progress',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => authUsers.id, { onDelete: 'cascade' }),
+    contentVersionId: uuid('content_version_id').notNull(),
+    stageVersionId: uuid('stage_version_id').notNull(),
+    source: text('source', {
+      enum: ['server', 'self_report', 'external_unverified'],
+    }).notNull(),
+    outcome: text('outcome', {
+      enum: [
+        'incomplete',
+        'pending',
+        'completed_learning',
+        'completed_alternative',
+      ],
+    }).notNull(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.userId, table.contentVersionId, table.stageVersionId],
+    }),
+    foreignKey({
+      columns: [table.stageVersionId, table.contentVersionId],
+      foreignColumns: [stageVersions.id, stageVersions.contentVersionId],
+    }).onDelete('restrict'),
+  ],
+);
+
+export const stagePrerequisiteRules = pgTable(
+  'stage_prerequisite_rules',
+  {
+    contentVersionId: uuid('content_version_id').notNull(),
+    stageVersionId: uuid('stage_version_id').notNull(),
+    reviewState: text('review_state', {
+      enum: ['pending', 'reviewed'],
+    }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.contentVersionId, table.stageVersionId] }),
+    foreignKey({
+      columns: [table.stageVersionId, table.contentVersionId],
+      foreignColumns: [stageVersions.id, stageVersions.contentVersionId],
+    }).onDelete('cascade'),
+  ],
+);
+
+export const stagePrerequisites = pgTable(
+  'stage_prerequisites',
+  {
+    contentVersionId: uuid('content_version_id').notNull(),
+    stageVersionId: uuid('stage_version_id').notNull(),
+    prerequisiteStageVersionId: uuid('prerequisite_stage_version_id').notNull(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [
+        table.contentVersionId,
+        table.stageVersionId,
+        table.prerequisiteStageVersionId,
+      ],
+    }),
+    foreignKey({
+      columns: [table.contentVersionId, table.stageVersionId],
+      foreignColumns: [
+        stagePrerequisiteRules.contentVersionId,
+        stagePrerequisiteRules.stageVersionId,
+      ],
+    }).onDelete('cascade'),
+    foreignKey({
+      columns: [table.prerequisiteStageVersionId, table.contentVersionId],
+      foreignColumns: [stageVersions.id, stageVersions.contentVersionId],
+    }),
   ],
 );
