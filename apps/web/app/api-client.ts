@@ -1,3 +1,4 @@
+import { roadmapResponseSchema, type RoadmapResponse } from '@elzero/shared';
 import {
   errorKindForStatus,
   isSavedPreferences,
@@ -59,4 +60,26 @@ export function getSavedPreferences(accessToken?: string) {
 }
 export function savePreferences(patch: object) {
   return preferencesRequest({ method: 'PATCH', body: patch });
+}
+
+export async function getRoadmap(): Promise<ApiResult<RoadmapResponse>> {
+  const base = process.env.NEXT_PUBLIC_API_URL;
+  if (!base) return { ok: false, error: 'unavailable' };
+  const token = await sessionToken();
+  if (!token) return { ok: false, error: 'unauthenticated' };
+  try {
+    const response = await fetch(new URL('/v1/tracks/front-end', base), {
+      headers: { authorization: `Bearer ${token}` },
+      cache: 'no-store',
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (!response.ok)
+      return { ok: false, error: errorKindForStatus(response.status) };
+    const result = roadmapResponseSchema.safeParse(await response.json());
+    return result.success
+      ? { ok: true, data: result.data }
+      : { ok: false, error: 'failed' };
+  } catch {
+    return { ok: false, error: 'unavailable' };
+  }
 }

@@ -8,9 +8,10 @@
     "build": "next build",
     "lint": "eslint app",
     "typecheck": "tsc --noEmit",
-    "test": "node --test app/*.test.ts"
+    "test": "node --import tsx --test app/*.test.ts"
   },
   "dependencies": {
+    "@elzero/shared": "workspace:*",
     "@elzero/ui": "workspace:*",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.119.2",
@@ -20,6 +21,7 @@
   },
   "devDependencies": {
     "@types/react": "^19.1.0",
-    "@types/react-dom": "^19.1.0"
+    "@types/react-dom": "^19.1.0",
+    "tsx": "^4.23.15"
   }
 }

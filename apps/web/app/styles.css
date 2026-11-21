@@ -324,3 +324,33 @@ footer {
   color: var(--muted);
   font-size: 0.875rem;
 }
+
+.roadmap-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: center;
+}
+.roadmap-controls button,
+.roadmap-controls select {
+  font: inherit;
+}
+.roadmap-controls button[aria-pressed='true'] {
+  font-weight: 700;
+}
+.roadmap-list,
+.roadmap-graph {
+  padding-inline-start: 2rem;
+}
+.roadmap-list li,
+.roadmap-graph li {
+  padding: 0.75rem;
+  margin-block: 0.5rem;
+  border: 1px solid currentColor;
+  border-radius: 0.5rem;
+}
+.roadmap-graph {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 1rem;
+}
