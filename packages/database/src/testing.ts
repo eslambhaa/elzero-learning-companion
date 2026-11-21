@@ -4,10 +4,12 @@ import { drizzle } from 'drizzle-orm/pglite';
 import { migrate } from 'drizzle-orm/pglite/migrator';
 import { migrationsFolder } from './migrations.js';
 
-// A minimal stand-in for what Supabase provides before our migrations run.
+// Supabase Auth roles and the automatic service-role grants on public tables.
 const supabaseStandIn = `
   create role anon nologin;
   create role authenticated nologin;
+  create role service_role nologin noinherit bypassrls;
+  alter default privileges in schema public grant all on tables to service_role;
   create schema auth;
   grant usage on schema auth to anon, authenticated;
   create table auth.users (id uuid primary key);

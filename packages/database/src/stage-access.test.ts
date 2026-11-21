@@ -151,7 +151,7 @@ before(async () => {
 after(async () => database.close());
 
 async function asRole<T>(
-  role: 'elzero_api' | 'anon' | 'authenticated',
+  role: 'elzero_api' | 'anon' | 'authenticated' | 'service_role',
   userId: string | null,
   query: (tx: Transaction) => Promise<T>,
 ) {
@@ -326,7 +326,7 @@ test('actual database roles isolate private progress and published rules and den
     tx.query('select user_id from stage_progress'),
   );
   assert.deepEqual(rows, []);
-  for (const role of ['anon', 'elzero_api'] as const) {
+  for (const role of ['anon', 'elzero_api', 'service_role'] as const) {
     for (const table of [
       'stage_progress',
       'stage_prerequisite_rules',
@@ -340,7 +340,12 @@ test('actual database roles isolate private progress and published rules and den
       );
     }
   }
-  for (const role of ['anon', 'authenticated', 'elzero_api'] as const) {
+  for (const role of [
+    'anon',
+    'authenticated',
+    'elzero_api',
+    'service_role',
+  ] as const) {
     for (const statement of [
       "insert into stage_progress values ($1, $2, $3, 'server', 'completed_learning')",
       "update stage_progress set outcome='completed_learning' where user_id=$1 and content_version_id=$2 and stage_version_id=$3",

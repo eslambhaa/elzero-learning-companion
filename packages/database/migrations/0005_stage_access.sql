@@ -14,7 +14,8 @@ alter table public.stage_progress enable row level security;
 --> statement-breakpoint
 alter table public.stage_progress force row level security;
 --> statement-breakpoint
-revoke all on public.stage_progress from public, anon, authenticated, elzero_api;
+-- Clear Supabase's automatic grants, including for the role that bypasses RLS.
+revoke all on public.stage_progress from public, anon, authenticated, elzero_api, service_role;
 --> statement-breakpoint
 grant select (user_id, content_version_id, stage_version_id, source, outcome)
   on public.stage_progress to authenticated;
@@ -61,7 +62,7 @@ alter table public.stage_prerequisites enable row level security;
 alter table public.stage_prerequisites force row level security;
 --> statement-breakpoint
 revoke all on public.stage_prerequisite_rules, public.stage_prerequisites
-  from public, anon, authenticated, elzero_api;
+  from public, anon, authenticated, elzero_api, service_role;
 --> statement-breakpoint
 grant select (content_version_id, stage_version_id)
   on public.stage_prerequisite_rules to authenticated;
