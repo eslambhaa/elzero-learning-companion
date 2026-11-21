@@ -1,0 +1,61 @@
+--- a/bin/job
++++ b/bin/job
+@@ -704,7 +704,11 @@
+     # needs-human jobs there, and an approved PR may be merged there too instead of by `job merge`.
+     for j in jobs.values():
+         if j["stage"] in {"needs-human", "approve", "merging"} and j["pr"] and pr_state(j) == "MERGED":
+-            save(advance(sync(j), "merged"))
++            # Imported jobs may still point to a worktree on another machine.
++            # Keep their saved review evidence when there is no local HEAD to check.
++            if Path(j["worktree"]).is_dir():
++                sync(j)
++            save(advance(j, "merged"))
+     issues = gh_json("issue", "list", "--label", LABELS["queue"], "--state", "open",
+                      "--limit", "200", "--json", "number,title")
+     open_numbers = set()
+--- a/tests/test_job_plan.py
++++ b/tests/test_job_plan.py
+@@ -106,7 +106,7 @@
+ 
+ 
+     def test_a_pr_merged_on_github_is_recorded_from_any_stage_that_waits_for_the_merge(self):
+-        self.jobs = [dict(job(n, stage), pr=n) for n, stage in
++        self.jobs = [dict(job(n, stage), pr=n, worktree=self.plan.parent) for n, stage in
+                      ((3, "approve"), (5, "merging"), (7, "needs-human"), (9, "approve"), (11, "review"))]
+         merged = {3, 5, 7, 11}
+         with mock.patch.object(job_module, "pr_state", side_effect=lambda j: "MERGED" if j["pr"] in merged else "OPEN"), \
+@@ -117,5 +117,34 @@
+         self.assertEqual(sorted(call.args[0]["issue"] for call in advance.call_args_list), [3, 5, 7])
+         self.assertTrue(all(call.args[1] == "merged" for call in advance.call_args_list))
+ 
++    def test_imported_job_is_reconciled_without_its_worktree(self):
++        jobs_dir = self.plan.parent / "jobs"
++        merged = dict(job(10, "needs-human"), pr=67, reviews={"code": "PASS"},
++                      worktree=str(self.plan.parent / "missing-merged"), ended=None)
++        waiting = dict(job(11, "needs-human"), pr=69, reviews={"code": "CHANGES"},
++                       worktree=str(self.plan.parent / "missing-open"), ended=None)
++        self.jobs = [merged, waiting]
++        for entry in self.jobs:
++            (jobs_dir / entry["id"]).mkdir(parents=True)
++
++        with mock.patch.object(job_module, "JOBS", jobs_dir), \
++             mock.patch.object(job_module, "pr_state", side_effect=lambda j: "MERGED" if j["pr"] == 67 else "OPEN"), \
++             mock.patch.object(job_module, "run", side_effect=AssertionError("unexpected Git command")):
++            for entry in self.jobs:
++                job_module.save(entry)
++            waiting_file = jobs_dir / waiting["id"] / "job.json"
++            waiting_before = waiting_file.read_bytes()
++            self.assertEqual([r[0] for r in self.queue(11, 12)], ["wait", "new"])
++            merged_file = jobs_dir / merged["id"] / "job.json"
++            merged_before = merged_file.read_bytes()
++            recorded = json.loads(merged_before)
++            self.assertEqual(recorded["stage"], "merged")
++            self.assertTrue(recorded["ended"])
++            self.assertEqual(recorded["reviews"], {"code": "PASS"})
++            self.assertEqual(recorded["worktree"], merged["worktree"])
++            self.queue(11, 12)
++            self.assertEqual(merged_file.read_bytes(), merged_before)
++            self.assertEqual(waiting_file.read_bytes(), waiting_before)
++
+ if __name__ == "__main__":
+     unittest.main()
