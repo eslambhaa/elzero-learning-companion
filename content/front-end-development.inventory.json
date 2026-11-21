@@ -10617,10 +10617,654 @@
           "sourceName": "Elzero Web School",
           "retrievedOn": "2026-11-21",
           "attributionNote": null
+        },
+        {
+          "url": "https://www.youtube.com/playlist?list=PLDoPjvoNmBAwSrfBPERTnCmWAbcMAwG9O",
+          "sourceName": "Elzero Web School",
+          "retrievedOn": "2026-11-21",
+          "attributionNote": null
         }
       ],
-      "assignmentGroups": null,
-      "items": null
+      "assignmentGroups": [
+        {
+          "groupKey": "jest.assignments-01-10",
+          "position": 1,
+          "firstLesson": 1,
+          "lastLesson": 10,
+          "titleEn": "Global Methods",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/jest/assignments/global-methods",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "groupKey": "jest.assignments-11-15",
+          "position": 2,
+          "firstLesson": 11,
+          "lastLesson": 15,
+          "titleEn": "Matchers",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/jest/assignments/matchers",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "groupKey": "jest.assignments-16-20",
+          "position": 3,
+          "firstLesson": 16,
+          "lastLesson": 20,
+          "titleEn": "Coverage & Mock Functions",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/jest/assignments/coverage-mock-functions",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        }
+      ],
+      "items": [
+        {
+          "itemKey": "jest.lesson-01",
+          "kind": "lesson",
+          "position": 1,
+          "titleEn": "Introduction and What Is Unit Testing ?",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/jest/introduction-and-what-is-unit-testing",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "jest.lesson-02",
+          "kind": "lesson",
+          "position": 2,
+          "titleEn": "Setting Environment and Tools",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/jest/setting-environment-and-tools",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "jest.lesson-03",
+          "kind": "lesson",
+          "position": 3,
+          "titleEn": "Test Driven Development And Your First Test",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/jest/test-driven-development-and-your-first-test",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "jest.lesson-04",
+          "kind": "lesson",
+          "position": 4,
+          "titleEn": "Jest Global Methods – Test Part 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/jest/jest-global-methods-test-part-1",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "jest.lesson-05",
+          "kind": "lesson",
+          "position": 5,
+          "titleEn": "Jest Global Methods – Test Part 2",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/jest/jest-global-methods-test-part-2",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "jest.lesson-06",
+          "kind": "lesson",
+          "position": 6,
+          "titleEn": "Jest Global Methods – Describe",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/jest/jest-global-methods-describe",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "jest.lesson-07",
+          "kind": "lesson",
+          "position": 7,
+          "titleEn": "Describe And Test Advanced Trainings",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/jest/describe-and-test-advanced-trainings",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "jest.lesson-08",
+          "kind": "lesson",
+          "position": 8,
+          "titleEn": "Write Simple Comments From Tests",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/jest/write-simple-comments-from-tests",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "jest.lesson-09",
+          "kind": "lesson",
+          "position": 9,
+          "titleEn": "Jest Global Methods Test Only And Skip",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/jest/jest-global-methods-test-only-and-skip",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "jest.lesson-10",
+          "kind": "lesson",
+          "position": 10,
+          "titleEn": "Jest Global Methods BeforeAll, AfterAll",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/jest/jest-global-methods-beforeall-afterall",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "jest.assignment-01",
+          "kind": "assignment",
+          "position": 11,
+          "titleEn": "Assignment 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/jest/assignments/global-methods",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "jest.assignments-01-10"
+        },
+        {
+          "itemKey": "jest.assignment-02",
+          "kind": "assignment",
+          "position": 12,
+          "titleEn": "Assignment 2",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/jest/assignments/global-methods",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "jest.assignments-01-10"
+        },
+        {
+          "itemKey": "jest.assignment-03",
+          "kind": "assignment",
+          "position": 13,
+          "titleEn": "Assignment 3",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/jest/assignments/global-methods",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "jest.assignments-01-10"
+        },
+        {
+          "itemKey": "jest.assignment-04",
+          "kind": "assignment",
+          "position": 14,
+          "titleEn": "Assignment 4",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/jest/assignments/global-methods",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "jest.assignments-01-10"
+        },
+        {
+          "itemKey": "jest.assignment-05",
+          "kind": "assignment",
+          "position": 15,
+          "titleEn": "Assignment 5",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/jest/assignments/global-methods",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "jest.assignments-01-10"
+        },
+        {
+          "itemKey": "jest.assignment-06",
+          "kind": "assignment",
+          "position": 16,
+          "titleEn": "Assignment 6",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/jest/assignments/global-methods",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "jest.assignments-01-10"
+        },
+        {
+          "itemKey": "jest.assignment-07",
+          "kind": "assignment",
+          "position": 17,
+          "titleEn": "Assignment 7",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/jest/assignments/global-methods",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "jest.assignments-01-10"
+        },
+        {
+          "itemKey": "jest.assignment-08",
+          "kind": "assignment",
+          "position": 18,
+          "titleEn": "Assignment 8",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/jest/assignments/global-methods",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "jest.assignments-01-10"
+        },
+        {
+          "itemKey": "jest.lesson-11",
+          "kind": "lesson",
+          "position": 19,
+          "titleEn": "Jest Matchers Part 1 And Training’s",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/jest/jest-matchers-part-1-and-trainings",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "jest.lesson-12",
+          "kind": "lesson",
+          "position": 20,
+          "titleEn": "Jest Matchers Part 2 And Training’s",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/jest/jest-matchers-part-2-and-trainings",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "jest.lesson-13",
+          "kind": "lesson",
+          "position": 21,
+          "titleEn": "Jest Matchers Part 3 And Training’s",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/jest/jest-matchers-part-3-and-trainings",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "jest.lesson-14",
+          "kind": "lesson",
+          "position": 22,
+          "titleEn": "Create Your Own Matchers Part 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/jest/create-your-own-matchers-part-1",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "jest.lesson-15",
+          "kind": "lesson",
+          "position": 23,
+          "titleEn": "Create Your Own Matchers Part 2",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/jest/create-your-own-matchers-part-2",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "jest.assignment-09",
+          "kind": "assignment",
+          "position": 24,
+          "titleEn": "Assignment 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/jest/assignments/matchers",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "jest.assignments-11-15"
+        },
+        {
+          "itemKey": "jest.assignment-10",
+          "kind": "assignment",
+          "position": 25,
+          "titleEn": "Assignment 2",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/jest/assignments/matchers",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "jest.assignments-11-15"
+        },
+        {
+          "itemKey": "jest.assignment-11",
+          "kind": "assignment",
+          "position": 26,
+          "titleEn": "Assignment 3",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/jest/assignments/matchers",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "jest.assignments-11-15"
+        },
+        {
+          "itemKey": "jest.assignment-12",
+          "kind": "assignment",
+          "position": 27,
+          "titleEn": "Assignment 4",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/jest/assignments/matchers",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "jest.assignments-11-15"
+        },
+        {
+          "itemKey": "jest.assignment-13",
+          "kind": "assignment",
+          "position": 28,
+          "titleEn": "Assignment 5",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/jest/assignments/matchers",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "jest.assignments-11-15"
+        },
+        {
+          "itemKey": "jest.assignment-14",
+          "kind": "assignment",
+          "position": 29,
+          "titleEn": "Assignment 6",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/jest/assignments/matchers",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "jest.assignments-11-15"
+        },
+        {
+          "itemKey": "jest.lesson-16",
+          "kind": "lesson",
+          "position": 30,
+          "titleEn": "Expect Any And Anything And Array Containing",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/jest/expect-any-and-anything-and-array-containing",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "jest.lesson-17",
+          "kind": "lesson",
+          "position": 31,
+          "titleEn": "Code Coverage",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/jest/code-coverage",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "jest.lesson-18",
+          "kind": "lesson",
+          "position": 32,
+          "titleEn": "Mock Functions",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/jest/mock-functions",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "jest.lesson-19",
+          "kind": "lesson",
+          "position": 33,
+          "titleEn": "Jest Options",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/jest/jest-options",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "jest.lesson-20",
+          "kind": "lesson",
+          "position": 34,
+          "titleEn": "Outro And Where To Continue",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/jest/outro-and-where-to-continue",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "jest.assignment-15",
+          "kind": "assignment",
+          "position": 35,
+          "titleEn": "Assignment 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/jest/assignments/coverage-mock-functions",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "jest.assignments-16-20"
+        },
+        {
+          "itemKey": "jest.assignment-16",
+          "kind": "assignment",
+          "position": 36,
+          "titleEn": "Assignment 2",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/jest/assignments/coverage-mock-functions",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "jest.assignments-16-20"
+        },
+        {
+          "itemKey": "jest.assignment-17",
+          "kind": "assignment",
+          "position": 37,
+          "titleEn": "Assignment 3",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/jest/assignments/coverage-mock-functions",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "jest.assignments-16-20"
+        },
+        {
+          "itemKey": "jest.assignment-18",
+          "kind": "assignment",
+          "position": 38,
+          "titleEn": "Assignment 4",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/jest/assignments/coverage-mock-functions",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "jest.assignments-16-20"
+        }
+      ]
     },
     {
       "courseKey": "typescript",
