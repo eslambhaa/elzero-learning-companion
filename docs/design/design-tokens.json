@@ -1,0 +1,199 @@
+{
+  "meta": {
+    "project": "Elzero Learning Companion",
+    "designSystem": "Material Design 3 (M3)",
+    "seedPalette": "Academy Blue (#005AC1) & Warm Amber Tertiary (#924C00)",
+    "iconLibrary": "Material Symbols Rounded (material-symbols, Apache 2.0) + Custom Soft-Rounded Course & Theme SVGs",
+    "status": "approved_final",
+    "approvedDate": "2026-11-21",
+    "prdReference": "PRD v1.2",
+    "accessibilityTarget": "WCAG 2.2 AA",
+    "directions": ["rtl", "ltr"],
+    "themes": ["light", "dark"]
+  },
+  "color": {
+    "light": {
+      "primary": "#005ac1",
+      "onPrimary": "#ffffff",
+      "primaryContainer": "#d8e2ff",
+      "onPrimaryContainer": "#001a41",
+      "secondary": "#535e78",
+      "secondaryContainer": "#dbe2f9",
+      "onSecondaryContainer": "#141b2c",
+      "tertiary": "#924c00",
+      "tertiaryContainer": "#ffdcbe",
+      "onTertiaryContainer": "#2f1500",
+      "error": "#ba1a1a",
+      "errorContainer": "#ffdad6",
+      "onErrorContainer": "#410002",
+      "surface": "#faf9fd",
+      "surfaceContainerLowest": "#ffffff",
+      "surfaceContainerLow": "#f3f4fa",
+      "surfaceContainer": "#edeff7",
+      "surfaceContainerHigh": "#e7e9f2",
+      "surfaceContainerHighest": "#e1e3ec",
+      "onSurface": "#1a1b20",
+      "onSurfaceVariant": "#44474f",
+      "outline": "#74777f",
+      "outlineVariant": "#c4c6d0",
+      "semantic": {
+        "success": "#146c2e",
+        "successContainer": "#c4eed0",
+        "info": "#00639b",
+        "infoContainer": "#cee5ff",
+        "verifiedPurple": "#6750a4",
+        "verifiedPurpleContainer": "#eaddff"
+      }
+    },
+    "dark": {
+      "primary": "#adc6ff",
+      "onPrimary": "#002e69",
+      "primaryContainer": "#004494",
+      "onPrimaryContainer": "#d8e2ff",
+      "secondary": "#bfc6dc",
+      "secondaryContainer": "#3e4759",
+      "onSecondaryContainer": "#dbe2f9",
+      "tertiary": "#ffb870",
+      "tertiaryContainer": "#6f3800",
+      "onTertiaryContainer": "#ffdcbe",
+      "error": "#ffb4ab",
+      "errorContainer": "#93000a",
+      "onErrorContainer": "#ffdad6",
+      "surface": "#111318",
+      "surfaceContainerLowest": "#0c0e13",
+      "surfaceContainerLow": "#191c22",
+      "surfaceContainer": "#1d2026",
+      "surfaceContainerHigh": "#282a31",
+      "surfaceContainerHighest": "#33353c",
+      "onSurface": "#e2e2e9",
+      "onSurfaceVariant": "#c4c6d0",
+      "outline": "#8e9099",
+      "outlineVariant": "#44474f",
+      "semantic": {
+        "success": "#6dd58c",
+        "successContainer": "#0f5223",
+        "info": "#96ccff",
+        "infoContainer": "#004a77",
+        "verifiedPurple": "#d0bcff",
+        "verifiedPurpleContainer": "#4f378b"
+      }
+    },
+    "skills": {
+      "html": {
+        "order": 1,
+        "classification": "main",
+        "light": "#d9481f",
+        "dark": "#ff8a65",
+        "iconMotif": "Soft-rounded HTML5 shield with 5",
+        "iconSize": "30px"
+      },
+      "css": {
+        "order": 2,
+        "classification": "main",
+        "light": "#2349d1",
+        "dark": "#82aaff",
+        "iconMotif": "Soft-rounded CSS3 shield with 3",
+        "iconSize": "30px"
+      },
+      "javascript": {
+        "order": 3,
+        "classification": "main",
+        "light": "#b88200",
+        "dark": "#ffd54f",
+        "iconMotif": "Soft-rounded JS bottom-right monogram",
+        "iconSize": "30px"
+      },
+      "react": {
+        "order": 4,
+        "classification": "main",
+        "light": "#006b82",
+        "dark": "#4dd0e1",
+        "iconMotif": "Soft-rounded React 3-orbit atom with nucleus",
+        "iconSize": "30px"
+      },
+      "cli": {
+        "order": 5,
+        "classification": "extra",
+        "light": "#475569",
+        "dark": "#94a3b8",
+        "iconMotif": "Soft-rounded terminal window with 3 dots & >_ prompt",
+        "iconSize": "30px"
+      },
+      "jest": {
+        "order": 6,
+        "classification": "extra",
+        "light": "#99425b",
+        "dark": "#f48fb1",
+        "iconMotif": "Soft-rounded Jest jester crown & boot with 3 dots",
+        "iconSize": "30px"
+      },
+      "typescript": {
+        "order": 7,
+        "classification": "extra",
+        "light": "#2968b3",
+        "dark": "#64b5f6",
+        "iconMotif": "Soft-rounded TS bottom-right monogram",
+        "iconSize": "30px"
+      },
+      "sass": {
+        "order": 8,
+        "classification": "extra",
+        "light": "#b84b83",
+        "dark": "#f06292",
+        "iconMotif": "Soft-rounded circle with flowing Sass script S",
+        "iconSize": "30px"
+      }
+    }
+  },
+  "shape": {
+    "extraSmall": "4px",
+    "small": "8px",
+    "medium": "12px",
+    "large": "16px",
+    "canvasSheet": "20px",
+    "extraLarge": "28px",
+    "full": "9999px"
+  },
+  "motion": {
+    "emphasizedEasing": "cubic-bezier(0.2, 0, 0, 1)",
+    "durationShort": "180ms",
+    "durationMedium": "240ms"
+  },
+  "layout": {
+    "shellStyle": "inset-rounded-canvas",
+    "fixedOuterShell": true,
+    "drawerWidth": "236px",
+    "railWidth": "68px",
+    "defaultCollapsed": true,
+    "topAppBarHeight": "58px",
+    "canvasInsetPadding": "12px",
+    "scrollbarTrackInset": "16px",
+    "courseTileSizes": {
+      "compact": "42px",
+      "default": "48px",
+      "roadmap": "52px",
+      "stageHeader": "54px"
+    },
+    "breakpoints": {
+      "mobileMin": "320px",
+      "sm": "600px",
+      "md": "920px",
+      "lg": "1120px"
+    }
+  },
+  "navigation": {
+    "primaryGroups": [
+      ["dashboard", "roadmap", "planner"],
+      ["progress", "achievements", "community"]
+    ],
+    "bottomPinned": ["settings", "profileAvatar"],
+    "activeIconTreatment": "inverted-negative-space-filled",
+    "inactiveIconTreatment": "soft-rounded-outline-stroke"
+  },
+  "iconography": {
+    "cornerPolicy": "strictly-soft-rounded-zero-sharp-vertices",
+    "emojiPolicy": "zero-emojis-anywhere",
+    "darkModeIcon": "soft-rounded crescent moon with 4-point star inside curve",
+    "lightModeIcon": "bold center ring with 8 short rounded pill rays"
+  }
+}
