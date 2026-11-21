@@ -4082,10 +4082,5142 @@
           "sourceName": "Elzero Web School",
           "retrievedOn": "2026-11-21",
           "attributionNote": null
+        },
+        {
+          "url": "https://www.youtube.com/playlist?list=PLDoPjvoNmBAx3kiplQR_oeDqLDBUDYwVv",
+          "sourceName": "YouTube",
+          "retrievedOn": "2026-11-21",
+          "attributionNote": null
         }
       ],
-      "assignmentGroups": null,
-      "items": null
+      "assignmentGroups": [
+        {
+          "groupKey": "javascript.assignments-001-009",
+          "position": 1,
+          "firstLesson": 1,
+          "lastLesson": 9,
+          "titleEn": "Introduction",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/introduction",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "groupKey": "javascript.assignments-010-017",
+          "position": 2,
+          "firstLesson": 10,
+          "lastLesson": 17,
+          "titleEn": "Data Types And Variables",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/data-types-and-variables",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "groupKey": "javascript.assignments-018-022",
+          "position": 3,
+          "firstLesson": 18,
+          "lastLesson": 22,
+          "titleEn": "Operators",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/operators",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "groupKey": "javascript.assignments-023-026",
+          "position": 4,
+          "firstLesson": 23,
+          "lastLesson": 26,
+          "titleEn": "Numbers",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/numbers",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "groupKey": "javascript.assignments-027-030",
+          "position": 5,
+          "firstLesson": 27,
+          "lastLesson": 30,
+          "titleEn": "Strings And Methods",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/strings-and-methods",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "groupKey": "javascript.assignments-031-032",
+          "position": 6,
+          "firstLesson": 31,
+          "lastLesson": 32,
+          "titleEn": "Comparison & Logical Operators",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/comparison-logical-operators",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "groupKey": "javascript.assignments-033-037",
+          "position": 7,
+          "firstLesson": 33,
+          "lastLesson": 37,
+          "titleEn": "If Condition",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/if-condition",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "groupKey": "javascript.assignments-038-039",
+          "position": 8,
+          "firstLesson": 38,
+          "lastLesson": 39,
+          "titleEn": "Switch Statement",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/switch-statement",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "groupKey": "javascript.assignments-040-047",
+          "position": 9,
+          "firstLesson": 40,
+          "lastLesson": 47,
+          "titleEn": "Arrays And Methods",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/arrays-and-methods",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "groupKey": "javascript.assignments-048-053",
+          "position": 10,
+          "firstLesson": 48,
+          "lastLesson": 53,
+          "titleEn": "Loop - For",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/loop-for",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "groupKey": "javascript.assignments-054-056",
+          "position": 11,
+          "firstLesson": 54,
+          "lastLesson": 56,
+          "titleEn": "Loop - While",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/loop-while",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "groupKey": "javascript.assignments-057-063",
+          "position": 12,
+          "firstLesson": 57,
+          "lastLesson": 63,
+          "titleEn": "Function And Parameters",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/function-and-parameters",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "groupKey": "javascript.assignments-064-070",
+          "position": 13,
+          "firstLesson": 64,
+          "lastLesson": 70,
+          "titleEn": "Function And Scopes",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/function-and-scopes",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "groupKey": "javascript.assignments-071-078",
+          "position": 14,
+          "firstLesson": 71,
+          "lastLesson": 78,
+          "titleEn": "Higher Order Functions",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/higher-order-functions",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "groupKey": "javascript.assignments-079-085",
+          "position": 15,
+          "firstLesson": 79,
+          "lastLesson": 85,
+          "titleEn": "Objects And Methods",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/objects-and-methods",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "groupKey": "javascript.assignments-086-101",
+          "position": 16,
+          "firstLesson": 86,
+          "lastLesson": 101,
+          "titleEn": "Document Object Model",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/document-object-model",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "groupKey": "javascript.assignments-102-110",
+          "position": 17,
+          "firstLesson": 102,
+          "lastLesson": 110,
+          "titleEn": "Browser Object Model",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/browser-object-model",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "groupKey": "javascript.assignments-111-114",
+          "position": 18,
+          "firstLesson": 111,
+          "lastLesson": 114,
+          "titleEn": "Local Storage",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/local-storage",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "groupKey": "javascript.assignments-115-122",
+          "position": 19,
+          "firstLesson": 115,
+          "lastLesson": 122,
+          "titleEn": "Destructuring",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/destructuring",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "groupKey": "javascript.assignments-123-133",
+          "position": 20,
+          "firstLesson": 123,
+          "lastLesson": 133,
+          "titleEn": "Map And Set",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/map-and-set",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "groupKey": "javascript.assignments-134-146",
+          "position": 21,
+          "firstLesson": 134,
+          "lastLesson": 146,
+          "titleEn": "Regular Expression",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/regular-expression",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "groupKey": "javascript.assignments-147-158",
+          "position": 22,
+          "firstLesson": 147,
+          "lastLesson": 158,
+          "titleEn": "Object Oriented Programming",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/object-oriented-programming",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "groupKey": "javascript.assignments-159-168",
+          "position": 23,
+          "firstLesson": 159,
+          "lastLesson": 168,
+          "titleEn": "Date, Generators, Modules",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/date-generators-modules",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "groupKey": "javascript.assignments-169-178",
+          "position": 24,
+          "firstLesson": 169,
+          "lastLesson": 178,
+          "titleEn": "AJAX And JSON",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/ajax-and-json",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "groupKey": "javascript.assignments-179-188",
+          "position": 25,
+          "firstLesson": 179,
+          "lastLesson": 188,
+          "titleEn": "Promises",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/promises",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        }
+      ],
+      "items": [
+        {
+          "itemKey": "javascript.lesson-001",
+          "kind": "lesson",
+          "position": 1,
+          "titleEn": "Introduction And What Is JavaScript ?",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/introduction-and-what-is-javascript",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-002",
+          "kind": "lesson",
+          "position": 2,
+          "titleEn": "How To Study The Course ?",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/how-to-study-the-course",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-003",
+          "kind": "lesson",
+          "position": 3,
+          "titleEn": "Setting Up Environment And Tools",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/setting-up-environment-and-tools",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-004",
+          "kind": "lesson",
+          "position": 4,
+          "titleEn": "Work With Chrome Developer Tools",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/work-with-chrome-developer-tools",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-005",
+          "kind": "lesson",
+          "position": 5,
+          "titleEn": "Where To Put The Code",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/where-to-put-the-code",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-006",
+          "kind": "lesson",
+          "position": 6,
+          "titleEn": "Comments And Bad Practice",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/comments-and-bad-practice",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-007",
+          "kind": "lesson",
+          "position": 7,
+          "titleEn": "Output To Screen",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/output-to-screen",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-008",
+          "kind": "lesson",
+          "position": 8,
+          "titleEn": "Console Methods And Styling And Web API",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/console-methods-and-styling-and-web-api",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-009",
+          "kind": "lesson",
+          "position": 9,
+          "titleEn": "What Is ECMAScript ?",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/what-is-ecmascript",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.assignment-001",
+          "kind": "assignment",
+          "position": 10,
+          "titleEn": "Assignment 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/introduction",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-001-009"
+        },
+        {
+          "itemKey": "javascript.assignment-002",
+          "kind": "assignment",
+          "position": 11,
+          "titleEn": "Assignment 2",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/introduction",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-001-009"
+        },
+        {
+          "itemKey": "javascript.assignment-003",
+          "kind": "assignment",
+          "position": 12,
+          "titleEn": "Assignment 3",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/introduction",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-001-009"
+        },
+        {
+          "itemKey": "javascript.assignment-004",
+          "kind": "assignment",
+          "position": 13,
+          "titleEn": "Assignment 4",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/introduction",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-001-009"
+        },
+        {
+          "itemKey": "javascript.assignment-005",
+          "kind": "assignment",
+          "position": 14,
+          "titleEn": "Assignment 5",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/introduction",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-001-009"
+        },
+        {
+          "itemKey": "javascript.assignment-006",
+          "kind": "assignment",
+          "position": 15,
+          "titleEn": "Assignment 6",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/introduction",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-001-009"
+        },
+        {
+          "itemKey": "javascript.lesson-010",
+          "kind": "lesson",
+          "position": 16,
+          "titleEn": "Data Types And typeof Operator",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/data-types-and-typeof-operator",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-011",
+          "kind": "lesson",
+          "position": 17,
+          "titleEn": "Variables Introduction",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/variables-introduction",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-012",
+          "kind": "lesson",
+          "position": 18,
+          "titleEn": "Identifiers Name Conventions And Rules",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/identifiers-name-conventions-and-rules",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-013",
+          "kind": "lesson",
+          "position": 19,
+          "titleEn": "Var, Let, Const Compare",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/var-let-const-compare",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-014",
+          "kind": "lesson",
+          "position": 20,
+          "titleEn": "String Syntax And Characters Escape Sequences",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/string-syntax-and-characters-escape-sequences",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-015",
+          "kind": "lesson",
+          "position": 21,
+          "titleEn": "Concatenation",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/concatenation",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-016",
+          "kind": "lesson",
+          "position": 22,
+          "titleEn": "Template Literals (Template Strings)",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/template-literals-template-strings",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-017",
+          "kind": "lesson",
+          "position": 23,
+          "titleEn": "Variable And Concatenation Challenge",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/variable-and-concatenation-challenge",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.assignment-007",
+          "kind": "assignment",
+          "position": 24,
+          "titleEn": "Assignment 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/data-types-and-variables",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-010-017"
+        },
+        {
+          "itemKey": "javascript.assignment-008",
+          "kind": "assignment",
+          "position": 25,
+          "titleEn": "Assignment 2",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/data-types-and-variables",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-010-017"
+        },
+        {
+          "itemKey": "javascript.assignment-009",
+          "kind": "assignment",
+          "position": 26,
+          "titleEn": "Assignment 3",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/data-types-and-variables",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-010-017"
+        },
+        {
+          "itemKey": "javascript.assignment-010",
+          "kind": "assignment",
+          "position": 27,
+          "titleEn": "Assignment 4",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/data-types-and-variables",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-010-017"
+        },
+        {
+          "itemKey": "javascript.lesson-018",
+          "kind": "lesson",
+          "position": 28,
+          "titleEn": "Arithmetic Operators",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/arithmetic-operators",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-019",
+          "kind": "lesson",
+          "position": 29,
+          "titleEn": "Unary Plus And Negation Operators",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/unary-plus-and-negation-operators",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-020",
+          "kind": "lesson",
+          "position": 30,
+          "titleEn": "Type Coercion",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/type-coercion",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-021",
+          "kind": "lesson",
+          "position": 31,
+          "titleEn": "Assignment Operators",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignment-operators",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-022",
+          "kind": "lesson",
+          "position": 32,
+          "titleEn": "Operators Challenges",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/operators-challenges",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.assignment-011",
+          "kind": "assignment",
+          "position": 33,
+          "titleEn": "Assignment 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/operators",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-018-022"
+        },
+        {
+          "itemKey": "javascript.assignment-012",
+          "kind": "assignment",
+          "position": 34,
+          "titleEn": "Assignment 2",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/operators",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-018-022"
+        },
+        {
+          "itemKey": "javascript.assignment-013",
+          "kind": "assignment",
+          "position": 35,
+          "titleEn": "Assignment 3",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/operators",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-018-022"
+        },
+        {
+          "itemKey": "javascript.assignment-014",
+          "kind": "assignment",
+          "position": 36,
+          "titleEn": "Assignment 4",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/operators",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-018-022"
+        },
+        {
+          "itemKey": "javascript.lesson-023",
+          "kind": "lesson",
+          "position": 37,
+          "titleEn": "Number",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/number",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-024",
+          "kind": "lesson",
+          "position": 38,
+          "titleEn": "Number Methods",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/number-methods",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-025",
+          "kind": "lesson",
+          "position": 39,
+          "titleEn": "Math Object",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/math-object",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-026",
+          "kind": "lesson",
+          "position": 40,
+          "titleEn": "Number Challenge",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/number-challenge",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.assignment-015",
+          "kind": "assignment",
+          "position": 41,
+          "titleEn": "Assignment 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/numbers",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-023-026"
+        },
+        {
+          "itemKey": "javascript.assignment-016",
+          "kind": "assignment",
+          "position": 42,
+          "titleEn": "Assignment 2",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/numbers",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-023-026"
+        },
+        {
+          "itemKey": "javascript.assignment-017",
+          "kind": "assignment",
+          "position": 43,
+          "titleEn": "Assignment 3",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/numbers",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-023-026"
+        },
+        {
+          "itemKey": "javascript.assignment-018",
+          "kind": "assignment",
+          "position": 44,
+          "titleEn": "Assignment 4",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/numbers",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-023-026"
+        },
+        {
+          "itemKey": "javascript.assignment-019",
+          "kind": "assignment",
+          "position": 45,
+          "titleEn": "Assignment 5",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/numbers",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-023-026"
+        },
+        {
+          "itemKey": "javascript.assignment-020",
+          "kind": "assignment",
+          "position": 46,
+          "titleEn": "Assignment 6",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/numbers",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-023-026"
+        },
+        {
+          "itemKey": "javascript.assignment-021",
+          "kind": "assignment",
+          "position": 47,
+          "titleEn": "Assignment 7",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/numbers",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-023-026"
+        },
+        {
+          "itemKey": "javascript.lesson-027",
+          "kind": "lesson",
+          "position": 48,
+          "titleEn": "String Methods Part 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/string-methods-part-1",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-028",
+          "kind": "lesson",
+          "position": 49,
+          "titleEn": "String Methods Part 2",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/string-methods-part-2",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-029",
+          "kind": "lesson",
+          "position": 50,
+          "titleEn": "String Methods Part 3",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/string-methods-part-3",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-030",
+          "kind": "lesson",
+          "position": 51,
+          "titleEn": "String Challenge",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/string-challenge",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.assignment-022",
+          "kind": "assignment",
+          "position": 52,
+          "titleEn": "Assignment 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/strings-and-methods",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-027-030"
+        },
+        {
+          "itemKey": "javascript.assignment-023",
+          "kind": "assignment",
+          "position": 53,
+          "titleEn": "Assignment 2",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/strings-and-methods",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-027-030"
+        },
+        {
+          "itemKey": "javascript.lesson-031",
+          "kind": "lesson",
+          "position": 54,
+          "titleEn": "Comparison Operators",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/comparison-operators",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-032",
+          "kind": "lesson",
+          "position": 55,
+          "titleEn": "Logical Operators",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/logical-operators",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.assignment-024",
+          "kind": "assignment",
+          "position": 56,
+          "titleEn": "Assignment 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/comparison-logical-operators",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-031-032"
+        },
+        {
+          "itemKey": "javascript.assignment-025",
+          "kind": "assignment",
+          "position": 57,
+          "titleEn": "Assignment 2",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/comparison-logical-operators",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-031-032"
+        },
+        {
+          "itemKey": "javascript.assignment-026",
+          "kind": "assignment",
+          "position": 58,
+          "titleEn": "Assignment 3",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/comparison-logical-operators",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-031-032"
+        },
+        {
+          "itemKey": "javascript.lesson-033",
+          "kind": "lesson",
+          "position": 59,
+          "titleEn": "If Conditions",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/if-conditions",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-034",
+          "kind": "lesson",
+          "position": 60,
+          "titleEn": "Nested If Conditions",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/nested-if-conditions",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-035",
+          "kind": "lesson",
+          "position": 61,
+          "titleEn": "Conditional Ternary Operator",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/conditional-ternary-operator",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-036",
+          "kind": "lesson",
+          "position": 62,
+          "titleEn": "Nullish Coalescing Operator & Logical Or",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/nullish-coalescing-operator-logical-or",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-037",
+          "kind": "lesson",
+          "position": 63,
+          "titleEn": "If Condition Challenge",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/if-condition-challenge",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.assignment-027",
+          "kind": "assignment",
+          "position": 64,
+          "titleEn": "Assignment 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/if-condition",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-033-037"
+        },
+        {
+          "itemKey": "javascript.assignment-028",
+          "kind": "assignment",
+          "position": 65,
+          "titleEn": "Assignment 2",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/if-condition",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-033-037"
+        },
+        {
+          "itemKey": "javascript.assignment-029",
+          "kind": "assignment",
+          "position": 66,
+          "titleEn": "Assignment 3",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/if-condition",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-033-037"
+        },
+        {
+          "itemKey": "javascript.assignment-030",
+          "kind": "assignment",
+          "position": 67,
+          "titleEn": "Assignment 4",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/if-condition",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-033-037"
+        },
+        {
+          "itemKey": "javascript.lesson-038",
+          "kind": "lesson",
+          "position": 68,
+          "titleEn": "Switch Statement",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/switch-statement",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-039",
+          "kind": "lesson",
+          "position": 69,
+          "titleEn": "Switch And If Condition Challenge",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/switch-and-if-condition-challenge",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.assignment-031",
+          "kind": "assignment",
+          "position": 70,
+          "titleEn": "Assignment 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/switch-statement",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-038-039"
+        },
+        {
+          "itemKey": "javascript.lesson-040",
+          "kind": "lesson",
+          "position": 71,
+          "titleEn": "Array Big Introduction",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/array-big-introduction",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-041",
+          "kind": "lesson",
+          "position": 72,
+          "titleEn": "Using Length With Array",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/using-length-with-array",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-042",
+          "kind": "lesson",
+          "position": 73,
+          "titleEn": "Add And Remove From Array",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/add-and-remove-from-array",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-043",
+          "kind": "lesson",
+          "position": 74,
+          "titleEn": "Searching Array",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/searching-array",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-044",
+          "kind": "lesson",
+          "position": 75,
+          "titleEn": "Sorting Array",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/sorting-array",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-045",
+          "kind": "lesson",
+          "position": 76,
+          "titleEn": "Slicing Array",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/slicing-array",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-046",
+          "kind": "lesson",
+          "position": 77,
+          "titleEn": "Joining Arrays",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/joining-arrays",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-047",
+          "kind": "lesson",
+          "position": 78,
+          "titleEn": "Array Challenge",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/array-challenge",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.assignment-032",
+          "kind": "assignment",
+          "position": 79,
+          "titleEn": "Assignment 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/arrays-and-methods",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-040-047"
+        },
+        {
+          "itemKey": "javascript.assignment-033",
+          "kind": "assignment",
+          "position": 80,
+          "titleEn": "Assignment 2",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/arrays-and-methods",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-040-047"
+        },
+        {
+          "itemKey": "javascript.assignment-034",
+          "kind": "assignment",
+          "position": 81,
+          "titleEn": "Assignment 3",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/arrays-and-methods",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-040-047"
+        },
+        {
+          "itemKey": "javascript.assignment-035",
+          "kind": "assignment",
+          "position": 82,
+          "titleEn": "Assignment 4",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/arrays-and-methods",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-040-047"
+        },
+        {
+          "itemKey": "javascript.assignment-036",
+          "kind": "assignment",
+          "position": 83,
+          "titleEn": "Assignment 5",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/arrays-and-methods",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-040-047"
+        },
+        {
+          "itemKey": "javascript.assignment-037",
+          "kind": "assignment",
+          "position": 84,
+          "titleEn": "Assignment 6",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/arrays-and-methods",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-040-047"
+        },
+        {
+          "itemKey": "javascript.lesson-048",
+          "kind": "lesson",
+          "position": 85,
+          "titleEn": "Loop – For and The Concept Of Loop",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/loop-for-and-the-concept-of-loop",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-049",
+          "kind": "lesson",
+          "position": 86,
+          "titleEn": "Loop On Sequences",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/loop-on-sequences",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-050",
+          "kind": "lesson",
+          "position": 87,
+          "titleEn": "Nested Loops And Trainings",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/nested-loops-and-trainings",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-051",
+          "kind": "lesson",
+          "position": 88,
+          "titleEn": "Loop Control – Break, Continue, Label",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/loop-control-break-continue-label",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-052",
+          "kind": "lesson",
+          "position": 89,
+          "titleEn": "Loop For – Advanced Example",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/loop-for-advanced-example",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-053",
+          "kind": "lesson",
+          "position": 90,
+          "titleEn": "Practice – Add Products To Page",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/practice-add-products-to-page",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.assignment-038",
+          "kind": "assignment",
+          "position": 91,
+          "titleEn": "Assignment 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/loop-for",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-048-053"
+        },
+        {
+          "itemKey": "javascript.assignment-039",
+          "kind": "assignment",
+          "position": 92,
+          "titleEn": "Assignment 2",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/loop-for",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-048-053"
+        },
+        {
+          "itemKey": "javascript.assignment-040",
+          "kind": "assignment",
+          "position": 93,
+          "titleEn": "Assignment 3",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/loop-for",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-048-053"
+        },
+        {
+          "itemKey": "javascript.assignment-041",
+          "kind": "assignment",
+          "position": 94,
+          "titleEn": "Assignment 4",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/loop-for",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-048-053"
+        },
+        {
+          "itemKey": "javascript.assignment-042",
+          "kind": "assignment",
+          "position": 95,
+          "titleEn": "Assignment 5",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/loop-for",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-048-053"
+        },
+        {
+          "itemKey": "javascript.assignment-043",
+          "kind": "assignment",
+          "position": 96,
+          "titleEn": "Assignment 6",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/loop-for",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-048-053"
+        },
+        {
+          "itemKey": "javascript.assignment-044",
+          "kind": "assignment",
+          "position": 97,
+          "titleEn": "Assignment 7",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/loop-for",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-048-053"
+        },
+        {
+          "itemKey": "javascript.lesson-054",
+          "kind": "lesson",
+          "position": 98,
+          "titleEn": "Loop – While",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/loop-while-2",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-055",
+          "kind": "lesson",
+          "position": 99,
+          "titleEn": "Loop – Do, While",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/loop-do-while",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-056",
+          "kind": "lesson",
+          "position": 100,
+          "titleEn": "Loop Challenge",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/loop-challenge",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.assignment-045",
+          "kind": "assignment",
+          "position": 101,
+          "titleEn": "Assignment 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/loop-while",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-054-056"
+        },
+        {
+          "itemKey": "javascript.lesson-057",
+          "kind": "lesson",
+          "position": 102,
+          "titleEn": "Function Intro And Basic Usage",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/function-intro-and-basic-usage",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-058",
+          "kind": "lesson",
+          "position": 103,
+          "titleEn": "Function Advanced Example",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/function-advanced-example",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-059",
+          "kind": "lesson",
+          "position": 104,
+          "titleEn": "Function Return Statement And Use Cases",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/function-return-statement-and-use-cases",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-060",
+          "kind": "lesson",
+          "position": 105,
+          "titleEn": "Function Default Parameters",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/function-default-parameters",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-061",
+          "kind": "lesson",
+          "position": 106,
+          "titleEn": "Function Rest Parameters",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/function-rest-parameters",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-062",
+          "kind": "lesson",
+          "position": 107,
+          "titleEn": "Practice – Ultimate Function",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/practice-ultimate-function",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-063",
+          "kind": "lesson",
+          "position": 108,
+          "titleEn": "Random Arguments Function Challenge",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/random-arguments-function-challenge",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.assignment-046",
+          "kind": "assignment",
+          "position": 109,
+          "titleEn": "Assignment 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/function-and-parameters",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-057-063"
+        },
+        {
+          "itemKey": "javascript.assignment-047",
+          "kind": "assignment",
+          "position": 110,
+          "titleEn": "Assignment 2",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/function-and-parameters",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-057-063"
+        },
+        {
+          "itemKey": "javascript.assignment-048",
+          "kind": "assignment",
+          "position": 111,
+          "titleEn": "Assignment 3",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/function-and-parameters",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-057-063"
+        },
+        {
+          "itemKey": "javascript.assignment-049",
+          "kind": "assignment",
+          "position": 112,
+          "titleEn": "Assignment 4",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/function-and-parameters",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-057-063"
+        },
+        {
+          "itemKey": "javascript.assignment-050",
+          "kind": "assignment",
+          "position": 113,
+          "titleEn": "Assignment 5",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/function-and-parameters",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-057-063"
+        },
+        {
+          "itemKey": "javascript.assignment-051",
+          "kind": "assignment",
+          "position": 114,
+          "titleEn": "Assignment 6",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/function-and-parameters",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-057-063"
+        },
+        {
+          "itemKey": "javascript.lesson-064",
+          "kind": "lesson",
+          "position": 115,
+          "titleEn": "Anonymous Function and Use Cases",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/anonymous-function-and-use-cases",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-065",
+          "kind": "lesson",
+          "position": 116,
+          "titleEn": "Return Nested Function",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/return-nested-function",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-066",
+          "kind": "lesson",
+          "position": 117,
+          "titleEn": "Arrow Function Syntax",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/arrow-function-syntax",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-067",
+          "kind": "lesson",
+          "position": 118,
+          "titleEn": "Scope – Global And Local",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/scope-global-and-local",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-068",
+          "kind": "lesson",
+          "position": 119,
+          "titleEn": "Scope – Block",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/scope-block",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-069",
+          "kind": "lesson",
+          "position": 120,
+          "titleEn": "Scope – Lexical (Static)",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/scope-lexical-static",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-070",
+          "kind": "lesson",
+          "position": 121,
+          "titleEn": "Arrow Function Challenge",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/arrow-function-challenge",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.assignment-052",
+          "kind": "assignment",
+          "position": 122,
+          "titleEn": "Assignment 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/function-and-scopes",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-064-070"
+        },
+        {
+          "itemKey": "javascript.assignment-053",
+          "kind": "assignment",
+          "position": 123,
+          "titleEn": "Assignment 2",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/function-and-scopes",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-064-070"
+        },
+        {
+          "itemKey": "javascript.assignment-054",
+          "kind": "assignment",
+          "position": 124,
+          "titleEn": "Assignment 3",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/function-and-scopes",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-064-070"
+        },
+        {
+          "itemKey": "javascript.assignment-055",
+          "kind": "assignment",
+          "position": 125,
+          "titleEn": "Assignment 4",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/function-and-scopes",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-064-070"
+        },
+        {
+          "itemKey": "javascript.lesson-071",
+          "kind": "lesson",
+          "position": 126,
+          "titleEn": "Higher Order Functions – Map",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/higher-order-functions-map",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-072",
+          "kind": "lesson",
+          "position": 127,
+          "titleEn": "Higher Order Functions – Map Practice",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/higher-order-functions-map-practice",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-073",
+          "kind": "lesson",
+          "position": 128,
+          "titleEn": "Higher Order Functions – Filter",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/higher-order-functions-filter",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-074",
+          "kind": "lesson",
+          "position": 129,
+          "titleEn": "Higher Order Functions – Filter Practice",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/higher-order-functions-filter-practice",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-075",
+          "kind": "lesson",
+          "position": 130,
+          "titleEn": "Higher Order Functions – Reduce",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/higher-order-functions-reduce",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-076",
+          "kind": "lesson",
+          "position": 131,
+          "titleEn": "Higher Order Functions – Reduce Practice",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/higher-order-functions-reduce-practice",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-077",
+          "kind": "lesson",
+          "position": 132,
+          "titleEn": "Higher Order Functions – ForEach And Practice",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/higher-order-functions-foreach-and-practice",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-078",
+          "kind": "lesson",
+          "position": 133,
+          "titleEn": "Higher Order Functions Challenge",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/higher-order-functions-challenge",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.assignment-056",
+          "kind": "assignment",
+          "position": 134,
+          "titleEn": "Assignment 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/higher-order-functions",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-071-078"
+        },
+        {
+          "itemKey": "javascript.assignment-057",
+          "kind": "assignment",
+          "position": 135,
+          "titleEn": "Assignment 2",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/higher-order-functions",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-071-078"
+        },
+        {
+          "itemKey": "javascript.assignment-058",
+          "kind": "assignment",
+          "position": 136,
+          "titleEn": "Assignment 3",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/higher-order-functions",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-071-078"
+        },
+        {
+          "itemKey": "javascript.assignment-059",
+          "kind": "assignment",
+          "position": 137,
+          "titleEn": "Assignment 4",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/higher-order-functions",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-071-078"
+        },
+        {
+          "itemKey": "javascript.assignment-060",
+          "kind": "assignment",
+          "position": 138,
+          "titleEn": "Assignment 5",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/higher-order-functions",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-071-078"
+        },
+        {
+          "itemKey": "javascript.lesson-079",
+          "kind": "lesson",
+          "position": 139,
+          "titleEn": "Object – Introduction",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/object-introduction",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-080",
+          "kind": "lesson",
+          "position": 140,
+          "titleEn": "Dot Notation vs Bracket Notation",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/dot-notation-vs-bracket-notation",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-081",
+          "kind": "lesson",
+          "position": 141,
+          "titleEn": "Nested Object And Advanced Examples",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/nested-object-and-advanced-examples",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-082",
+          "kind": "lesson",
+          "position": 142,
+          "titleEn": "Create Object With New Keyword",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/create-object-with-new-keyword",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-083",
+          "kind": "lesson",
+          "position": 143,
+          "titleEn": "This Keyword",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/this-keyword",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-084",
+          "kind": "lesson",
+          "position": 144,
+          "titleEn": "Create Object With Create Method",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/create-object-with-create-method",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-085",
+          "kind": "lesson",
+          "position": 145,
+          "titleEn": "Create Object With Assign Method",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/create-object-with-assign-method",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.assignment-061",
+          "kind": "assignment",
+          "position": 146,
+          "titleEn": "Assignment 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/objects-and-methods",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-079-085"
+        },
+        {
+          "itemKey": "javascript.assignment-062",
+          "kind": "assignment",
+          "position": 147,
+          "titleEn": "Assignment 2",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/objects-and-methods",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-079-085"
+        },
+        {
+          "itemKey": "javascript.assignment-063",
+          "kind": "assignment",
+          "position": 148,
+          "titleEn": "Assignment 3",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/objects-and-methods",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-079-085"
+        },
+        {
+          "itemKey": "javascript.assignment-064",
+          "kind": "assignment",
+          "position": 149,
+          "titleEn": "Assignment 4",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/objects-and-methods",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-079-085"
+        },
+        {
+          "itemKey": "javascript.lesson-086",
+          "kind": "lesson",
+          "position": 150,
+          "titleEn": "What Is DOM ? And Select Elements",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/what-is-dom-and-select-elements",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-087",
+          "kind": "lesson",
+          "position": 151,
+          "titleEn": "Get, Set Elements Content And Attributes",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/get-set-elements-content-and-attributes",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-088",
+          "kind": "lesson",
+          "position": 152,
+          "titleEn": "Check Attributes And Examples",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/check-attributes-and-examples",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-089",
+          "kind": "lesson",
+          "position": 153,
+          "titleEn": "Create And Append Elements",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/create-and-append-elements",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-090",
+          "kind": "lesson",
+          "position": 154,
+          "titleEn": "Product With Heading And Paragraph Practice",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/product-with-heading-and-paragraph-practice",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-091",
+          "kind": "lesson",
+          "position": 155,
+          "titleEn": "Deal With Childrens",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/deal-with-childrens",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-092",
+          "kind": "lesson",
+          "position": 156,
+          "titleEn": "DOM Events",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/dom-events",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-093",
+          "kind": "lesson",
+          "position": 157,
+          "titleEn": "Validate Form And Prevent Default",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/validate-form-and-prevent-default",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-094",
+          "kind": "lesson",
+          "position": 158,
+          "titleEn": "Event Simulation – Click, Focus, Blur",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/event-simulation-click-focus-blur",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-095",
+          "kind": "lesson",
+          "position": 159,
+          "titleEn": "ClassList Object and Methods",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/classlist-object-and-methods",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-096",
+          "kind": "lesson",
+          "position": 160,
+          "titleEn": "CSS Styling And Stylesheets",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/css-styling-and-stylesheets",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-097",
+          "kind": "lesson",
+          "position": 161,
+          "titleEn": "Before, After, Prepend, Append, Remove",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/before-after-prepend-append-remove",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-098",
+          "kind": "lesson",
+          "position": 162,
+          "titleEn": "DOM Traversing",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/dom-traversing",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-099",
+          "kind": "lesson",
+          "position": 163,
+          "titleEn": "DOM Cloning",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/dom-cloning",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-100",
+          "kind": "lesson",
+          "position": 164,
+          "titleEn": "addEventListener",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/addeventlistener",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-101",
+          "kind": "lesson",
+          "position": 165,
+          "titleEn": "DOM Challenge",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/dom-challenge",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.assignment-065",
+          "kind": "assignment",
+          "position": 166,
+          "titleEn": "Assignment 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/document-object-model",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-086-101"
+        },
+        {
+          "itemKey": "javascript.assignment-066",
+          "kind": "assignment",
+          "position": 167,
+          "titleEn": "Assignment 2",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/document-object-model",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-086-101"
+        },
+        {
+          "itemKey": "javascript.assignment-067",
+          "kind": "assignment",
+          "position": 168,
+          "titleEn": "Assignment 3",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/document-object-model",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-086-101"
+        },
+        {
+          "itemKey": "javascript.assignment-068",
+          "kind": "assignment",
+          "position": 169,
+          "titleEn": "Assignment 4",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/document-object-model",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-086-101"
+        },
+        {
+          "itemKey": "javascript.assignment-069",
+          "kind": "assignment",
+          "position": 170,
+          "titleEn": "Assignment 5",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/document-object-model",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-086-101"
+        },
+        {
+          "itemKey": "javascript.assignment-070",
+          "kind": "assignment",
+          "position": 171,
+          "titleEn": "Assignment 6",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/document-object-model",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-086-101"
+        },
+        {
+          "itemKey": "javascript.assignment-071",
+          "kind": "assignment",
+          "position": 172,
+          "titleEn": "Assignment 7",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/document-object-model",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-086-101"
+        },
+        {
+          "itemKey": "javascript.assignment-072",
+          "kind": "assignment",
+          "position": 173,
+          "titleEn": "Assignment 8",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/document-object-model",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-086-101"
+        },
+        {
+          "itemKey": "javascript.assignment-073",
+          "kind": "assignment",
+          "position": 174,
+          "titleEn": "Assignment 9",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/document-object-model",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-086-101"
+        },
+        {
+          "itemKey": "javascript.assignment-074",
+          "kind": "assignment",
+          "position": 175,
+          "titleEn": "Assignment 10",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/document-object-model",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-086-101"
+        },
+        {
+          "itemKey": "javascript.assignment-075",
+          "kind": "assignment",
+          "position": 176,
+          "titleEn": "Assignment 11",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/document-object-model",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-086-101"
+        },
+        {
+          "itemKey": "javascript.lesson-102",
+          "kind": "lesson",
+          "position": 177,
+          "titleEn": "What Is BOM ?",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/what-is-bom",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-103",
+          "kind": "lesson",
+          "position": 178,
+          "titleEn": "Alert, Confirm, Prompt",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/alert-confirm-prompt",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-104",
+          "kind": "lesson",
+          "position": 179,
+          "titleEn": "setTimeout and clearTimeout",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/settimeout-and-cleartimeout",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-105",
+          "kind": "lesson",
+          "position": 180,
+          "titleEn": "setInterval and clearInterval",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/setinterval-and-clearinterval",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-106",
+          "kind": "lesson",
+          "position": 181,
+          "titleEn": "Window Location Object",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/window-location-object",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-107",
+          "kind": "lesson",
+          "position": 182,
+          "titleEn": "Window Open And Close",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/window-open-and-close",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-108",
+          "kind": "lesson",
+          "position": 183,
+          "titleEn": "Window History Object",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/window-history-object",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-109",
+          "kind": "lesson",
+          "position": 184,
+          "titleEn": "Scroll, ScrollTo, ScrollBy, Focus, Print, Stop",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/scroll-scrollto-scrollby-focus-print-stop",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-110",
+          "kind": "lesson",
+          "position": 185,
+          "titleEn": "Scroll To Top Using ScrollY Practice",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/scroll-to-top-using-scrolly-practice",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.assignment-076",
+          "kind": "assignment",
+          "position": 186,
+          "titleEn": "Assignment 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/browser-object-model",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-102-110"
+        },
+        {
+          "itemKey": "javascript.assignment-077",
+          "kind": "assignment",
+          "position": 187,
+          "titleEn": "Assignment 2",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/browser-object-model",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-102-110"
+        },
+        {
+          "itemKey": "javascript.assignment-078",
+          "kind": "assignment",
+          "position": 188,
+          "titleEn": "Assignment 3",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/browser-object-model",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-102-110"
+        },
+        {
+          "itemKey": "javascript.assignment-079",
+          "kind": "assignment",
+          "position": 189,
+          "titleEn": "Assignment 4",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/browser-object-model",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-102-110"
+        },
+        {
+          "itemKey": "javascript.assignment-080",
+          "kind": "assignment",
+          "position": 190,
+          "titleEn": "Assignment 5",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/browser-object-model",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-102-110"
+        },
+        {
+          "itemKey": "javascript.lesson-111",
+          "kind": "lesson",
+          "position": 191,
+          "titleEn": "Local Storage",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/local-storage",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-112",
+          "kind": "lesson",
+          "position": 192,
+          "titleEn": "Local Storage Color App Practice",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/local-storage-color-app-practice",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-113",
+          "kind": "lesson",
+          "position": 193,
+          "titleEn": "Session Storage And Use Cases",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/session-storage-and-use-cases",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-114",
+          "kind": "lesson",
+          "position": 194,
+          "titleEn": "BOM Challenge",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/bom-challenge",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.assignment-081",
+          "kind": "assignment",
+          "position": 195,
+          "titleEn": "Assignment 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/local-storage",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-111-114"
+        },
+        {
+          "itemKey": "javascript.assignment-082",
+          "kind": "assignment",
+          "position": 196,
+          "titleEn": "Assignment 2",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/local-storage",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-111-114"
+        },
+        {
+          "itemKey": "javascript.lesson-115",
+          "kind": "lesson",
+          "position": 197,
+          "titleEn": "Destructuring Arrays Part 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/destructuring-arrays-part-1",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-116",
+          "kind": "lesson",
+          "position": 198,
+          "titleEn": "Destructuring Arrays Part 2",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/destructuring-arrays-part-2",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-117",
+          "kind": "lesson",
+          "position": 199,
+          "titleEn": "Destructuring Arrays Part 3 Swap Variables",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/destructuring-arrays-part-3-swap-variables",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-118",
+          "kind": "lesson",
+          "position": 200,
+          "titleEn": "Destructuring Objects Part 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/destructuring-objects-part-1",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-119",
+          "kind": "lesson",
+          "position": 201,
+          "titleEn": "Destructuring Objects Part 2",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/destructuring-objects-part-2",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-120",
+          "kind": "lesson",
+          "position": 202,
+          "titleEn": "Destructuring Function Parameters",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/destructuring-function-parameters",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-121",
+          "kind": "lesson",
+          "position": 203,
+          "titleEn": "Destructuring Mixed Content",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/destructuring-mixed-content",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-122",
+          "kind": "lesson",
+          "position": 204,
+          "titleEn": "Destructuring Challenge",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/destructuring-challenge",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.assignment-083",
+          "kind": "assignment",
+          "position": 205,
+          "titleEn": "Assignment 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/destructuring",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-115-122"
+        },
+        {
+          "itemKey": "javascript.assignment-084",
+          "kind": "assignment",
+          "position": 206,
+          "titleEn": "Assignment 2",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/destructuring",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-115-122"
+        },
+        {
+          "itemKey": "javascript.assignment-085",
+          "kind": "assignment",
+          "position": 207,
+          "titleEn": "Assignment 3",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/destructuring",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-115-122"
+        },
+        {
+          "itemKey": "javascript.assignment-086",
+          "kind": "assignment",
+          "position": 208,
+          "titleEn": "Assignment 4",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/destructuring",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-115-122"
+        },
+        {
+          "itemKey": "javascript.assignment-087",
+          "kind": "assignment",
+          "position": 209,
+          "titleEn": "Assignment 5",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/destructuring",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-115-122"
+        },
+        {
+          "itemKey": "javascript.assignment-088",
+          "kind": "assignment",
+          "position": 210,
+          "titleEn": "Assignment 6",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/destructuring",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-115-122"
+        },
+        {
+          "itemKey": "javascript.lesson-123",
+          "kind": "lesson",
+          "position": 211,
+          "titleEn": "Set Data Type And Methods",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/set-data-type-and-methods",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-124",
+          "kind": "lesson",
+          "position": 212,
+          "titleEn": "Set vs WeakSet And Garbage Collector",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/set-vs-weakset-and-garbage-collector",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-125",
+          "kind": "lesson",
+          "position": 213,
+          "titleEn": "Map Data Type vs Object",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/map-data-type-vs-object",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-126",
+          "kind": "lesson",
+          "position": 214,
+          "titleEn": "Map Methods",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/map-methods",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-127",
+          "kind": "lesson",
+          "position": 215,
+          "titleEn": "Map vs WeakMap",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/map-vs-weakmap",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-128",
+          "kind": "lesson",
+          "position": 216,
+          "titleEn": "Array.from Method",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/arrayfrom-method",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-129",
+          "kind": "lesson",
+          "position": 217,
+          "titleEn": "Array.copyWithin Method",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/arraycopywithin-method",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-130",
+          "kind": "lesson",
+          "position": 218,
+          "titleEn": "Array.some Method",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/arraysome-method",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-131",
+          "kind": "lesson",
+          "position": 219,
+          "titleEn": "Array.every Method",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/arrayevery-method",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-132",
+          "kind": "lesson",
+          "position": 220,
+          "titleEn": "Spread Syntax And Use Cases",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/spread-syntax-and-use-cases",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-133",
+          "kind": "lesson",
+          "position": 221,
+          "titleEn": "Map And Set Challenge",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/map-and-set-challenge",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.assignment-089",
+          "kind": "assignment",
+          "position": 222,
+          "titleEn": "Assignment 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/map-and-set",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-123-133"
+        },
+        {
+          "itemKey": "javascript.assignment-090",
+          "kind": "assignment",
+          "position": 223,
+          "titleEn": "Assignment 2",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/map-and-set",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-123-133"
+        },
+        {
+          "itemKey": "javascript.assignment-091",
+          "kind": "assignment",
+          "position": 224,
+          "titleEn": "Assignment 3",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/map-and-set",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-123-133"
+        },
+        {
+          "itemKey": "javascript.assignment-092",
+          "kind": "assignment",
+          "position": 225,
+          "titleEn": "Assignment 4",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/map-and-set",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-123-133"
+        },
+        {
+          "itemKey": "javascript.assignment-093",
+          "kind": "assignment",
+          "position": 226,
+          "titleEn": "Assignment 5",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/map-and-set",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-123-133"
+        },
+        {
+          "itemKey": "javascript.assignment-094",
+          "kind": "assignment",
+          "position": 227,
+          "titleEn": "Assignment 6",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/map-and-set",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-123-133"
+        },
+        {
+          "itemKey": "javascript.lesson-134",
+          "kind": "lesson",
+          "position": 228,
+          "titleEn": "Intro And What Is Regular Expression?",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/intro-and-what-is-regular-expression",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-135",
+          "kind": "lesson",
+          "position": 229,
+          "titleEn": "Regular Expression – Modifiers",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/regular-expression-modifiers",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-136",
+          "kind": "lesson",
+          "position": 230,
+          "titleEn": "Regular Expression – Ranges Part 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/regular-expression-ranges-part-1",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-137",
+          "kind": "lesson",
+          "position": 231,
+          "titleEn": "Regular Expression – Ranges Part 2",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/regular-expression-ranges-part-2",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-138",
+          "kind": "lesson",
+          "position": 232,
+          "titleEn": "Regular Expression – Character Classes Part 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/regular-expression-character-classes-part-1",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-139",
+          "kind": "lesson",
+          "position": 233,
+          "titleEn": "Regular Expression – Character Classes Part 2",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/regular-expression-character-classes-part-2",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-140",
+          "kind": "lesson",
+          "position": 234,
+          "titleEn": "Regular Expression – Quantifiers Part 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/regular-expression-quantifiers-part-1",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-141",
+          "kind": "lesson",
+          "position": 235,
+          "titleEn": "Regular Expression – Quantifiers Part 2",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/regular-expression-quantifiers-part-2",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-142",
+          "kind": "lesson",
+          "position": 236,
+          "titleEn": "Regular Expression – Quantifiers Part 3",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/regular-expression-quantifiers-part-3",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-143",
+          "kind": "lesson",
+          "position": 237,
+          "titleEn": "Regular Expression – Replace With Pattern",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/regular-expression-replace-with-pattern",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-144",
+          "kind": "lesson",
+          "position": 238,
+          "titleEn": "Regular Expression – Form Validation",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/regular-expression-form-validation",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-145",
+          "kind": "lesson",
+          "position": 239,
+          "titleEn": "Test Your Regular Expression And Discussions",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/test-your-regular-expression-and-discussions",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-146",
+          "kind": "lesson",
+          "position": 240,
+          "titleEn": "Regular Expression Challenge",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/regular-expression-challenge",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.assignment-095",
+          "kind": "assignment",
+          "position": 241,
+          "titleEn": "Assignment 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/regular-expression",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-134-146"
+        },
+        {
+          "itemKey": "javascript.assignment-096",
+          "kind": "assignment",
+          "position": 242,
+          "titleEn": "Assignment 2",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/regular-expression",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-134-146"
+        },
+        {
+          "itemKey": "javascript.assignment-097",
+          "kind": "assignment",
+          "position": 243,
+          "titleEn": "Assignment 3",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/regular-expression",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-134-146"
+        },
+        {
+          "itemKey": "javascript.assignment-098",
+          "kind": "assignment",
+          "position": 244,
+          "titleEn": "Assignment 4",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/regular-expression",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-134-146"
+        },
+        {
+          "itemKey": "javascript.assignment-099",
+          "kind": "assignment",
+          "position": 245,
+          "titleEn": "Assignment 5",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/regular-expression",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-134-146"
+        },
+        {
+          "itemKey": "javascript.assignment-100",
+          "kind": "assignment",
+          "position": 246,
+          "titleEn": "Assignment 6",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/regular-expression",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-134-146"
+        },
+        {
+          "itemKey": "javascript.lesson-147",
+          "kind": "lesson",
+          "position": 247,
+          "titleEn": "OOP Introduction",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/oop-introduction",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-148",
+          "kind": "lesson",
+          "position": 248,
+          "titleEn": "Constructor Function Introduction",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/constructor-function-introduction",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-149",
+          "kind": "lesson",
+          "position": 249,
+          "titleEn": "Constructor Function New Syntax",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/constructor-function-new-syntax",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-150",
+          "kind": "lesson",
+          "position": 250,
+          "titleEn": "Deal With Properties And Methods",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/deal-with-properties-and-methods",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-151",
+          "kind": "lesson",
+          "position": 251,
+          "titleEn": "Update Properties & Built In Constructors",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/update-properties-built-in-constructors",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-152",
+          "kind": "lesson",
+          "position": 252,
+          "titleEn": "Class Static Properties And Methods",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/class-static-properties-and-methods",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-153",
+          "kind": "lesson",
+          "position": 253,
+          "titleEn": "Class Inheritance",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/class-inheritance",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-154",
+          "kind": "lesson",
+          "position": 254,
+          "titleEn": "Class Encapsulation",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/class-encapsulation",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-155",
+          "kind": "lesson",
+          "position": 255,
+          "titleEn": "Prototype Introduction",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/prototype-introduction",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-156",
+          "kind": "lesson",
+          "position": 256,
+          "titleEn": "Add To Prototype Chain",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/add-to-prototype-chain",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-157",
+          "kind": "lesson",
+          "position": 257,
+          "titleEn": "Object Meta Data And Descriptor Part 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/object-meta-data-and-descriptor-part-1",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-158",
+          "kind": "lesson",
+          "position": 258,
+          "titleEn": "Object Meta Data And Descriptor Part 2",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/object-meta-data-and-descriptor-part-2",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.assignment-101",
+          "kind": "assignment",
+          "position": 259,
+          "titleEn": "Assignment 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/object-oriented-programming",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-147-158"
+        },
+        {
+          "itemKey": "javascript.assignment-102",
+          "kind": "assignment",
+          "position": 260,
+          "titleEn": "Assignment 2",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/object-oriented-programming",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-147-158"
+        },
+        {
+          "itemKey": "javascript.assignment-103",
+          "kind": "assignment",
+          "position": 261,
+          "titleEn": "Assignment 3",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/object-oriented-programming",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-147-158"
+        },
+        {
+          "itemKey": "javascript.assignment-104",
+          "kind": "assignment",
+          "position": 262,
+          "titleEn": "Assignment 4",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/object-oriented-programming",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-147-158"
+        },
+        {
+          "itemKey": "javascript.assignment-105",
+          "kind": "assignment",
+          "position": 263,
+          "titleEn": "Assignment 5",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/object-oriented-programming",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-147-158"
+        },
+        {
+          "itemKey": "javascript.lesson-159",
+          "kind": "lesson",
+          "position": 264,
+          "titleEn": "Date And Time Introduction",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/date-and-time-introduction",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-160",
+          "kind": "lesson",
+          "position": 265,
+          "titleEn": "Get Date And Time",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/get-date-and-time",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-161",
+          "kind": "lesson",
+          "position": 266,
+          "titleEn": "Set Date And Time",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/set-date-and-time",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-162",
+          "kind": "lesson",
+          "position": 267,
+          "titleEn": "Formatting Date And Time",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/formatting-date-and-time",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-163",
+          "kind": "lesson",
+          "position": 268,
+          "titleEn": "Tracking Operations Time",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/tracking-operations-time",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-164",
+          "kind": "lesson",
+          "position": 269,
+          "titleEn": "Generator Function Introduction",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/generator-function-introduction",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-165",
+          "kind": "lesson",
+          "position": 270,
+          "titleEn": "Delegate Generator Function",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/delegate-generator-function",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-166",
+          "kind": "lesson",
+          "position": 271,
+          "titleEn": "Generate Infinite Numbers",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/generate-infinite-numbers",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-167",
+          "kind": "lesson",
+          "position": 272,
+          "titleEn": "Modules Import And Export",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/modules-import-and-export",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-168",
+          "kind": "lesson",
+          "position": 273,
+          "titleEn": "Named vs Default Export And Import All",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/named-vs-default-export-and-import-all",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.assignment-106",
+          "kind": "assignment",
+          "position": 274,
+          "titleEn": "Assignment 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/date-generators-modules",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-159-168"
+        },
+        {
+          "itemKey": "javascript.assignment-107",
+          "kind": "assignment",
+          "position": 275,
+          "titleEn": "Assignment 2",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/date-generators-modules",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-159-168"
+        },
+        {
+          "itemKey": "javascript.assignment-108",
+          "kind": "assignment",
+          "position": 276,
+          "titleEn": "Assignment 3",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/date-generators-modules",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-159-168"
+        },
+        {
+          "itemKey": "javascript.assignment-109",
+          "kind": "assignment",
+          "position": 277,
+          "titleEn": "Assignment 4",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/date-generators-modules",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-159-168"
+        },
+        {
+          "itemKey": "javascript.assignment-110",
+          "kind": "assignment",
+          "position": 278,
+          "titleEn": "Assignment 5",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/date-generators-modules",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-159-168"
+        },
+        {
+          "itemKey": "javascript.assignment-111",
+          "kind": "assignment",
+          "position": 279,
+          "titleEn": "Assignment 6",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/date-generators-modules",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-159-168"
+        },
+        {
+          "itemKey": "javascript.assignment-112",
+          "kind": "assignment",
+          "position": 280,
+          "titleEn": "Assignment 7",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/date-generators-modules",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-159-168"
+        },
+        {
+          "itemKey": "javascript.assignment-113",
+          "kind": "assignment",
+          "position": 281,
+          "titleEn": "Assignment 8",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/date-generators-modules",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-159-168"
+        },
+        {
+          "itemKey": "javascript.lesson-169",
+          "kind": "lesson",
+          "position": 282,
+          "titleEn": "What Is JSON",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/what-is-json",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-170",
+          "kind": "lesson",
+          "position": 283,
+          "titleEn": "JSON Syntax And Compare With JS Object",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/json-syntax-and-compare-with-js-object",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-171",
+          "kind": "lesson",
+          "position": 284,
+          "titleEn": "What Is API",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/what-is-api",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-172",
+          "kind": "lesson",
+          "position": 285,
+          "titleEn": "Parse And Stringify",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/parse-and-stringify",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-173",
+          "kind": "lesson",
+          "position": 286,
+          "titleEn": "Asynchronous vs Synchronous Programming",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/asynchronous-vs-synchronous-programming",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-174",
+          "kind": "lesson",
+          "position": 287,
+          "titleEn": "Call Stack And Web API",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/call-stack-and-web-api",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-175",
+          "kind": "lesson",
+          "position": 288,
+          "titleEn": "Event Loop And Callback Queue",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/event-loop-and-callback-queue",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-176",
+          "kind": "lesson",
+          "position": 289,
+          "titleEn": "What Is AJAX And Network Informations",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/what-is-ajax-and-network-informations",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-177",
+          "kind": "lesson",
+          "position": 290,
+          "titleEn": "Request And Response From Real API",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/request-and-response-from-real-api",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-178",
+          "kind": "lesson",
+          "position": 291,
+          "titleEn": "Loop On Data",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/loop-on-data",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.assignment-114",
+          "kind": "assignment",
+          "position": 292,
+          "titleEn": "Assignment 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/ajax-and-json",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-169-178"
+        },
+        {
+          "itemKey": "javascript.assignment-115",
+          "kind": "assignment",
+          "position": 293,
+          "titleEn": "Assignment 2",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/ajax-and-json",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-169-178"
+        },
+        {
+          "itemKey": "javascript.assignment-116",
+          "kind": "assignment",
+          "position": 294,
+          "titleEn": "Assignment 3",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/ajax-and-json",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-169-178"
+        },
+        {
+          "itemKey": "javascript.assignment-117",
+          "kind": "assignment",
+          "position": 295,
+          "titleEn": "Assignment 4",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/ajax-and-json",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-169-178"
+        },
+        {
+          "itemKey": "javascript.lesson-179",
+          "kind": "lesson",
+          "position": 296,
+          "titleEn": "Callback Hell Or Pyramid Of Doom",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/callback-hell-or-pyramid-of-doom",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-180",
+          "kind": "lesson",
+          "position": 297,
+          "titleEn": "Promise Intro And Syntax",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/promise-intro-and-syntax",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-181",
+          "kind": "lesson",
+          "position": 298,
+          "titleEn": "Promise – Then, Catch And Finally",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/promise-then-catch-and-finally",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-182",
+          "kind": "lesson",
+          "position": 299,
+          "titleEn": "Promise And XHR",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/promise-and-xhr",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-183",
+          "kind": "lesson",
+          "position": 300,
+          "titleEn": "Fetch API",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/fetch-api",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-184",
+          "kind": "lesson",
+          "position": 301,
+          "titleEn": "Promise – All, All Settled, Race",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/promise-all-all-settled-race",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-185",
+          "kind": "lesson",
+          "position": 302,
+          "titleEn": "Async And Training",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/async-and-training",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-186",
+          "kind": "lesson",
+          "position": 303,
+          "titleEn": "Await And Training",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/await-and-training",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-187",
+          "kind": "lesson",
+          "position": 304,
+          "titleEn": "Try, Catch, Finally With Fetch",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/try-catch-finally-with-fetch",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.lesson-188",
+          "kind": "lesson",
+          "position": 305,
+          "titleEn": "The End And Advices",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/the-end-and-advices",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "javascript.assignment-118",
+          "kind": "assignment",
+          "position": 306,
+          "titleEn": "Assignment 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/promises",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-179-188"
+        },
+        {
+          "itemKey": "javascript.assignment-119",
+          "kind": "assignment",
+          "position": 307,
+          "titleEn": "Assignment 2",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/javascript-bootcamp/assignments/promises",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "javascript.assignments-179-188"
+        }
+      ]
     },
     {
       "courseKey": "command-line",
