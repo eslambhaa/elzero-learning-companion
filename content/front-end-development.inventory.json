@@ -9234,8 +9234,895 @@
           "attributionNote": null
         }
       ],
-      "assignmentGroups": null,
-      "items": null
+      "assignmentGroups": [
+        {
+          "groupKey": "command-line.assignments-01-08",
+          "position": 1,
+          "firstLesson": 1,
+          "lastLesson": 8,
+          "titleEn": "Getting Started and Managing Files",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/command-line/assignments/getting-started-and-managing-files",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "groupKey": "command-line.assignments-09-13",
+          "position": 2,
+          "firstLesson": 9,
+          "lastLesson": 13,
+          "titleEn": "Working With File Contents",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/command-line/assignments/working-with-file-contents",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "groupKey": "command-line.assignments-14-18",
+          "position": 3,
+          "firstLesson": 14,
+          "lastLesson": 18,
+          "titleEn": "Working Efficiently in the Terminal",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/command-line/assignments/working-efficiently-in-the-terminal",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "groupKey": "command-line.assignments-19-22",
+          "position": 4,
+          "firstLesson": 19,
+          "lastLesson": 22,
+          "titleEn": "Finding and Matching Files",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/command-line/assignments/finding-and-matching-files",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "groupKey": "command-line.assignments-23-27",
+          "position": 5,
+          "firstLesson": 23,
+          "lastLesson": 27,
+          "titleEn": "Simple Bash Scripts",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/command-line/assignments/simple-bash-scripts",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        }
+      ],
+      "items": [
+        {
+          "itemKey": "command-line.lesson-01",
+          "kind": "lesson",
+          "position": 1,
+          "titleEn": "Introduction About The Course",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/command-line/introduction-about-the-course",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "command-line.lesson-02",
+          "kind": "lesson",
+          "position": 2,
+          "titleEn": "Command Line, Terminal, and Shell",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/command-line/command-line-terminal-and-shell",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "command-line.lesson-03",
+          "kind": "lesson",
+          "position": 3,
+          "titleEn": "Set Up Your Environment",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/command-line/set-up-your-environment",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "command-line.lesson-04",
+          "kind": "lesson",
+          "position": 4,
+          "titleEn": "Your First Commands",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/command-line/your-first-commands",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "command-line.lesson-05",
+          "kind": "lesson",
+          "position": 5,
+          "titleEn": "Navigate Files and Directories",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/command-line/navigate-files-and-directories",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "command-line.lesson-06",
+          "kind": "lesson",
+          "position": 6,
+          "titleEn": "Create Files and Directories",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/command-line/create-files-and-directories",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "command-line.lesson-07",
+          "kind": "lesson",
+          "position": 7,
+          "titleEn": "Copy Move and Rename",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/command-line/copy-move-and-rename",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "command-line.lesson-08",
+          "kind": "lesson",
+          "position": 8,
+          "titleEn": "Delete Files and Directories",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/command-line/delete-files-and-directories",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "command-line.assignment-01",
+          "kind": "assignment",
+          "position": 9,
+          "titleEn": "Assignment 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/command-line/assignments/getting-started-and-managing-files",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "command-line.assignments-01-08"
+        },
+        {
+          "itemKey": "command-line.assignment-02",
+          "kind": "assignment",
+          "position": 10,
+          "titleEn": "Assignment 2",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/command-line/assignments/getting-started-and-managing-files",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "command-line.assignments-01-08"
+        },
+        {
+          "itemKey": "command-line.assignment-03",
+          "kind": "assignment",
+          "position": 11,
+          "titleEn": "Assignment 3",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/command-line/assignments/getting-started-and-managing-files",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "command-line.assignments-01-08"
+        },
+        {
+          "itemKey": "command-line.assignment-04",
+          "kind": "assignment",
+          "position": 12,
+          "titleEn": "Assignment 4",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/command-line/assignments/getting-started-and-managing-files",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "command-line.assignments-01-08"
+        },
+        {
+          "itemKey": "command-line.assignment-05",
+          "kind": "assignment",
+          "position": 13,
+          "titleEn": "Assignment 5",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/command-line/assignments/getting-started-and-managing-files",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "command-line.assignments-01-08"
+        },
+        {
+          "itemKey": "command-line.assignment-06",
+          "kind": "assignment",
+          "position": 14,
+          "titleEn": "Assignment 6",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/command-line/assignments/getting-started-and-managing-files",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "command-line.assignments-01-08"
+        },
+        {
+          "itemKey": "command-line.lesson-09",
+          "kind": "lesson",
+          "position": 15,
+          "titleEn": "Read File Contents",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/command-line/read-file-contents",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "command-line.lesson-10",
+          "kind": "lesson",
+          "position": 16,
+          "titleEn": "Write to Files",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/command-line/write-to-files",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "command-line.lesson-11",
+          "kind": "lesson",
+          "position": 17,
+          "titleEn": "Search Inside Files",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/command-line/search-inside-files",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "command-line.lesson-12",
+          "kind": "lesson",
+          "position": 18,
+          "titleEn": "Connect Commands With Pipes",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/command-line/connect-commands-with-pipes",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "command-line.lesson-13",
+          "kind": "lesson",
+          "position": 19,
+          "titleEn": "Sort and Count Results",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/command-line/sort-and-count-results",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "command-line.assignment-07",
+          "kind": "assignment",
+          "position": 20,
+          "titleEn": "Assignment 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/command-line/assignments/working-with-file-contents",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "command-line.assignments-09-13"
+        },
+        {
+          "itemKey": "command-line.assignment-08",
+          "kind": "assignment",
+          "position": 21,
+          "titleEn": "Assignment 2",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/command-line/assignments/working-with-file-contents",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "command-line.assignments-09-13"
+        },
+        {
+          "itemKey": "command-line.assignment-09",
+          "kind": "assignment",
+          "position": 22,
+          "titleEn": "Assignment 3",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/command-line/assignments/working-with-file-contents",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "command-line.assignments-09-13"
+        },
+        {
+          "itemKey": "command-line.assignment-10",
+          "kind": "assignment",
+          "position": 23,
+          "titleEn": "Assignment 4",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/command-line/assignments/working-with-file-contents",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "command-line.assignments-09-13"
+        },
+        {
+          "itemKey": "command-line.assignment-11",
+          "kind": "assignment",
+          "position": 24,
+          "titleEn": "Assignment 5",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/command-line/assignments/working-with-file-contents",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "command-line.assignments-09-13"
+        },
+        {
+          "itemKey": "command-line.lesson-14",
+          "kind": "lesson",
+          "position": 25,
+          "titleEn": "List Files and Directories",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/command-line/list-files-and-directories",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "command-line.lesson-15",
+          "kind": "lesson",
+          "position": 26,
+          "titleEn": "Work With Files From Any Location",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/command-line/work-with-files-from-any-location",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "command-line.lesson-16",
+          "kind": "lesson",
+          "position": 27,
+          "titleEn": "Keyboard Shortcuts and Autocomplete",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/command-line/keyboard-shortcuts-and-autocomplete",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "command-line.lesson-17",
+          "kind": "lesson",
+          "position": 28,
+          "titleEn": "Command History",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/command-line/command-history",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "command-line.lesson-18",
+          "kind": "lesson",
+          "position": 29,
+          "titleEn": "Run Multiple Commands",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/command-line/run-multiple-commands",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "command-line.assignment-12",
+          "kind": "assignment",
+          "position": 30,
+          "titleEn": "Assignment 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/command-line/assignments/working-efficiently-in-the-terminal",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "command-line.assignments-14-18"
+        },
+        {
+          "itemKey": "command-line.assignment-13",
+          "kind": "assignment",
+          "position": 31,
+          "titleEn": "Assignment 2",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/command-line/assignments/working-efficiently-in-the-terminal",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "command-line.assignments-14-18"
+        },
+        {
+          "itemKey": "command-line.assignment-14",
+          "kind": "assignment",
+          "position": 32,
+          "titleEn": "Assignment 3",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/command-line/assignments/working-efficiently-in-the-terminal",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "command-line.assignments-14-18"
+        },
+        {
+          "itemKey": "command-line.assignment-15",
+          "kind": "assignment",
+          "position": 33,
+          "titleEn": "Assignment 4",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/command-line/assignments/working-efficiently-in-the-terminal",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "command-line.assignments-14-18"
+        },
+        {
+          "itemKey": "command-line.assignment-16",
+          "kind": "assignment",
+          "position": 34,
+          "titleEn": "Assignment 5",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/command-line/assignments/working-efficiently-in-the-terminal",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "command-line.assignments-14-18"
+        },
+        {
+          "itemKey": "command-line.lesson-19",
+          "kind": "lesson",
+          "position": 35,
+          "titleEn": "Wildcards Basics",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/command-line/wildcards-basics",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "command-line.lesson-20",
+          "kind": "lesson",
+          "position": 36,
+          "titleEn": "Match Specific Characters",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/command-line/match-specific-characters",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "command-line.lesson-21",
+          "kind": "lesson",
+          "position": 37,
+          "titleEn": "Find Files and Directories",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/command-line/find-files-and-directories",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "command-line.lesson-22",
+          "kind": "lesson",
+          "position": 38,
+          "titleEn": "Create Command Aliases",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/command-line/create-command-aliases",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "command-line.assignment-17",
+          "kind": "assignment",
+          "position": 39,
+          "titleEn": "Assignment 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/command-line/assignments/finding-and-matching-files",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "command-line.assignments-19-22"
+        },
+        {
+          "itemKey": "command-line.assignment-18",
+          "kind": "assignment",
+          "position": 40,
+          "titleEn": "Assignment 2",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/command-line/assignments/finding-and-matching-files",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "command-line.assignments-19-22"
+        },
+        {
+          "itemKey": "command-line.assignment-19",
+          "kind": "assignment",
+          "position": 41,
+          "titleEn": "Assignment 3",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/command-line/assignments/finding-and-matching-files",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "command-line.assignments-19-22"
+        },
+        {
+          "itemKey": "command-line.assignment-20",
+          "kind": "assignment",
+          "position": 42,
+          "titleEn": "Assignment 4",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/command-line/assignments/finding-and-matching-files",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "command-line.assignments-19-22"
+        },
+        {
+          "itemKey": "command-line.assignment-21",
+          "kind": "assignment",
+          "position": 43,
+          "titleEn": "Assignment 5",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/command-line/assignments/finding-and-matching-files",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "command-line.assignments-19-22"
+        },
+        {
+          "itemKey": "command-line.lesson-23",
+          "kind": "lesson",
+          "position": 44,
+          "titleEn": "Your First Bash Script",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/command-line/your-first-bash-script",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "command-line.lesson-24",
+          "kind": "lesson",
+          "position": 45,
+          "titleEn": "Variables and User Input",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/command-line/variables-and-user-input",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "command-line.lesson-25",
+          "kind": "lesson",
+          "position": 46,
+          "titleEn": "Conditions With If And Else",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/command-line/conditions-with-if-and-else",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "command-line.lesson-26",
+          "kind": "lesson",
+          "position": 47,
+          "titleEn": "Script Arguments",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/command-line/script-arguments",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "command-line.lesson-27",
+          "kind": "lesson",
+          "position": 48,
+          "titleEn": "The End And Some Tips",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/command-line/the-end-and-some-tips",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "command-line.assignment-22",
+          "kind": "assignment",
+          "position": 49,
+          "titleEn": "Assignment 1",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/command-line/assignments/simple-bash-scripts",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "command-line.assignments-23-27"
+        },
+        {
+          "itemKey": "command-line.assignment-23",
+          "kind": "assignment",
+          "position": 50,
+          "titleEn": "Assignment 2",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/command-line/assignments/simple-bash-scripts",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "command-line.assignments-23-27"
+        },
+        {
+          "itemKey": "command-line.assignment-24",
+          "kind": "assignment",
+          "position": 51,
+          "titleEn": "Assignment 3",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/command-line/assignments/simple-bash-scripts",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "command-line.assignments-23-27"
+        },
+        {
+          "itemKey": "command-line.assignment-25",
+          "kind": "assignment",
+          "position": 52,
+          "titleEn": "Assignment 4",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://elzero.org/courses/command-line/assignments/simple-bash-scripts",
+              "sourceName": "Elzero Web School",
+              "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ],
+          "assignmentGroupKey": "command-line.assignments-23-27"
+        }
+      ]
     },
     {
       "courseKey": "reactjs",

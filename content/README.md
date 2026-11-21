@@ -6,17 +6,19 @@
 
 - The roadmap link, https://elzero.org/roadmaps/front-end-development, and the stated totals for its 8 courses: 8 courses, 437 lessons and 461 assignments.
 - One row per course in source order (HTML, CSS, JavaScript, Command Line, Reactjs, Jest, TypeScript, SASS), with the roadmap's `main`/`extra` label, the stated counts and the course page link.
-- Item-level entries for HTML, CSS and JavaScript so far. HTML has 37 lessons (linked to their elzero.org lesson pages) and 7 assignment groups, each with a lesson range and an elzero.org assignment page, plus the 32 numbered assignments those pages list. CSS has 88 lessons, 20 assignment groups and 74 numbered assignments in the same shape. JavaScript has 188 lessons, 25 assignment groups and 119 numbered assignments, also in the same shape. The other 5 courses have `items: null`.
+- Item-level entries for HTML, CSS, JavaScript and Command Line so far. HTML has 37 lessons (linked to their elzero.org lesson pages) and 7 assignment groups, each with a lesson range and an elzero.org assignment page, plus the 32 numbered assignments those pages list. CSS has 88 lessons, 20 assignment groups and 74 numbered assignments in the same shape. JavaScript has 188 lessons, 25 assignment groups and 119 numbered assignments, also in the same shape. Command Line has 27 lessons, 5 assignment groups and 25 numbered assignments, in the same shape. The other 4 courses have `items: null`.
 
 ## Where the data came from
 
-The pages were retrieved on 2026-11-21 in a normal browser: the roadmap above, the HTML course page https://elzero.org/courses/html, its lesson pages, its assignment group pages under https://elzero.org/courses/html/assignments/, and the linked YouTube playlist https://www.youtube.com/playlist?list=PLDoPjvoNmBAw_t_XWUFbBX-c9MafPk9ji. The CSS entries come from the same kind of pages: the course page https://elzero.org/courses/css, its lesson pages, its assignment group pages under https://elzero.org/courses/css/assignments/, and its YouTube playlist https://www.youtube.com/playlist?list=PLDoPjvoNmBAzjsz06gkzlSrlev53MGIKe. The JavaScript entries come from the course page https://elzero.org/courses/javascript-bootcamp, its lesson pages, its assignment group pages under https://elzero.org/courses/javascript-bootcamp/assignments/, and its YouTube playlist https://www.youtube.com/playlist?list=PLDoPjvoNmBAx3kiplQR_oeDqLDBUDYwVv. The totals are a dated snapshot (`snapshotOn` 2026-11-21), not live values. They differ from the earlier 2026-11-19 PRD snapshot (431 lessons), because the Reactjs course now states 20 lessons instead of 14.
+The pages were retrieved on 2026-11-21 in a normal browser: the roadmap above, the HTML course page https://elzero.org/courses/html, its lesson pages, its assignment group pages under https://elzero.org/courses/html/assignments/, and the linked YouTube playlist https://www.youtube.com/playlist?list=PLDoPjvoNmBAw_t_XWUFbBX-c9MafPk9ji. The CSS entries come from the same kind of pages: the course page https://elzero.org/courses/css, its lesson pages, its assignment group pages under https://elzero.org/courses/css/assignments/, and its YouTube playlist https://www.youtube.com/playlist?list=PLDoPjvoNmBAzjsz06gkzlSrlev53MGIKe. The JavaScript entries come from the course page https://elzero.org/courses/javascript-bootcamp, its lesson pages, its assignment group pages under https://elzero.org/courses/javascript-bootcamp/assignments/, and its YouTube playlist https://www.youtube.com/playlist?list=PLDoPjvoNmBAx3kiplQR_oeDqLDBUDYwVv. The Command Line entries come from the course page https://elzero.org/courses/command-line, its lesson pages and its assignment group pages under https://elzero.org/courses/command-line/assignments/. Its YouTube playlist link was not recorded, because the link in the snapshot looks incomplete. The totals are a dated snapshot (`snapshotOn` 2026-11-21), not live values. They differ from the earlier 2026-11-19 PRD snapshot (431 lessons), because the Reactjs course now states 20 lessons instead of 14.
 
 The HTML course states 47 assignments, but its 7 assignment pages list 32. The inventory keeps what the pages show, leaves the stated count at 47, and the validator reports the difference as a gap, not an error.
 
 The CSS course states 99 assignments, but its 20 assignment pages list 74. The data keeps 99 as the stated count, and the validator reports the difference as a gap.
 
 The JavaScript course states 169 assignments, but its 25 assignment pages list 119. The data keeps 169 as the stated count, and the validator reports the difference as a gap.
+
+The Command Line course states 40 assignments, but its 5 assignment pages list 25. The data keeps 40 as the stated count, and the validator reports the difference as a gap.
 
 ## What it does not hold
 
@@ -32,4 +34,4 @@ This is an independent companion's snapshot that the owner reviews against the s
 pnpm --filter @elzero/shared test
 ```
 
-The test reads this file and runs `validateContentInventory` from `@elzero/shared`. It expects no errors and exactly the known HTML, CSS and JavaScript assignment gaps.
+The test reads this file and runs `validateContentInventory` from `@elzero/shared`. It expects no errors and exactly the known HTML, CSS, JavaScript and Command Line assignment gaps.
