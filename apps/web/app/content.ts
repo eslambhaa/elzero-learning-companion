@@ -34,6 +34,37 @@ export const content = {
     signIn: 'Sign in',
     signedIn: 'Signed in',
     signOut: 'Sign out',
+    learningSetup: 'Learning setup',
+    onboarding: 'Set up your learning',
+    onboardingLabel: 'Getting started',
+    onboardingDescription:
+      'Choose your language, appearance, time zone and daily goals. Your settings are private, and you can change them later.',
+    onboardingSignedOut:
+      'Sign in to save these settings to your account. You can keep browsing without an account.',
+    onboardingLoading: 'Loading your settings…',
+    onboardingLoadFailed:
+      'We could not load your saved settings. Please try again.',
+    tryAgain: 'Try again',
+    skipForNow: 'Skip for now',
+    timeZone: 'Time zone',
+    chooseTimeZone: 'Choose a time zone',
+    dailyMinutesGoal: 'Daily study time goal (minutes)',
+    dailyMinutesHint: 'A whole number of minutes from {min} to {max}.',
+    dailyTasksGoal: 'Daily tasks goal',
+    dailyTasksHint: 'A whole number of tasks from {min} to {max}.',
+    saveSettings: 'Save settings',
+    saving: 'Saving your settings…',
+    savingButton: 'Saving…',
+    onboardingSaved:
+      'Your settings are saved. Your first step is the learning roadmap.',
+    goToRoadmap: 'Go to the roadmap',
+    saveInvalid:
+      'Some values are not valid. Check the allowed ranges and try again.',
+    saveUnauthenticated:
+      'Your session has ended. Sign in again, then save your settings.',
+    saveUnavailable:
+      'Saving is not available right now. Please try again later.',
+    saveFailed: 'We could not save your settings. Please try again.',
   },
   ar: {
     skip: 'انتقل إلى المحتوى الرئيسي',
@@ -64,6 +95,35 @@ export const content = {
     signIn: 'تسجيل الدخول',
     signedIn: 'تم تسجيل الدخول',
     signOut: 'تسجيل الخروج',
+    learningSetup: 'إعدادات التعلّم',
+    onboarding: 'جهّز رحلة تعلّمك',
+    onboardingLabel: 'البداية',
+    onboardingDescription:
+      'اختر اللغة والمظهر والمنطقة الزمنية وأهدافك اليومية. إعداداتك خاصة بك، ويمكنك تغييرها لاحقًا.',
+    onboardingSignedOut:
+      'سجّل الدخول لحفظ هذه الإعدادات في حسابك. يمكنك متابعة التصفح دون حساب.',
+    onboardingLoading: 'جارٍ تحميل إعداداتك…',
+    onboardingLoadFailed:
+      'تعذّر تحميل إعداداتك المحفوظة. يُرجى المحاولة مرة أخرى.',
+    tryAgain: 'حاول مرة أخرى',
+    skipForNow: 'تخطَّ الآن',
+    timeZone: 'المنطقة الزمنية',
+    chooseTimeZone: 'اختر منطقة زمنية',
+    dailyMinutesGoal: 'هدف وقت الدراسة اليومي (بالدقائق)',
+    dailyMinutesHint: 'عدد صحيح من الدقائق من {min} إلى {max}.',
+    dailyTasksGoal: 'هدف المهام اليومي',
+    dailyTasksHint: 'عدد صحيح من المهام من {min} إلى {max}.',
+    saveSettings: 'حفظ الإعدادات',
+    saving: 'جارٍ حفظ إعداداتك…',
+    savingButton: 'جارٍ الحفظ…',
+    onboardingSaved: 'تم حفظ إعداداتك. خطوتك الأولى هي خارطة التعلم.',
+    goToRoadmap: 'انتقل إلى خارطة التعلم',
+    saveInvalid:
+      'بعض القيم غير صالحة. راجع النطاقات المسموح بها وحاول مرة أخرى.',
+    saveUnauthenticated: 'انتهت جلستك. سجّل الدخول مرة أخرى ثم احفظ إعداداتك.',
+    saveUnavailable: 'الحفظ غير متاح حاليًا. يُرجى المحاولة لاحقًا.',
+    saveFailed: 'تعذّر حفظ إعداداتك. يُرجى المحاولة مرة أخرى.',
   },
 } satisfies Record<Locale, Record<string, string>>;
-export type PageKey = 'welcome' | 'dashboard' | 'roadmap' | 'login';
+export type PageKey =
+  'welcome' | 'dashboard' | 'roadmap' | 'login' | 'onboarding';

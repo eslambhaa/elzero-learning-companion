@@ -8,7 +8,7 @@
 | Staging     | Send staging and preview builds to the staging API on a separate Render service. Give staging its own web and API URLs. | Use a dedicated staging Supabase project for PostgreSQL and Auth. Register staging and preview callbacks there when Auth is enabled. | Issue staging credentials and scope them to staging resources.                       |
 | Production  | Send the production web app to the production API on its own Render service. Give production its own web and API URLs.  | Use a separate production Supabase project for PostgreSQL and Auth. Register production callbacks there when Auth is enabled.        | Issue production credentials and scope them to production resources.                 |
 
-- Every `NEXT_PUBLIC_` value is browser-visible. Set `NEXT_PUBLIC_API_URL` to the matching environment's public API URL and keep credentials out of these variables.
+- Every `NEXT_PUBLIC_` value is browser-visible. Set `NEXT_PUBLIC_API_URL` to the matching environment's public API URL and keep credentials out of these variables. The web app also reads `NEXT_PUBLIC_API_URL` on the server to load and save onboarding preferences and to check onboarding after sign-in; without it, `/onboarding` reports that settings cannot be loaded and sign-in lands on its usual page.
 - Keep `DATABASE_URL`, database passwords, service-role keys, and other server credentials server-side. Store hosted API secrets in that environment's Render service settings and Supabase-managed secrets in that environment's Supabase project settings.
 - The web app reads local settings from `apps/web/.env.local`. The API reads `PORT` and `HOST` from its process environment. On Render, set `HOST=0.0.0.0` and use the supplied `PORT`. The API reads `DATABASE_URL` to store profiles; see [database variables](#database-variables).
 
@@ -26,10 +26,10 @@
 
 ### Database variables
 
-| Variable                 | Read by                     | Value                                                                                                                                                                                       |
-| ------------------------ | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`           | API                         | A connection string that logs in as the `elzero_api` role. Never use the `postgres` owner or the service-role key. Without it the API starts, logs a warning, and `GET /v1/me` returns 503. |
-| `MIGRATION_DATABASE_URL` | `db:migrate` script (local) | The owner (`postgres`) connection string, used only to apply migrations. Never set it on Render or in the API's environment.                                                                |
+| Variable                 | Read by                     | Value                                                                                                                                                                                                                           |
+| ------------------------ | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`           | API                         | A connection string that logs in as the `elzero_api` role. Never use the `postgres` owner or the service-role key. Without it the API starts, logs a warning, and `GET /v1/me` and `GET`/`PATCH /v1/me/preferences` return 503. |
+| `MIGRATION_DATABASE_URL` | `db:migrate` script (local) | The owner (`postgres`) connection string, used only to apply migrations. Never set it on Render or in the API's environment.                                                                                                    |
 
 ## Owner setup
 
@@ -56,9 +56,9 @@ Repeat these steps for each environment's Supabase project (local development, s
 
 Applying migrations to staging and production is an owner step; CI never runs migrations. Repeat these steps for each environment's Supabase project:
 
-1. Apply the migrations with the project's owner connection string: `MIGRATION_DATABASE_URL=<owner connection string> pnpm --filter @elzero/database db:migrate`. This creates `public.profiles` with forced row level security and the `elzero_api` role, which cannot log in yet.
+1. Apply the migrations with the project's owner connection string: `MIGRATION_DATABASE_URL=<owner connection string> pnpm --filter @elzero/database db:migrate`. This creates `public.profiles` with forced row level security and the `elzero_api` role, which cannot log in yet. The `0001_user_preferences` migration then creates `public.user_preferences` with the same forced row level security; the owner must apply it to each environment before onboarding can save settings there, since `/v1/me/preferences` returns 500 until the table exists.
 2. In the Supabase SQL editor, run `alter role elzero_api with login password '<secret>';` with a newly generated password. The password stays out of this repository.
-3. Set the API service's `DATABASE_URL` to a connection string for `elzero_api` with that password, for example through the project's connection pooler. Verify that `GET /v1/me` with a real access token returns the caller's profile.
+3. Set the API service's `DATABASE_URL` to a connection string for `elzero_api` with that password, for example through the project's connection pooler. Verify that `GET /v1/me` with a real access token returns the caller's profile, and that `GET /v1/me/preferences` returns the caller's preferences (all `null` before onboarding).
 
 ## Reproduce the scan
 
