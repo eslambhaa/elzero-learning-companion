@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Transaction } from '@electric-sql/pglite';
@@ -512,6 +513,76 @@ test('a source link must belong to its item version', async () => {
     addItem(first.stage, second.version, 'mismatch', 9),
     foreignKeyViolation,
   );
+});
+
+const missingVersion = /content version .* is missing or not visible/;
+
+test('child inserts and updates fail closed when the version is missing', async () => {
+  const { version, stage, item, link } = await draftVersion();
+  const missing = randomUUID();
+  await assert.rejects(
+    run(
+      `insert into public.stage_versions (content_version_id, stage_key, position, title_en)
+       values ($1, 'orphan', 9, 'Orphan')`,
+      [missing],
+    ),
+    missingVersion,
+  );
+  for (const [table, id] of [
+    ['stage_versions', stage],
+    ['content_items', item],
+    ['source_links', link],
+  ] as const) {
+    await assert.rejects(
+      run(`update public.${table} set content_version_id = $1 where id = $2`, [
+        missing,
+        id,
+      ]),
+      missingVersion,
+      table,
+    );
+  }
+  assert.equal((await versionRows(version)).stages.length, 1);
+});
+
+test('child inserts and updates fail closed when RLS hides the version', async () => {
+  // A test-only writer that can write stages but cannot see any version,
+  // as a future role with RLS might.
+  await database.client.exec(`
+    create role content_hidden_writer nologin;
+    grant select, update on public.content_versions to content_hidden_writer;
+    grant select, insert, update on public.stage_versions to content_hidden_writer;
+    create policy hidden_versions on public.content_versions
+      for all to content_hidden_writer using (false);
+    create policy writable_stages on public.stage_versions
+      for all to content_hidden_writer using (true) with check (true);
+  `);
+  const draft = await draftVersion();
+  const published = await draftVersion(draft.track);
+  await publish(published.version);
+  const before = await versionRows(published.version);
+  for (const versionId of [draft.version, published.version]) {
+    await assert.rejects(
+      as('content_hidden_writer', null, (tx) =>
+        tx.query(
+          `insert into public.stage_versions (content_version_id, stage_key, position, title_en)
+           values ($1, 'hidden', 9, 'Hidden')`,
+          [versionId],
+        ),
+      ),
+      missingVersion,
+    );
+  }
+  await assert.rejects(
+    as('content_hidden_writer', null, (tx) =>
+      tx.query(
+        `update public.stage_versions set title_en = 'Changed' where id = $1`,
+        [published.stage],
+      ),
+    ),
+    missingVersion,
+  );
+  assert.deepEqual(await versionRows(published.version), before);
 });
 
 for (const table of contentTables) {

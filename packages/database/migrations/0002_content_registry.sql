@@ -146,8 +146,9 @@ create trigger content_versions_guard
   for each row execute function public.content_versions_guard();
 --> statement-breakpoint
 -- Rows of stages, items and links may change only while their version, and
--- for an update both the old and new version, is a draft. A missing version
--- means the row is being removed by the cascade from deleting a draft.
+-- for an update both the old and new version, is a draft. It fails closed: a
+-- version that is missing or not visible rejects inserts and updates, and is
+-- allowed only for a delete, which is the cascade from deleting a draft.
 create function public.content_rows_guard() returns trigger
   language plpgsql
   set search_path = ''
@@ -160,21 +161,30 @@ begin
       from public.content_versions
       where id = old.content_version_id
       for share;
-    if found and version_status <> 'draft' then
+    if not found then
+      if tg_op = 'DELETE' then
+        return old;
+      end if;
+      raise exception 'content version % is missing or not visible', old.content_version_id;
+    end if;
+    if version_status <> 'draft' then
       raise exception 'published content is immutable: cannot change a row of a % content version', version_status;
     end if;
-  end if;
-  if tg_op in ('INSERT', 'UPDATE') then
-    select status into version_status
-      from public.content_versions
-      where id = new.content_version_id
-      for share;
-    if found and version_status <> 'draft' then
-      raise exception 'published content is immutable: cannot change a row of a % content version', version_status;
+    if tg_op = 'DELETE' then
+      return old;
     end if;
-    return new;
   end if;
-  return old;
+  select status into version_status
+    from public.content_versions
+    where id = new.content_version_id
+    for share;
+  if not found then
+    raise exception 'content version % is missing or not visible', new.content_version_id;
+  end if;
+  if version_status <> 'draft' then
+    raise exception 'published content is immutable: cannot change a row of a % content version', version_status;
+  end if;
+  return new;
 end
 $$;
 --> statement-breakpoint
