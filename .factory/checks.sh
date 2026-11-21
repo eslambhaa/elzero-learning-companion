@@ -11,6 +11,7 @@
 set -euo pipefail
 
 pnpm install --frozen-lockfile --silent
+pnpm run format:check
 pnpm run lint
 pnpm run typecheck
 pnpm run test
