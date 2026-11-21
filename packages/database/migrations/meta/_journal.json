@@ -15,6 +15,13 @@
       "when": 1763769600000,
       "tag": "0001_user_preferences",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1763856000000,
+      "tag": "0002_content_registry",
+      "breakpoints": true
     }
   ]
 }
