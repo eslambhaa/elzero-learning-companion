@@ -28,7 +28,10 @@
   },
   "protected_paths": [],
   "policy": {
-    "low_risk": [],
+    "low_risk": [
+      "content/*",
+      "packages/shared/src/content-inventory.test.ts"
+    ],
     "sensitive": [
       ".factory/**",
       "factory/**",
