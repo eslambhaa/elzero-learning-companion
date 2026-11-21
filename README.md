@@ -66,7 +66,7 @@ The script exits with an error when `MIGRATION_DATABASE_URL` is missing. CI neve
 
 ## Web shell verification
 
-Visit `/`, `/dashboard`, and `/roadmap`. The latter two are placeholders. Use the language and appearance controls to switch Arabic/RTL and English/LTR and light/dark. Navigate between routes, reload, and open a direct route to verify both browser preferences persist independently. On mobile and desktop, use Tab to reach the skip link, navigation, and controls; verify visible focus and the active page. Preferences are stored in same-site cookies and are not synced between devices.
+Visit `/`, `/login`, and `/onboarding` for the compact public header, then `/dashboard` and `/roadmap` for the app shell. At desktop widths, toggle the rail, scroll the inset canvas and navigate to check it resets. At 920px and 320px, open the drawer and close it with Escape, its close button and the backdrop. Verify focus returns to the trigger and closed links cannot be tabbed to. Exercise the skip link and Tab/Shift+Tab, including nested routes, in Arabic/RTL and English/LTR, light and dark; check preferences persist after navigation and reload. The rail shows only available routes. Sign-in actions depend on configured Supabase; no new motion preference is stored, and the shell respects the operating system reduced-motion setting.
 
 ## Auth verification
 
