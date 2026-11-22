@@ -1152,7 +1152,7 @@ footer {
 .public-shell .account .public-start {
   background: var(--accent);
   border-color: var(--accent);
-  color: white;
+  color: var(--bg);
 }
 .welcome-hero {
   align-items: center;
@@ -1430,6 +1430,8 @@ footer {
   margin: 0;
 }
 .wizard-choice legend {
+  float: inline-start;
+  width: 100%;
   font-weight: 700;
   padding: 0;
 }
