@@ -28,8 +28,14 @@ await db.client.query(
   [track],
 );
 await db.client.query(
-  "insert into public.content_versions (id,track_id,label) values ($1,$3,'First'),($2,$3,'Second')",
-  [prior, current, track],
+  'insert into public.content_versions (id,track_id,label) values ($1,$3,$4),($2,$3,$5)',
+  [
+    prior,
+    current,
+    track,
+    scenario === 'mixed' ? 'الإصدار First' : 'First',
+    scenario === 'mixed' ? 'الإصدار Second' : 'Second',
+  ],
 );
 await db.client.query(
   "insert into public.stage_versions (content_version_id,stage_key,position,title_en,title_ar) values ($1,'html',1,'HTML','إتش تي إم إل'),($2,'html',1,'HTML basics','أساسيات إتش تي إم إل'),($2,'css',2,'CSS','سي إس إس')",

@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import type { ReleaseComparison, ReleaseHistory } from '@elzero/shared';
 import { comparison, history } from './actions';
 import { createRequestGuard } from '../request-guard';
+import { releaseOptionText } from '../release-option';
 
 type Locale = 'ar' | 'en';
 const copy = {
@@ -15,7 +16,7 @@ const copy = {
     signIn: 'Sign in to view release history.',
     refresh: 'History changed. Reload and choose again.',
     retry: 'Reload history',
-    noCurrent: 'Nothing is published yet.',
+    noCurrent: 'There is no current published release.',
     noPrior: 'There are no earlier releases.',
     current: 'Current release',
     prior: 'Earlier release',
@@ -44,7 +45,7 @@ const copy = {
     signIn: 'سجّل الدخول لعرض سجل الإصدارات.',
     refresh: 'تغيّر السجل. أعد تحميله واختر مجددًا.',
     retry: 'إعادة تحميل السجل',
-    noCurrent: 'لم يُنشر إصدار بعد.',
+    noCurrent: 'لا يوجد إصدار منشور حاليًا.',
     noPrior: 'لا توجد إصدارات سابقة.',
     current: 'الإصدار الحالي',
     prior: 'الإصدار السابق',
@@ -192,8 +193,8 @@ export function ReleaseHistoryDialog({ locale }: { locale: Locale }) {
           <>
             {data.current ? (
               <p>
-                <strong>{t.current}:</strong> {data.current.label} ·{' '}
-                {date(data.current.publishedAt)}
+                <strong>{t.current}:</strong> <bdi>{data.current.label}</bdi> ·{' '}
+                <bdi>{date(data.current.publishedAt)}</bdi>
               </p>
             ) : (
               <p>{t.noCurrent}</p>
@@ -221,7 +222,10 @@ export function ReleaseHistoryDialog({ locale }: { locale: Locale }) {
                   <option value="">{t.choose}</option>
                   {data.prior.map((release) => (
                     <option key={release.id} value={release.id}>
-                      {release.label} · {date(release.publishedAt)}
+                      {releaseOptionText(
+                        release.label,
+                        date(release.publishedAt),
+                      )}
                     </option>
                   ))}
                 </select>
@@ -250,12 +254,12 @@ export function ReleaseHistoryDialog({ locale }: { locale: Locale }) {
         {result && (
           <section>
             <p>
-              <strong>{t.prior}:</strong> {result.prior.label} ·{' '}
-              {date(result.prior.publishedAt)}
+              <strong>{t.prior}:</strong> <bdi>{result.prior.label}</bdi> ·{' '}
+              <bdi>{date(result.prior.publishedAt)}</bdi>
             </p>
             <p>
-              <strong>{t.current}:</strong> {result.current.label} ·{' '}
-              {date(result.current.publishedAt)}
+              <strong>{t.current}:</strong> <bdi>{result.current.label}</bdi> ·{' '}
+              <bdi>{date(result.current.publishedAt)}</bdi>
             </p>
             {empty ? (
               <p>{t.none}</p>

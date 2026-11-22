@@ -837,7 +837,7 @@ footer {
 
 .history-dialog-header {
   display: flex;
-  align-items: start;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 1rem;
 }
