@@ -2,6 +2,7 @@ import Link from 'next/link';
 import inventory from '../../../content/front-end-development.inventory.json';
 import { pageMetadata } from './page-content';
 import { CourseIcon } from './course-icon';
+import { PublicIcon } from './public-icon';
 import {
   extraCourseNames,
   mainCourseNames,
@@ -153,8 +154,17 @@ export default async function Home() {
             ]
         ).map(([title, description]) => (
           <article key={title}>
-            <span className="feature-symbol" aria-hidden="true">
-              ✦
+            <span className="feature-symbol">
+              <PublicIcon
+                name={
+                  title === (ar ? 'خطتك الخاصة' : 'Your own plan')
+                    ? 'target'
+                    : title ===
+                        (ar ? 'ابدأ بالأساسيات' : 'Start with the basics')
+                      ? 'book'
+                      : 'lock'
+                }
+              />
             </span>
             <h2>{title}</h2>
             <p>{description}</p>
@@ -162,9 +172,16 @@ export default async function Home() {
         ))}
       </section>
       <section className="public-cta">
-        <h2>
-          {ar ? 'جاهز تبدأ بخطة واضحة؟' : 'Ready to start with a clear plan?'}
-        </h2>
+        <div>
+          <h2>
+            {ar ? 'جاهز تبدأ بخطة واضحة؟' : 'Ready to start with a clear plan?'}
+          </h2>
+          <p>
+            {ar
+              ? 'اضبط أهدافك اليومية واستعرض كورسات المسار.'
+              : 'Set your daily goals and explore the courses.'}
+          </p>
+        </div>
         <Link className="button" href={signedIn ? '/roadmap' : '/onboarding'}>
           {ar ? 'ابدأ الآن' : 'Get started'}
         </Link>

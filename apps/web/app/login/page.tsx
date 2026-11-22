@@ -1,5 +1,7 @@
 import Link from 'next/link';
 import { content } from '../content';
+import { CourseIcon } from '../course-icon';
+import { PublicIcon } from '../public-icon';
 import { pageMetadata } from '../page-content';
 import { safeNextPath } from '../redirect';
 import { getPreferences } from '../server-preferences';
@@ -97,6 +99,9 @@ export default async function Login({
             </form>
           ))}
         </div>
+        <div className="login-divider">
+          <span>{locale === 'ar' ? 'أو استكشف أولًا' : 'Or explore first'}</span>
+        </div>
         <p className="login-guest">
           <Link href="/#courses">
             {locale === 'ar'
@@ -105,6 +110,9 @@ export default async function Login({
           </Link>
         </p>
         <p className="privacy-note">
+          <span className="privacy-icon">
+            <PublicIcon name="shield" />
+          </span>
           {locale === 'ar'
             ? 'تفضيلات حسابك خاصة بك.'
             : 'Your account preferences are private.'}
@@ -117,11 +125,16 @@ export default async function Login({
             ? 'ابدأ التعلم بخطة واضحة'
             : 'Start learning with a clear plan'}
         </h2>
+        <p className="showcase-description">
+          {locale === 'ar'
+            ? 'استعرض كورسات المسار واضبط أهدافًا تناسب وقتك.'
+            : 'Explore the roadmap courses and set goals that fit your time.'}
+        </p>
         <div className="course-pills">
           {['HTML', 'CSS', 'JavaScript', 'Reactjs'].map((name) => (
             <bdi key={name}>
-              <span className="pill-dot" aria-hidden="true">
-                {name.slice(0, 1)}
+              <span className="pill-dot" data-course={name}>
+                <CourseIcon name={name} />
               </span>
               {name}
             </bdi>
@@ -135,8 +148,15 @@ export default async function Login({
                 'Separate daily goals',
                 'Private preferences',
               ]
-          ).map((item) => (
-            <li key={item}>{item}</li>
+          ).map((item, index) => (
+            <li key={item}>
+              <span className="showcase-icon">
+                <PublicIcon
+                  name={(['book', 'target', 'lock'] as const)[index]}
+                />
+              </span>
+              {item}
+            </li>
           ))}
         </ul>
       </aside>

@@ -16,6 +16,7 @@ import {
 } from '../api-preferences';
 import type { content } from '../content';
 import type { Locale, Theme } from '../preferences';
+import { PublicIcon } from '../public-icon';
 import { saveOnboarding } from './actions';
 
 const errorMessages = {
@@ -144,6 +145,21 @@ export function OnboardingForm({
           ]
         }
       </h2>
+      <p className="wizard-description">
+        {
+          (locale === 'ar'
+            ? [
+                'اختر اللغة والمظهر والمنطقة الزمنية المناسبة لك.',
+                'حدد وقتك وعدد المهام المناسبين ليومك.',
+                'احفظ تفضيلاتك وتابع إلى خارطة التعلم.',
+              ]
+            : [
+                'Choose your language, appearance and time zone.',
+                'Choose the time and number of tasks that fit your day.',
+                'Save your preferences and continue to the roadmap.',
+              ])[step - 1]
+        }
+      </p>
       {error && (
         <div className="alert" role="alert">
           {t[errorMessages[error]]}
@@ -159,7 +175,9 @@ export function OnboardingForm({
         <>
           <div className="wizard-preferences">
             <fieldset className="field wizard-choice">
-              <legend>{t.language}</legend>
+              <legend>
+                <PublicIcon name="globe" /> {t.language}
+              </legend>
               <div className="wizard-segments">
                 {(['ar', 'en'] as const).map((option) => (
                   <label key={option}>
@@ -176,7 +194,9 @@ export function OnboardingForm({
               </div>
             </fieldset>
             <fieldset className="field wizard-choice">
-              <legend>{t.theme}</legend>
+              <legend>
+                <PublicIcon name="sun" /> {t.theme}
+              </legend>
               <div className="wizard-segments">
                 {(['light', 'dark'] as const).map((option) => (
                   <label key={option}>
@@ -193,7 +213,9 @@ export function OnboardingForm({
               </div>
             </fieldset>
             <div className="field">
-              <label htmlFor="onboarding-time-zone">{t.timeZone}</label>
+              <label htmlFor="onboarding-time-zone">
+                <PublicIcon name="clock" /> {t.timeZone}
+              </label>
               <select
                 id="onboarding-time-zone"
                 value={values.timeZone}
