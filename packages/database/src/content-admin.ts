@@ -9,6 +9,8 @@ export function createContentAdminStore(db: Database) {
     return row?.result;
   };
   return {
+    canImport: (actor: string) =>
+      call(sql`content_admin.can_import(${actor}::uuid)`),
     catalog: (actor: string) =>
       call(sql`content_admin.catalog(${actor}::uuid)`),
     detail: (actor: string, target: string) =>

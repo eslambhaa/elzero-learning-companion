@@ -214,6 +214,7 @@ test('direct SQL cannot confer grants, mutate snapshots or fabricate audit rows'
         /permission denied/,
       );
       if (role === 'elzero_api') {
+        assert.equal(await store.canImport(userA), false);
         assert.deepEqual(await store.catalog(userA), { outcome: 'denied' });
         assert.deepEqual(await store.importSnapshot(userA, snapshot), {
           outcome: 'denied',
@@ -230,6 +231,10 @@ test('direct SQL cannot confer grants, mutate snapshots or fabricate audit rows'
           /permission denied|Failed query/,
         );
       } else {
+        await assert.rejects(
+          store.canImport(userA),
+          /permission denied|Failed query/,
+        );
         await assert.rejects(
           store.catalog(userA),
           /permission denied|Failed query/,

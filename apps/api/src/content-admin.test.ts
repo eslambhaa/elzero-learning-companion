@@ -121,6 +121,10 @@ test('verified subject, owner-managed grants and database role govern every API 
   assert.equal((await call(ungranted, `?userId=${db.userA}`)).statusCode, 403);
   assert.equal(
     (await call(ungranted, '', { ...snapshot, userId: db.userA })).statusCode,
+    403,
+  );
+  assert.equal(
+    (await call(editor, '', { ...snapshot, userId: db.userB })).statusCode,
     400,
   );
   assert.deepEqual((await call(editor)).json(), {
@@ -136,10 +140,35 @@ test('verified subject, owner-managed grants and database role govern every API 
   assert.equal((await call(editor, '/invalid-id')).statusCode, 400);
 });
 
+test('ungranted and publisher-only requests are rejected before import parsing', async () => {
+  const tooLarge = JSON.stringify({ bad: 'x'.repeat(contentImportMaxBytes) });
+  for (const input of ['{"bad"', tooLarge]) {
+    assert.equal((await call(null, '', input)).statusCode, 401);
+    for (const user of [ungranted, publisher]) {
+      const response = await call(user, '', input);
+      assert.equal(response.statusCode, 403);
+      assert.equal(response.json().code, 'forbidden');
+    }
+  }
+});
+
 test('invalid, malformed and oversized requests leave no draft or audit event', async () => {
   const bad = structuredClone(snapshot);
-  bad.prerequisites.trackKey = 'other-track';
-  assert.equal((await call(editor, '', bad)).statusCode, 400);
+  const privateMarker = 'other-private-track';
+  bad.prerequisites.trackKey = privateMarker;
+  bad.rights.status = 'documented';
+  const invalid = await call(editor, '', bad);
+  assert.equal(invalid.statusCode, 400);
+  assert.deepEqual(invalid.json().details, {
+    fields: { prerequisites: 'invalidPrerequisites', note: 'evidenceRequired' },
+  });
+  assert.equal(invalid.body.includes(privateMarker), false);
+  assert.equal(logs.join('').includes(privateMarker), false);
+  const inventory = await call(editor, '', { ...snapshot, inventory: {} });
+  assert.equal(inventory.statusCode, 400);
+  assert.deepEqual(inventory.json().details, {
+    fields: { inventory: 'invalidInventory' },
+  });
   assert.equal((await call(editor, '', '{"bad"')).statusCode, 400);
   const tooLarge = JSON.stringify({ bad: 'x'.repeat(contentImportMaxBytes) });
   assert.equal((await call(editor, '', tooLarge)).statusCode, 413);

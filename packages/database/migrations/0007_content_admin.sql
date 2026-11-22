@@ -107,6 +107,11 @@ language sql stable set search_path = '' as $$
   ) from content_admin.grants where user_id = actor
 $$;
 --> statement-breakpoint
+create function content_admin.can_import(actor uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from content_admin.grants where user_id = actor and role = 'editor')
+$$;
+--> statement-breakpoint
 -- FOR SHARE keeps the authorization decision valid through commit. Revocation
 -- waits for an in-flight action, and any later operation observes the deletion.
 create function content_admin.hold_grant(actor uuid, permission text) returns boolean
@@ -359,7 +364,8 @@ revoke all on all functions in schema content_admin from public, anon, authentic
 --> statement-breakpoint
 grant usage on schema content_admin to elzero_api;
 --> statement-breakpoint
-grant execute on function content_admin.catalog(uuid), content_admin.detail(uuid, uuid),
+grant execute on function content_admin.can_import(uuid), content_admin.catalog(uuid),
+  content_admin.detail(uuid, uuid),
   content_admin.import_snapshot(uuid, jsonb), content_admin.transition(uuid, uuid, uuid, uuid, text) to elzero_api;
 --> statement-breakpoint
 -- Supabase can give its service role default grants on public tables. Registry

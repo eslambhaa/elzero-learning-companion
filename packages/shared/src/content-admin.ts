@@ -21,6 +21,7 @@ const rightsSchema = z
   .strict()
   .refine((rights) => rights.status === 'unknown' || rights.note !== null, {
     path: ['note'],
+    params: { reason: 'missing_evidence' },
   });
 
 function hasValidDatabaseText(value: unknown): boolean {
@@ -46,8 +47,7 @@ export const contentImportSchema = z
     rights: rightsSchema,
   })
   .strict()
-  .superRefine((payload, ctx) => {
-    const { inventory, prerequisites } = payload;
+  .superRefine(({ label, inventory, prerequisites, rights }, ctx) => {
     const issue = (path: (string | number)[]) =>
       ctx.addIssue({ code: 'custom', path });
     const checks = validateContentInventory(inventory);
@@ -61,7 +61,12 @@ export const contentImportSchema = z
     if (validatePrerequisiteGraph(prerequisites, inventory).length > 0) {
       issue(['prerequisites']);
     }
-    if (!hasValidDatabaseText(payload)) issue([]);
+    if (!hasValidDatabaseText(label)) issue(['label']);
+    if (!hasValidDatabaseText(inventory)) issue(['inventory']);
+    if (!hasValidDatabaseText(prerequisites)) issue(['prerequisites']);
+    if (!hasValidDatabaseText(rights.attribution))
+      issue(['rights', 'attribution']);
+    if (!hasValidDatabaseText(rights.note)) issue(['rights', 'note']);
     if (checks.gaps.some((gap) => gap.found > gap.expected)) {
       issue(['inventory', 'courses']);
     }
@@ -93,6 +98,58 @@ export const contentImportSchema = z
     }
   });
 export type ContentImport = z.infer<typeof contentImportSchema>;
+
+const uploadErrors = ['fileMissing', 'invalidJson'] as const;
+export const contentImportErrorDetailsSchema = z
+  .object({
+    fields: z
+      .object({
+        label: z.literal('invalidLabel').optional(),
+        inventory: z.enum([...uploadErrors, 'invalidInventory']).optional(),
+        prerequisites: z
+          .enum([...uploadErrors, 'invalidPrerequisites'])
+          .optional(),
+        rights: z.literal('invalidRights').optional(),
+        attribution: z.literal('invalidAttribution').optional(),
+        note: z.enum(['evidenceRequired', 'invalidEvidence']).optional(),
+      })
+      .strict(),
+  })
+  .strict();
+
+export type ContentImportFieldErrors = z.infer<
+  typeof contentImportErrorDetailsSchema
+>['fields'];
+
+export function contentImportErrorDetails(error: z.ZodError) {
+  const fields: ContentImportFieldErrors = {};
+  for (const issue of error.issues) {
+    const [field, subfield] = issue.path;
+    switch (field) {
+      case 'label':
+        fields.label = 'invalidLabel';
+        break;
+      case 'inventory':
+        fields.inventory = 'invalidInventory';
+        break;
+      case 'prerequisites':
+        fields.prerequisites = 'invalidPrerequisites';
+        break;
+      case 'rights':
+        if (subfield === 'attribution')
+          fields.attribution = 'invalidAttribution';
+        else if (subfield === 'note') {
+          fields.note =
+            issue.code === 'custom' &&
+            issue.params?.reason === 'missing_evidence'
+              ? 'evidenceRequired'
+              : 'invalidEvidence';
+        } else fields.rights = 'invalidRights';
+        break;
+    }
+  }
+  return Object.keys(fields).length ? { fields } : undefined;
+}
 
 export const contentAdminRolesSchema = z
   .object({ editor: z.boolean(), publisher: z.boolean() })

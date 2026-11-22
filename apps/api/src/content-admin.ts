@@ -7,6 +7,7 @@ import {
   contentAdminEventSchema,
   contentAdminLegacyEntitiesSchema,
   contentAdminTargetSchema,
+  contentImportErrorDetails,
   contentImportMaxBytes,
   contentImportSchema,
   incompleteContentCourses,
@@ -28,11 +29,21 @@ const errors = {
 } as const;
 type ErrorCode = keyof typeof errors;
 
-function reject(request: FastifyRequest, reply: FastifyReply, code: ErrorCode) {
+function reject(
+  request: FastifyRequest,
+  reply: FastifyReply,
+  code: ErrorCode,
+  details?: unknown,
+) {
   const [status, message] = errors[code];
-  return reply
-    .code(status)
-    .send(problemDetailsSchema.parse({ code, message, requestId: request.id }));
+  return reply.code(status).send(
+    problemDetailsSchema.parse({
+      code,
+      message,
+      requestId: request.id,
+      ...(details !== undefined && { details }),
+    }),
+  );
 }
 
 const outcomes = {
@@ -70,7 +81,12 @@ function run(
             return reply.code(status).send(parse(response.data));
           break;
         case 'invalid':
-          return reject(request, reply, 'invalid_request');
+          return reject(
+            request,
+            reply,
+            'invalid_request',
+            'details' in response ? response.details : undefined,
+          );
         case 'denied':
         case 'missing':
         case 'conflict':
@@ -161,13 +177,29 @@ export function registerContentAdmin(
       );
       admin.post('/content-versions', {
         bodyLimit: contentImportMaxBytes,
+        onRequest: async (request, reply) => {
+          if (!store) return reject(request, reply, 'service_unavailable');
+          try {
+            if (!request.userId) throw new Error('Missing verified actor');
+            const allowed = await store.canImport(request.userId);
+            if (allowed === false) return reject(request, reply, 'forbidden');
+            if (allowed !== true)
+              throw new Error('Invalid content grant response');
+          } catch {
+            request.log.error('content import grant lookup failed');
+            return reject(request, reply, 'internal_error');
+          }
+        },
         handler: run(
           store,
           (actor, request, db) => {
             const payload = contentImportSchema.safeParse(request.body);
             return payload.success
               ? db.importSnapshot(actor, payload.data)
-              : Promise.resolve({ outcome: 'invalid' });
+              : Promise.resolve({
+                  outcome: 'invalid',
+                  details: contentImportErrorDetails(payload.error),
+                });
           },
           contentAdminTargetSchema.parse,
           201,
