@@ -272,3 +272,7 @@ export {
   createContentAdminStore,
   type ContentAdminStore,
 } from './content-admin.js';
+export {
+  createReleaseHistoryStore,
+  type ReleaseHistoryStore,
+} from './release-history.js';

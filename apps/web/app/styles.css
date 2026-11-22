@@ -819,3 +819,18 @@ footer {
     grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
   }
 }
+
+.history-dialog {
+  max-height: 85vh;
+  overflow-y: auto;
+}
+.history-dialog select {
+  display: block;
+  max-width: 100%;
+  margin-block: 0.5rem;
+}
+.history-pages {
+  display: flex;
+  gap: 0.5rem;
+  margin-block: 1rem;
+}
