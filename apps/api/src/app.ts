@@ -6,6 +6,7 @@ import Fastify, {
 import type {
   ContentAdminStore,
   LessonProgressStore,
+  LessonStore,
   PreferenceStore,
   Preferences,
   ProfileStore,
@@ -18,6 +19,7 @@ import {
   lessonIdSchema,
   lessonProgressPutSchema,
   lessonProgressResponseSchema,
+  lessonResponseSchema,
   meResponseSchema,
   preferencesPatchSchema,
   preferencesResponseSchema,
@@ -32,6 +34,7 @@ import {
 import { registerContentAdmin } from './content-admin.js';
 import { authenticate, type AuthConfig } from './auth.js';
 import { createComparisonLimit } from './comparison-limit.js';
+import { lessonVideo } from './lesson-videos.js';
 
 export type AppOptions = {
   contentAdmin?: ContentAdminStore | null;
@@ -41,6 +44,7 @@ export type AppOptions = {
   roadmap?: RoadmapStore | null;
   releaseHistory?: ReleaseHistoryStore | null;
   lessonProgress?: LessonProgressStore | null;
+  lessons?: LessonStore | null;
   logStream?: FastifyLoggerOptions['stream'];
 };
 
@@ -117,6 +121,7 @@ export function createApp({
   roadmap = null,
   releaseHistory = null,
   lessonProgress = null,
+  lessons = null,
   logStream,
 }: AppOptions = {}) {
   const app = Fastify({
@@ -501,6 +506,68 @@ export function createApp({
             return progressFailed(request, reply);
           }
         },
+      });
+      // A lesson with its course outline, read for the verified token's user.
+      // A locked stage is refused; an unknown one is served.
+      v1.get('/lessons/:id', async (request, reply) => {
+        const { id } = request.params as { id: string };
+        if (!lessons)
+          return problem(
+            request,
+            reply,
+            503,
+            'service_unavailable',
+            'Lessons are not configured.',
+          );
+        try {
+          const userId = request.userId;
+          if (!userId) throw new Error('Unauthenticated lesson request.');
+          const result = await lessons.get(userId, id);
+          if (result.outcome !== 'ok')
+            return result.outcome === 'locked'
+              ? problem(
+                  request,
+                  reply,
+                  403,
+                  'stage_locked',
+                  'Complete the earlier stages first.',
+                )
+              : problem(
+                  request,
+                  reply,
+                  404,
+                  'lesson_not_found',
+                  'Lesson not found.',
+                );
+          const { lesson, course, outline } = result.lesson;
+          const numbered = outline.map((item, index) => ({
+            ...item,
+            number: index + 1,
+          }));
+          const position = numbered.findIndex(
+            (item) => item.key === lesson.key,
+          );
+          const current = numbered[position];
+          if (!current) throw new Error('Lesson is missing from its outline.');
+          return lessonResponseSchema.parse({
+            lesson: { ...lesson, number: current.number },
+            course,
+            video: lessonVideo(course.key, current.number),
+            outline: numbered,
+            previousKey: numbered[position - 1]?.key ?? null,
+            nextKey: numbered[position + 1]?.key ?? null,
+          });
+        } catch {
+          // The key, user and token stay out of the log.
+          request.log.error({ category: 'lesson_failed' }, 'lesson failed');
+          return problem(
+            request,
+            reply,
+            500,
+            'internal_error',
+            'Something went wrong.',
+          );
+        }
       });
     },
     { prefix: '/v1' },
