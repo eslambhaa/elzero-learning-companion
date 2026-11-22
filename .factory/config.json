@@ -13,7 +13,7 @@
       "code": "sonnet"
     },
     "high": {
-      "builder": "opus",
+      "builder": "high_builder",
       "code": "sonnet"
     }
   },
@@ -69,5 +69,30 @@
       "**/*.key",
       "**/*.pem"
     ]
+  },
+  "runtimes": {
+    "codex": {
+      "haiku": {
+        "model": "gpt-6.1-terra",
+        "effort": "medium"
+      },
+      "sonnet": {
+        "model": "gpt-6.1-terra",
+        "effort": "medium"
+      },
+      "high_builder": {
+        "model": "gpt-6.1-terra",
+        "effort": "medium"
+      },
+      "opus": {
+        "model": "gpt-6.2-sol",
+        "effort": "high"
+      }
+    },
+    "claude": {
+      "high_builder": {
+        "model": "opus"
+      }
+    }
   }
 }
