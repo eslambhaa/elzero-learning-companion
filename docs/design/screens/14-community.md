@@ -1,6 +1,7 @@
 # Community / المجتمع الاختياري
 
-- **Prototype:** [Hosted interactive reference](https://prototype.miora.workers.dev/) → screen selector `community`. Inspect the actual rendered screen and relevant states before building.
+- **Primary visual reference:** [Figma Arabic/light frame](https://www.figma.com/design/zfiOYRdrXO45eCx3QWgnYj/Elzero-Learning-Companion---76-Screens---Arabic-English---Light-Dark?node-id=2-7333); inspect other language/theme variants in the same file. Earlier prototype measurements and source excerpts below are historical supporting evidence, not visual authority if they differ from Figma.
+- **Earlier prototype:** [Hosted historical reference](https://prototype.miora.workers.dev/) → screen selector `community`. Inspect the Figma frame and its other language/theme variants before building; inspect this earlier prototype only as supplemental context.
 - **Route:** `/community`. **Related issue:** 85.
 - **Context:** [Screen index and common contract](README.md) · [screen specifications](../screens-spec.md) · [design system](../design-system.md) · [tokens](../design-tokens.json) · [agent handoff](../agent-handoff.md).
 - **Status:** This is an implementation handoff based on the prototype and existing approved documentation, not proof that a backend feature or screen has shipped. Example data is illustrative.
@@ -21,7 +22,7 @@ Below threshold, eligible but not opted in, consent, active, withdrawn, empty le
 
 ## Acceptance and verification
 
-1. Compare the rendered screen with `community` in the hosted prototype side by side: hierarchy, layout, relative sizing, spacing, icons, typography, colors and interactions. Document any material differences and missing evidence.
+1. Compare the rendered screen with `community` in Figma side by side: hierarchy, layout, relative sizing, spacing, icons, typography, colors and interactions. Document any material differences and missing evidence.
 2. Check desktop and 320px, Arabic/RTL and English/LTR, light and dark; test keyboard access, visible focus, accessible labels, zoom and reduced motion where relevant. Preserve reading order and prevent horizontal clipping.
 3. Use real server-authoritative state for access, progress and eligibility. Preserve working behavior and security; provide honest loading, empty, unavailable and failure states. Do not ship prototype controls, simulated outcomes or learner samples as production data.
 4. Follow the shared source hierarchy and design refinements in [README](README.md), and run the repository's required checks for the implementation. Report what was not verified rather than claiming success.
