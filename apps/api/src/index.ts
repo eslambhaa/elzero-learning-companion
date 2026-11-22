@@ -1,6 +1,7 @@
 import {
   createContentAdminStore,
   createDatabase,
+  createLessonProgressStore,
   createPreferenceStore,
   createProfileStore,
   createRoadmapStore,
@@ -20,6 +21,7 @@ const app = createApp({
   preferences: database && createPreferenceStore(database.db),
   roadmap: database && createRoadmapStore(database.db),
   releaseHistory: database && createReleaseHistoryStore(database.db),
+  lessonProgress: database && createLessonProgressStore(database.db),
 });
 if (!auth) {
   app.log.warn(
@@ -30,7 +32,7 @@ if (database) {
   app.addHook('onClose', () => database.close());
 } else {
   app.log.warn(
-    'DATABASE_URL is missing; GET /v1/me and GET/PATCH /v1/me/preferences will return 503.',
+    'DATABASE_URL is missing; GET /v1/me, GET/PATCH /v1/me/preferences and PUT /v1/lessons/:id/progress will return 503.',
   );
 }
 const port = Number(process.env.PORT ?? 3001);

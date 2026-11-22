@@ -5,6 +5,7 @@ import Fastify, {
 } from 'fastify';
 import type {
   ContentAdminStore,
+  LessonProgressStore,
   PreferenceStore,
   Preferences,
   ProfileStore,
@@ -13,6 +14,10 @@ import type {
 } from '@elzero/database';
 import {
   healthResponseSchema,
+  idempotencyKeySchema,
+  lessonIdSchema,
+  lessonProgressPutSchema,
+  lessonProgressResponseSchema,
   meResponseSchema,
   preferencesPatchSchema,
   preferencesResponseSchema,
@@ -35,6 +40,7 @@ export type AppOptions = {
   preferences?: PreferenceStore | null;
   roadmap?: RoadmapStore | null;
   releaseHistory?: ReleaseHistoryStore | null;
+  lessonProgress?: LessonProgressStore | null;
   logStream?: FastifyLoggerOptions['stream'];
 };
 
@@ -90,6 +96,19 @@ function invalidPreferences(
   );
 }
 
+// Lists only field paths and issue codes, so input values are never echoed.
+function issuesAt(
+  prefix: string,
+  result: {
+    error?: { issues: { path: (string | number)[]; code: string }[] };
+  },
+) {
+  return (result.error?.issues ?? []).map((issue) => ({
+    path: [prefix, ...issue.path].join('.'),
+    code: issue.code,
+  }));
+}
+
 export function createApp({
   contentAdmin = null,
   auth = null,
@@ -97,6 +116,7 @@ export function createApp({
   preferences = null,
   roadmap = null,
   releaseHistory = null,
+  lessonProgress = null,
   logStream,
 }: AppOptions = {}) {
   const app = Fastify({
@@ -364,6 +384,121 @@ export function createApp({
             );
           } catch (error) {
             return failed(request, reply, error);
+          }
+        },
+      });
+      // A self-reported completion for the verified token's user, recorded only
+      // when the server finds the lesson's stage available.
+      const progressFailed = (request: FastifyRequest, reply: FastifyReply) => {
+        // The key, body and token stay out of the log.
+        request.log.error(
+          { category: 'lesson_progress_failed' },
+          'lesson progress failed',
+        );
+        return problem(
+          request,
+          reply,
+          500,
+          'internal_error',
+          'Something went wrong.',
+        );
+      };
+      v1.put('/lessons/:id/progress', {
+        // An empty, malformed or non-JSON body is an invalid request.
+        errorHandler: (error, request, reply) =>
+          error.code?.startsWith('FST_ERR_CTP_')
+            ? problem(
+                request,
+                reply,
+                400,
+                'invalid_request',
+                'The request is invalid.',
+                [{ path: 'body', code: 'invalid_type' }],
+              )
+            : progressFailed(request, reply),
+        handler: async (request, reply) => {
+          const params = request.params as { id?: unknown };
+          const id = lessonIdSchema.safeParse(params.id);
+          const key = idempotencyKeySchema.safeParse(
+            request.headers['idempotency-key'],
+          );
+          const body = lessonProgressPutSchema.safeParse(request.body);
+          if (!id.success || !key.success || !body.success)
+            return problem(
+              request,
+              reply,
+              400,
+              'invalid_request',
+              'The request is invalid.',
+              [
+                ...issuesAt('params.id', id),
+                ...issuesAt('headers.idempotency-key', key),
+                ...issuesAt('body', body),
+              ],
+            );
+          if (!lessonProgress)
+            return problem(
+              request,
+              reply,
+              503,
+              'service_unavailable',
+              'Lesson progress storage is not configured.',
+            );
+          try {
+            const userId = request.userId;
+            if (!userId) throw new Error('Unauthenticated progress request.');
+            const result = await lessonProgress.complete(
+              userId,
+              id.data,
+              key.data,
+            );
+            switch (result.outcome) {
+              case 'not_found':
+                return problem(
+                  request,
+                  reply,
+                  404,
+                  'lesson_not_found',
+                  'Lesson not found.',
+                );
+              case 'locked':
+                return problem(
+                  request,
+                  reply,
+                  403,
+                  'stage_locked',
+                  'Complete the earlier stages first.',
+                );
+              case 'unknown':
+                return problem(
+                  request,
+                  reply,
+                  403,
+                  'stage_access_unknown',
+                  'This stage cannot be recorded yet.',
+                );
+              case 'key_conflict':
+                return problem(
+                  request,
+                  reply,
+                  409,
+                  'idempotency_key_reused',
+                  'This idempotency key was used for another lesson.',
+                );
+            }
+            const { record } = result;
+            return lessonProgressResponseSchema.parse({
+              lessonId: record.lessonId,
+              progress: {
+                status: 'completed',
+                evidenceSource: record.evidenceSource,
+                verificationStatus: record.verificationStatus,
+                completedAt: record.completedAt.toISOString(),
+              },
+              stageAccess: { state: result.stageAccess },
+            });
+          } catch {
+            return progressFailed(request, reply);
           }
         },
       });
