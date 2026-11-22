@@ -899,14 +899,14 @@ footer {
 }
 .welcome-hero {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
   gap: 2rem;
   padding: clamp(1.25rem, 4vw, 3rem);
   border-radius: 28px;
   background: var(--surface-container-low);
 }
 .welcome-hero h1 {
-  font-size: clamp(2rem, 4vw, 3.5rem);
+  font-size: clamp(1.85rem, 3.6vw, 2.75rem);
 }
 .course-preview {
   padding: 1.5rem;
@@ -1054,8 +1054,12 @@ footer {
   border-radius: 16px;
   font-size: 0.9rem;
 }
+@media (max-width: 960px) {
+  .welcome-hero {
+    grid-template-columns: 1fr;
+  }
+}
 @media (max-width: 860px) {
-  .welcome-hero,
   .login-card {
     grid-template-columns: 1fr;
   }
@@ -1156,7 +1160,7 @@ footer {
   padding: clamp(1.5rem, 3.5vw, 2.5rem);
 }
 .welcome-hero h1 {
-  line-height: 1.12;
+  line-height: 1.22;
   margin-block: 1rem;
 }
 .welcome-hero > div > p:not(.hero-note) {
@@ -1390,12 +1394,10 @@ footer {
 }
 @media (max-width: 600px) {
   .wizard-steps {
-    flex-direction: row;
+    flex-direction: column;
   }
   .wizard-steps li {
-    flex-direction: column;
-    text-align: center;
-    font-size: 0.7rem;
+    justify-content: flex-start;
   }
   .wizard-preferences {
     grid-template-columns: 1fr;
