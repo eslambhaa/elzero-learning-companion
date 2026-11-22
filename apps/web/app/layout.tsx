@@ -9,16 +9,22 @@ export default async function RootLayout({
 }: {
   children: ReactNode;
 }) {
-  const { locale, theme } = await getPreferences();
+  const { locale, theme, motion } = await getPreferences();
   const signedIn = await getSignedIn();
   return (
     <html
       lang={locale}
       dir={locale === 'ar' ? 'rtl' : 'ltr'}
       data-theme={theme}
+      data-motion={motion}
     >
       <body>
-        <Shell locale={locale} theme={theme} signedIn={signedIn}>
+        <Shell
+          locale={locale}
+          theme={theme}
+          motion={motion}
+          signedIn={signedIn}
+        >
           {children}
         </Shell>
       </body>
