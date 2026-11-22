@@ -28,7 +28,7 @@ const fixture = {
     },
   ],
 };
-test('unknown access has no link or completion; only explicitly locked fixture gets preview', () => {
+test('unknown access links only to the first lesson; only explicitly locked fixture gets preview', () => {
   const html = renderToStaticMarkup(
     createElement(RoadmapView, {
       locale: 'en',
@@ -38,7 +38,10 @@ test('unknown access has no link or completion; only explicitly locked fixture g
   assert.match(html, /Unknown/);
   assert.match(html, /Locked/);
   assert.equal((html.match(/Preview locked stage/g) ?? []).length, 2); // button and dialog label
-  assert.doesNotMatch(html, /<a\b|>Complete</);
+  assert.doesNotMatch(html, />Complete</);
+  assert.deepEqual(html.match(/<a\b[^>]*>[^<]*/g), [
+    '<a class="roadmap-start-lesson" href="/learn/unknown.lesson-01">Start first lesson',
+  ]);
   assert.match(html, /Access status is not available/);
 });
 test('missing version, unavailable service and signed-out state are distinct', () => {

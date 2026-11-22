@@ -9,6 +9,8 @@ import {
   problemDetailsSchema,
   type ContentImportFieldErrors,
   roadmapResponseSchema,
+  lessonResponseSchema,
+  type LessonResponse,
   type RoadmapResponse,
 } from '@elzero/shared';
 import {
@@ -88,6 +90,39 @@ export async function getRoadmap(): Promise<ApiResult<RoadmapResponse>> {
     if (!response.ok)
       return { ok: false, error: errorKindForStatus(response.status) };
     const result = roadmapResponseSchema.safeParse(await response.json());
+    return result.success
+      ? { ok: true, data: result.data }
+      : { ok: false, error: 'failed' };
+  } catch {
+    return { ok: false, error: 'unavailable' };
+  }
+}
+
+export type LessonError =
+  'unauthenticated' | 'notFound' | 'locked' | 'unavailable' | 'failed';
+export type LessonResult =
+  { ok: true; data: LessonResponse } | { ok: false; error: LessonError };
+
+export async function getLesson(key: string): Promise<LessonResult> {
+  const base = process.env.NEXT_PUBLIC_API_URL;
+  if (!base) return { ok: false, error: 'unavailable' };
+  const token = await sessionToken();
+  if (!token) return { ok: false, error: 'unauthenticated' };
+  try {
+    const response = await fetch(
+      new URL(`/v1/lessons/${encodeURIComponent(key)}`, base),
+      {
+        headers: { authorization: `Bearer ${token}` },
+        cache: 'no-store',
+        signal: AbortSignal.timeout(timeoutMs),
+      },
+    );
+    if (response.status === 404) return { ok: false, error: 'notFound' };
+    if (response.status === 403) return { ok: false, error: 'locked' };
+    if (response.status === 401) return { ok: false, error: 'unauthenticated' };
+    if (response.status === 503) return { ok: false, error: 'unavailable' };
+    if (!response.ok) return { ok: false, error: 'failed' };
+    const result = lessonResponseSchema.safeParse(await response.json());
     return result.success
       ? { ok: true, data: result.data }
       : { ok: false, error: 'failed' };
