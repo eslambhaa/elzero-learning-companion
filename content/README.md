@@ -53,3 +53,15 @@ The [React prerequisite lesson](https://elzero.org/courses/reactjs/what-you-need
 For HTML, CSS, JavaScript, Command Line, Jest, TypeScript and SASS, the inventory provides course and lesson links, but this audit has not established a source statement sufficient for another prerequisite edge. Content review must inspect the relevant course material and resolve any missing or disputed relationships; absence of an edge is not proof that a skill is unnecessary. React's optional skills also need review before any alternative use. The source was inspected on 2026-11-21.
 
 Run `pnpm --filter @elzero/shared test` to validate the committed graph against the inventory and exercise synthetic progress and gating examples. Those fixtures do not define production progress or required content.
+
+## Draft HTML placement blueprint
+
+The [HTML placement blueprint](html-placement.blueprint.json) is pending human review. It uses the committed B009 inventory for the `front-end` track, course `html`, snapshot date 2026-11-21. The inventory supplies the lesson references and attribution. The proposed learning outcomes and synthetic sample questions are original work from the independent companion.
+
+| Skill key            | B009 lesson                                           |
+| -------------------- | ----------------------------------------------------- |
+| `heading-hierarchy`  | `html.lesson-07`, Headings And Use Cases              |
+| `main-landmark`      | `html.lesson-19`, Semantic Elements                   |
+| `label-form-control` | `html.lesson-24`, Form Part 1 – Input Types And Label |
+
+The theory fixture covers heading hierarchy. The practical fixture covers the main landmark and an associated form label. The prompts and their grading data live in [database test fixtures](../packages/database/test/fixtures/html-placement.questions.json). Run `pnpm --filter @elzero/database test` to resolve the references against B009 and verify skill mappings and grading data in an isolated database. Migration 0006 creates the private bank empty. The pilot still needs human review, wider coverage and calibration before publication.

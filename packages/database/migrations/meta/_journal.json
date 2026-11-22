@@ -43,6 +43,13 @@
       "when": 1764115200000,
       "tag": "0005_stage_access",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1764201600000,
+      "tag": "0006_private_placement",
+      "breakpoints": true
     }
   ]
 }
