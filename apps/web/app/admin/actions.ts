@@ -4,6 +4,7 @@ import {
   contentAdminActionSchema,
   contentAdminTargetSchema,
   contentImportMaxBytes,
+  type ContentImportFieldErrors,
 } from '@elzero/shared';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
@@ -13,42 +14,60 @@ import {
   type AdminError,
 } from '../api-client';
 
-export type AdminActionState = AdminError | 'saved' | null;
+export type AdminActionState =
+  AdminError | 'saved' | { fields: ContentImportFieldErrors } | null;
+
+async function readUpload(
+  field: 'inventory' | 'prerequisites',
+  file: FormDataEntryValue | null,
+  errors: ContentImportFieldErrors,
+): Promise<unknown> {
+  if (!(file instanceof File) || !file.name) {
+    errors[field] = 'fileMissing';
+    return;
+  }
+  try {
+    const decoder = new TextDecoder('utf-8', { fatal: true });
+    return JSON.parse(decoder.decode(await file.arrayBuffer())) as unknown;
+  } catch {
+    errors[field] = 'invalidJson';
+  }
+}
+
+function optionalText(field: FormDataEntryValue | null) {
+  return typeof field === 'string' ? field.trim() || null : field;
+}
 
 export async function importSnapshot(
   _previous: AdminActionState,
   form: FormData,
 ): Promise<AdminActionState> {
-  const inventory = form.get('inventory');
-  const prerequisites = form.get('prerequisites');
-  if (!(inventory instanceof File) || !(prerequisites instanceof File)) {
-    return 'invalid';
-  }
-  if (inventory.size + prerequisites.size > contentImportMaxBytes) {
-    return 'tooLarge';
-  }
-  let input;
-  try {
-    const decoder = new TextDecoder('utf-8', { fatal: true });
-    input = {
-      label: form.get('label'),
-      inventory: JSON.parse(
-        decoder.decode(await inventory.arrayBuffer()),
-      ) as unknown,
-      prerequisites: JSON.parse(
-        decoder.decode(await prerequisites.arrayBuffer()),
-      ) as unknown,
-      rights: {
-        status: form.get('rights'),
-        attribution: form.get('attribution') || null,
-        note: form.get('note') || null,
-      },
-    };
-  } catch {
-    return 'invalid';
-  }
-  const result = await importContentDraft(input);
-  if (!result.ok) return result.error;
+  const inventoryFile = form.get('inventory');
+  const graphFile = form.get('prerequisites');
+  const totalBytes =
+    (inventoryFile instanceof File ? inventoryFile.size : 0) +
+    (graphFile instanceof File ? graphFile.size : 0);
+  if (totalBytes > contentImportMaxBytes) return 'tooLarge';
+
+  const fields: ContentImportFieldErrors = {};
+  const [inventory, prerequisites] = await Promise.all([
+    readUpload('inventory', inventoryFile, fields),
+    readUpload('prerequisites', graphFile, fields),
+  ]);
+  if (Object.keys(fields).length) return { fields };
+
+  const result = await importContentDraft({
+    label: form.get('label'),
+    inventory,
+    prerequisites,
+    rights: {
+      status: form.get('rights'),
+      attribution: optionalText(form.get('attribution')),
+      note: optionalText(form.get('note')),
+    },
+  });
+  if (!result.ok)
+    return result.fields ? { fields: result.fields } : result.error;
   redirect(`/admin?draft=${result.data.id}`);
 }
 

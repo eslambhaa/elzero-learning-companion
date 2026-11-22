@@ -3,6 +3,9 @@ import {
   contentAdminDetailSchema,
   contentAdminEventSchema,
   contentAdminTargetSchema,
+  contentImportErrorDetailsSchema,
+  problemDetailsSchema,
+  type ContentImportFieldErrors,
   roadmapResponseSchema,
   type RoadmapResponse,
 } from '@elzero/shared';
@@ -99,7 +102,9 @@ export type AdminError =
   | 'missing'
   | 'conflict'
   | 'failed';
-type AdminResult<T> = { ok: true; data: T } | { ok: false; error: AdminError };
+type AdminResult<T> =
+  | { ok: true; data: T }
+  | { ok: false; error: AdminError; fields?: ContentImportFieldErrors };
 const adminErrors: Partial<Record<number, AdminError>> = {
   400: 'invalid',
   401: 'unauthenticated',
@@ -132,8 +137,20 @@ async function contentAdminRequest<T>(
         signal: AbortSignal.timeout(10000),
       },
     );
-    if (!response.ok)
-      return { ok: false, error: adminErrors[response.status] ?? 'failed' };
+    if (!response.ok) {
+      const error = adminErrors[response.status] ?? 'failed';
+      if (error === 'invalid' && payload && resource === '') {
+        const problem = problemDetailsSchema.safeParse(
+          await response.json().catch(() => null),
+        );
+        const details = contentImportErrorDetailsSchema.safeParse(
+          problem.data?.details,
+        );
+        if (details.success)
+          return { ok: false, error, fields: details.data.fields };
+      }
+      return { ok: false, error };
+    }
     return { ok: true, data: parse(await response.json()) };
   } catch {
     return { ok: false, error: 'failed' };

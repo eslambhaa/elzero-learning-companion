@@ -18,6 +18,23 @@ export const adminCopy = {
     attribution: 'Attribution (optional)',
     rightsNote: 'Rights evidence (required when documented)',
     importButton: 'Create draft',
+    fieldErrors: {
+      fileMissing: 'Choose a JSON file to upload.',
+      invalidJson:
+        'This file could not be read as JSON. Correct the JSON syntax and choose the corrected file.',
+      invalidInventory:
+        'Use the reviewed inventory JSON with valid tracks, courses, source links and counts.',
+      invalidPrerequisites:
+        'Use the prerequisite JSON for this inventory. Check the track and course keys, positions and pending candidates.',
+      invalidLabel: 'Enter a version label of 1 to 100 characters.',
+      invalidRights: 'Select Unknown or Evidence documented.',
+      invalidAttribution:
+        'Enter up to 2,000 characters or leave the attribution blank.',
+      evidenceRequired:
+        'Enter the rights evidence or change the rights information to Unknown.',
+      invalidEvidence:
+        'Enter valid text of up to 2,000 characters for the rights evidence.',
+    },
     versions: 'Content versions',
     empty: 'No content snapshots have been imported.',
     pick: 'Select a version to inspect its comparison.',
@@ -136,6 +153,21 @@ export const adminCopy = {
     attribution: 'النسب إلى المصدر (اختياري)',
     rightsNote: 'أدلة الحقوق (مطلوبة عند توثيقها)',
     importButton: 'إنشاء مسودة',
+    fieldErrors: {
+      fileMissing: 'اختر ملف JSON لرفعه.',
+      invalidJson:
+        'تعذّرت قراءة الملف بصيغة JSON. صحّح صيغة الملف ثم اختره من جديد.',
+      invalidInventory:
+        'استخدم ملف جرد المحتوى المراجَع وتحقّق من المسار والدورات وروابط المصادر والأعداد.',
+      invalidPrerequisites:
+        'استخدم ملف المتطلبات المطابق لهذا الجرد. راجع معرّفات المسار والدورات وترتيبها والمتطلبات قيد المراجعة.',
+      invalidLabel: 'أدخل اسم نسخة من حرف واحد إلى ١٠٠ حرف.',
+      invalidRights: 'اختر «غير معروفة» أو «الأدلة موثقة».',
+      invalidAttribution:
+        'أدخل حتى ٢٠٠٠ حرف أو اترك حقل النسب إلى المصدر فارغًا.',
+      evidenceRequired: 'أدخل أدلة الحقوق أو غيّر حالة الحقوق إلى «غير معروفة».',
+      invalidEvidence: 'أدخل نص أدلة الحقوق في حدود ٢٠٠٠ حرف.',
+    },
     versions: 'نسخ المحتوى',
     empty: 'لم تُستورد أي لقطة محتوى بعد.',
     pick: 'اختر نسخة لعرض المقارنة.',

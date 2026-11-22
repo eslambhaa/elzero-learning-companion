@@ -1,10 +1,15 @@
 'use client';
 
-import { contentImportMaxBytes } from '@elzero/shared';
+import {
+  contentImportMaxBytes,
+  type ContentImportFieldErrors,
+} from '@elzero/shared';
 import Link from 'next/link';
 import {
   startTransition,
   useActionState,
+  useEffect,
+  useRef,
   useState,
   type FormEvent,
   type ReactNode,
@@ -23,7 +28,7 @@ export function AdminActionForm({
     previous: AdminActionState,
     form: FormData,
   ) => Promise<AdminActionState>;
-  children?: ReactNode;
+  children?: ReactNode | ((fields: ContentImportFieldErrors) => ReactNode);
   locale: Locale;
   label: string;
 }) {
@@ -31,6 +36,16 @@ export function AdminActionForm({
   const [serverState, submit, pending] = useActionState(action, null);
   const [uploadTooLarge, setUploadTooLarge] = useState(false);
   const state = uploadTooLarge ? 'tooLarge' : serverState;
+  const formRef = useRef<HTMLFormElement>(null);
+  const fieldErrors = state && typeof state === 'object' ? state.fields : null;
+
+  useEffect(() => {
+    if (fieldErrors) {
+      formRef.current
+        ?.querySelector<HTMLElement>('[aria-invalid="true"]')
+        ?.focus();
+    }
+  }, [fieldErrors]);
 
   function submitForm(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -49,15 +64,22 @@ export function AdminActionForm({
   }
 
   return (
-    <form action={submit} onSubmit={submitForm} className="admin-form">
+    <form
+      ref={formRef}
+      action={submit}
+      onSubmit={submitForm}
+      className="admin-form"
+    >
       <fieldset disabled={pending}>
-        {children}
+        {typeof children === 'function'
+          ? children(fieldErrors ?? {})
+          : children}
         <button className="button" type="submit">
           {pending ? t.pending : label}
         </button>
       </fieldset>
       {state === 'saved' && <p role="status">{t.saved}</p>}
-      {state && state !== 'saved' && (
+      {typeof state === 'string' && state !== 'saved' && (
         <p className="alert" role="alert">
           {t.errors[state]}{' '}
           {state === 'unauthenticated' && (

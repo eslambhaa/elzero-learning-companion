@@ -11,7 +11,8 @@ import {
 import type { Locale } from '../preferences';
 import { getPreferences } from '../server-preferences';
 import { AdminActionForm } from './action-form';
-import { changeDraft, importSnapshot } from './actions';
+import { changeDraft } from './actions';
+import { ImportForm } from './import-form';
 import { adminCopy } from './copy';
 
 type Copy = (typeof adminCopy)[Locale];
@@ -31,83 +32,6 @@ function ErrorMessage({ error, t }: { error: AdminError; t: Copy }) {
       {error === 'failed' && <a href="">{t.reload}</a>}
       {error === 'missing' && <Link href="/admin">{t.back}</Link>}
     </p>
-  );
-}
-
-function ImportForm({ locale, t }: { locale: Locale; t: Copy }) {
-  return (
-    <section className="admin-card">
-      <h2>{t.importTitle}</h2>
-      <p id="snapshot-upload-hint">{t.importHint}</p>
-      <AdminActionForm
-        action={importSnapshot}
-        locale={locale}
-        label={t.importButton}
-      >
-        <div className="field">
-          <label htmlFor="version-label">{t.label}</label>
-          <input
-            id="version-label"
-            name="label"
-            dir="auto"
-            required
-            maxLength={100}
-          />
-        </div>
-        <div className="admin-fields">
-          <div className="field">
-            <label htmlFor="inventory">{t.inventory}</label>
-            <input
-              id="inventory"
-              name="inventory"
-              type="file"
-              accept=".json,application/json"
-              aria-describedby="snapshot-upload-hint"
-              required
-            />
-          </div>
-          <div className="field">
-            <label htmlFor="prerequisites">{t.prerequisites}</label>
-            <input
-              id="prerequisites"
-              name="prerequisites"
-              type="file"
-              accept=".json,application/json"
-              aria-describedby="snapshot-upload-hint"
-              required
-            />
-          </div>
-        </div>
-        <div className="field">
-          <label htmlFor="rights">{t.rights}</label>
-          <select id="rights" name="rights" required>
-            <option value="unknown">{t.rightsUnknown}</option>
-            <option value="documented">{t.rightsDocumented}</option>
-          </select>
-        </div>
-        <div className="admin-fields">
-          <div className="field">
-            <label htmlFor="attribution">{t.attribution}</label>
-            <input
-              id="attribution"
-              name="attribution"
-              dir="auto"
-              maxLength={2000}
-            />
-          </div>
-          <div className="field">
-            <label htmlFor="rights-note">{t.rightsNote}</label>
-            <textarea
-              id="rights-note"
-              name="note"
-              dir="auto"
-              rows={2}
-              maxLength={2000}
-            />
-          </div>
-        </div>
-      </AdminActionForm>
-    </section>
   );
 }
 
@@ -240,6 +164,7 @@ function Comparison({
           <details
             key={`${change.entity}/${change.key}`}
             className="admin-change"
+            data-change={change.change}
           >
             <summary>
               <strong>{t.changed[change.change]}</strong> ·{' '}
@@ -353,7 +278,7 @@ export default async function Admin({
           ) : (
             <>
               {draft !== undefined && <ErrorMessage error="missing" t={t} />}
-              {result.data.roles.editor && <ImportForm locale={locale} t={t} />}
+              {result.data.roles.editor && <ImportForm locale={locale} />}
               <section className="admin-card">
                 <h2>{t.versions}</h2>
                 {result.data.versions.length === 0 ? (
