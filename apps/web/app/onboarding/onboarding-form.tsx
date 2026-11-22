@@ -356,17 +356,19 @@ export function OnboardingForm({
         {pending ? t.saving : ''}
       </p>
       <div className="actions">
-        {step > 1 && (
-          <button
-            type="button"
-            onClick={() => {
-              setStep(step - 1);
-              requestAnimationFrame(() => stepHeading.current?.focus());
-            }}
-          >
-            {locale === 'ar' ? 'السابق' : 'Back'}
-          </button>
-        )}
+        <button
+          type="button"
+          disabled={step === 1 || pending}
+          onClick={() => {
+            setStep(step - 1);
+            requestAnimationFrame(() => stepHeading.current?.focus());
+          }}
+        >
+          {locale === 'ar' ? 'السابق' : 'Back'}
+        </button>
+        <Link className="wizard-skip" href="/roadmap">
+          {t.skipForNow}
+        </Link>
         <button className="button" type="submit" disabled={pending}>
           {pending
             ? t.savingButton
@@ -376,7 +378,6 @@ export function OnboardingForm({
                 ? 'التالي'
                 : 'Next'}
         </button>
-        <Link href="/roadmap">{t.skipForNow}</Link>
       </div>
     </form>
   );

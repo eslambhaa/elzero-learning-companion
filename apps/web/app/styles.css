@@ -1155,7 +1155,7 @@ footer {
   color: var(--bg);
 }
 .welcome-hero {
-  align-items: center;
+  align-items: start;
   gap: 2.4rem;
   padding: clamp(1.5rem, 3.5vw, 2.5rem);
 }
@@ -1364,7 +1364,7 @@ footer {
   flex: none;
   width: 26px;
   height: 26px;
-  background: var(--surface-container);
+  background: var(--surface-container-high);
   border-radius: 50%;
 }
 [aria-current='step'] .step-number {
@@ -1741,4 +1741,29 @@ html[data-theme='dark'] [aria-current='step'] .step-number {
 
 html[data-theme='dark'] .provider-button img[src='/design/github.svg'] {
   filter: invert(1);
+}
+
+html[data-theme='dark'] .course-list li,
+html[data-theme='dark'] .extra-courses {
+  background: var(--bg);
+}
+.login-guest a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
+.onboarding-form .actions button[type='button'],
+.onboarding-form .wizard-skip {
+  border: 1px solid var(--outline);
+  border-radius: 999px;
+  padding: 0.75rem 1.25rem;
+  color: var(--accent);
+  background: transparent;
+  text-decoration: none;
+  font-weight: 600;
+}
+.onboarding-form .actions button:disabled {
+  opacity: 0.5;
+  cursor: default;
 }

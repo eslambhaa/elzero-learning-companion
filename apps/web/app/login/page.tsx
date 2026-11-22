@@ -76,6 +76,10 @@ export default async function Login({
         </div>
         <p className="login-guest">
           <Link href="/#courses">
+            <span
+              className="design-icon design-icon-browse"
+              aria-hidden="true"
+            />
             {locale === 'ar'
               ? 'استعرض ملخص الكورسات'
               : 'Explore the course preview'}
