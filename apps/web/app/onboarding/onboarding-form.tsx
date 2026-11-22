@@ -128,10 +128,13 @@ export function OnboardingForm({
             key={label}
             aria-current={step === index + 1 ? 'step' : undefined}
           >
-            {index + 1}. {label}
+            <span className="step-number">{index + 1}</span> {label}
           </li>
         ))}
       </ol>
+      <span className="wizard-caption">
+        {locale === 'ar' ? `الخطوة ${step} من 3` : `Step ${step} of 3`}
+      </span>
       <h2 ref={stepHeading} tabIndex={-1}>
         {
           (locale === 'ar'
@@ -154,45 +157,47 @@ export function OnboardingForm({
       )}
       {step === 1 && (
         <>
-          <div className="field">
-            <label htmlFor="onboarding-locale">{t.language}</label>
-            <select
-              id="onboarding-locale"
-              value={values.locale}
-              onChange={set('locale')}
-            >
-              <option value="en">English</option>
-              <option value="ar">العربية</option>
-            </select>
-          </div>
-          <div className="field">
-            <label htmlFor="onboarding-theme">{t.theme}</label>
-            <select
-              id="onboarding-theme"
-              value={values.theme}
-              onChange={set('theme')}
-            >
-              <option value="light">{t.light}</option>
-              <option value="dark">{t.dark}</option>
-            </select>
-          </div>
-          <div className="field">
-            <label htmlFor="onboarding-time-zone">{t.timeZone}</label>
-            <select
-              id="onboarding-time-zone"
-              value={values.timeZone}
-              onChange={set('timeZone')}
-              required
-            >
-              <option value="" disabled>
-                {t.chooseTimeZone}
-              </option>
-              {zones.map((zone) => (
-                <option key={zone} value={zone}>
-                  {zone}
+          <div className="wizard-preferences">
+            <div className="field">
+              <label htmlFor="onboarding-locale">{t.language}</label>
+              <select
+                id="onboarding-locale"
+                value={values.locale}
+                onChange={set('locale')}
+              >
+                <option value="en">English</option>
+                <option value="ar">العربية</option>
+              </select>
+            </div>
+            <div className="field">
+              <label htmlFor="onboarding-theme">{t.theme}</label>
+              <select
+                id="onboarding-theme"
+                value={values.theme}
+                onChange={set('theme')}
+              >
+                <option value="light">{t.light}</option>
+                <option value="dark">{t.dark}</option>
+              </select>
+            </div>
+            <div className="field">
+              <label htmlFor="onboarding-time-zone">{t.timeZone}</label>
+              <select
+                id="onboarding-time-zone"
+                value={values.timeZone}
+                onChange={set('timeZone')}
+                required
+              >
+                <option value="" disabled>
+                  {t.chooseTimeZone}
                 </option>
-              ))}
-            </select>
+                {zones.map((zone) => (
+                  <option key={zone} value={zone}>
+                    {zone}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
         </>
       )}

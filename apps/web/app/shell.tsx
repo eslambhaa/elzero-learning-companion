@@ -119,7 +119,14 @@ export function Shell({
             </form>
           </>
         ) : (
-          <Link href="/login">{t.signIn}</Link>
+          <>
+            <Link href="/login">{t.signIn}</Link>
+            {pathname === '/' && (
+              <Link className="public-start" href="/onboarding">
+                {locale === 'ar' ? 'ابدأ مجانًا' : 'Get started'}
+              </Link>
+            )}
+          </>
         )}
       </div>
     </div>
@@ -212,7 +219,9 @@ export function Shell({
               {brand}
               {preferences}
             </div>
-            {pathname === '/' && <div className="public-navigation">{nav}</div>}
+            {pathname === '/' && signedIn && (
+              <div className="public-navigation">{nav}</div>
+            )}
           </header>
           <main id="main" tabIndex={-1}>
             {children}

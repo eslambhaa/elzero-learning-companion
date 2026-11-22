@@ -34,6 +34,11 @@ export default async function Login({
   return (
     <div className="login-card">
       <section className="login-form">
+        <span className="login-badge">
+          {locale === 'ar'
+            ? 'منصة مستقلة وغير رسمية'
+            : 'Independent and unofficial'}
+        </span>
         <h1>{t.login}</h1>
         <p>{t.loginDescription}</p>
         {message && (
@@ -92,7 +97,7 @@ export default async function Login({
             </form>
           ))}
         </div>
-        <p>
+        <p className="login-guest">
           <Link href="/#courses">
             {locale === 'ar'
               ? 'تصفح المسار كزائر'
@@ -106,6 +111,7 @@ export default async function Login({
         </p>
       </section>
       <aside className="login-showcase">
+        <span className="showcase-badge">Front-End</span>
         <h2>
           {locale === 'ar'
             ? 'ابدأ التعلم بخطة واضحة'
@@ -113,7 +119,12 @@ export default async function Login({
         </h2>
         <div className="course-pills">
           {['HTML', 'CSS', 'JavaScript', 'Reactjs'].map((name) => (
-            <bdi key={name}>{name}</bdi>
+            <bdi key={name}>
+              <span className="pill-dot" aria-hidden="true">
+                {name.slice(0, 1)}
+              </span>
+              {name}
+            </bdi>
           ))}
         </div>
         <ul>

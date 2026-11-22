@@ -1115,3 +1115,299 @@ footer {
     flex-direction: column;
   }
 }
+
+/* Public screen surfaces follow the approved floating canvas. */
+.welcome-shell .site-header,
+.welcome-hero,
+.login-card,
+.public-shell .onboarding-page,
+.public-stats div,
+.public-features article {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: 0 2px 4px rgb(0 0 0 / 0.12);
+}
+.welcome-shell .header-inner {
+  min-height: 60px;
+}
+.public-shell .account {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.public-shell .account a {
+  text-decoration: none;
+}
+.public-shell .account > a {
+  border: 1px solid var(--outline);
+  border-radius: 999px;
+  padding: 0.5rem 1rem;
+  color: var(--accent);
+  font-weight: 700;
+}
+.public-shell .account .public-start {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: white;
+}
+.welcome-hero {
+  align-items: center;
+  gap: 2.4rem;
+  padding: clamp(1.5rem, 3.5vw, 2.5rem);
+}
+.welcome-hero h1 {
+  line-height: 1.12;
+  margin-block: 1rem;
+}
+.welcome-hero > div > p:not(.hero-note) {
+  color: var(--muted);
+  line-height: 1.7;
+}
+.welcome-hero .eyebrow,
+.login-badge,
+.wizard-caption {
+  display: inline-block;
+  background: var(--accent-soft);
+  color: var(--text);
+  border-radius: 999px;
+  padding: 0.35rem 0.75rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.welcome-hero .actions {
+  align-items: center;
+}
+.guest-link {
+  border: 1px solid var(--outline);
+  border-radius: 999px;
+  padding: 0.75rem 1.4rem;
+  text-decoration: none;
+  color: var(--accent);
+  font-weight: 700;
+}
+.hero-note {
+  background: var(--surface-container-low);
+  border-radius: 14px;
+  padding: 0.8rem 1rem;
+  margin-block-start: 1.5rem;
+}
+.course-preview {
+  background: var(--surface-container-low);
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  padding: 1.2rem;
+}
+.course-preview h2 {
+  font-size: 1rem;
+}
+.course-list li {
+  background: var(--surface);
+}
+.course-list li[data-course='HTML'] .course-icon {
+  background: #dc4b24;
+  color: white;
+}
+.course-list li[data-course='CSS'] .course-icon {
+  background: #254bd5;
+  color: white;
+}
+.course-list li[data-course='JavaScript'] .course-icon {
+  background: #b88000;
+  color: white;
+}
+.course-list li[data-course='Reactjs'] .course-icon {
+  background: #006c7d;
+  color: white;
+}
+.extra-courses {
+  background: var(--surface);
+  padding: 0.75rem;
+  border-radius: 14px;
+  justify-content: space-between;
+}
+.extra-courses .course-icon {
+  width: 32px;
+  height: 32px;
+}
+.extra-courses > span {
+  font-size: 0.7rem;
+}
+.course-preview > a {
+  display: block;
+  text-align: center;
+  text-decoration: none;
+  background: var(--accent-soft);
+  padding: 0.5rem;
+  border-radius: 999px;
+  font-weight: 700;
+}
+.public-stats div {
+  text-align: start;
+  border-radius: 20px;
+  padding: 1.25rem;
+}
+.public-features article {
+  border-radius: 20px;
+}
+.feature-symbol {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-radius: 14px;
+  font-size: 1.4rem;
+}
+.public-cta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.login-card {
+  padding: 0.75rem;
+  align-items: stretch;
+}
+.login-form {
+  padding: clamp(1.5rem, 3vw, 2.5rem);
+}
+.login-form h1 {
+  margin-block: 1rem 0.5rem;
+}
+.login-showcase {
+  border-radius: 20px;
+  padding: 2.25rem;
+  background: linear-gradient(145deg, #005ac1, #003e8d);
+}
+.showcase-badge {
+  align-self: flex-start;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.16);
+  padding: 0.4rem 0.8rem;
+  font-weight: 700;
+}
+.login-showcase ul {
+  list-style: none;
+  padding: 1.5rem 0 0;
+  margin-block: 2rem 0;
+  border-block-start: 1px solid rgb(255 255 255 / 0.25);
+  display: grid;
+  gap: 1rem;
+}
+.login-showcase li::before {
+  content: '✓';
+  display: inline-grid;
+  place-items: center;
+  inline-size: 2rem;
+  block-size: 2rem;
+  margin-inline-end: 0.75rem;
+  border-radius: 10px;
+  background: rgb(255 255 255 / 0.16);
+}
+.course-pills bdi {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.pill-dot {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.2);
+}
+.login-guest {
+  border-block-start: 1px solid var(--border);
+  padding-block-start: 1.25rem;
+  margin-block-start: 1.5rem;
+}
+.login-guest a {
+  display: block;
+  text-align: center;
+  background: var(--accent-soft);
+  color: var(--text);
+  padding: 0.8rem;
+  border-radius: 999px;
+  font-weight: 700;
+  text-decoration: none;
+}
+.privacy-note {
+  background: var(--surface-container-low);
+}
+.public-shell .onboarding-page {
+  padding: clamp(1.5rem, 3vw, 2.1rem);
+}
+.wizard-steps {
+  flex-wrap: nowrap;
+}
+.wizard-steps li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  justify-content: center;
+  padding: 0.5rem;
+  font-size: 0.85rem;
+}
+.wizard-steps [aria-current='step'] {
+  background: var(--surface);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.15);
+}
+.step-number {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  background: var(--surface-container);
+  border-radius: 50%;
+}
+[aria-current='step'] .step-number {
+  background: var(--accent);
+  color: white;
+}
+.wizard-caption {
+  margin-block-start: 1.5rem;
+}
+.wizard-preferences {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+.wizard-preferences .field:last-child {
+  grid-column: 1 / -1;
+}
+.onboarding-form .actions {
+  border-block-start: 1px solid var(--border);
+  padding-block-start: 1rem;
+  margin-block-start: 1.5rem;
+}
+@media (max-width: 860px) {
+  .login-showcase {
+    min-height: 300px;
+  }
+}
+@media (max-width: 600px) {
+  .wizard-steps {
+    flex-direction: row;
+  }
+  .wizard-steps li {
+    flex-direction: column;
+    text-align: center;
+    font-size: 0.7rem;
+  }
+  .wizard-preferences {
+    grid-template-columns: 1fr;
+  }
+  .wizard-preferences .field:last-child {
+    grid-column: auto;
+  }
+  .public-cta {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .public-shell .account {
+    flex-wrap: wrap;
+  }
+}

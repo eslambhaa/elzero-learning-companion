@@ -49,9 +49,11 @@ export default async function Home() {
                   ? 'ابدأ الإعداد'
                   : 'Start setup'}
             </Link>
-            <a href="#courses">{ar ? 'تصفح كزائر' : 'Browse as a guest'}</a>
+            <a className="guest-link" href="#courses">
+              {ar ? 'تصفح كزائر' : 'Browse as a guest'}
+            </a>
           </div>
-          <p className="public-note">
+          <p className="public-note hero-note">
             {ar
               ? 'رفيق مستقل غير تابع لأكاديمية الزيرو.'
               : 'An independent companion, not affiliated with Elzero Web School.'}
@@ -72,7 +74,7 @@ export default async function Home() {
             {main.map((course) => {
               const name = course.titleEn;
               return (
-                <li key={name}>
+                <li key={name} data-course={name}>
                   <span className="course-icon" aria-hidden="true">
                     <CourseIcon name={name} />
                   </span>
@@ -151,6 +153,9 @@ export default async function Home() {
             ]
         ).map(([title, description]) => (
           <article key={title}>
+            <span className="feature-symbol" aria-hidden="true">
+              ✦
+            </span>
             <h2>{title}</h2>
             <p>{description}</p>
           </article>
