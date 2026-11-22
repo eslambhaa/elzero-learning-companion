@@ -2,6 +2,8 @@
 
 This playbook defines how **Claude Code** (`CLAUDE.md`) and **Codex** (`AGENTS.md`) translate the final approved UI/UX prototype (`prototype/`) and design specs (`docs/design/`) into production TypeScript/React code inside `packages/ui` and `apps/web`.
 
+The owner-designated [Figma file](https://www.figma.com/design/zfiOYRdrXO45eCx3QWgnYj/Elzero-Learning-Companion---76-Screens---Arabic-English---Light-Dark?node-id=0-1) is the primary visual reference. The [prototype screen index](screens/README.md) documents the earlier prototype as historical supporting evidence; it does not override Figma or imply that illustrated product capabilities are implemented.
+
 ---
 
 ## 1. Source-of-Truth Hierarchy
