@@ -282,3 +282,9 @@ export {
   type LessonProgressResult,
   type LessonProgressStore,
 } from './lesson-progress.js';
+export {
+  createLessonStore,
+  type LessonRead,
+  type LessonReadResult,
+  type LessonStore,
+} from './lesson-read.js';
