@@ -1,43 +1,121 @@
 'use client';
 
+import { AppIcon, IconButton, ModalDialog, type AppIconName } from '@elzero/ui';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
+} from 'react';
 import { content } from './content';
-import type { Locale, Theme } from './preferences';
+import { CourseIcon } from './course-icon';
+import type { Locale, Motion, Theme } from './preferences';
 import { isActiveRoute, isPublicRoute } from './shell-routes';
+import { filterSearch, searchItems } from './shell-search';
+
+type NavItem = { icon: AppIconName; href?: string };
+
+/** Routes without `href` are not built yet and render as unavailable. */
+const navGroups: NavItem[][] = [
+  [
+    { icon: 'dashboard', href: '/dashboard' },
+    { icon: 'roadmap', href: '/roadmap' },
+    { icon: 'planner' },
+  ],
+  [{ icon: 'progress' }, { icon: 'achievements' }, { icon: 'community' }],
+];
+
+const shellCopy = {
+  en: {
+    dashboard: 'Dashboard',
+    roadmap: 'Roadmap',
+    planner: 'Planner',
+    progress: 'Progress',
+    achievements: 'Achievements',
+    community: 'Community',
+    settings: 'Settings',
+    soon: 'Soon',
+    soonHint: 'Coming in a later update',
+    menu: 'Collapse or expand navigation',
+    open: 'Open menu',
+    close: 'Close menu',
+    search: 'Search courses and pages',
+    searchTitle: 'Quick search',
+    courses: 'Roadmap courses',
+    pages: 'Quick jump',
+    noResults: 'No matching results',
+    noResultsHint: 'Try HTML, React or Roadmap.',
+    language: 'التبديل إلى العربية',
+    toLight: 'Switch to light theme',
+    toDark: 'Switch to dark theme',
+    motion: 'Reduce motion',
+    account: 'Account',
+  },
+  ar: {
+    dashboard: 'لوحة المتابعة',
+    roadmap: 'خارطة التعلم',
+    planner: 'المخطط',
+    progress: 'التقدم',
+    achievements: 'الإنجازات',
+    community: 'المجتمع',
+    settings: 'الإعدادات',
+    soon: 'قريبًا',
+    soonHint: 'متاح في تحديث لاحق',
+    menu: 'طي القائمة الجانبية أو توسيعها',
+    open: 'فتح القائمة',
+    close: 'إغلاق القائمة',
+    search: 'ابحث في الكورسات والصفحات',
+    searchTitle: 'البحث السريع',
+    courses: 'كورسات المسار',
+    pages: 'انتقال سريع',
+    noResults: 'لا توجد نتائج مطابقة',
+    noResultsHint: 'جرّب HTML أو React أو خارطة التعلم.',
+    language: 'Switch to English',
+    toLight: 'التبديل إلى المظهر الفاتح',
+    toDark: 'التبديل إلى المظهر الداكن',
+    motion: 'تقليل الحركة',
+    account: 'الحساب',
+  },
+} as const;
+
+function useIsMac() {
+  const [mac, setMac] = useState(false);
+  useEffect(() => {
+    setMac(/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent));
+  }, []);
+  return mac;
+}
 
 export function Shell({
   locale,
   theme,
+  motion,
   signedIn,
   children,
 }: {
   locale: Locale;
   theme: Theme;
+  motion: Motion;
   signedIn: boolean;
   children: ReactNode;
 }) {
   const t = content[locale];
+  const s = shellCopy[locale];
   const pathname = usePathname();
   const router = useRouter();
   const publicRoute = isPublicRoute(pathname);
   const [expanded, setExpanded] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [mobile, setMobile] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const canvas = useRef<HTMLDivElement>(null);
-  const close = useRef<HTMLButtonElement>(null);
   const sidebar = useRef<HTMLElement>(null);
-  const links = [
-    ['/', t.welcome],
-    ['/dashboard', t.dashboard],
-    ['/roadmap', t.roadmap],
-  ];
-  const labels =
-    locale === 'ar'
-      ? { menu: 'القائمة', open: 'فتح القائمة', close: 'إغلاق القائمة' }
-      : { menu: 'Menu', open: 'Open menu', close: 'Close menu' };
+  const mac = useIsMac();
 
   useEffect(() => {
     const query = window.matchMedia('(max-width: 920px)');
@@ -51,11 +129,24 @@ export function Shell({
   }, []);
   useEffect(() => {
     setDrawerOpen(false);
+    setSearchOpen(false);
     if (canvas.current) canvas.current.scrollTop = 0;
   }, [pathname]);
   useEffect(() => {
+    if (publicRoute) return;
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setDrawerOpen(false);
+        setSearchOpen(true);
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [publicRoute]);
+  useEffect(() => {
     if (!drawerOpen) return;
-    close.current?.focus();
+    sidebar.current?.querySelector<HTMLElement>('a[href], button')?.focus();
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setDrawerOpen(false);
@@ -79,6 +170,7 @@ export function Shell({
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, [drawerOpen]);
+
   function dismiss() {
     setDrawerOpen(false);
     trigger.current?.focus();
@@ -87,76 +179,7 @@ export function Shell({
     document.cookie = `${name}=${value}; Path=/; Max-Age=31536000; SameSite=Lax`;
     router.refresh();
   }
-  const preferences = (
-    <div className="preferences shell-preferences">
-      {publicRoute ? (
-        <div className="public-preference-buttons">
-          <button
-            type="button"
-            aria-label={t.theme}
-            onClick={() =>
-              save('elzero-theme', theme === 'light' ? 'dark' : 'light')
-            }
-          >
-            <span
-              className={`design-icon design-icon-theme-${theme === 'light' ? 'dark' : 'light'}`}
-              aria-hidden="true"
-            />
-          </button>
-          <button
-            type="button"
-            aria-label={t.language}
-            onClick={() => save('elzero-locale', locale === 'ar' ? 'en' : 'ar')}
-          >
-            {locale === 'ar' ? 'EN' : 'عربي'}
-          </button>
-        </div>
-      ) : (
-        <>
-          <label>
-            {t.language}
-            <select
-              value={locale}
-              onChange={(e) => save('elzero-locale', e.target.value)}
-            >
-              <option value="en">English</option>
-              <option value="ar">العربية</option>
-            </select>
-          </label>
-          <label>
-            {t.theme}
-            <select
-              value={theme}
-              onChange={(e) => save('elzero-theme', e.target.value)}
-            >
-              <option value="light">{t.light}</option>
-              <option value="dark">{t.dark}</option>
-            </select>
-          </label>
-        </>
-      )}
-      <div className="account">
-        {signedIn ? (
-          <>
-            <span>{t.signedIn}</span>
-            <Link href="/onboarding">{t.learningSetup}</Link>
-            <form method="post" action="/auth/sign-out">
-              <button type="submit">{t.signOut}</button>
-            </form>
-          </>
-        ) : (
-          <>
-            <Link href="/login">{t.signIn}</Link>
-            {pathname === '/' && (
-              <Link className="public-start" href="/onboarding">
-                {locale === 'ar' ? 'ابدأ مجانًا' : 'Get started'}
-              </Link>
-            )}
-          </>
-        )}
-      </div>
-    </div>
-  );
+
   const brand = (
     <Link className="brand" href="/">
       <span className="brand-mark" aria-hidden="true">
@@ -167,167 +190,415 @@ export function Shell({
       </span>
     </Link>
   );
-  const nav = (
-    <nav aria-label={t.nav} className="shell-nav">
-      {links.map(([href, label], index) => (
-        <Link
-          key={href}
-          href={href}
-          aria-current={isActiveRoute(pathname, href) ? 'page' : undefined}
-          title={label}
-          aria-label={label}
-        >
-          <span className="shell-icon" aria-hidden="true">
-            <svg
-              className="shell-icon-outline"
-              width="24"
-              height="24"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              {index === 0 ? (
-                <path d="M3 11.5 12 4l9 7.5M5.5 10v9h13v-9M10 19v-5h4v5" />
-              ) : index === 1 ? (
-                <>
-                  <rect x="4" y="4" width="6" height="6" rx="2" />
-                  <rect x="14" y="4" width="6" height="6" rx="2" />
-                  <rect x="4" y="14" width="6" height="6" rx="2" />
-                  <rect x="14" y="14" width="6" height="6" rx="2" />
-                </>
-              ) : (
-                <>
-                  <path d="M5 5h5l4 14h5M5 19h4" />
-                  <circle cx="5" cy="5" r="2" />
-                  <circle cx="19" cy="19" r="2" />
-                </>
-              )}
-            </svg>
-            <svg
-              className="shell-icon-filled"
-              width="24"
-              height="24"
-              viewBox="0 0 24 24"
-              aria-hidden="true"
-              fill="currentColor"
-              fillRule="evenodd"
-              clipRule="evenodd"
-            >
-              {index === 0 ? (
-                <path d="M10.6 3.8a2 2 0 0 1 2.8 0l8 7a1 1 0 0 1-1.3 1.5l-.6-.5v6.7A2.5 2.5 0 0 1 17 21H7a2.5 2.5 0 0 1-2.5-2.5v-6.7l-.6.5a1 1 0 1 1-1.3-1.5l8-7ZM10 15a2 2 0 1 1 4 0v4h-4v-4Z" />
-              ) : index === 1 ? (
-                <path d="M3 6a3 3 0 0 1 3-3h3a3 3 0 0 1 3 3v3a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6Zm3 1v1h3V7H6Zm7-1a3 3 0 0 1 3-3h2a3 3 0 0 1 3 3v3a3 3 0 0 1-3 3h-2a3 3 0 0 1-3-3V6Zm3 1v1h2V7h-2ZM3 16a3 3 0 0 1 3-3h3a3 3 0 0 1 3 3v2a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3v-2Zm3 0v2h3v-2H6Zm7 0a3 3 0 0 1 3-3h2a3 3 0 0 1 3 3v2a3 3 0 0 1-3 3h-2a3 3 0 0 1-3-3v-2Zm3 0v2h2v-2h-2Z" />
-              ) : (
-                <path d="M5 2a3 3 0 0 1 2.83 2H10a2 2 0 0 1 1.92 1.45l3.2 11.1a.6.6 0 0 0 .58.45h1.47a3 3 0 1 1 0 2h-1.47a2.6 2.6 0 0 1-2.5-1.88L10 6H7.83A3 3 0 1 1 5 2Zm0 2a1 1 0 1 0 0 2 1 1 0 0 0 0-2Zm14 13a1 1 0 1 0 0 2 1 1 0 0 0 0-2ZM4 18a1 1 0 0 1 1-1h4a1 1 0 1 1 0 2H5a1 1 0 0 1-1-1Z" />
-              )}
-            </svg>
-          </span>
-          <span className="shell-nav-label">{label}</span>
-        </Link>
-      ))}
-    </nav>
+  const themeToggle = (
+    <IconButton
+      label={theme === 'light' ? s.toDark : s.toLight}
+      onClick={() => save('elzero-theme', theme === 'light' ? 'dark' : 'light')}
+    >
+      <span
+        className={`design-icon design-icon-theme-${theme === 'light' ? 'dark' : 'light'}`}
+        aria-hidden="true"
+      />
+    </IconButton>
+  );
+  const languageToggle = (
+    <IconButton
+      label={s.language}
+      className="language-toggle"
+      lang={locale === 'ar' ? 'en' : 'ar'}
+      onClick={() => save('elzero-locale', locale === 'ar' ? 'en' : 'ar')}
+    >
+      {locale === 'ar' ? 'EN' : 'ع'}
+    </IconButton>
   );
 
-  return (
-    <>
-      <a className="skip" href="#main">
-        {t.skip}
-      </a>
-      {publicRoute ? (
+  if (publicRoute)
+    return (
+      <>
+        <a className="skip" href="#main">
+          {t.skip}
+        </a>
         <div
           className={`app-frame public-shell${pathname === '/' ? ' welcome-shell' : ''}`}
         >
           <header className="site-header">
             <div className="header-inner">
               {brand}
-              {preferences}
+              <div className="preferences shell-preferences">
+                <div className="public-preference-buttons">
+                  <button
+                    type="button"
+                    aria-label={t.theme}
+                    onClick={() =>
+                      save('elzero-theme', theme === 'light' ? 'dark' : 'light')
+                    }
+                  >
+                    <span
+                      className={`design-icon design-icon-theme-${theme === 'light' ? 'dark' : 'light'}`}
+                      aria-hidden="true"
+                    />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={t.language}
+                    onClick={() =>
+                      save('elzero-locale', locale === 'ar' ? 'en' : 'ar')
+                    }
+                  >
+                    {locale === 'ar' ? 'EN' : 'عربي'}
+                  </button>
+                </div>
+                <div className="account">
+                  {signedIn ? (
+                    <>
+                      <span>{t.signedIn}</span>
+                      <Link href="/dashboard">{s.dashboard}</Link>
+                      <form method="post" action="/auth/sign-out">
+                        <button type="submit">{t.signOut}</button>
+                      </form>
+                    </>
+                  ) : (
+                    <>
+                      <Link href="/login">{t.signIn}</Link>
+                      {pathname === '/' && (
+                        <Link className="public-start" href="/onboarding">
+                          {locale === 'ar' ? 'ابدأ مجانًا' : 'Get started'}
+                        </Link>
+                      )}
+                    </>
+                  )}
+                </div>
+              </div>
             </div>
-            {pathname === '/' && signedIn && (
-              <div className="public-navigation">{nav}</div>
-            )}
           </header>
           <main id="main" tabIndex={-1}>
             {children}
           </main>
           <footer>{t.footer}</footer>
         </div>
-      ) : (
-        <div className={`academy-shell${expanded ? ' is-expanded' : ''}`}>
-          <header className="academy-topbar">
-            <button
-              ref={trigger}
-              className="menu-trigger"
-              type="button"
-              aria-label={
-                mobile ? (drawerOpen ? labels.close : labels.open) : labels.menu
-              }
-              aria-controls="app-navigation"
-              aria-expanded={mobile ? drawerOpen : expanded}
+      </>
+    );
+
+  const navEntry = (item: NavItem, label: string) => {
+    if (!item.href)
+      return (
+        <span
+          className="nav-item is-unavailable"
+          aria-disabled="true"
+          title={`${label} — ${s.soonHint}`}
+        >
+          <span className="shell-icon">
+            <AppIcon name={item.icon} />
+          </span>
+          <span className="shell-nav-label">{label}</span>
+          <span className="nav-soon">{s.soon}</span>
+          <span className="ui-visually-hidden">{s.soonHint}</span>
+        </span>
+      );
+    const active = isActiveRoute(pathname, item.href);
+    return (
+      <Link
+        className="nav-item"
+        href={item.href}
+        aria-current={active ? 'page' : undefined}
+        title={label}
+      >
+        <span className="shell-icon">
+          <AppIcon name={item.icon} variant={active ? 'filled' : 'outline'} />
+        </span>
+        <span className="shell-nav-label">{label}</span>
+      </Link>
+    );
+  };
+
+  return (
+    <>
+      <a className="skip" href="#main">
+        {t.skip}
+      </a>
+      <div className={`academy-shell${expanded ? ' is-expanded' : ''}`}>
+        <header className="academy-topbar">
+          <button
+            ref={trigger}
+            className="ui-icon-button menu-trigger"
+            type="button"
+            aria-label={mobile ? (drawerOpen ? s.close : s.open) : s.menu}
+            title={mobile ? (drawerOpen ? s.close : s.open) : s.menu}
+            aria-controls="app-navigation"
+            aria-expanded={mobile ? drawerOpen : expanded}
+            onClick={() =>
+              mobile ? setDrawerOpen(!drawerOpen) : setExpanded(!expanded)
+            }
+          >
+            <AppIcon name="menu" size={22} />
+          </button>
+          {brand}
+          <button
+            type="button"
+            className="search-trigger"
+            aria-haspopup="dialog"
+            aria-keyshortcuts="Meta+K Control+K"
+            onClick={() => setSearchOpen(true)}
+          >
+            <AppIcon name="search" size={20} />
+            <span className="search-trigger-text">{s.search}</span>
+            <kbd className="search-kbd" aria-hidden="true" dir="ltr">
+              {mac ? '⌘K' : 'Ctrl K'}
+            </kbd>
+          </button>
+          <div className="topbar-actions">
+            {languageToggle}
+            {themeToggle}
+            <IconButton
+              icon="motion"
+              label={s.motion}
+              aria-pressed={motion === 'reduce'}
+              className="motion-toggle"
               onClick={() =>
-                mobile ? setDrawerOpen(!drawerOpen) : setExpanded(!expanded)
+                save('elzero-motion', motion === 'reduce' ? 'system' : 'reduce')
               }
+            />
+          </div>
+        </header>
+        <div className="academy-body">
+          {mobile && drawerOpen && (
+            <button
+              className="drawer-backdrop"
+              aria-label={s.close}
+              tabIndex={-1}
+              onClick={dismiss}
+            />
+          )}
+          {(!mobile || drawerOpen) && (
+            <aside
+              id="app-navigation"
+              ref={sidebar}
+              role={mobile ? 'dialog' : undefined}
+              aria-modal={mobile ? true : undefined}
+              aria-label={mobile ? t.nav : undefined}
+              className={`academy-sidebar${drawerOpen ? ' drawer-open' : ''}`}
             >
-              <svg
-                aria-hidden="true"
-                width="24"
-                height="24"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-              >
-                <path d="M4 6h16M4 12h16M4 18h16" />
-              </svg>
-            </button>
-            {brand}
-            {preferences}
-          </header>
-          <div className="academy-body">
-            {mobile && drawerOpen && (
-              <button
-                className="drawer-backdrop"
-                aria-label={labels.close}
-                onClick={dismiss}
-              />
-            )}
-            {(!mobile || drawerOpen) && (
-              <aside
-                id="app-navigation"
-                ref={sidebar}
-                role={mobile ? 'dialog' : undefined}
-                aria-modal={mobile ? true : undefined}
-                aria-label={mobile ? t.nav : undefined}
-                className={`academy-sidebar${drawerOpen ? ' drawer-open' : ''}`}
-              >
-                {mobile && (
-                  <button
-                    ref={close}
-                    type="button"
-                    className="drawer-close"
-                    onClick={dismiss}
-                  >
-                    {labels.close}
-                  </button>
-                )}
-                {nav}
-                <span className="sidebar-footer">{t.footer}</span>
-              </aside>
-            )}
-            <div className="academy-canvas-frame">
-              <div className="academy-canvas" ref={canvas}>
-                <main id="main" tabIndex={-1}>
-                  {children}
-                </main>
-                <footer>{t.footer}</footer>
+              {mobile && (
+                <button
+                  type="button"
+                  className="ui-icon-button drawer-close"
+                  aria-label={s.close}
+                  title={s.close}
+                  onClick={dismiss}
+                >
+                  <AppIcon name="close" size={20} />
+                </button>
+              )}
+              <nav aria-label={t.nav} className="shell-nav">
+                {navGroups.map((group, index) => (
+                  <ul key={index} className="nav-group">
+                    {group.map((item) => (
+                      <li key={item.icon}>
+                        {navEntry(item, s[item.icon as keyof typeof s])}
+                      </li>
+                    ))}
+                  </ul>
+                ))}
+              </nav>
+              <div className="sidebar-bottom">
+                <ul className="nav-group">
+                  <li>{navEntry({ icon: 'settings' }, s.settings)}</li>
+                </ul>
+                <div
+                  className="sidebar-account"
+                  aria-label={s.account}
+                  role="group"
+                >
+                  {signedIn ? (
+                    <>
+                      <Link
+                        className="nav-item"
+                        href="/onboarding"
+                        title={t.learningSetup}
+                      >
+                        <span className="shell-icon shell-avatar">
+                          <AppIcon name="user" size={22} />
+                        </span>
+                        <span className="shell-nav-label">
+                          {t.learningSetup}
+                          <small>{t.signedIn}</small>
+                        </span>
+                      </Link>
+                      <form method="post" action="/auth/sign-out">
+                        <button
+                          type="submit"
+                          className="nav-item"
+                          title={t.signOut}
+                        >
+                          <span className="shell-icon">
+                            <AppIcon name="logout" className="flip-rtl" />
+                          </span>
+                          <span className="shell-nav-label">{t.signOut}</span>
+                        </button>
+                      </form>
+                    </>
+                  ) : (
+                    <Link className="nav-item" href="/login" title={t.signIn}>
+                      <span className="shell-icon shell-avatar">
+                        <AppIcon name="user" size={22} />
+                      </span>
+                      <span className="shell-nav-label">{t.signIn}</span>
+                    </Link>
+                  )}
+                </div>
               </div>
+            </aside>
+          )}
+          <div className="academy-canvas-frame">
+            <div className="academy-canvas" ref={canvas}>
+              <main id="main" tabIndex={-1}>
+                {children}
+              </main>
+              <footer>{t.footer}</footer>
             </div>
           </div>
         </div>
-      )}
+      </div>
+      <ModalDialog
+        open={searchOpen}
+        onClose={() => setSearchOpen(false)}
+        title={s.searchTitle}
+        hideTitle
+        closeLabel={s.close}
+        className="search-modal"
+      >
+        <QuickSearch locale={locale} onNavigate={() => setSearchOpen(false)} />
+      </ModalDialog>
     </>
+  );
+}
+
+function QuickSearch({
+  locale,
+  onNavigate,
+}: {
+  locale: Locale;
+  onNavigate: () => void;
+}) {
+  const s = shellCopy[locale];
+  const router = useRouter();
+  const [query, setQuery] = useState('');
+  const [active, setActive] = useState(0);
+  const all = useMemo(() => searchItems(locale), [locale]);
+  const results = filterSearch(all, query);
+  const groups = (['courses', 'pages'] as const)
+    .map((group) => ({
+      group,
+      items: results.filter((item) => item.group === group),
+    }))
+    .filter((group) => group.items.length);
+  const ordered = groups.flatMap((group) => group.items);
+  const current = ordered[Math.min(active, ordered.length - 1)];
+
+  function onKey(event: ReactKeyboardEvent<HTMLInputElement>) {
+    if (!ordered.length) return;
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      const step = event.key === 'ArrowDown' ? 1 : -1;
+      setActive((index) => (index + step + ordered.length) % ordered.length);
+    } else if (event.key === 'Enter' && current) {
+      event.preventDefault();
+      onNavigate();
+      router.push(current.href);
+    }
+  }
+  useEffect(() => {
+    document
+      .getElementById(`search-${current?.id}`)
+      ?.scrollIntoView({ block: 'nearest' });
+  }, [current?.id]);
+
+  return (
+    <div className="quick-search">
+      <div className="search-modal-bar">
+        <AppIcon name="search" size={20} />
+        <input
+          data-autofocus
+          type="text"
+          role="combobox"
+          aria-label={s.search}
+          aria-expanded={ordered.length > 0}
+          aria-controls="quick-search-results"
+          aria-activedescendant={current ? `search-${current.id}` : undefined}
+          aria-autocomplete="list"
+          placeholder={s.search}
+          autoComplete="off"
+          value={query}
+          onChange={(event) => {
+            setQuery(event.target.value);
+            setActive(0);
+          }}
+          onKeyDown={onKey}
+        />
+      </div>
+      <div
+        className="search-results"
+        id="quick-search-results"
+        role="listbox"
+        aria-label={s.searchTitle}
+      >
+        {groups.length === 0 ? (
+          <div className="search-empty" role="presentation">
+            <AppIcon name="search" />
+            <strong>{s.noResults}</strong>
+            <span>{s.noResultsHint}</span>
+          </div>
+        ) : (
+          groups.map(({ group, items }) => (
+            <div key={group} role="group" aria-label={s[group]}>
+              <div className="search-group-label" aria-hidden="true">
+                {s[group]} ({items.length})
+              </div>
+              {items.map((item) => (
+                <Link
+                  key={item.id}
+                  id={`search-${item.id}`}
+                  role="option"
+                  aria-selected={item.id === current?.id}
+                  tabIndex={-1}
+                  className="search-result"
+                  href={item.href}
+                  onClick={onNavigate}
+                  onMouseMove={() => setActive(ordered.indexOf(item))}
+                >
+                  <span
+                    className="search-result-icon"
+                    data-course={item.course}
+                    aria-hidden="true"
+                  >
+                    {item.course ? (
+                      <CourseIcon name={item.course} />
+                    ) : (
+                      <AppIcon
+                        name={
+                          item.href === '/dashboard'
+                            ? 'dashboard'
+                            : item.href === '/roadmap'
+                              ? 'roadmap'
+                              : 'tune'
+                        }
+                      />
+                    )}
+                  </span>
+                  <span className="search-result-text">
+                    <span dir={item.course ? 'ltr' : undefined}>
+                      {item.label}
+                    </span>
+                    <small dir={item.hint.startsWith('/') ? 'ltr' : undefined}>
+                      {item.hint}
+                    </small>
+                  </span>
+                </Link>
+              ))}
+            </div>
+          ))
+        )}
+      </div>
+    </div>
   );
 }
