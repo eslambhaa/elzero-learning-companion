@@ -1,5 +1,6 @@
 'use client';
 import React from 'react';
+import Link from 'next/link';
 import {
   initialRoadmapState,
   roadmapReducer,
@@ -18,6 +19,7 @@ const text = {
     source: 'Source',
     preview: 'Preview locked stage',
     close: 'Close',
+    startLesson: 'Start first lesson',
     title: 'Roadmap',
     login: 'Sign in to view the roadmap.',
     unavailable: 'Roadmap service is unavailable.',
@@ -46,6 +48,7 @@ const text = {
     source: 'المصدر',
     preview: 'معاينة المرحلة المقفولة',
     close: 'إغلاق',
+    startLesson: 'ابدأ أول درس',
     title: 'المسار',
     login: 'سجّل الدخول لعرض المسار.',
     unavailable: 'خدمة المسار غير متاحة.',
@@ -179,6 +182,14 @@ export function RoadmapView({
                     </>
                   )}
                 </div>
+                {stage.access.state !== 'locked' && (
+                  <Link
+                    className="roadmap-start-lesson"
+                    href={`/learn/${encodeURIComponent(`${stage.key}.lesson-01`)}`}
+                  >
+                    {t.startLesson}
+                  </Link>
+                )}
                 {stage.access.state === 'locked' && (
                   <button
                     className="roadmap-preview-button"
