@@ -1506,11 +1506,6 @@ footer {
   background: #b64b85;
   color: white;
 }
-.extra-courses .course-icon svg,
-.pill-dot svg {
-  width: 20px;
-  height: 20px;
-}
 .pill-dot[data-course='HTML'] {
   background: #dc4b24;
 }
