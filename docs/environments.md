@@ -175,3 +175,21 @@ Install [Gitleaks v8.30.1](https://github.com/gitleaks/gitleaks/releases/tag/v8.
   echo 'Clean range passed. The add-and-remove range failed with the sample redacted.'
 )
 ```
+
+### Content administration migration
+
+Apply `0007_content_admin` using the existing owner migration connection. Keep `content_admin` outside the Supabase Data API's exposed schemas. The migration starts with no grants and checks no external sources. The existing API connection as `elzero_api` needs no new environment variable. Keep that credential available only to Fastify and rotate it if exposed.
+
+Until a general roles interface exists, Eslam manages grants using the dedicated database owner connection. Use the verified UUID from Supabase Auth's Users view and confirm the account before granting. Use a parameterized command or replace the inert sample UUID in the SQL editor. Apply each role separately.
+
+```sql
+select content_admin.set_grant('00000000-0000-0000-0000-000000000000', 'editor', true);
+select content_admin.set_grant('00000000-0000-0000-0000-000000000000', 'publisher', true);
+select content_admin.set_grant('00000000-0000-0000-0000-000000000000', 'editor', false);
+```
+
+`true` as a result means the operation changed the grant and wrote its audit event. `false` means the grant already had the requested state. The target must exist in `auth.users` for a grant. Revoke both grants before deleting a privileged account. The audit table records the operator's database login, target user UUID, role, action and time. Use the owner connection to inspect those records and keep any export in access-controlled storage.
+
+Verify with `pnpm test` in a disposable checkout. The PGlite suite checks migration upgrades with populated registry and progress rows, including a legacy baseline. The Fastify suite signs ephemeral JWTs and exercises the actual migration under the API role. Before staging verification, use isolated accounts for editor-only, publisher-only, dual-role and ungranted cases. Use review-safe fixture material, check that revocation affects subsequent requests and that two separate database connections cannot release from the same stale baseline. Obtain owner approval for any hosted publication. Public release still requires the project's separate rights review.
+
+For reversal, first disable the admin endpoints and confirm active use has stopped. Back up immutable snapshots, audit history and registry versions with approved access controls. Revoke API execution on the five workflow functions to freeze administration while retaining records. If schema removal is necessary, drop the registry's `content_versions_lock_track` trigger before removing the private schema in a subsequent reviewed migration. Preserve the registry's existing immutability triggers and data, including archived releases and learner references. Review dependent grants and restore only the permissions intended for that environment. A release correction uses a new reviewed version.

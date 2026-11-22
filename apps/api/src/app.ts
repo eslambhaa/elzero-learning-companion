@@ -4,6 +4,7 @@ import Fastify, {
   type FastifyRequest,
 } from 'fastify';
 import type {
+  ContentAdminStore,
   PreferenceStore,
   Preferences,
   ProfileStore,
@@ -18,9 +19,11 @@ import {
   roadmapResponseSchema,
   roadmapTrackKeySchema,
 } from '@elzero/shared';
+import { registerContentAdmin } from './content-admin.js';
 import { authenticate, type AuthConfig } from './auth.js';
 
 export type AppOptions = {
+  contentAdmin?: ContentAdminStore | null;
   auth?: AuthConfig | null;
   profiles?: ProfileStore | null;
   preferences?: PreferenceStore | null;
@@ -81,6 +84,7 @@ function invalidPreferences(
 }
 
 export function createApp({
+  contentAdmin = null,
   auth = null,
   profiles = null,
   preferences = null,
@@ -98,6 +102,7 @@ export function createApp({
   app.register(
     async (v1) => {
       v1.addHook('onRequest', authenticate(auth));
+      registerContentAdmin(v1, contentAdmin);
       v1.get('/tracks/:trackKey', async (request, reply) => {
         const params = request.params as { trackKey?: unknown };
         const key = roadmapTrackKeySchema.safeParse(params.trackKey);

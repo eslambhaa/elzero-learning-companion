@@ -1,4 +1,14 @@
-import { roadmapResponseSchema, type RoadmapResponse } from '@elzero/shared';
+import {
+  contentAdminCatalogSchema,
+  contentAdminDetailSchema,
+  contentAdminEventSchema,
+  contentAdminTargetSchema,
+  contentImportErrorDetailsSchema,
+  problemDetailsSchema,
+  type ContentImportFieldErrors,
+  roadmapResponseSchema,
+  type RoadmapResponse,
+} from '@elzero/shared';
 import {
   errorKindForStatus,
   isSavedPreferences,
@@ -83,3 +93,83 @@ export async function getRoadmap(): Promise<ApiResult<RoadmapResponse>> {
     return { ok: false, error: 'unavailable' };
   }
 }
+
+export type AdminError =
+  | 'unauthenticated'
+  | 'denied'
+  | 'invalid'
+  | 'tooLarge'
+  | 'missing'
+  | 'conflict'
+  | 'failed';
+type AdminResult<T> =
+  | { ok: true; data: T }
+  | { ok: false; error: AdminError; fields?: ContentImportFieldErrors };
+const adminErrors: Partial<Record<number, AdminError>> = {
+  400: 'invalid',
+  401: 'unauthenticated',
+  403: 'denied',
+  404: 'missing',
+  409: 'conflict',
+  413: 'tooLarge',
+};
+
+async function contentAdminRequest<T>(
+  resource: string,
+  parse: (data: unknown) => T,
+  payload?: object,
+): Promise<AdminResult<T>> {
+  try {
+    const token = await sessionToken();
+    if (!token) return { ok: false, error: 'unauthenticated' };
+    const base = process.env.NEXT_PUBLIC_API_URL;
+    if (!base) return { ok: false, error: 'failed' };
+    const response = await fetch(
+      new URL(`/v1/admin/content-versions${resource}`, base),
+      {
+        method: payload ? 'POST' : 'GET',
+        headers: {
+          authorization: `Bearer ${token}`,
+          ...(payload && { 'content-type': 'application/json' }),
+        },
+        ...(payload && { body: JSON.stringify(payload) }),
+        cache: 'no-store',
+        signal: AbortSignal.timeout(10000),
+      },
+    );
+    if (!response.ok) {
+      const error = adminErrors[response.status] ?? 'failed';
+      if (error === 'invalid' && payload && resource === '') {
+        const problem = problemDetailsSchema.safeParse(
+          await response.json().catch(() => null),
+        );
+        const details = contentImportErrorDetailsSchema.safeParse(
+          problem.data?.details,
+        );
+        if (details.success)
+          return { ok: false, error, fields: details.data.fields };
+      }
+      return { ok: false, error };
+    }
+    return { ok: true, data: parse(await response.json()) };
+  } catch {
+    return { ok: false, error: 'failed' };
+  }
+}
+
+export const getContentAdmin = () =>
+  contentAdminRequest('', contentAdminCatalogSchema.parse);
+export const getContentDraft = (id: string) =>
+  contentAdminRequest(`/${id}`, contentAdminDetailSchema.parse);
+export const importContentDraft = (payload: object) =>
+  contentAdminRequest('', contentAdminTargetSchema.parse, payload);
+export const transitionContentDraft = (
+  id: string,
+  action: 'review' | 'publish',
+  payload: object,
+) =>
+  contentAdminRequest(
+    `/${id}/${action}`,
+    contentAdminEventSchema.parse,
+    payload,
+  );

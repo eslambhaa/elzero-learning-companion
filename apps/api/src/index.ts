@@ -1,4 +1,5 @@
 import {
+  createContentAdminStore,
   createDatabase,
   createPreferenceStore,
   createProfileStore,
@@ -13,6 +14,7 @@ const database = process.env.DATABASE_URL
   : null;
 const app = createApp({
   auth,
+  contentAdmin: database && createContentAdminStore(database.db),
   profiles: database && createProfileStore(database.db),
   preferences: database && createPreferenceStore(database.db),
   roadmap: database && createRoadmapStore(database.db),
