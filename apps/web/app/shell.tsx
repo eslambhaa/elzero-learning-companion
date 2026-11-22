@@ -98,7 +98,10 @@ export function Shell({
               save('elzero-theme', theme === 'light' ? 'dark' : 'light')
             }
           >
-            {theme === 'light' ? '☾' : '☀'}
+            <span
+              className={`design-icon design-icon-theme-${theme === 'light' ? 'dark' : 'light'}`}
+              aria-hidden="true"
+            />
           </button>
           <button
             type="button"

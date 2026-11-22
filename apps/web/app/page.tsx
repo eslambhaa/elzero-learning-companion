@@ -43,6 +43,10 @@ export default async function Home() {
               className="button"
               href={signedIn ? '/dashboard' : '/onboarding'}
             >
+              <span
+                className="design-icon design-icon-start"
+                aria-hidden="true"
+              />
               {signedIn
                 ? ar
                   ? 'لوحة المتابعة'
@@ -52,10 +56,15 @@ export default async function Home() {
                   : 'Start setup'}
             </Link>
             <a className="guest-link" href="#courses">
+              <span
+                className="design-icon design-icon-browse"
+                aria-hidden="true"
+              />
               {ar ? 'استعرض ملخص الكورسات' : 'Explore the course preview'}
             </a>
           </div>
           <p className="public-note hero-note">
+            <span className="design-icon design-icon-note" aria-hidden="true" />
             {ar
               ? 'رفيق مستقل غير تابع لأكاديمية الزيرو.'
               : 'An independent companion, not affiliated with Elzero Web School.'}

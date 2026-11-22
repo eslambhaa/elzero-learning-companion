@@ -224,7 +224,13 @@ export function OnboardingForm({
                       checked={values.theme === option}
                       onChange={set('theme')}
                     />
-                    <span>{option === 'light' ? t.light : t.dark}</span>
+                    <span>
+                      <span
+                        className={`design-icon design-icon-theme-${option}`}
+                        aria-hidden="true"
+                      />
+                      {option === 'light' ? t.light : t.dark}
+                    </span>
                   </label>
                 ))}
               </div>

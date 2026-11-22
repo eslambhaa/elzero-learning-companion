@@ -1447,7 +1447,7 @@ footer {
   position: absolute;
   opacity: 0;
 }
-.wizard-segments span {
+.wizard-segments label > span {
   display: block;
   padding: 0.65rem;
   border-radius: 999px;
@@ -1651,4 +1651,48 @@ footer {
   .wizard-path {
     flex-wrap: wrap;
   }
+}
+
+.design-icon {
+  display: inline-block;
+  flex: none;
+  inline-size: 18px;
+  block-size: 18px;
+  background-color: currentColor;
+  mask: var(--design-icon) center / 18px 18px no-repeat;
+  vertical-align: middle;
+}
+
+.design-icon-start {
+  --design-icon: url('/design/welcome-start.svg');
+}
+.design-icon-browse {
+  --design-icon: url('/design/welcome-browse.svg');
+}
+.design-icon-note {
+  --design-icon: url('/design/welcome-note.svg');
+}
+.design-icon-theme-light {
+  --design-icon: url('/design/theme-light.svg');
+}
+.design-icon-theme-dark {
+  --design-icon: url('/design/theme-dark.svg');
+}
+
+.welcome-hero .actions a,
+.hero-note,
+.wizard-segments label > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.wizard-segments label > span {
+  display: flex;
+  justify-content: center;
+}
+
+html[data-theme='dark'] .wizard-segments input:checked + span,
+html[data-theme='dark'] [aria-current='step'] .step-number {
+  color: #002e69;
 }
