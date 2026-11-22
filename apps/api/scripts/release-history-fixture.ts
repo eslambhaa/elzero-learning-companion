@@ -1,13 +1,24 @@
 // Disposable loopback-only fixture: all identities and signing keys are synthetic.
 import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
-import { writeFileSync } from 'node:fs';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from 'jose';
 import { createTestDatabase } from '@elzero/database/testing';
 import { createReleaseHistoryStore } from '@elzero/database';
 import { createApp } from '../src/app.js';
 
 const scenario = process.env.RELEASE_FIXTURE_SCENARIO ?? 'changes';
+const authPort = Number(process.env.RELEASE_FIXTURE_AUTH_PORT ?? 5331);
+const apiPort = Number(process.env.RELEASE_FIXTURE_API_PORT ?? 5332);
+if (
+  ![authPort, apiPort].every(
+    (port) => Number.isInteger(port) && port > 0 && port <= 65535,
+  ) ||
+  authPort === apiPort
+)
+  throw new Error('Invalid fixture ports');
 const db = await createTestDatabase();
 const track = randomUUID(),
   prior = randomUUID(),
@@ -65,7 +76,7 @@ if (scenario === 'no-current') {
 await db.client.exec('set role elzero_api');
 const { privateKey, publicKey } = await generateKeyPair('ES256');
 const jwk = { ...(await exportJWK(publicKey)), kid: 'test', alg: 'ES256' };
-const issuer = 'http://127.0.0.1:5331/auth/v1';
+const issuer = `http://127.0.0.1:${authPort}/auth/v1`;
 const token = await new SignJWT({ role: 'authenticated' })
   .setProtectedHeader({ alg: 'ES256', kid: 'test' })
   .setIssuer(issuer)
@@ -89,15 +100,18 @@ const session = {
   expires_in: 3600,
   user,
 };
+const fixtureDir = mkdtempSync(join(tmpdir(), 'elzero-release-fixture-'));
+const cookiePath = join(fixtureDir, 'cookie');
 writeFileSync(
-  '/tmp/factory-023-cookie',
+  cookiePath,
   'base64-' + Buffer.from(JSON.stringify(session)).toString('base64url'),
+  { flag: 'wx', mode: 0o600 },
 );
 const auth = createServer((req, res) => {
   res.setHeader('content-type', 'application/json');
   res.end(JSON.stringify(req.url?.includes('jwks') ? { keys: [jwk] } : user));
 });
-auth.listen(5331, '127.0.0.1');
+auth.listen(authPort, '127.0.0.1');
 const store = createReleaseHistoryStore(db.db);
 const app = createApp({
   auth: { issuer, keys: createLocalJWKSet({ keys: [jwk] }) },
@@ -112,8 +126,8 @@ const app = createApp({
       scenario === 'stale' ? async () => ({ state: 'stale' }) : store.compare,
   },
 });
-await app.listen({ port: 5332, host: '127.0.0.1' });
-console.log('Fixture ready');
+await app.listen({ port: apiPort, host: '127.0.0.1' });
+console.log(`Fixture ready. Cookie file: ${cookiePath}`);
 process.on('SIGTERM', async () => {
   await app.close();
   auth.close();

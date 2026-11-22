@@ -2,6 +2,7 @@
 import { useRef, useState } from 'react';
 import type { ReleaseComparison, ReleaseHistory } from '@elzero/shared';
 import { comparison, history } from './actions';
+import { createRequestGuard } from '../request-guard';
 
 type Locale = 'ar' | 'en';
 const copy = {
@@ -68,6 +69,7 @@ export function ReleaseHistoryDialog({ locale }: { locale: Locale }) {
   const t = copy[locale];
   const dialog = useRef<HTMLDialogElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
+  const guard = useRef(createRequestGuard());
   const [data, setData] = useState<ReleaseHistory | null>(null);
   const [result, setResult] = useState<ReleaseComparison | null>(null);
   const [error, setError] = useState<
@@ -76,12 +78,22 @@ export function ReleaseHistoryDialog({ locale }: { locale: Locale }) {
   const [loading, setLoading] = useState(false);
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
   const [selected, setSelected] = useState('');
+  function invalidate() {
+    guard.current.invalidate();
+    setLoading(false);
+  }
   async function load(next: (string | null)[]) {
+    const isCurrent = guard.current.start();
     setLoading(true);
+    setData(null);
     setError(null);
     setResult(null);
     setSelected('');
-    const response = await history(next[next.length - 1] ?? null);
+    const response = await history(next[next.length - 1] ?? null).catch(() => ({
+      ok: false as const,
+      error: 'unavailable' as const,
+    }));
+    if (!isCurrent()) return;
     if (response.ok) {
       setData(response.data);
       setCursors(next);
@@ -92,12 +104,20 @@ export function ReleaseHistoryDialog({ locale }: { locale: Locale }) {
     setLoading(false);
   }
   async function select(id: string) {
+    const isCurrent = guard.current.start();
     setSelected(id);
     setResult(null);
     setError(null);
-    if (!id || !data?.current) return;
+    if (!id || !data?.current) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
-    const response = await comparison(id, data.current.id);
+    const response = await comparison(id, data.current.id).catch(() => ({
+      ok: false as const,
+      error: 'unavailable' as const,
+    }));
+    if (!isCurrent()) return;
     if (response.ok) setResult(response.data);
     else setError(response.error);
     setLoading(false);
@@ -132,9 +152,20 @@ export function ReleaseHistoryDialog({ locale }: { locale: Locale }) {
         ref={dialog}
         className="roadmap-dialog history-dialog"
         aria-labelledby="release-history-title"
+        onCancel={invalidate}
         onClose={() => opener.current?.focus()}
       >
-        <h2 id="release-history-title">{t.title}</h2>
+        <div className="history-dialog-header">
+          <h2 id="release-history-title">{t.title}</h2>
+          <button
+            onClick={() => {
+              invalidate();
+              dialog.current?.close();
+            }}
+          >
+            {t.close}
+          </button>
+        </div>
         <p>{t.note}</p>
         {loading && <p role="status">{t.loading}</p>}
         {error && (
@@ -168,7 +199,17 @@ export function ReleaseHistoryDialog({ locale }: { locale: Locale }) {
               <p>{t.noCurrent}</p>
             )}
             {!data.prior.length && cursors.length === 1 && <p>{t.noPrior}</p>}
-            {data.prior.length > 0 && (
+            {!data.current && data.prior.length > 0 && (
+              <ul className="history-archive-list">
+                {data.prior.map((release) => (
+                  <li key={release.id}>
+                    <bdi>{release.label}</bdi> ·{' '}
+                    <bdi>{date(release.publishedAt)}</bdi>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {data.current && data.prior.length > 0 && (
               <>
                 <label htmlFor="prior-release">{t.choose}</label>
                 <select
@@ -224,10 +265,13 @@ export function ReleaseHistoryDialog({ locale }: { locale: Locale }) {
                   <div key={key}>
                     <h3>{t[key]}</h3>
                     {result.stages[key].length ? (
-                      <ul>
+                      <ul className={`history-diff-list history-diff-${key}`}>
                         {result.stages[key].map((stage) => (
                           <li key={stage.key}>
-                            {title(stage)} · {t.position} {stage.position}
+                            <strong>{t[key]}</strong>{' '}
+                            <bdi>
+                              {title(stage)} · {t.position} {stage.position}
+                            </bdi>
                           </li>
                         ))}
                       </ul>
@@ -238,11 +282,19 @@ export function ReleaseHistoryDialog({ locale }: { locale: Locale }) {
                 ))}
                 <h3>{t.changed}</h3>
                 {result.stages.changed.length ? (
-                  <ul>
+                  <ul className="history-diff-list history-diff-changed">
                     {result.stages.changed.map(({ before, after }) => (
                       <li key={after.key}>
-                        {title(before)} ({before.position}) → {title(after)} (
-                        {after.position})
+                        <strong>{t.changed}</strong>{' '}
+                        <bdi>
+                          {title(before)} ({before.position})
+                        </bdi>{' '}
+                        <span aria-hidden="true">
+                          {locale === 'ar' ? '←' : '→'}
+                        </span>{' '}
+                        <bdi>
+                          {title(after)} ({after.position})
+                        </bdi>
                       </li>
                     ))}
                   </ul>
@@ -271,7 +323,6 @@ export function ReleaseHistoryDialog({ locale }: { locale: Locale }) {
             )}
           </section>
         )}
-        <button onClick={() => dialog.current?.close()}>{t.close}</button>
       </dialog>
     </>
   );

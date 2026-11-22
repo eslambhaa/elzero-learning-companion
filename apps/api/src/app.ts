@@ -26,6 +26,7 @@ import {
 } from '@elzero/shared';
 import { registerContentAdmin } from './content-admin.js';
 import { authenticate, type AuthConfig } from './auth.js';
+import { createComparisonLimit } from './comparison-limit.js';
 
 export type AppOptions = {
   contentAdmin?: ContentAdminStore | null;
@@ -110,6 +111,7 @@ export function createApp({
       ...(logStream && { stream: logStream }),
     },
   });
+  const comparisonLimit = createComparisonLimit();
   app.decorateRequest('userId', null);
   app.get('/health', async () => healthResponseSchema.parse({ status: 'ok' }));
   app.register(
@@ -170,6 +172,24 @@ export function createApp({
             'service_unavailable',
             'Release history is unavailable.',
           );
+        if (!request.userId) throw new Error('Unauthenticated request');
+        const release = comparisonLimit.acquire(request.userId);
+        if (release === 'rate')
+          return problem(
+            request,
+            reply,
+            429,
+            'rate_limited',
+            'Please try again later.',
+          );
+        if (release === 'busy')
+          return problem(
+            request,
+            reply,
+            503,
+            'service_unavailable',
+            'Release comparison is unavailable.',
+          );
         try {
           const result = await releaseHistory.compare(
             query.data.prior,
@@ -217,6 +237,8 @@ export function createApp({
             'service_unavailable',
             'Release comparison is unavailable.',
           );
+        } finally {
+          release();
         }
       });
       v1.get('/tracks/:trackKey', async (request, reply) => {
