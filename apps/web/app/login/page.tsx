@@ -105,8 +105,8 @@ export default async function Login({
         <p className="login-guest">
           <Link href="/#courses">
             {locale === 'ar'
-              ? 'تصفح المسار كزائر'
-              : 'Browse the courses as a guest'}
+              ? 'استعرض ملخص الكورسات'
+              : 'Explore the course preview'}
           </Link>
         </p>
         <p className="privacy-note">
@@ -142,20 +142,30 @@ export default async function Login({
         </div>
         <ul>
           {(locale === 'ar'
-            ? ['معاينة المسار', 'أهداف يومية منفصلة', 'تفضيلات خاصة']
-            : [
-                'Preview the roadmap',
-                'Separate daily goals',
-                'Private preferences',
+            ? [
+                ['معاينة المسار', 'تعرّف على ترتيب الكورسات من المصدر.'],
+                ['أهداف يومية منفصلة', 'اختر وقتًا وعدد مهام يناسبان يومك.'],
+                ['تفضيلات خاصة', 'احفظ إعداداتك في حسابك.'],
               ]
-          ).map((item, index) => (
-            <li key={item}>
+            : [
+                ['Course preview', 'Explore the course order from the source.'],
+                [
+                  'Separate daily goals',
+                  'Choose time and task goals for your day.',
+                ],
+                ['Private preferences', 'Save your settings to your account.'],
+              ]
+          ).map(([title, description], index) => (
+            <li key={title}>
               <span className="showcase-icon">
                 <PublicIcon
                   name={(['book', 'target', 'lock'] as const)[index]}
                 />
               </span>
-              {item}
+              <div>
+                <strong>{title}</strong>
+                <small>{description}</small>
+              </div>
             </li>
           ))}
         </ul>

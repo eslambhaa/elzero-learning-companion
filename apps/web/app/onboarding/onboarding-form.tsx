@@ -173,6 +173,11 @@ export function OnboardingForm({
       )}
       {step === 1 && (
         <>
+          <p className="hint">
+            {locale === 'ar'
+              ? 'تُطبق اللغة والمظهر بعد حفظ الإعدادات في الخطوة الأخيرة.'
+              : 'Language and appearance apply after you save in the final step.'}
+          </p>
           <div className="wizard-preferences">
             <fieldset className="field wizard-choice">
               <legend>
@@ -276,18 +281,51 @@ export function OnboardingForm({
         </>
       )}
       {step === 3 && (
-        <div className="wizard-start">
-          <h3>{locale === 'ar' ? 'بداية جديدة' : 'Fresh start'}</h3>
-          <p>
-            {locale === 'ar'
-              ? 'تابع إلى خارطة التعلم بعد حفظ إعداداتك.'
-              : 'Continue to the roadmap after saving your settings.'}
-          </p>
-          <p>
-            {locale === 'ar'
-              ? 'تحديد المستوى والتعلم السابق غير متاحين حاليًا ولا يمنحان تقدمًا أو نقاطًا.'
-              : 'Placement and prior learning are unavailable and grant no progress or XP.'}
-          </p>
+        <div className="wizard-paths">
+          {(locale === 'ar'
+            ? [
+                [
+                  'بداية جديدة',
+                  'تابع إلى خارطة التعلم بعد حفظ إعداداتك.',
+                  'المسار المتاح',
+                ],
+                ['اختبار تحديد المستوى', 'غير متاح حاليًا.', 'غير متاح'],
+                [
+                  'تسجيل تعلم سابق',
+                  'غير متاح حاليًا ولا يمنح تقدمًا أو نقاطًا.',
+                  'غير متاح',
+                ],
+              ]
+            : [
+                [
+                  'Fresh start',
+                  'Continue to the roadmap after saving your settings.',
+                  'Available path',
+                ],
+                ['Placement test', 'Not available yet.', 'Unavailable'],
+                [
+                  'Record prior learning',
+                  'Not available yet; grants no progress or XP.',
+                  'Unavailable',
+                ],
+              ]
+          ).map(([title, description, badge], index) => (
+            <article
+              className={index === 0 ? 'wizard-path available' : 'wizard-path'}
+              key={title}
+            >
+              <span className="path-icon">
+                <PublicIcon
+                  name={(['book', 'shield', 'lock'] as const)[index]}
+                />
+              </span>
+              <div>
+                <h3>{title}</h3>
+                <p>{description}</p>
+              </div>
+              <span className="path-badge">{badge}</span>
+            </article>
+          ))}
         </div>
       )}
       <p className="visually-hidden" role="status">

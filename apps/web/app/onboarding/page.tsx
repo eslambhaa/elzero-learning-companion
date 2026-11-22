@@ -20,6 +20,11 @@ export default async function Onboarding() {
           <Link className="button" href="/login?next=/onboarding">
             {t.signIn}
           </Link>
+          <Link href="/#courses">
+            {locale === 'ar'
+              ? 'استعرض ملخص الكورسات'
+              : 'Explore the course preview'}
+          </Link>
         </div>
       </PageContent>
     );

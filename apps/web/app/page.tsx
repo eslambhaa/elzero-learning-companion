@@ -25,12 +25,14 @@ export default async function Home() {
       <section className="welcome-hero">
         <div>
           <span className="eyebrow">
-            {ar ? 'رفيقك في رحلة التعلم' : 'Your learning companion'}
+            {ar
+              ? 'مسار Front-End · 8 كورسات · المصدر: نوفمبر 2026'
+              : 'Front-End · 8 courses · Source: November 2026'}
           </span>
           <h1>
             {ar
-              ? 'رتّب رحلة تعلمك لتطوير واجهات الويب'
-              : 'Make a plan for your front-end learning journey'}
+              ? 'رتّب رحلة تعلّمك مع أكاديمية الزيرو'
+              : 'Plan your learning journey with Elzero Web School'}
           </h1>
           <p>
             {ar
@@ -51,7 +53,7 @@ export default async function Home() {
                   : 'Start setup'}
             </Link>
             <a className="guest-link" href="#courses">
-              {ar ? 'تصفح كزائر' : 'Browse as a guest'}
+              {ar ? 'استعرض ملخص الكورسات' : 'Explore the course preview'}
             </a>
           </div>
           <p className="public-note hero-note">
@@ -65,7 +67,12 @@ export default async function Home() {
           className="course-preview"
           aria-labelledby="course-heading"
         >
-          <h2 id="course-heading">{ar ? 'معاينة المسار' : 'Course preview'}</h2>
+          <div className="preview-heading">
+            <h2 id="course-heading">
+              {ar ? 'كورسات المسار الأساسي (Main)' : 'Main course preview'}
+            </h2>
+            <span>{ar ? 'لقطة المصدر' : 'Source snapshot'}</span>
+          </div>
           <p>
             {ar
               ? 'المصدر: أكاديمية الزيرو، 21 نوفمبر 2026.'
