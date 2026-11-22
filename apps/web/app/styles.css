@@ -875,3 +875,231 @@ footer {
 .history-archive-list {
   overflow-wrap: anywhere;
 }
+
+/* Public screens */
+.public-shell .site-header {
+  background: transparent;
+  border: 0;
+}
+.public-shell .header-inner {
+  padding: 1rem;
+}
+.welcome-shell .site-header {
+  width: min(100% - 2rem, 72rem);
+  margin: 1rem auto 0;
+  background: var(--surface);
+  border-radius: 20px;
+}
+.public-shell main {
+  padding-block: 2rem 4rem;
+}
+.public-shell .button {
+  border-radius: 999px;
+  color: var(--bg);
+}
+.welcome-hero {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2rem;
+  padding: clamp(1.25rem, 4vw, 3rem);
+  border-radius: 28px;
+  background: var(--surface-container-low);
+}
+.welcome-hero h1 {
+  font-size: clamp(2rem, 4vw, 3.5rem);
+}
+.course-preview {
+  padding: 1.5rem;
+  border-radius: 24px;
+  background: var(--surface);
+  min-width: 0;
+}
+.course-preview h2,
+.course-preview h3 {
+  margin-block: 0 0.5rem;
+}
+.course-preview p,
+.public-note {
+  font-size: 0.875rem;
+}
+.course-list {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+.course-list li {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  padding: 0.6rem;
+  background: var(--surface-container-low);
+  border-radius: 14px;
+}
+.course-list small {
+  display: block;
+  color: var(--muted);
+}
+.course-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: 42px;
+  block-size: 42px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 800;
+}
+.extra-courses {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-block: 1rem;
+}
+.extra-courses > span {
+  display: grid;
+  justify-items: center;
+  gap: 0.25rem;
+  font-size: 0.8rem;
+}
+.public-stats,
+.public-features {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1rem;
+  margin-block: 1.5rem;
+}
+.public-stats div {
+  display: grid;
+  text-align: center;
+  padding: 1rem;
+  border-radius: 16px;
+  background: var(--surface-container);
+}
+.public-stats strong {
+  color: var(--accent);
+  font-size: 1.5rem;
+  overflow-wrap: anywhere;
+}
+.public-features {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.public-features article {
+  background: var(--secondary-container);
+  padding: 1.5rem;
+  border-radius: 20px;
+}
+.public-features h2 {
+  font-size: 1.2rem;
+}
+.public-features p {
+  font-size: 1rem;
+}
+.public-cta,
+.login-showcase {
+  background: #005ac1;
+  color: white;
+  border-radius: 28px;
+  padding: 2rem;
+}
+.public-cta .button {
+  background: white;
+  color: #005ac1;
+  width: auto;
+}
+.login-card {
+  max-width: 980px;
+  margin: auto;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: var(--surface-container-low);
+  border-radius: 28px;
+  overflow: hidden;
+}
+.login-form {
+  padding: clamp(1.5rem, 4vw, 3rem);
+}
+.login-form h1 {
+  font-size: 2rem;
+}
+.login-showcase {
+  border-radius: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.course-pills {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.course-pills bdi {
+  padding: 0.4rem 0.8rem;
+  background: rgb(255 255 255 / 0.2);
+  border-radius: 999px;
+}
+.provider-button {
+  border-radius: 999px;
+  width: 100%;
+  min-height: 48px;
+}
+.provider-button span {
+  font-size: 1.25rem;
+  margin-inline-end: 0.5rem;
+}
+.privacy-note {
+  padding: 1rem;
+  background: var(--secondary-container);
+  border-radius: 16px;
+  font-size: 0.9rem;
+}
+@media (max-width: 860px) {
+  .welcome-hero,
+  .login-card {
+    grid-template-columns: 1fr;
+  }
+  .public-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .public-features {
+    grid-template-columns: 1fr;
+  }
+}
+.public-shell .page-content:has(.onboarding-form),
+.public-shell .page-content:has(.onboarding-done) {
+  max-width: 780px;
+  margin-inline: auto;
+  padding: clamp(1.25rem, 4vw, 2.5rem);
+  background: var(--surface-container-low);
+  border-radius: 28px;
+}
+.public-shell .page-content:has(.onboarding-form) h1 {
+  font-size: 2rem;
+}
+.onboarding-form {
+  max-width: none;
+}
+.wizard-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.wizard-steps li {
+  padding: 0.5rem 0.75rem;
+  border-radius: 999px;
+  background: var(--surface-container);
+}
+.wizard-steps [aria-current='step'] {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 700;
+}
+.wizard-start {
+  padding: 1rem;
+  background: var(--secondary-container);
+  border-radius: 16px;
+}

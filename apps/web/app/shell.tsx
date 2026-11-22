@@ -204,13 +204,15 @@ export function Shell({
         {t.skip}
       </a>
       {publicRoute ? (
-        <div className="app-frame public-shell">
+        <div
+          className={`app-frame public-shell${pathname === '/' ? ' welcome-shell' : ''}`}
+        >
           <header className="site-header">
             <div className="header-inner">
               {brand}
               {preferences}
             </div>
-            <div className="public-navigation">{nav}</div>
+            {pathname === '/' && <div className="public-navigation">{nav}</div>}
           </header>
           <main id="main" tabIndex={-1}>
             {children}

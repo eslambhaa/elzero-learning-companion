@@ -51,6 +51,8 @@ export function OnboardingForm({
     dailyMinutesGoal: saved.dailyMinutesGoal?.toString() ?? '',
     dailyTasksGoal: saved.dailyTasksGoal?.toString() ?? '',
   });
+  const [step, setStep] = useState(1);
+  const stepHeading = useRef<HTMLHeadingElement>(null);
   const [error, setError] = useState<ApiErrorKind | null>(null);
   const [done, setDone] = useState(false);
   const confirmation = useRef<HTMLDivElement>(null);
@@ -79,6 +81,11 @@ export function OnboardingForm({
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (step < 3) {
+      setStep(step + 1);
+      requestAnimationFrame(() => stepHeading.current?.focus());
+      return;
+    }
     setError(null);
     startTransition(async () => {
       // A failed call to the server action itself counts as a generic error.
@@ -112,6 +119,28 @@ export function OnboardingForm({
   }
   return (
     <form className="onboarding-form" onSubmit={submit}>
+      <ol className="wizard-steps">
+        {(locale === 'ar'
+          ? ['التفضيلات', 'الأهداف', 'البداية']
+          : ['Preferences', 'Goals', 'Start']
+        ).map((label, index) => (
+          <li
+            key={label}
+            aria-current={step === index + 1 ? 'step' : undefined}
+          >
+            {index + 1}. {label}
+          </li>
+        ))}
+      </ol>
+      <h2 ref={stepHeading} tabIndex={-1}>
+        {
+          (locale === 'ar'
+            ? ['اضبط تفضيلاتك', 'حدد أهدافك اليومية', 'ابدأ من البداية']
+            : ['Set your preferences', 'Set your daily goals', 'Start fresh'])[
+            step - 1
+          ]
+        }
+      </h2>
       {error && (
         <div className="alert" role="alert">
           {t[errorMessages[error]]}
@@ -123,88 +152,128 @@ export function OnboardingForm({
           )}
         </div>
       )}
-      <div className="field">
-        <label htmlFor="onboarding-locale">{t.language}</label>
-        <select
-          id="onboarding-locale"
-          value={values.locale}
-          onChange={set('locale')}
-        >
-          <option value="en">English</option>
-          <option value="ar">العربية</option>
-        </select>
-      </div>
-      <div className="field">
-        <label htmlFor="onboarding-theme">{t.theme}</label>
-        <select
-          id="onboarding-theme"
-          value={values.theme}
-          onChange={set('theme')}
-        >
-          <option value="light">{t.light}</option>
-          <option value="dark">{t.dark}</option>
-        </select>
-      </div>
-      <div className="field">
-        <label htmlFor="onboarding-time-zone">{t.timeZone}</label>
-        <select
-          id="onboarding-time-zone"
-          value={values.timeZone}
-          onChange={set('timeZone')}
-          required
-        >
-          <option value="" disabled>
-            {t.chooseTimeZone}
-          </option>
-          {zones.map((zone) => (
-            <option key={zone} value={zone}>
-              {zone}
-            </option>
-          ))}
-        </select>
-      </div>
-      <div className="field">
-        <label htmlFor="onboarding-minutes">{t.dailyMinutesGoal}</label>
-        <input
-          id="onboarding-minutes"
-          type="number"
-          inputMode="numeric"
-          min={goalBounds.dailyMinutesGoal.min}
-          max={goalBounds.dailyMinutesGoal.max}
-          step={1}
-          required
-          aria-describedby="onboarding-minutes-hint"
-          value={values.dailyMinutesGoal}
-          onChange={set('dailyMinutesGoal')}
-        />
-        <p className="hint" id="onboarding-minutes-hint">
-          {range(t.dailyMinutesHint, goalBounds.dailyMinutesGoal)}
-        </p>
-      </div>
-      <div className="field">
-        <label htmlFor="onboarding-tasks">{t.dailyTasksGoal}</label>
-        <input
-          id="onboarding-tasks"
-          type="number"
-          inputMode="numeric"
-          min={goalBounds.dailyTasksGoal.min}
-          max={goalBounds.dailyTasksGoal.max}
-          step={1}
-          required
-          aria-describedby="onboarding-tasks-hint"
-          value={values.dailyTasksGoal}
-          onChange={set('dailyTasksGoal')}
-        />
-        <p className="hint" id="onboarding-tasks-hint">
-          {range(t.dailyTasksHint, goalBounds.dailyTasksGoal)}
-        </p>
-      </div>
+      {step === 1 && (
+        <>
+          <div className="field">
+            <label htmlFor="onboarding-locale">{t.language}</label>
+            <select
+              id="onboarding-locale"
+              value={values.locale}
+              onChange={set('locale')}
+            >
+              <option value="en">English</option>
+              <option value="ar">العربية</option>
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="onboarding-theme">{t.theme}</label>
+            <select
+              id="onboarding-theme"
+              value={values.theme}
+              onChange={set('theme')}
+            >
+              <option value="light">{t.light}</option>
+              <option value="dark">{t.dark}</option>
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="onboarding-time-zone">{t.timeZone}</label>
+            <select
+              id="onboarding-time-zone"
+              value={values.timeZone}
+              onChange={set('timeZone')}
+              required
+            >
+              <option value="" disabled>
+                {t.chooseTimeZone}
+              </option>
+              {zones.map((zone) => (
+                <option key={zone} value={zone}>
+                  {zone}
+                </option>
+              ))}
+            </select>
+          </div>
+        </>
+      )}
+      {step === 2 && (
+        <>
+          <div className="field">
+            <label htmlFor="onboarding-minutes">{t.dailyMinutesGoal}</label>
+            <input
+              id="onboarding-minutes"
+              type="number"
+              inputMode="numeric"
+              min={goalBounds.dailyMinutesGoal.min}
+              max={goalBounds.dailyMinutesGoal.max}
+              step={1}
+              required
+              aria-describedby="onboarding-minutes-hint"
+              value={values.dailyMinutesGoal}
+              onChange={set('dailyMinutesGoal')}
+            />
+            <p className="hint" id="onboarding-minutes-hint">
+              {range(t.dailyMinutesHint, goalBounds.dailyMinutesGoal)}
+            </p>
+          </div>
+          <div className="field">
+            <label htmlFor="onboarding-tasks">{t.dailyTasksGoal}</label>
+            <input
+              id="onboarding-tasks"
+              type="number"
+              inputMode="numeric"
+              min={goalBounds.dailyTasksGoal.min}
+              max={goalBounds.dailyTasksGoal.max}
+              step={1}
+              required
+              aria-describedby="onboarding-tasks-hint"
+              value={values.dailyTasksGoal}
+              onChange={set('dailyTasksGoal')}
+            />
+            <p className="hint" id="onboarding-tasks-hint">
+              {range(t.dailyTasksHint, goalBounds.dailyTasksGoal)}
+            </p>
+          </div>
+        </>
+      )}
+      {step === 3 && (
+        <div className="wizard-start">
+          <h3>{locale === 'ar' ? 'بداية جديدة' : 'Fresh start'}</h3>
+          <p>
+            {locale === 'ar'
+              ? 'تابع إلى خارطة التعلم بعد حفظ إعداداتك.'
+              : 'Continue to the roadmap after saving your settings.'}
+          </p>
+          <p>
+            {locale === 'ar'
+              ? 'تحديد المستوى والتعلم السابق غير متاحين حاليًا ولا يمنحان تقدمًا أو نقاطًا.'
+              : 'Placement and prior learning are unavailable and grant no progress or XP.'}
+          </p>
+        </div>
+      )}
       <p className="visually-hidden" role="status">
         {pending ? t.saving : ''}
       </p>
       <div className="actions">
+        {step > 1 && (
+          <button
+            type="button"
+            onClick={() => {
+              setStep(step - 1);
+              requestAnimationFrame(() => stepHeading.current?.focus());
+            }}
+          >
+            {locale === 'ar' ? 'السابق' : 'Back'}
+          </button>
+        )}
         <button className="button" type="submit" disabled={pending}>
-          {pending ? t.savingButton : t.saveSettings}
+          {pending
+            ? t.savingButton
+            : step === 3
+              ? t.saveSettings
+              : locale === 'ar'
+                ? 'التالي'
+                : 'Next'}
         </button>
         <Link href="/roadmap">{t.skipForNow}</Link>
       </div>
