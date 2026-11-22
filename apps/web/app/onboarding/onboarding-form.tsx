@@ -181,11 +181,9 @@ export function OnboardingForm({
           <div className="wizard-preferences">
             <fieldset className="field wizard-choice">
               <legend>
-                <img
-                  src="/design/wizard-language.svg"
-                  alt=""
-                  width="18"
-                  height="18"
+                <span
+                  className="design-icon design-icon-wizard-language"
+                  aria-hidden="true"
                 />{' '}
                 {t.language}
               </legend>
@@ -206,11 +204,9 @@ export function OnboardingForm({
             </fieldset>
             <fieldset className="field wizard-choice">
               <legend>
-                <img
-                  src="/design/wizard-theme.svg"
-                  alt=""
-                  width="18"
-                  height="18"
+                <span
+                  className="design-icon design-icon-wizard-theme"
+                  aria-hidden="true"
                 />{' '}
                 {t.theme}
               </legend>
@@ -237,11 +233,9 @@ export function OnboardingForm({
             </fieldset>
             <div className="field">
               <label htmlFor="onboarding-time-zone">
-                <img
-                  src="/design/wizard-zone.svg"
-                  alt=""
-                  width="18"
-                  height="18"
+                <span
+                  className="design-icon design-icon-wizard-zone"
+                  aria-hidden="true"
                 />{' '}
                 {t.timeZone}
               </label>

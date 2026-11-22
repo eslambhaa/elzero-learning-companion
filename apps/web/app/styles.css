@@ -1680,6 +1680,19 @@ footer {
 .design-icon-theme-dark {
   --design-icon: url('/design/theme-dark.svg');
 }
+.design-icon-wizard-language {
+  --design-icon: url('/design/wizard-language.svg');
+}
+.design-icon-wizard-theme {
+  --design-icon: url('/design/wizard-theme.svg');
+}
+.design-icon-wizard-zone {
+  --design-icon: url('/design/wizard-zone.svg');
+}
+.wizard-choice legend .design-icon,
+.onboarding-form .field label .design-icon {
+  color: var(--muted);
+}
 
 .welcome-hero .actions a,
 .hero-note,
