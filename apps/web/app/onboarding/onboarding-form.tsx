@@ -158,28 +158,40 @@ export function OnboardingForm({
       {step === 1 && (
         <>
           <div className="wizard-preferences">
-            <div className="field">
-              <label htmlFor="onboarding-locale">{t.language}</label>
-              <select
-                id="onboarding-locale"
-                value={values.locale}
-                onChange={set('locale')}
-              >
-                <option value="en">English</option>
-                <option value="ar">العربية</option>
-              </select>
-            </div>
-            <div className="field">
-              <label htmlFor="onboarding-theme">{t.theme}</label>
-              <select
-                id="onboarding-theme"
-                value={values.theme}
-                onChange={set('theme')}
-              >
-                <option value="light">{t.light}</option>
-                <option value="dark">{t.dark}</option>
-              </select>
-            </div>
+            <fieldset className="field wizard-choice">
+              <legend>{t.language}</legend>
+              <div className="wizard-segments">
+                {(['ar', 'en'] as const).map((option) => (
+                  <label key={option}>
+                    <input
+                      type="radio"
+                      name="locale"
+                      value={option}
+                      checked={values.locale === option}
+                      onChange={set('locale')}
+                    />
+                    <span>{option === 'ar' ? 'العربية' : 'English'}</span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            <fieldset className="field wizard-choice">
+              <legend>{t.theme}</legend>
+              <div className="wizard-segments">
+                {(['light', 'dark'] as const).map((option) => (
+                  <label key={option}>
+                    <input
+                      type="radio"
+                      name="theme"
+                      value={option}
+                      checked={values.theme === option}
+                      onChange={set('theme')}
+                    />
+                    <span>{option === 'light' ? t.light : t.dark}</span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
             <div className="field">
               <label htmlFor="onboarding-time-zone">{t.timeZone}</label>
               <select

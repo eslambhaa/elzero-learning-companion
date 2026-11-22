@@ -89,26 +89,49 @@ export function Shell({
   }
   const preferences = (
     <div className="preferences shell-preferences">
-      <label>
-        {t.language}
-        <select
-          value={locale}
-          onChange={(e) => save('elzero-locale', e.target.value)}
-        >
-          <option value="en">English</option>
-          <option value="ar">العربية</option>
-        </select>
-      </label>
-      <label>
-        {t.theme}
-        <select
-          value={theme}
-          onChange={(e) => save('elzero-theme', e.target.value)}
-        >
-          <option value="light">{t.light}</option>
-          <option value="dark">{t.dark}</option>
-        </select>
-      </label>
+      {publicRoute ? (
+        <div className="public-preference-buttons">
+          <button
+            type="button"
+            aria-label={t.theme}
+            onClick={() =>
+              save('elzero-theme', theme === 'light' ? 'dark' : 'light')
+            }
+          >
+            {theme === 'light' ? '☾' : '☀'}
+          </button>
+          <button
+            type="button"
+            aria-label={t.language}
+            onClick={() => save('elzero-locale', locale === 'ar' ? 'en' : 'ar')}
+          >
+            {locale === 'ar' ? 'EN' : 'عربي'}
+          </button>
+        </div>
+      ) : (
+        <>
+          <label>
+            {t.language}
+            <select
+              value={locale}
+              onChange={(e) => save('elzero-locale', e.target.value)}
+            >
+              <option value="en">English</option>
+              <option value="ar">العربية</option>
+            </select>
+          </label>
+          <label>
+            {t.theme}
+            <select
+              value={theme}
+              onChange={(e) => save('elzero-theme', e.target.value)}
+            >
+              <option value="light">{t.light}</option>
+              <option value="dark">{t.dark}</option>
+            </select>
+          </label>
+        </>
+      )}
       <div className="account">
         {signedIn ? (
           <>
