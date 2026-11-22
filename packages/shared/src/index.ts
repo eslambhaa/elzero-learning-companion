@@ -79,6 +79,35 @@ export const preferencesPatchSchema = z
   .strict()
   .refine((patch) => Object.keys(patch).length > 0, 'Empty patch');
 export type PreferencesPatch = z.infer<typeof preferencesPatchSchema>;
+// Self-reported lesson completion. The server labels every record as a
+// self-report that nobody verified; a response claiming otherwise is invalid.
+export const lessonIdSchema = z.string().uuid();
+export const idempotencyKeySchema = z
+  .string()
+  .min(8)
+  .max(128)
+  .regex(/^[A-Za-z0-9_-]+$/);
+export const lessonProgressPutSchema = z
+  .object({ status: z.literal('completed') })
+  .strict();
+export type LessonProgressPut = z.infer<typeof lessonProgressPutSchema>;
+export const lessonProgressResponseSchema = z
+  .object({
+    lessonId: lessonIdSchema,
+    progress: z
+      .object({
+        status: z.literal('completed'),
+        evidenceSource: z.literal('self_report'),
+        verificationStatus: z.literal('unverified'),
+        completedAt: z.string().datetime(),
+      })
+      .strict(),
+    stageAccess: z.object({ state: z.literal('available') }).strict(),
+  })
+  .strict();
+export type LessonProgressResponse = z.infer<
+  typeof lessonProgressResponseSchema
+>;
 export * from './content-registry.js';
 export * from './content-inventory.js';
 

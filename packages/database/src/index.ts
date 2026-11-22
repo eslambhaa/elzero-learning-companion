@@ -276,3 +276,9 @@ export {
   createReleaseHistoryStore,
   type ReleaseHistoryStore,
 } from './release-history.js';
+export {
+  createLessonProgressStore,
+  type LessonCompletion,
+  type LessonProgressResult,
+  type LessonProgressStore,
+} from './lesson-progress.js';
