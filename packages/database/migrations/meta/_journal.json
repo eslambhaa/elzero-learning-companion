@@ -64,6 +64,13 @@
       "when": 1764374400000,
       "tag": "0008_release_history",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1764460800000,
+      "tag": "0009_lesson_progress",
+      "breakpoints": true
     }
   ]
 }
