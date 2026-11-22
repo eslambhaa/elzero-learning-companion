@@ -2,7 +2,6 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { content } from '../content';
 import { CourseIcon } from '../course-icon';
-import { PublicIcon } from '../public-icon';
 import { pageMetadata } from '../page-content';
 import { safeNextPath } from '../redirect';
 import { getPreferences } from '../server-preferences';
@@ -84,7 +83,12 @@ export default async function Login({
         </p>
         <p className="privacy-note">
           <span className="privacy-icon">
-            <PublicIcon name="shield" />
+            <img
+              src="/design/login-privacy.svg"
+              alt=""
+              width="18"
+              height="18"
+            />
           </span>
           {locale === 'ar'
             ? 'تفضيلات حسابك خاصة بك.'
@@ -131,8 +135,11 @@ export default async function Login({
           ).map(([title, description], index) => (
             <li key={title}>
               <span className="showcase-icon">
-                <PublicIcon
-                  name={(['book', 'target', 'lock'] as const)[index]}
+                <img
+                  src={`/design/login-benefit${index + 1}.svg`}
+                  alt=""
+                  width="18"
+                  height="18"
                 />
               </span>
               <div>

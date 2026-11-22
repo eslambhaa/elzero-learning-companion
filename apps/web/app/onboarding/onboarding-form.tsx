@@ -181,7 +181,13 @@ export function OnboardingForm({
           <div className="wizard-preferences">
             <fieldset className="field wizard-choice">
               <legend>
-                <PublicIcon name="globe" /> {t.language}
+                <img
+                  src="/design/wizard-language.svg"
+                  alt=""
+                  width="18"
+                  height="18"
+                />{' '}
+                {t.language}
               </legend>
               <div className="wizard-segments">
                 {(['ar', 'en'] as const).map((option) => (
@@ -200,7 +206,13 @@ export function OnboardingForm({
             </fieldset>
             <fieldset className="field wizard-choice">
               <legend>
-                <PublicIcon name="sun" /> {t.theme}
+                <img
+                  src="/design/wizard-theme.svg"
+                  alt=""
+                  width="18"
+                  height="18"
+                />{' '}
+                {t.theme}
               </legend>
               <div className="wizard-segments">
                 {(['light', 'dark'] as const).map((option) => (
@@ -219,7 +231,13 @@ export function OnboardingForm({
             </fieldset>
             <div className="field">
               <label htmlFor="onboarding-time-zone">
-                <PublicIcon name="clock" /> {t.timeZone}
+                <img
+                  src="/design/wizard-zone.svg"
+                  alt=""
+                  width="18"
+                  height="18"
+                />{' '}
+                {t.timeZone}
               </label>
               <select
                 id="onboarding-time-zone"

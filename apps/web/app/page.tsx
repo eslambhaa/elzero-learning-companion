@@ -2,7 +2,6 @@ import Link from 'next/link';
 import inventory from '../../../content/front-end-development.inventory.json';
 import { pageMetadata } from './page-content';
 import { CourseIcon } from './course-icon';
-import { PublicIcon } from './public-icon';
 import {
   extraCourseNames,
   mainCourseNames,
@@ -159,18 +158,14 @@ export default async function Home() {
               ['Start with the basics', 'Explore the course order.'],
               ['Private preferences', 'Save your settings to your account.'],
             ]
-        ).map(([title, description]) => (
+        ).map(([title, description], index) => (
           <article key={title}>
             <span className="feature-symbol">
-              <PublicIcon
-                name={
-                  title === (ar ? 'خطتك الخاصة' : 'Your own plan')
-                    ? 'target'
-                    : title ===
-                        (ar ? 'ابدأ بالأساسيات' : 'Start with the basics')
-                      ? 'book'
-                      : 'lock'
-                }
+              <img
+                src={`/design/${['welcome-plan', 'welcome-book', 'welcome-privacy'][index]}.svg`}
+                alt=""
+                width="20"
+                height="20"
               />
             </span>
             <h2>{title}</h2>
