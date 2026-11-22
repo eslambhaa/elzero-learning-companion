@@ -14,16 +14,20 @@ const edgeSchema = z
     courseKey: contentKeySchema,
     requiresCourseKey: contentKeySchema,
     status: z.literal('pending'),
-    sourceUrl: z.string().url(),
-    evidence: z.string().trim().min(1),
+    sourceUrl: z
+      .string()
+      .max(2048)
+      .url()
+      .refine((url) => url.startsWith('https://')),
+    evidence: z.string().trim().min(1).max(2000),
   })
   .strict();
 export const prerequisiteGraphSchema = z
   .object({
     schemaVersion: z.literal(1),
     trackKey: contentKeySchema,
-    courses: z.array(courseSchema),
-    edges: z.array(edgeSchema),
+    courses: z.array(courseSchema).max(100),
+    edges: z.array(edgeSchema).max(1000),
   })
   .strict();
 

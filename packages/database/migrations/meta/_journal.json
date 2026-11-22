@@ -50,6 +50,13 @@
       "when": 1764201600000,
       "tag": "0006_private_placement",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1764288000000,
+      "tag": "0007_content_admin",
+      "breakpoints": true
     }
   ]
 }

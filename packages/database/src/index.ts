@@ -267,3 +267,8 @@ export function createRoadmapStore(db: Database): RoadmapStore {
       ),
   };
 }
+
+export {
+  createContentAdminStore,
+  type ContentAdminStore,
+} from './content-admin.js';

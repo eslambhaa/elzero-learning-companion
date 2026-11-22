@@ -15,7 +15,7 @@ const titlesShape = {
   titleAr: contentTitleSchema.default(null),
   titleEn: contentTitleSchema.default(null),
 };
-const sourcesSchema = z.array(sourceLinkSchema).min(1);
+const sourcesSchema = z.array(sourceLinkSchema.strict()).min(1);
 const inventoryKindSchema = contentItemKindSchema.extract([
   'lesson',
   'assignment',
@@ -72,7 +72,7 @@ export const contentInventorySchema = z
   .object({
     schemaVersion: z.literal(1),
     trackKey: contentKeySchema,
-    roadmap: sourceLinkSchema,
+    roadmap: sourceLinkSchema.strict(),
     snapshot: z
       .object({
         snapshotOn: z.string().date(),
