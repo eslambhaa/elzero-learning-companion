@@ -1,5 +1,8 @@
+import Image from 'next/image';
+import Link from 'next/link';
 import { content } from '../content';
-import { PageContent, pageMetadata } from '../page-content';
+import { CourseIcon } from '../course-icon';
+import { pageMetadata } from '../page-content';
 import { safeNextPath } from '../redirect';
 import { getPreferences } from '../server-preferences';
 
@@ -31,28 +34,126 @@ export default async function Login({
       : 'loginFailed';
   const message = error === undefined ? null : t[key];
   return (
-    <PageContent page="login">
-      {message && (
-        <div className="alert" role="alert">
-          {message}
+    <div className="login-card">
+      <section className="login-form">
+        <span className="login-badge">
+          {locale === 'ar'
+            ? 'منصة مستقلة وغير رسمية'
+            : 'Independent and unofficial'}
+        </span>
+        <h1>{t.login}</h1>
+        <p>{t.loginDescription}</p>
+        {message && (
+          <div className="alert" role="alert">
+            {message}
+          </div>
+        )}
+        <div className="sign-in-options">
+          {(
+            [
+              ['google', t.continueGoogle],
+              ['github', t.continueGithub],
+            ] as const
+          ).map(([provider, label]) => (
+            <form key={provider} method="post" action="/auth/sign-in">
+              <input type="hidden" name="provider" value={provider} />
+              <input type="hidden" name="next" value={nextPath} />
+              <button className="provider-button" type="submit">
+                <Image
+                  src={`/design/${provider}.svg`}
+                  width={20}
+                  height={20}
+                  alt=""
+                  aria-hidden="true"
+                />{' '}
+                {label}
+              </button>
+            </form>
+          ))}
         </div>
-      )}
-      <div className="sign-in-options">
-        {(
-          [
-            ['google', t.continueGoogle],
-            ['github', t.continueGithub],
-          ] as const
-        ).map(([provider, label]) => (
-          <form key={provider} method="post" action="/auth/sign-in">
-            <input type="hidden" name="provider" value={provider} />
-            <input type="hidden" name="next" value={nextPath} />
-            <button className="button" type="submit">
-              {label}
-            </button>
-          </form>
-        ))}
-      </div>
-    </PageContent>
+        <div className="login-divider">
+          <span>{locale === 'ar' ? 'أو استكشف أولًا' : 'Or explore first'}</span>
+        </div>
+        <p className="login-guest">
+          <Link href="/#courses">
+            <span
+              className="design-icon design-icon-browse"
+              aria-hidden="true"
+            />
+            {locale === 'ar'
+              ? 'استعرض ملخص الكورسات'
+              : 'Explore the course preview'}
+          </Link>
+        </p>
+        <p className="privacy-note">
+          <span className="privacy-icon">
+            <img
+              src="/design/login-privacy.svg"
+              alt=""
+              width="18"
+              height="18"
+            />
+          </span>
+          {locale === 'ar'
+            ? 'تفضيلات حسابك خاصة بك.'
+            : 'Your account preferences are private.'}
+        </p>
+      </section>
+      <aside className="login-showcase">
+        <span className="showcase-badge">Front-End</span>
+        <h2>
+          {locale === 'ar'
+            ? 'ابدأ التعلم بخطة واضحة'
+            : 'Start learning with a clear plan'}
+        </h2>
+        <p className="showcase-description">
+          {locale === 'ar'
+            ? 'استعرض كورسات المسار واضبط أهدافًا تناسب وقتك.'
+            : 'Explore the roadmap courses and set goals that fit your time.'}
+        </p>
+        <div className="course-pills">
+          {['HTML', 'CSS', 'JavaScript', 'Reactjs'].map((name) => (
+            <bdi key={name}>
+              <span className="pill-dot" data-course={name}>
+                <CourseIcon name={name} showcase />
+              </span>
+              {name}
+            </bdi>
+          ))}
+        </div>
+        <ul>
+          {(locale === 'ar'
+            ? [
+                ['معاينة المسار', 'تعرّف على ترتيب الكورسات من المصدر.'],
+                ['أهداف يومية منفصلة', 'اختر وقتًا وعدد مهام يناسبان يومك.'],
+                ['تفضيلات خاصة', 'احفظ إعداداتك في حسابك.'],
+              ]
+            : [
+                ['Course preview', 'Explore the course order from the source.'],
+                [
+                  'Separate daily goals',
+                  'Choose time and task goals for your day.',
+                ],
+                ['Private preferences', 'Save your settings to your account.'],
+              ]
+          ).map(([title, description], index) => (
+            <li key={title}>
+              <span className="showcase-icon">
+                <img
+                  src={`/design/login-benefit${index + 1}.svg`}
+                  alt=""
+                  width="18"
+                  height="18"
+                />
+              </span>
+              <div>
+                <strong>{title}</strong>
+                <small>{description}</small>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </aside>
+    </div>
   );
 }

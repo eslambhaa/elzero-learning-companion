@@ -17,7 +17,11 @@ export async function PageContent({
   const { locale } = await getPreferences();
   const t = content[locale];
   return (
-    <div className="page-content">
+    <div
+      className={
+        page === 'onboarding' ? 'page-content onboarding-page' : 'page-content'
+      }
+    >
       <div className="eyebrow">
         <span aria-hidden="true" />
         {t[`${page}Label`]}

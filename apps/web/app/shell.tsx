@@ -89,26 +89,52 @@ export function Shell({
   }
   const preferences = (
     <div className="preferences shell-preferences">
-      <label>
-        {t.language}
-        <select
-          value={locale}
-          onChange={(e) => save('elzero-locale', e.target.value)}
-        >
-          <option value="en">English</option>
-          <option value="ar">العربية</option>
-        </select>
-      </label>
-      <label>
-        {t.theme}
-        <select
-          value={theme}
-          onChange={(e) => save('elzero-theme', e.target.value)}
-        >
-          <option value="light">{t.light}</option>
-          <option value="dark">{t.dark}</option>
-        </select>
-      </label>
+      {publicRoute ? (
+        <div className="public-preference-buttons">
+          <button
+            type="button"
+            aria-label={t.theme}
+            onClick={() =>
+              save('elzero-theme', theme === 'light' ? 'dark' : 'light')
+            }
+          >
+            <span
+              className={`design-icon design-icon-theme-${theme === 'light' ? 'dark' : 'light'}`}
+              aria-hidden="true"
+            />
+          </button>
+          <button
+            type="button"
+            aria-label={t.language}
+            onClick={() => save('elzero-locale', locale === 'ar' ? 'en' : 'ar')}
+          >
+            {locale === 'ar' ? 'EN' : 'عربي'}
+          </button>
+        </div>
+      ) : (
+        <>
+          <label>
+            {t.language}
+            <select
+              value={locale}
+              onChange={(e) => save('elzero-locale', e.target.value)}
+            >
+              <option value="en">English</option>
+              <option value="ar">العربية</option>
+            </select>
+          </label>
+          <label>
+            {t.theme}
+            <select
+              value={theme}
+              onChange={(e) => save('elzero-theme', e.target.value)}
+            >
+              <option value="light">{t.light}</option>
+              <option value="dark">{t.dark}</option>
+            </select>
+          </label>
+        </>
+      )}
       <div className="account">
         {signedIn ? (
           <>
@@ -119,7 +145,14 @@ export function Shell({
             </form>
           </>
         ) : (
-          <Link href="/login">{t.signIn}</Link>
+          <>
+            <Link href="/login">{t.signIn}</Link>
+            {pathname === '/' && (
+              <Link className="public-start" href="/onboarding">
+                {locale === 'ar' ? 'ابدأ مجانًا' : 'Get started'}
+              </Link>
+            )}
+          </>
         )}
       </div>
     </div>
@@ -204,13 +237,17 @@ export function Shell({
         {t.skip}
       </a>
       {publicRoute ? (
-        <div className="app-frame public-shell">
+        <div
+          className={`app-frame public-shell${pathname === '/' ? ' welcome-shell' : ''}`}
+        >
           <header className="site-header">
             <div className="header-inner">
               {brand}
               {preferences}
             </div>
-            <div className="public-navigation">{nav}</div>
+            {pathname === '/' && signedIn && (
+              <div className="public-navigation">{nav}</div>
+            )}
           </header>
           <main id="main" tabIndex={-1}>
             {children}
