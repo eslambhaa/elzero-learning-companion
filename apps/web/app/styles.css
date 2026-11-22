@@ -1696,3 +1696,43 @@ html[data-theme='dark'] .wizard-segments input:checked + span,
 html[data-theme='dark'] [aria-current='step'] .step-number {
   color: #002e69;
 }
+
+/* Keep the wizard's title available to assistive technology while the active
+   step supplies the visible heading, as in the public design. */
+.onboarding-page:has(.onboarding-form) > .eyebrow,
+.onboarding-page:has(.onboarding-form) > p {
+  display: none;
+}
+.onboarding-page:has(.onboarding-form) > h1 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+.onboarding-form {
+  display: block;
+  margin-block-start: 0;
+}
+.onboarding-form .wizard-caption {
+  margin-block: 1.5rem 0.5rem;
+}
+.onboarding-form h2 {
+  margin: 0;
+}
+.onboarding-form .wizard-description {
+  margin-block: 0.5rem 1rem;
+}
+.onboarding-form > .hint {
+  margin-block: 0 1rem;
+}
+.onboarding-form .actions {
+  justify-content: flex-end;
+}
+.onboarding-form .actions button[type='button'] {
+  margin-inline-end: auto;
+}
