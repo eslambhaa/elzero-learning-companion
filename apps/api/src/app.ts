@@ -9,6 +9,7 @@ import type {
   Preferences,
   ProfileStore,
   RoadmapStore,
+  ReleaseHistoryStore,
 } from '@elzero/database';
 import {
   healthResponseSchema,
@@ -17,10 +18,15 @@ import {
   preferencesResponseSchema,
   problemDetailsSchema,
   roadmapResponseSchema,
+  releaseHistoryQuerySchema,
+  releaseHistoryResponseSchema,
+  releaseComparisonQuerySchema,
+  releaseComparisonResponseSchema,
   roadmapTrackKeySchema,
 } from '@elzero/shared';
 import { registerContentAdmin } from './content-admin.js';
 import { authenticate, type AuthConfig } from './auth.js';
+import { createComparisonLimit } from './comparison-limit.js';
 
 export type AppOptions = {
   contentAdmin?: ContentAdminStore | null;
@@ -28,6 +34,7 @@ export type AppOptions = {
   profiles?: ProfileStore | null;
   preferences?: PreferenceStore | null;
   roadmap?: RoadmapStore | null;
+  releaseHistory?: ReleaseHistoryStore | null;
   logStream?: FastifyLoggerOptions['stream'];
 };
 
@@ -89,20 +96,151 @@ export function createApp({
   profiles = null,
   preferences = null,
   roadmap = null,
+  releaseHistory = null,
   logStream,
 }: AppOptions = {}) {
   const app = Fastify({
     logger: {
       redact: ['req.headers.authorization', 'headers.authorization'],
+      serializers: {
+        req: (request: { method?: string; url?: string }) => ({
+          method: request.method,
+          url: request.url?.split('?')[0],
+        }),
+      },
       ...(logStream && { stream: logStream }),
     },
   });
+  const comparisonLimit = createComparisonLimit();
   app.decorateRequest('userId', null);
   app.get('/health', async () => healthResponseSchema.parse({ status: 'ok' }));
   app.register(
     async (v1) => {
       v1.addHook('onRequest', authenticate(auth));
       registerContentAdmin(v1, contentAdmin);
+      v1.get('/tracks/front-end/releases', async (request, reply) => {
+        const query = releaseHistoryQuerySchema.safeParse(request.query);
+        if (!query.success)
+          return problem(
+            request,
+            reply,
+            400,
+            'invalid_request',
+            'The request is invalid.',
+          );
+        if (!releaseHistory)
+          return problem(
+            request,
+            reply,
+            503,
+            'service_unavailable',
+            'Release history is unavailable.',
+          );
+        try {
+          return releaseHistoryResponseSchema.parse(
+            await releaseHistory.list(query.data.before ?? null),
+          );
+        } catch {
+          request.log.error(
+            { category: 'release_history_read_failed' },
+            'release history failed',
+          );
+          return problem(
+            request,
+            reply,
+            503,
+            'service_unavailable',
+            'Release history is unavailable.',
+          );
+        }
+      });
+      v1.get('/tracks/front-end/releases/compare', async (request, reply) => {
+        const query = releaseComparisonQuerySchema.safeParse(request.query);
+        if (!query.success)
+          return problem(
+            request,
+            reply,
+            400,
+            'invalid_request',
+            'The request is invalid.',
+          );
+        if (!releaseHistory)
+          return problem(
+            request,
+            reply,
+            503,
+            'service_unavailable',
+            'Release history is unavailable.',
+          );
+        if (!request.userId) throw new Error('Unauthenticated request');
+        const release = comparisonLimit.acquire(request.userId);
+        if (release === 'rate')
+          return problem(
+            request,
+            reply,
+            429,
+            'rate_limited',
+            'Please try again later.',
+          );
+        if (release === 'busy')
+          return problem(
+            request,
+            reply,
+            503,
+            'service_unavailable',
+            'Release comparison is unavailable.',
+          );
+        try {
+          const result = await releaseHistory.compare(
+            query.data.prior,
+            query.data.current,
+          );
+          if (
+            typeof result !== 'object' ||
+            result === null ||
+            !('state' in result)
+          )
+            throw new Error();
+          if (result.state === 'missing')
+            return problem(
+              request,
+              reply,
+              404,
+              'release_not_found',
+              'Release not found.',
+            );
+          if (result.state === 'stale')
+            return problem(
+              request,
+              reply,
+              409,
+              'stale_release',
+              'Reload history and choose again.',
+            );
+          if (result.state !== 'ok') throw new Error();
+          const response = result as Record<string, unknown>;
+          return releaseComparisonResponseSchema.parse({
+            prior: response.prior,
+            current: response.current,
+            stages: response.stages,
+            items: response.items,
+          });
+        } catch {
+          request.log.error(
+            { category: 'release_comparison_read_failed' },
+            'release comparison failed',
+          );
+          return problem(
+            request,
+            reply,
+            503,
+            'service_unavailable',
+            'Release comparison is unavailable.',
+          );
+        } finally {
+          release();
+        }
+      });
       v1.get('/tracks/:trackKey', async (request, reply) => {
         const params = request.params as { trackKey?: unknown };
         const key = roadmapTrackKeySchema.safeParse(params.trackKey);

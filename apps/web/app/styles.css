@@ -819,3 +819,59 @@ footer {
     grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
   }
 }
+
+.history-dialog {
+  max-height: 85vh;
+  overflow-y: auto;
+}
+.history-dialog select {
+  display: block;
+  max-width: 100%;
+  margin-block: 0.5rem;
+}
+.history-pages {
+  display: flex;
+  gap: 0.5rem;
+  margin-block: 1rem;
+}
+
+.history-dialog-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.history-dialog-header h2 {
+  margin: 0;
+}
+.history-dialog-header button {
+  flex: none;
+}
+.history-diff-list {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+.history-diff-list li {
+  padding: 0.65rem 0.8rem;
+  border-radius: 0.75rem;
+  background: var(--secondary-container);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.history-diff-list strong {
+  display: block;
+  font-size: 0.8em;
+}
+.history-diff-added li {
+  background: var(--success-soft);
+  color: var(--success);
+}
+.history-diff-removed li {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+.history-archive-list {
+  overflow-wrap: anywhere;
+}

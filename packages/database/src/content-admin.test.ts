@@ -96,7 +96,9 @@ before(async () => {
     await cp(migrationsFolder, previous, { recursive: true });
     const path = join(previous, 'meta', '_journal.json');
     const journal = JSON.parse(await readFile(path, 'utf8'));
-    journal.entries.pop();
+    journal.entries = journal.entries.filter(
+      (entry: { idx: number }) => entry.idx <= 6,
+    );
     await writeFile(path, JSON.stringify(journal));
     fixture = await createTestDatabase(previous);
   } finally {

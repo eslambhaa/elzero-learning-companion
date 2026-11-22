@@ -1,5 +1,7 @@
 import {
   contentAdminCatalogSchema,
+  releaseHistoryResponseSchema,
+  releaseComparisonResponseSchema,
   contentAdminDetailSchema,
   contentAdminEventSchema,
   contentAdminTargetSchema,
@@ -173,3 +175,46 @@ export const transitionContentDraft = (
     contentAdminEventSchema.parse,
     payload,
   );
+
+type HistoryResult<T> =
+  | { ok: true; data: T }
+  | { ok: false; error: 'unauthenticated' | 'stale' | 'unavailable' };
+async function historyRequest<T>(
+  query: string,
+  parse: (value: unknown) => T,
+): Promise<HistoryResult<T>> {
+  const token = await sessionToken();
+  if (!token) return { ok: false, error: 'unauthenticated' };
+  const base = process.env.NEXT_PUBLIC_API_URL;
+  if (!base) return { ok: false, error: 'unavailable' };
+  try {
+    const response = await fetch(
+      new URL(`/v1/tracks/front-end/releases${query}`, base),
+      {
+        headers: { authorization: `Bearer ${token}` },
+        cache: 'no-store',
+        signal: AbortSignal.timeout(timeoutMs),
+      },
+    );
+    if (response.status === 401) return { ok: false, error: 'unauthenticated' };
+    if (response.status === 409 || response.status === 404)
+      return { ok: false, error: 'stale' };
+    if (!response.ok) return { ok: false, error: 'unavailable' };
+    return { ok: true, data: parse(await response.json()) };
+  } catch {
+    return { ok: false, error: 'unavailable' };
+  }
+}
+export async function getReleaseHistory(before: string | null) {
+  return historyRequest(
+    before ? `?before=${encodeURIComponent(before)}` : '',
+    releaseHistoryResponseSchema.parse,
+  );
+}
+export async function getReleaseComparison(prior: string, current: string) {
+  const params = new URLSearchParams({ prior, current });
+  return historyRequest(
+    `/compare?${params}`,
+    releaseComparisonResponseSchema.parse,
+  );
+}

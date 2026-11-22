@@ -152,3 +152,4 @@ export const roadmapResponseSchema = z
 export type RoadmapResponse = z.infer<typeof roadmapResponseSchema>;
 
 export * from './content-admin.js';
+export * from './release-history.js';
