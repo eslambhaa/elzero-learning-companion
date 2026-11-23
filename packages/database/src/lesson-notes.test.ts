@@ -131,7 +131,12 @@ async function revisions(userId: string, key: string) {
   return rows.map((row) => row.version);
 }
 async function stored(userId: string, key: string) {
-  const { rows } = await database.client.query(
+  const { rows } = await database.client.query<{
+    body: string;
+    version: number;
+    review_later: boolean;
+    updated_at: Date;
+  }>(
     'select body, version, review_later, updated_at from public.lesson_notes where user_id = $1 and lesson_key = $2',
     [userId, key],
   );
