@@ -10,7 +10,7 @@ The reviewed inventory of the source roadmap lives in `content/front-end-develop
 
 The web app calls the API only from server code (server components, server actions and the auth callback), never from the browser, so the API needs no CORS. It reads the learner's Supabase access token from the session cookies on the server and sends it as `Authorization: Bearer <access token>`; the token is never logged or returned to the page. Every failure, including a timeout, maps to a fixed error kind, and the API remains the validating boundary.
 
-Untrusted learner code must not run in the API or on a developer's machine. A separately isolated grading worker and its hosting, security review, and costs remain future decisions. See the PRD v1.2 and Technical Design v0.1 in the project root for the authoritative requirements.
+Untrusted learner code must not run in the API or on a developer's machine. A separately isolated grading worker and its hosting, security review, and costs remain future decisions; [the grading worker threat model, isolation options and cost analysis](grading-worker.md) is a proposal only, and the decision is still open. See the PRD v1.2 and Technical Design v0.1 in the project root for the authoritative requirements.
 
 ### Read-only roadmap
 
