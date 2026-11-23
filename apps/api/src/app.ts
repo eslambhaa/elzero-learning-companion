@@ -45,6 +45,11 @@ import {
 import { registerContentAdmin } from './content-admin.js';
 import { authenticate, type AuthConfig } from './auth.js';
 import { createComparisonLimit } from './comparison-limit.js';
+import {
+  createWriteLimit,
+  PROGRESS_WRITES_PER_WINDOW,
+  SUBMISSIONS_PER_WINDOW,
+} from './write-limit.js';
 import { lessonVideo } from './lesson-videos.js';
 
 export type AppOptions = {
@@ -168,6 +173,29 @@ export function createApp({
     },
   });
   const comparisonLimit = createComparisonLimit();
+  const progressLimit = createWriteLimit({
+    maxPerWindow: PROGRESS_WRITES_PER_WINDOW,
+  });
+  const submissionLimit = createWriteLimit({
+    maxPerWindow: SUBMISSIONS_PER_WINDOW,
+  });
+  const admitWrite = (
+    limit: ReturnType<typeof createWriteLimit>,
+    request: FastifyRequest,
+    reply: FastifyReply,
+  ) => {
+    if (!request.userId) throw new Error('Unauthenticated request');
+    const result = limit.check(request.userId);
+    if ('ok' in result) return null;
+    reply.header('Retry-After', String(result.retryAfterSeconds));
+    return problem(
+      request,
+      reply,
+      429,
+      'rate_limited',
+      'Please try again later.',
+    );
+  };
   app.decorateRequest('userId', null);
   app.get('/health', async () => healthResponseSchema.parse({ status: 'ok' }));
   app.register(
@@ -499,6 +527,8 @@ export function createApp({
                 ...issuesAt('body', body),
               ],
             );
+          const limited = admitWrite(progressLimit, request, reply);
+          if (limited) return limited;
           if (!lessonProgress)
             return problem(
               request,
@@ -852,6 +882,8 @@ export function createApp({
                 ...issuesAt('body', body),
               ],
             );
+          const limited = admitWrite(submissionLimit, request, reply);
+          if (limited) return limited;
           if (!assignments) return submissionsUnavailable(request, reply);
           try {
             const userId = request.userId;
