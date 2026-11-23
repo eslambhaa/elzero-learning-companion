@@ -187,7 +187,7 @@ test('AC3/AC4/AC7: submit scores server-side, freezes, result has no pass/fail',
   const s = await setup(t);
   const { id } = (await start(s)).json();
   const url = `/v1/placement/attempts/${id}/submit`;
-  const submit = (payload: unknown) =>
+  const submit = (payload: object) =>
     s.app.inject({ method: 'POST', url, headers: s.headersA, payload });
 
   const unknown = await submit({

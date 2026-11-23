@@ -313,3 +313,14 @@ export {
   type ProgressStore,
   type ProgressStructure,
 } from './progress.js';
+export {
+  createPlacementAttemptStore,
+  type PlacementAnswer,
+  type PlacementAttempt,
+  type PlacementAttemptResult,
+  type PlacementAttemptStore,
+  type PlacementQuestion,
+  type PlacementQuestionsResult,
+  type PlacementStartResult,
+  type PlacementSubmitResult,
+} from './placement-attempts.js';

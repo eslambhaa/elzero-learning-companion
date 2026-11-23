@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
+import type { Transaction } from '@electric-sql/pglite';
 import { createTestDatabase } from './testing.js';
 
 let database: Awaited<ReturnType<typeof createTestDatabase>>;
@@ -8,7 +9,7 @@ before(async () => {
 });
 after(() => database.close());
 
-const asUser = async <T>(user: string, run: (tx: any) => Promise<T>) =>
+const asUser = async <T>(user: string, run: (tx: Transaction) => Promise<T>) =>
   database.client.transaction(async (tx) => {
     await tx.exec('set local role authenticated');
     await tx.query("select set_config('request.jwt.claims', $1, true)", [
