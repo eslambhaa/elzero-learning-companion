@@ -85,6 +85,13 @@
       "when": 1764633600000,
       "tag": "0011_assignment_submissions",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1764720000000,
+      "tag": "0012_lesson_notes",
+      "breakpoints": true
     }
   ]
 }

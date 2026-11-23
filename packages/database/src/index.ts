@@ -297,3 +297,11 @@ export {
   type SubmissionReadResult,
   type SubmissionResult,
 } from './assignments.js';
+export {
+  createLessonNoteStore,
+  type LessonNote,
+  type LessonNoteReadResult,
+  type LessonNoteSave,
+  type LessonNoteSaveResult,
+  type LessonNoteStore,
+} from './lesson-notes.js';
