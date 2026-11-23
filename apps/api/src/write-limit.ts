@@ -3,6 +3,7 @@
 // and a full table rejects new learners without touching live entries.
 export const PROGRESS_WRITES_PER_WINDOW = 30;
 export const SUBMISSIONS_PER_WINDOW = 10;
+export const PLACEMENT_WRITES_PER_WINDOW = 10;
 export const WRITE_WINDOW_MS = 60_000;
 export const WRITE_MAX_IDENTITIES = 10_000;
 

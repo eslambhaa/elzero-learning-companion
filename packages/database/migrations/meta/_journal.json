@@ -99,6 +99,13 @@
       "when": 1764806400000,
       "tag": "0013_progress",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1764892800000,
+      "tag": "0014_placement_attempts",
+      "breakpoints": true
     }
   ]
 }

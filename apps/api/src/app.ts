@@ -11,6 +11,8 @@ import type {
   LessonNoteStore,
   LessonProgressStore,
   LessonStore,
+  PlacementAttempt,
+  PlacementAttemptStore,
   PreferenceStore,
   Preferences,
   ProfileStore,
@@ -29,6 +31,9 @@ import {
   lessonProgressResponseSchema,
   lessonResponseSchema,
   meResponseSchema,
+  placementAttemptResponseSchema,
+  placementQuestionsResponseSchema,
+  placementSubmitSchema,
   preferencesPatchSchema,
   preferencesResponseSchema,
   problemDetailsSchema,
@@ -47,6 +52,7 @@ import { authenticate, type AuthConfig } from './auth.js';
 import { createComparisonLimit } from './comparison-limit.js';
 import {
   createWriteLimit,
+  PLACEMENT_WRITES_PER_WINDOW,
   PROGRESS_WRITES_PER_WINDOW,
   SUBMISSIONS_PER_WINDOW,
 } from './write-limit.js';
@@ -64,6 +70,7 @@ export type AppOptions = {
   notes?: LessonNoteStore | null;
   assignments?: AssignmentStore | null;
   progress?: ProgressStore | null;
+  placement?: PlacementAttemptStore | null;
   logStream?: FastifyLoggerOptions['stream'];
 };
 
@@ -90,6 +97,16 @@ function submissionResponse(submission: AssignmentSubmission) {
     ...submission,
     submittedAt: submission.submittedAt.toISOString(),
   };
+}
+
+// Practical grading is not built yet (ADR-T01), so it is always pending.
+function attemptResponse(attempt: PlacementAttempt) {
+  return placementAttemptResponseSchema.parse({
+    ...attempt,
+    practical: 'pending',
+    startedAt: attempt.startedAt.toISOString(),
+    submittedAt: attempt.submittedAt?.toISOString() ?? null,
+  });
 }
 
 function noteResponse(note: LessonNote) {
@@ -158,6 +175,7 @@ export function createApp({
   notes = null,
   assignments = null,
   progress = null,
+  placement = null,
   logStream,
 }: AppOptions = {}) {
   const app = Fastify({
@@ -178,6 +196,9 @@ export function createApp({
   });
   const submissionLimit = createWriteLimit({
     maxPerWindow: SUBMISSIONS_PER_WINDOW,
+  });
+  const placementLimit = createWriteLimit({
+    maxPerWindow: PLACEMENT_WRITES_PER_WINDOW,
   });
   const admitWrite = (
     limit: ReturnType<typeof createWriteLimit>,
@@ -959,6 +980,154 @@ export function createApp({
           });
         } catch {
           return submissionFailed(request, reply);
+        }
+      });
+      // Theory-only placement attempts for the verified token's user. Unknown
+      // stages, and attempts that are missing or owned by someone else, get
+      // the same 404. Ids, answers and prompts stay out of the log.
+      const placementFailed = (
+        request: FastifyRequest,
+        reply: FastifyReply,
+      ) => {
+        request.log.error({ category: 'placement_failed' }, 'placement failed');
+        return problem(
+          request,
+          reply,
+          500,
+          'internal_error',
+          'Something went wrong.',
+        );
+      };
+      const placementUnavailable = (
+        request: FastifyRequest,
+        reply: FastifyReply,
+      ) =>
+        problem(
+          request,
+          reply,
+          503,
+          'service_unavailable',
+          'Placement is not configured.',
+        );
+      const attemptNotFound = (request: FastifyRequest, reply: FastifyReply) =>
+        problem(
+          request,
+          reply,
+          404,
+          'placement_attempt_not_found',
+          'Placement attempt not found.',
+        );
+      v1.post('/placement/:stageId/attempts', async (request, reply) => {
+        const { stageId } = request.params as { stageId: string };
+        const limited = admitWrite(placementLimit, request, reply);
+        if (limited) return limited;
+        if (!placement) return placementUnavailable(request, reply);
+        try {
+          const userId = request.userId;
+          if (!userId) throw new Error('Unauthenticated placement request.');
+          const result = await placement.start(userId, stageId);
+          if (result.outcome !== 'ok')
+            return problem(
+              request,
+              reply,
+              404,
+              'placement_not_found',
+              'No placement test is available for this stage.',
+            );
+          return reply.code(201).send(attemptResponse(result.attempt));
+        } catch {
+          return placementFailed(request, reply);
+        }
+      });
+      v1.get('/placement/attempts/:id/questions', async (request, reply) => {
+        const { id } = request.params as { id: string };
+        if (!placement) return placementUnavailable(request, reply);
+        try {
+          const userId = request.userId;
+          if (!userId) throw new Error('Unauthenticated placement request.');
+          const result = await placement.questions(userId, id);
+          if (result.outcome !== 'ok') return attemptNotFound(request, reply);
+          return placementQuestionsResponseSchema.parse({
+            questions: result.questions,
+          });
+        } catch {
+          return placementFailed(request, reply);
+        }
+      });
+      v1.post('/placement/attempts/:id/submit', {
+        // An empty, malformed or non-JSON body is an invalid request.
+        errorHandler: (error, request, reply) =>
+          error.code?.startsWith('FST_ERR_CTP_')
+            ? problem(
+                request,
+                reply,
+                400,
+                'invalid_request',
+                'The request is invalid.',
+                [{ path: 'body', code: 'invalid_type' }],
+              )
+            : placementFailed(request, reply),
+        handler: async (request, reply) => {
+          const { id } = request.params as { id: string };
+          const body = placementSubmitSchema.safeParse(request.body);
+          if (!body.success)
+            return problem(
+              request,
+              reply,
+              400,
+              'invalid_request',
+              'The request is invalid.',
+              issuesAt('body', body),
+            );
+          const limited = admitWrite(placementLimit, request, reply);
+          if (limited) return limited;
+          if (!placement) return placementUnavailable(request, reply);
+          try {
+            const userId = request.userId;
+            if (!userId) throw new Error('Unauthenticated placement request.');
+            const result = await placement.submit(
+              userId,
+              id,
+              body.data.answers,
+            );
+            switch (result.outcome) {
+              case 'not_found':
+                return attemptNotFound(request, reply);
+              case 'invalid_answers':
+                return problem(
+                  request,
+                  reply,
+                  400,
+                  'invalid_request',
+                  'The request is invalid.',
+                  [{ path: 'body.answers', code: 'unknown_question' }],
+                );
+              case 'already_submitted':
+                return problem(
+                  request,
+                  reply,
+                  409,
+                  'placement_attempt_submitted',
+                  'This placement attempt was already submitted.',
+                );
+            }
+            return attemptResponse(result.attempt);
+          } catch {
+            return placementFailed(request, reply);
+          }
+        },
+      });
+      v1.get('/placement/attempts/:id/result', async (request, reply) => {
+        const { id } = request.params as { id: string };
+        if (!placement) return placementUnavailable(request, reply);
+        try {
+          const userId = request.userId;
+          if (!userId) throw new Error('Unauthenticated placement request.');
+          const result = await placement.get(userId, id);
+          if (result.outcome !== 'ok') return attemptNotFound(request, reply);
+          return attemptResponse(result.attempt);
+        } catch {
+          return placementFailed(request, reply);
         }
       });
     },

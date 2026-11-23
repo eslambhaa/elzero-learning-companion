@@ -5,6 +5,7 @@ import {
   createLessonNoteStore,
   createLessonProgressStore,
   createLessonStore,
+  createPlacementAttemptStore,
   createPreferenceStore,
   createProfileStore,
   createProgressStore,
@@ -30,6 +31,7 @@ const app = createApp({
   notes: database && createLessonNoteStore(database.db),
   assignments: database && createAssignmentStore(database.db),
   progress: database && createProgressStore(database.db),
+  placement: database && createPlacementAttemptStore(database.db),
 });
 if (!auth) {
   app.log.warn(
@@ -40,7 +42,7 @@ if (database) {
   app.addHook('onClose', () => database.close());
 } else {
   app.log.warn(
-    'DATABASE_URL is missing; GET /v1/me, GET/PATCH /v1/me/preferences, GET /v1/lessons/:id, GET/PUT /v1/lessons/:id/notes, PUT /v1/lessons/:id/progress, GET /v1/progress, GET /v1/assignments/:id, POST /v1/submissions and GET /v1/submissions/:id will return 503.',
+    'DATABASE_URL is missing; GET /v1/me, GET/PATCH /v1/me/preferences, GET /v1/lessons/:id, GET/PUT /v1/lessons/:id/notes, PUT /v1/lessons/:id/progress, GET /v1/progress, GET /v1/assignments/:id, POST /v1/submissions and GET /v1/submissions/:id and /v1/placement/* will return 503.',
   );
 }
 const port = Number(process.env.PORT ?? 3001);
