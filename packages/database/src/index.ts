@@ -305,3 +305,11 @@ export {
   type LessonNoteSaveResult,
   type LessonNoteStore,
 } from './lesson-notes.js';
+export {
+  calculateProgress,
+  createProgressStore,
+  type Progress,
+  type ProgressInput,
+  type ProgressStore,
+  type ProgressStructure,
+} from './progress.js';
