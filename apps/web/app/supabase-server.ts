@@ -32,3 +32,15 @@ export async function getSignedIn() {
     return false;
   }
 }
+// The verified user id, or null when signed out. Only for scoping data the
+// learner already owns, such as local note drafts.
+export async function getSignedInUserId() {
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) return null;
+  try {
+    const { data, error } = await supabase.auth.getUser();
+    return !error && data.user ? data.user.id : null;
+  } catch {
+    return null;
+  }
+}
