@@ -339,3 +339,23 @@ export const assignmentSubmissions = pgTable(
     }).onDelete('restrict'),
   ],
 );
+
+// Filled from the import snapshot when a release is published; read only by
+// progress_read.version_structure(). RLS and grants live in migration 0013.
+export const stageClassifications = pgTable(
+  'stage_classifications',
+  {
+    stageVersionId: uuid('stage_version_id').notNull(),
+    contentVersionId: uuid('content_version_id').notNull(),
+    classification: text('classification', {
+      enum: ['main', 'extra'],
+    }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.stageVersionId, table.contentVersionId] }),
+    foreignKey({
+      columns: [table.stageVersionId, table.contentVersionId],
+      foreignColumns: [stageVersions.id, stageVersions.contentVersionId],
+    }).onDelete('cascade'),
+  ],
+);

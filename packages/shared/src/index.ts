@@ -185,3 +185,4 @@ export * from './release-history.js';
 export * from './lesson.js';
 export * from './assignment.js';
 export * from './lesson-notes.js';
+export * from './progress.js';

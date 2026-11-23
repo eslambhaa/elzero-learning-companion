@@ -92,6 +92,13 @@
       "when": 1764720000000,
       "tag": "0012_lesson_notes",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1764806400000,
+      "tag": "0013_progress",
+      "breakpoints": true
     }
   ]
 }

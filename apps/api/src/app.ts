@@ -14,6 +14,7 @@ import type {
   PreferenceStore,
   Preferences,
   ProfileStore,
+  ProgressStore,
   RoadmapStore,
   ReleaseHistoryStore,
 } from '@elzero/database';
@@ -31,6 +32,7 @@ import {
   preferencesPatchSchema,
   preferencesResponseSchema,
   problemDetailsSchema,
+  progressResponseSchema,
   roadmapResponseSchema,
   releaseHistoryQuerySchema,
   releaseHistoryResponseSchema,
@@ -56,6 +58,7 @@ export type AppOptions = {
   lessons?: LessonStore | null;
   notes?: LessonNoteStore | null;
   assignments?: AssignmentStore | null;
+  progress?: ProgressStore | null;
   logStream?: FastifyLoggerOptions['stream'];
 };
 
@@ -149,6 +152,7 @@ export function createApp({
   lessons = null,
   notes = null,
   assignments = null,
+  progress = null,
   logStream,
 }: AppOptions = {}) {
   const app = Fastify({
@@ -319,6 +323,33 @@ export function createApp({
           );
         } catch (error) {
           request.log.error({ err: error }, 'roadmap lookup failed');
+          return problem(
+            request,
+            reply,
+            500,
+            'internal_error',
+            'Something went wrong.',
+          );
+        }
+      });
+      // Progress is calculated only for the verified token's user; the query
+      // string is ignored.
+      v1.get('/progress', async (request, reply) => {
+        if (!progress)
+          return problem(
+            request,
+            reply,
+            503,
+            'service_unavailable',
+            'Progress storage is not configured.',
+          );
+        try {
+          if (!request.userId) throw new Error('Unauthenticated request');
+          return progressResponseSchema.parse(
+            await progress.get(request.userId),
+          );
+        } catch {
+          request.log.error({ category: 'progress_failed' }, 'progress failed');
           return problem(
             request,
             reply,
