@@ -324,3 +324,11 @@ export {
   type PlacementStartResult,
   type PlacementSubmitResult,
 } from './placement-attempts.js';
+export {
+  createStudySessionStore,
+  type StudySessionRecord,
+  type StudySessionStartResult,
+  type StudySessionStore,
+  type StudySessionTransitionResult,
+  type StudyToday,
+} from './study-sessions.js';

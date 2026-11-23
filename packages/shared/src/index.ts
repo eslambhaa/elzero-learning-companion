@@ -187,3 +187,4 @@ export * from './assignment.js';
 export * from './lesson-notes.js';
 export * from './progress.js';
 export * from './placement.js';
+export * from './study-timer.js';

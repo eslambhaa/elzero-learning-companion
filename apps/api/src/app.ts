@@ -19,6 +19,7 @@ import type {
   ProgressStore,
   RoadmapStore,
   ReleaseHistoryStore,
+  StudySessionStore,
 } from '@elzero/database';
 import {
   assignmentResponseSchema,
@@ -57,6 +58,7 @@ import {
   SUBMISSIONS_PER_WINDOW,
 } from './write-limit.js';
 import { lessonVideo } from './lesson-videos.js';
+import { registerStudySessions } from './study-sessions.js';
 
 export type AppOptions = {
   contentAdmin?: ContentAdminStore | null;
@@ -71,6 +73,7 @@ export type AppOptions = {
   assignments?: AssignmentStore | null;
   progress?: ProgressStore | null;
   placement?: PlacementAttemptStore | null;
+  studySessions?: StudySessionStore | null;
   logStream?: FastifyLoggerOptions['stream'];
 };
 
@@ -176,6 +179,7 @@ export function createApp({
   assignments = null,
   progress = null,
   placement = null,
+  studySessions = null,
   logStream,
 }: AppOptions = {}) {
   const app = Fastify({
@@ -223,6 +227,7 @@ export function createApp({
     async (v1) => {
       v1.addHook('onRequest', authenticate(auth));
       registerContentAdmin(v1, contentAdmin);
+      registerStudySessions(v1, studySessions, preferences);
       v1.get('/tracks/front-end/releases', async (request, reply) => {
         const query = releaseHistoryQuerySchema.safeParse(request.query);
         if (!query.success)

@@ -15,10 +15,15 @@ import {
   lessonNoteResponseSchema,
   type LessonResponse,
   type RoadmapResponse,
+  studySessionResponseSchema,
+  studyTodayResponseSchema,
+  type StudySessionAction,
+  type StudyTodayResponse,
 } from '@elzero/shared';
 import {
   errorKindForStatus,
   isSavedPreferences,
+  type ApiErrorKind,
   type ApiResult,
   type SavedPreferences,
 } from './api-preferences';
@@ -312,5 +317,71 @@ export async function getReleaseComparison(prior: string, current: string) {
   return historyRequest(
     `/compare?${params}`,
     releaseComparisonResponseSchema.parse,
+  );
+}
+
+export type StudyError = ApiErrorKind | 'conflict' | 'notFound' | 'rateLimited';
+export type StudyResult<T> =
+  { ok: true; data: T } | { ok: false; error: StudyError };
+
+// The focus timer for the current session's learner. The server sets every
+// time; the client sends only an action.
+async function studyRequest<T>(
+  path: string,
+  init: { method: 'GET' | 'POST' | 'PATCH'; key?: string; body?: object },
+  parse: (value: unknown) => T | null,
+): Promise<StudyResult<T>> {
+  const base = process.env.NEXT_PUBLIC_API_URL;
+  if (!base) return { ok: false, error: 'unavailable' };
+  const token = await sessionToken();
+  if (!token) return { ok: false, error: 'unauthenticated' };
+  try {
+    const response = await fetch(new URL(path, base), {
+      method: init.method,
+      headers: {
+        authorization: `Bearer ${token}`,
+        ...(init.key && { 'idempotency-key': init.key }),
+        ...(init.body && { 'content-type': 'application/json' }),
+      },
+      ...(init.body && { body: JSON.stringify(init.body) }),
+      cache: 'no-store',
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (response.status === 404) return { ok: false, error: 'notFound' };
+    if (response.status === 409) return { ok: false, error: 'conflict' };
+    if (response.status === 429) return { ok: false, error: 'rateLimited' };
+    if (!response.ok)
+      return { ok: false, error: errorKindForStatus(response.status) };
+    const data = parse(await response.json().catch(() => null));
+    return data === null ? { ok: false, error: 'failed' } : { ok: true, data };
+  } catch {
+    return { ok: false, error: 'unavailable' };
+  }
+}
+
+const parseToday = (value: unknown) =>
+  studyTodayResponseSchema.safeParse(value).data ?? null;
+const parseSession = (value: unknown) =>
+  studySessionResponseSchema.safeParse(value).data ?? null;
+
+export function getStudyToday(): Promise<StudyResult<StudyTodayResponse>> {
+  return studyRequest(
+    '/v1/study-sessions/today',
+    { method: 'GET' },
+    parseToday,
+  );
+}
+export function startStudySession(key: string) {
+  return studyRequest(
+    '/v1/study-sessions',
+    { method: 'POST', key },
+    parseSession,
+  );
+}
+export function updateStudySession(id: string, action: StudySessionAction) {
+  return studyRequest(
+    `/v1/study-sessions/${encodeURIComponent(id)}`,
+    { method: 'PATCH', body: { action } },
+    parseSession,
   );
 }
