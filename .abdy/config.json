@@ -1,0 +1,41 @@
+{
+  "repo": "eslambhaa/elzero-learning-companion",
+  "owner": "eslambhaa",
+  "base": "main",
+  "concurrency": 1,
+  "max_rounds": 3,
+  "project": {
+    "number": 3,
+    "id": "PVT_kwHOBaPQG84Bs3bq",
+    "url": "https://github.com/users/eslambhaa/projects/3",
+    "fields": {
+      "Status": {
+        "id": "PVTSSF_lAHOBaPQG84Bs3bqzhrDg3E",
+        "options": {
+          "Waiting": "f512113d",
+          "Ready": "85ba5f97",
+          "In progress": "40bf8876",
+          "In review": "e3071758",
+          "Needs you": "66f7cce8",
+          "Done": "5ef6281d"
+        }
+      },
+      "Size": {
+        "id": "PVTSSF_lAHOBaPQG84Bs3bqzhrDg80",
+        "options": {
+          "S": "197daf04",
+          "M": "6e07a8bd",
+          "L": "cb62d37d"
+        }
+      },
+      "Owner": {
+        "id": "PVTF_lAHOBaPQG84Bs3bqzhrDg90",
+        "options": {}
+      },
+      "Phase": {
+        "id": "PVTF_lAHOBaPQG84Bs3bqzhrDg-U",
+        "options": {}
+      }
+    }
+  }
+}
