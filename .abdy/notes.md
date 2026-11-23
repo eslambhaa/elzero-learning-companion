@@ -51,3 +51,17 @@ v0.1 and Development Backlog v0.1 in the repository root.
   key/token/secret (hold them in a differently named variable). Never touch
   `.github/security/gitleaks-historical.ignore`; don't rely on `gitleaks:allow`.
 - Anything touching migrations, auth, RLS or grading isolation goes to the owner.
+
+## Decisions
+
+- #79: Figma file (zfiOYRdrXO45eCx3QWgnYj; nodes 2:8304 welcome, 2:8476 login, 2:8576 onboarding) is the primary visual reference; the prototype and docs/design/screens (PR #88) are secondary. Check Arabic, English, light, dark. Say what Figma lacks (e.g. mobile sizes). (owner · 2026-11-22)
+- #79: Download and wire Figma icons/assets locally; do everything not needing Supabase; real auth/save tests need the Supabase test env, so name them, and use isolated test data for the rest. (owner · 2026-11-22)
+- #93: Secret-scan false positives: hold fixture values in a variable not named key (`const group = ...`), rewrite branch history so no commit has the flagged lines. (owner · 2026-11-23)
+- #17: Every required item weighs 1 until official weights are published; Core/Full totals count lessons, assignments and quizzes; history is out of the first slice. (owner · 2026-11-23)
+- #15: Keep the last 20 revisions per learner per lesson, delete older ones automatically; review-later is a private per-lesson flag stored with the note, in scope. (owner · 2026-11-23)
+- #14: Video comes from each course's YouTube playlist by lesson position, no per-lesson URLs; full /learn/[lesson] design in scope; Command Line playlist ID must be verified; Reactjs shows the "video unavailable" state with the official elzero.org link. (owner · 2026-11-22)
+- #9: Factory may fetch public elzero.org pages and playlists; store only titles, kind, order, original link (no video or lesson text); first job covers the HTML course only. (owner · 2026-11-21)
+
+## Owner decisions (Abdy)
+
+- 2026-11-23: Placement/stage assessment attempt cap = 3 attempts (owner). In scope for #26 alongside the 24h cooldown. Behaviour after the 3rd failed attempt: not yet decided.
