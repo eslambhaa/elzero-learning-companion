@@ -70,6 +70,10 @@ After security and owner review, apply the migration to the separate staging dat
 
 For an application rollback, revert the store code and keep the additive tables and their policies in place so all progress and authored rules are preserved. If the schema must be removed, first stop any consumers. Use a restricted backup of the three tables and verify restoration with their original content and stage version IDs. Then use a separately reviewed forward migration to drop the three tables in dependency order (edges, rules, progress), which also removes their triggers, policies and grants. Keep the shared content guard and the original migration history.
 
+### Placement attempts migration
+
+Migration `0014_placement_attempts` is additive. It creates the scoring config (seed version 1), `public.placement_attempts`, the private `placement_attempts_private` schema and four security-definer functions. Before applying it to staging, confirm with the owner connection that `placement_attempts_private` is absent from the Data API's exposed schemas, that `elzero_api` has `EXECUTE` only on the four functions and no table privileges, and that forced RLS is on both tables. Run `pnpm --filter @elzero/database test` for the submit, freeze, cross-user and learner-deletion checks, and `pnpm --filter @elzero/api test` for the route contract. Rolling back the API leaves the schema in place; attempts are not used by any other route.
+
 ### Private placement migration
 
 Migration `0006_private_placement` is additive. It creates an empty bank with three tables and three trigger functions in `placement_private`. It leaves existing registry and progress rows intact. Run `pnpm --filter @elzero/database test` for the populated 0005 upgrade, pinned revisions, mutation guards and role checks. Build the workspace dependencies and run `pnpm --filter @elzero/api test` for the learner contract and log checks. Both suites use isolated synthetic data.
