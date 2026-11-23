@@ -243,3 +243,99 @@ export const stagePrerequisites = pgTable(
     }),
   ],
 );
+
+export const assignmentGroups = pgTable(
+  'assignment_groups',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    contentVersionId: uuid('content_version_id').notNull(),
+    stageVersionId: uuid('stage_version_id').notNull(),
+    groupKey: text('group_key').notNull(),
+    position: integer('position').notNull(),
+    firstLesson: integer('first_lesson').notNull(),
+    lastLesson: integer('last_lesson').notNull(),
+    titleAr: text('title_ar'),
+    titleEn: text('title_en'),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.stageVersionId, table.contentVersionId],
+      foreignColumns: [stageVersions.id, stageVersions.contentVersionId],
+    }).onDelete('cascade'),
+    unique().on(table.contentVersionId, table.groupKey),
+    unique().on(table.stageVersionId, table.position),
+    unique().on(table.id, table.contentVersionId),
+  ],
+);
+
+export const assignmentGroupSources = pgTable(
+  'assignment_group_sources',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    assignmentGroupId: uuid('assignment_group_id').notNull(),
+    contentVersionId: uuid('content_version_id').notNull(),
+    url: text('url').notNull(),
+    sourceName: text('source_name').notNull(),
+    retrievedOn: date('retrieved_on').notNull(),
+    attributionNote: text('attribution_note'),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.assignmentGroupId, table.contentVersionId],
+      foreignColumns: [assignmentGroups.id, assignmentGroups.contentVersionId],
+    }).onDelete('cascade'),
+    unique().on(table.assignmentGroupId, table.url),
+  ],
+);
+
+export const assignmentGroupItems = pgTable(
+  'assignment_group_items',
+  {
+    contentItemId: uuid('content_item_id').primaryKey(),
+    contentVersionId: uuid('content_version_id').notNull(),
+    assignmentGroupId: uuid('assignment_group_id').notNull(),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.contentItemId, table.contentVersionId],
+      foreignColumns: [contentItems.id, contentItems.contentVersionId],
+    }).onDelete('cascade'),
+    foreignKey({
+      columns: [table.assignmentGroupId, table.contentVersionId],
+      foreignColumns: [assignmentGroups.id, assignmentGroups.contentVersionId],
+    }).onDelete('cascade'),
+  ],
+);
+
+// Checks, RLS, policies and the private idempotency table live in migration 0011.
+export const assignmentSubmissions = pgTable(
+  'assignment_submissions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => authUsers.id, { onDelete: 'cascade' }),
+    contentVersionId: uuid('content_version_id').notNull(),
+    contentItemId: uuid('content_item_id').notNull(),
+    stageVersionId: uuid('stage_version_id').notNull(),
+    status: text('status', { enum: ['submitted'] }).notNull(),
+    evidenceSource: text('evidence_source', { enum: ['github_url'] }).notNull(),
+    verificationStatus: text('verification_status', {
+      enum: ['unverified'],
+    }).notNull(),
+    githubUrl: text('github_url').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.contentItemId, table.contentVersionId],
+      foreignColumns: [contentItems.id, contentItems.contentVersionId],
+    }).onDelete('restrict'),
+    foreignKey({
+      columns: [table.stageVersionId, table.contentVersionId],
+      foreignColumns: [stageVersions.id, stageVersions.contentVersionId],
+    }).onDelete('restrict'),
+  ],
+);
