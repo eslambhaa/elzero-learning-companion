@@ -4,7 +4,7 @@
 
 | Environment | Web and API endpoints                                                                                                   | Database and authentication                                                                                                          | Credentials                                                                          |
 | ----------- | ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
-| Local       | Web on `http://localhost:3000` and API on `http://localhost:3001` by default.                                           | The bootstrap runs without a database or authentication service. Use a local development instance when integration needs one.        | Use local development credentials in ignored local files or the process environment. |
+| Local       | Web on `http://localhost:3000` and API on `http://localhost:3001` by default.                                           | The bootstrap runs without a database or authentication service. For integration, run the Supabase CLI stack (see Local Supabase).   | Use local development credentials in ignored local files or the process environment. |
 | Staging     | Send staging and preview builds to the staging API on a separate Render service. Give staging its own web and API URLs. | Use a dedicated staging Supabase project for PostgreSQL and Auth. Register staging and preview callbacks there when Auth is enabled. | Issue staging credentials and scope them to staging resources.                       |
 | Production  | Send the production web app to the production API on its own Render service. Give production its own web and API URLs.  | Use a separate production Supabase project for PostgreSQL and Auth. Register production callbacks there when Auth is enabled.        | Issue production credentials and scope them to production resources.                 |
 
@@ -51,6 +51,32 @@ Repeat these steps for each environment's Supabase project (local development, s
 3. Set the Site URL to the environment's web URL, and add the web app's callback to the redirect allowlist: `http://localhost:3000/auth/callback` for local development, and the staging, preview and production `/auth/callback` URLs for their projects.
 4. Enable asymmetric JWT signing keys (ES256 or RS256) on the project and make one the current signing key. The API accepts only ES256 and RS256 tokens verified through the project's JWKS, and rejects HS256 tokens signed with the legacy shared secret.
 5. Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` for the web deployment and `SUPABASE_URL` for the API service.
+
+## Local Supabase
+
+Run PostgreSQL and Auth on your machine with the Supabase CLI and a Docker runtime such as OrbStack. The stack is for local development and QA only; it never touches staging or production. `supabase/config.toml` keeps every service in the 543xx port block (API `54321`, database `54322`, Studio `54323`, mail catcher `54324`), enables email and password sign-up with email confirmation off, and exposes only the `public` and `graphql_public` schemas. Migrations stay in `packages/database/migrations`; `supabase/migrations` stays empty.
+
+All generated values go in git-ignored files: the signing key in `supabase/signing_keys.json`, the `elzero_api` password in `.env.local.db`, the test learners' credentials in `.env.local.seed`, and the app settings in `apps/web/.env.local` and `apps/api/.env.local`. Never commit them or paste them into `.env.example` files. The secret (service-role) key is used only by the seed script and never reaches the web or API environment.
+
+1. Install OrbStack and the Supabase CLI (`brew install orbstack supabase/tap/supabase`), start OrbStack, and run `pnpm install --frozen-lockfile`.
+2. Generate the local asymmetric ES256 signing key once. Supabase CLI 3.x needs the keys file to exist first, and asks before overwriting it:
+
+   ```sh
+   printf '[]' > supabase/signing_keys.json
+   supabase gen signing-key --algorithm ES256
+   chmod 600 supabase/signing_keys.json
+   ```
+
+   The private JWK goes to `supabase/signing_keys.json`, the `signing_keys_path` in `supabase/config.toml`; every `supabase` command fails until it exists. RS256 also works (`--algorithm RS256`). Access tokens are then signed with this key and published at `http://127.0.0.1:54321/auth/v1/.well-known/jwks.json`, which the API verifies against (issuer `http://127.0.0.1:54321/auth/v1`). The API never accepts HS256.
+
+3. Start the stack from the repository root: `supabase start`.
+4. Apply the migrations with the local owner connection: `pnpm local:migrate`. It runs `MIGRATION_DATABASE_URL=<local owner URL> pnpm --filter @elzero/database db:migrate` with the `DB_URL` printed by `supabase status`.
+5. Let `elzero_api` log in: `pnpm local:api-role`. It generates a password into `.env.local.db` (or uses `ELZERO_API_DB_PASSWORD` from your environment), sends Postgres only its SCRAM verifier, and checks the login. Re-running applies the same password.
+6. Seed the test learners: `pnpm local:seed`. It creates or updates the confirmed learners `learner-a@example.test` and `learner-b@example.test` through the local Auth admin API, writes their random passwords to `.env.local.seed`, and completes their onboarding so sign-in lands on `/planner`. Re-running keeps exactly these two learners.
+7. Start the apps: `pnpm dev:local`. It checks `supabase status`, writes `apps/web/.env.local` and `apps/api/.env.local`, builds the workspace packages, and starts web on `http://localhost:3000` and the API on `http://localhost:3001`. It refuses to overwrite an `.env.local` file it did not generate.
+8. Check row level security: `pnpm test:local-rls`. It signs in both learners and fails if either can read the other's `profiles`, `user_preferences`, `lesson_progress` or `assignment_submissions` rows through the Data API, or if tokens are not ES256/RS256. `pnpm test:local-rls --force-leak` adds a temporary permissive policy on `public.profiles` and must fail; the policy is dropped afterwards. This check is not part of `pnpm test` or CI.
+
+Studio runs on `http://127.0.0.1:54323` and the local mail catcher (Mailpit) on `http://127.0.0.1:54324`. Stop the stack with `supabase stop`; add `--no-backup` to discard the local data.
 
 ## Database setup
 

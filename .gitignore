@@ -15,3 +15,6 @@ coverage/
 # Factory runtime state
 /.factory/jobs/
 .abdy/jobs/
+
+# Local Supabase signing key (private)
+supabase/signing_keys.json

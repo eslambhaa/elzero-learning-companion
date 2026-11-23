@@ -9,7 +9,12 @@ const read = (p: string) => readFileSync(join(root, p), 'utf8');
 const toml = () => read('supabase/config.toml');
 
 function section(name: string): string {
-  const m = toml().match(new RegExp(`^\\[${name.replace('.', '\\.')}\\]\\s*$([\\s\\S]*?)(?=^\\[|(?![\\s\\S]))`, 'm'));
+  const m = toml().match(
+    new RegExp(
+      `^\\[${name.replace('.', '\\.')}\\]\\s*$([\\s\\S]*?)(?=^\\[|(?![\\s\\S]))`,
+      'm',
+    ),
+  );
   assert.ok(m, `missing [${name}] in supabase/config.toml`);
   return m[1] ?? '';
 }
@@ -30,12 +35,17 @@ function gitIgnored(path: string): boolean {
 }
 
 test('AC2: config.toml ports use the 543xx block, never 3000/3001', () => {
-  const ports = [...toml().matchAll(/^\s*port\s*=\s*(\d+)/gm)].map((m) => Number(m[1]));
+  const ports = [...toml().matchAll(/^\s*port\s*=\s*(\d+)/gm)].map((m) =>
+    Number(m[1]),
+  );
   assert.ok(ports.length > 0);
   for (const p of ports) {
     assert.ok(p >= 54300 && p <= 54399, `port ${p} outside 543xx`);
   }
-  assert.ok(!/\b300[01]\b/.test(toml().replace(/^\s*#.*$/gm, '')), 'config references 3000/3001');
+  assert.ok(
+    !/\b300[01]\b/.test(toml().replace(/^\s*#.*$/gm, '')),
+    'config references 3000/3001',
+  );
 });
 
 test('AC2: email sign-up on, email confirmation off', () => {
@@ -49,16 +59,31 @@ test('AC2: signing key comes from a git-ignored asymmetric key file', () => {
   const auth = section('auth');
   const m = auth.match(/^\s*signing_keys_path\s*=\s*"([^"]+)"/m);
   assert.ok(m, 'signing_keys_path not set');
-  assert.ok(gitIgnored(m[1]!.replace(/^\.\//, 'supabase/')) || gitIgnored(m[1]!), `${m[1]} not git-ignored`);
-  assert.ok(!existsSync(join(root, 'supabase', m[1]!)) || gitIgnored(join('supabase', m[1]!)));
-  assert.ok(!/jwt_secret\s*=\s*"[^"]{8,}"/.test(toml()), 'HS256 jwt_secret literal');
+  assert.ok(
+    gitIgnored(m[1]!.replace(/^\.\//, 'supabase/')) || gitIgnored(m[1]!),
+    `${m[1]} not git-ignored`,
+  );
+  assert.ok(
+    !existsSync(join(root, 'supabase', m[1]!)) ||
+      gitIgnored(join('supabase', m[1]!)),
+  );
+  assert.ok(
+    !/jwt_secret\s*=\s*"[^"]{8,}"/.test(toml()),
+    'HS256 jwt_secret literal',
+  );
 });
 
 test('AC2/AC3: exposed API schemas exclude private schemas; migrations stay out of supabase/', () => {
   const schemas = section('api').match(/schemas\s*=\s*\[([^\]]*)\]/)?.[1] ?? '';
-  assert.ok(!/placement|private/i.test(schemas), `private schema exposed: ${schemas}`);
+  assert.ok(
+    !/placement|private/i.test(schemas),
+    `private schema exposed: ${schemas}`,
+  );
   const mig = join(root, 'supabase/migrations');
-  assert.ok(!existsSync(mig) || readdirSync(mig).filter((f) => f.endsWith('.sql')).length === 0);
+  assert.ok(
+    !existsSync(mig) ||
+      readdirSync(mig).filter((f) => f.endsWith('.sql')).length === 0,
+  );
 });
 
 test('AC2: docs give the signing key generate command', () => {
@@ -78,7 +103,9 @@ test('AC4/AC5/AC6/AC7: local scripts exist', () => {
 });
 
 test('AC6/AC7: root package.json wires dev:local and test:local-rls, not in pnpm test', () => {
-  const pkg = JSON.parse(read('package.json')) as { scripts: Record<string, string> };
+  const pkg = JSON.parse(read('package.json')) as {
+    scripts: Record<string, string>;
+  };
   assert.ok(pkg.scripts['dev:local']);
   assert.ok(pkg.scripts['test:local-rls']);
   assert.equal(pkg.scripts['test'], 'turbo test');
@@ -96,7 +123,10 @@ test('AC4: api-role script does not pass password via argv or echo it', () => {
   assert.ok(f, 'api-role script missing');
   const src = read(join('scripts/local', f));
   assert.match(src, /elzero_api/);
-  assert.match(src, /ELZERO_API_(DB_)?PASSWORD|API_ROLE_PASSWORD|\$\{?[A-Z_]*PASSWORD/);
+  assert.match(
+    src,
+    /ELZERO_API_(DB_)?PASSWORD|API_ROLE_PASSWORD|\$\{?[A-Z_]*PASSWORD/,
+  );
   assert.ok(!/echo[^\n]*PASSWORD/i.test(src), 'password echoed');
   assert.ok(!/console\.log\([^)]*password/i.test(src), 'password logged');
 });
@@ -116,23 +146,41 @@ test('AC4/AC5/AC6: env examples hold placeholders only, no secret-looking litera
     for (const line of read(p).split('\n')) {
       const m = line.match(/^([A-Z0-9_]+)=(.*)$/);
       if (!m) continue;
-      assert.ok(!/eyJ[A-Za-z0-9_-]{10,}/.test(m[2]!), `${p}: JWT literal in ${m[1]}`);
-      assert.ok(!/(SERVICE_ROLE|PASSWORD)/.test(m[1]!) || m[2]!.trim() === '', `${p}: ${m[1]} must be empty`);
-      assert.ok(!/^NEXT_PUBLIC_.*(SERVICE|SECRET|PASSWORD)/.test(m[1]!), `${p}: ${m[1]} public secret`);
+      assert.ok(
+        !/eyJ[A-Za-z0-9_-]{10,}/.test(m[2]!),
+        `${p}: JWT literal in ${m[1]}`,
+      );
+      assert.ok(
+        !/(SERVICE_ROLE|PASSWORD)/.test(m[1]!) || m[2]!.trim() === '',
+        `${p}: ${m[1]} must be empty`,
+      );
+      assert.ok(
+        !/^NEXT_PUBLIC_.*(SERVICE|SECRET|PASSWORD)/.test(m[1]!),
+        `${p}: ${m[1]} public secret`,
+      );
     }
   }
 });
 
 test('AC1-AC7: no tracked local tooling file contains secret-looking literals', () => {
-  const files = ['supabase/config.toml', ...localScripts().map((f) => join('scripts/local', f))].filter((f) =>
-    existsSync(join(root, f)),
-  );
+  const files = [
+    'supabase/config.toml',
+    ...localScripts().map((f) => join('scripts/local', f)),
+  ].filter((f) => existsSync(join(root, f)));
   assert.ok(files.length > 1);
   for (const f of files) {
     const src = read(f);
     assert.ok(!/eyJ[A-Za-z0-9_-]{20,}\./.test(src), `${f}: JWT literal`);
-    assert.ok(!/-----BEGIN [A-Z ]*PRIVATE KEY-----/.test(src), `${f}: private key`);
-    assert.ok(!/(password|secret|token|key)\w*\s*[=:]\s*["'][A-Za-z0-9+/_-]{24,}["']/i.test(src), `${f}: long literal`);
+    assert.ok(
+      !/-----BEGIN [A-Z ]*PRIVATE KEY-----/.test(src),
+      `${f}: private key`,
+    );
+    assert.ok(
+      !/(password|secret|token|key)\w*\s*[=:]\s*["'][A-Za-z0-9+/_-]{24,}["']/i.test(
+        src,
+      ),
+      `${f}: long literal`,
+    );
   }
 });
 
