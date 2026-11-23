@@ -108,15 +108,6 @@ grant select (id, user_id, assessment_key, assessment_revision, config_version,
 create policy placement_attempts_select_own on public.placement_attempts
   for select to authenticated using (user_id = (select auth.uid()));
 --> statement-breakpoint
--- The API role may read attempt rows (pins and scores only; no question text,
--- answers or expected answers live here). Writes go through the functions below.
-grant select (id, user_id, assessment_key, assessment_revision, config_version,
-  theory_score, created_at, submitted_at)
-  on public.placement_attempts to elzero_api;
---> statement-breakpoint
-create policy placement_attempts_api_read on public.placement_attempts
-  for select to elzero_api using (true);
---> statement-breakpoint
 -- The migration role owns the table. This policy lets the functions below work
 -- under forced RLS if that owner does not have BYPASSRLS.
 create policy placement_attempts_owner on public.placement_attempts
@@ -147,8 +138,9 @@ create table placement_attempts_private.attempt_answers (
     references placement_private.question_revisions (question_key, revision)
 );
 --> statement-breakpoint
+-- Update only: deleting a learner cascades through their attempts to these rows.
 create trigger attempt_answers_guard
-  before update or delete on placement_attempts_private.attempt_answers
+  before update on placement_attempts_private.attempt_answers
   for each row execute function placement_attempts_private.reject_change();
 --> statement-breakpoint
 alter table placement_attempts_private.attempt_answers enable row level security;

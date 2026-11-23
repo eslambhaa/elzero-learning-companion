@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
 import type { Transaction } from '@electric-sql/pglite';
 import { createTestDatabase } from './testing.js';
@@ -74,4 +75,52 @@ test('AC4: pinned version cannot change after creation', async () => {
       [rows[0].id],
     ),
   );
+});
+
+test('deleting a learner removes their submitted attempt and answers', async () => {
+  const { client } = database;
+  const user = randomUUID();
+  await client.query('insert into auth.users (id) values ($1)', [user]);
+  await client.query(
+    `insert into placement_private.assessment_revisions (assessment_key, revision, skill_scope)
+     values ('delete-demo', 1, '{"inventory":{},"skills":[{"key":"s"}]}')`,
+  );
+  await client.query(
+    `insert into placement_private.question_revisions
+      (question_key, revision, kind, skill_keys, prompt, expected_answer)
+     values ('delete-demo-q', 1, 'theory', '{s}', 'Prompt?', 'Answer.')`,
+  );
+  const { rows } = await client.query<{ id: string }>(
+    `insert into public.placement_attempts
+      (user_id, assessment_key, assessment_revision, config_version)
+     values ($1, 'delete-demo', 1,
+       (select min(version) from public.placement_scoring_config))
+     returning id`,
+    [user],
+  );
+  const attempt = rows[0].id;
+  await client.query(
+    `insert into placement_attempts_private.attempt_answers
+      (attempt_id, question_key, question_revision, answer, correct)
+     values ($1, 'delete-demo-q', 1, 'Answer.', true)`,
+    [attempt],
+  );
+  await client.query(
+    'update public.placement_attempts set theory_score = 100, submitted_at = now() where id = $1',
+    [attempt],
+  );
+  await assert.rejects(
+    client.query(
+      'update placement_attempts_private.attempt_answers set correct = false where attempt_id = $1',
+      [attempt],
+    ),
+  );
+
+  await client.query('delete from auth.users where id = $1', [user]);
+  const left = await client.query<{ n: number }>(
+    `select (select count(*) from public.placement_attempts where id = $1)
+      + (select count(*) from placement_attempts_private.attempt_answers where attempt_id = $1) as n`,
+    [attempt],
+  );
+  assert.equal(Number(left.rows[0].n), 0);
 });

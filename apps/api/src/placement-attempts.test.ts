@@ -116,6 +116,16 @@ async function setup(t: { after: (fn: () => unknown) => void }) {
   });
   t.after(() => app.close());
   await client.exec('set session authorization elzero_api');
+  // Direct table reads and writes run as the migration owner, then the
+  // session returns to the API role. The API role has no table access.
+  const ownerQuery = async <T>(text: string, params: unknown[]) => {
+    await client.exec('set session authorization postgres');
+    try {
+      return await client.query<T>(text, params);
+    } finally {
+      await client.exec('set session authorization elzero_api');
+    }
+  };
   const headersA = { authorization: `Bearer ${await sign(userA)}` };
   const headersB = { authorization: `Bearer ${await sign(userB)}` };
   const theory = questions.find((q) => q.kind === 'theory')!;
@@ -123,6 +133,7 @@ async function setup(t: { after: (fn: () => unknown) => void }) {
   return {
     app,
     client,
+    ownerQuery,
     logs,
     headersA,
     headersB,
@@ -142,7 +153,7 @@ test('AC1/AC6: start creates an attempt pinned to the revision and config versio
   assert.equal(res.statusCode, 201);
   const { id } = res.json();
   assert.ok(id);
-  const { rows } = await s.client.query<Record<string, unknown>>(
+  const { rows } = await s.ownerQuery<Record<string, unknown>>(
     'select * from public.placement_attempts where id = $1',
     [id],
   );
@@ -215,13 +226,13 @@ test('AC3/AC4/AC7: submit scores server-side, freezes, result has no pass/fail',
   });
   assert.equal(again.statusCode, 409);
 
-  const frozen = await s.client.query<{ theory_score: number }>(
+  const frozen = await s.ownerQuery<{ theory_score: number }>(
     'select theory_score from public.placement_attempts where id = $1',
     [id],
   );
   assert.equal(Number(frozen.rows[0].theory_score), 100);
   await assert.rejects(
-    s.client.query(
+    s.ownerQuery(
       'update public.placement_attempts set theory_score = 0 where id = $1',
       [id],
     ),
@@ -289,7 +300,7 @@ test('AC5: other users get 404 and unauthenticated gets 401', async (t) => {
   });
   assert.equal(anonStart.statusCode, 401);
   // The owner's attempt is still open after the rejected cross-user submit.
-  const status = await s.client.query<{ theory_score: unknown }>(
+  const status = await s.ownerQuery<{ theory_score: unknown }>(
     'select theory_score from public.placement_attempts where id = $1',
     [id],
   );
