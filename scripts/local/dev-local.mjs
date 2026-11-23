@@ -38,13 +38,21 @@ const api = {
   DATABASE_URL: apiRoleUrl(stack.dbUrl, dbSecret),
 };
 // Browser-visible values only: the publishable/anon key, never a secret key.
-writeEnvFile(webEnv, `${marker}. Local only.`, {
+const web = {
   NEXT_PUBLIC_API_URL: 'http://localhost:3001',
   NEXT_PUBLIC_SUPABASE_URL: stack.apiUrl,
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: stack.publicApiKey,
-});
+};
+writeEnvFile(webEnv, `${marker}. Local only.`, web);
 writeEnvFile(apiEnv, `${marker}. Local only. Never commit.`, api);
 console.log('Wrote apps/web/.env.local and apps/api/.env.local.');
+
+function webProcessEnv() {
+  const env = { ...process.env, ...web };
+  delete env.DATABASE_URL;
+  delete env.MIGRATION_DATABASE_URL;
+  return env;
+}
 
 const build = spawnSync(
   'pnpm',
@@ -62,7 +70,9 @@ const children = [
   spawn(
     'pnpm',
     ['--filter', '@elzero/web', 'exec', 'next', 'dev', '--port', '3000'],
-    { cwd: root, stdio: 'inherit' },
+    // Next.js lets the shell override .env.local, so pass the local values
+    // explicitly and keep the API's database credential out of the web.
+    { cwd: root, stdio: 'inherit', env: webProcessEnv() },
   ),
 ];
 console.log('Web: http://localhost:3000  API: http://localhost:3001');

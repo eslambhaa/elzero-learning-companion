@@ -2,7 +2,9 @@
 // learner-b@example.test) through the local Auth admin API, with random
 // credentials kept in the ignored .env.local.seed file. Each learner gets a
 // profile and completed onboarding in user_preferences so sign-in lands on
-// /planner. Safe to re-run: existing learners are updated, never duplicated.
+// /planner, plus one lesson_progress row and one assignment submission on a
+// local draft fixture so the RLS smoke has rows to protect. Safe to re-run:
+// existing learners and rows are reused, never duplicated.
 import {
   authFetch,
   fail,
@@ -42,6 +44,49 @@ async function findUser(email) {
     if (hit) return hit;
     if (users.length < 200) return null;
   }
+}
+
+// Get-or-create the local smoke fixture: track `local-smoke`, one draft
+// version, one stage, one lesson and one assignment.
+async function fixtureItems(sql) {
+  const key = 'local-smoke';
+  return sql.begin(async (tx) => {
+    await tx`insert into public.tracks (key) values (${key})
+      on conflict (key) do nothing`;
+    const [track] = await tx`select id from public.tracks where key = ${key}`;
+    await tx`insert into public.content_versions (track_id, label)
+      values (${track.id}, ${key}) on conflict (track_id, label) do nothing`;
+    const [version] = await tx`select id, status from public.content_versions
+      where track_id = ${track.id} and label = ${key}`;
+    if (version.status !== 'draft') fail('local-smoke fixture is not a draft');
+    await tx`insert into public.stage_versions (content_version_id, stage_key,
+        position, title_en)
+      values (${version.id}, ${key}, 1, 'Local smoke stage')
+      on conflict (content_version_id, stage_key) do nothing`;
+    const [stage] = await tx`select id from public.stage_versions
+      where content_version_id = ${version.id} and stage_key = ${key}`;
+    const ids = {};
+    for (const [position, kind] of [
+      [1, 'lesson'],
+      [2, 'assignment'],
+    ]) {
+      const itemKey = `${key}-${kind}`;
+      await tx`insert into public.content_items (stage_version_id,
+          content_version_id, item_key, kind, position, title_en)
+        values (${stage.id}, ${version.id}, ${itemKey}, ${kind}, ${position},
+          ${`Local smoke ${kind}`})
+        on conflict (content_version_id, item_key) do nothing`;
+      const [row] = await tx`select id from public.content_items
+        where content_version_id = ${version.id} and item_key = ${itemKey}`;
+      ids[kind] = row.id;
+    }
+    return {
+      versionId: version.id,
+      stageId: stage.id,
+      lessonId: ids.lesson,
+      assignmentId: ids.assignment,
+    };
+  });
 }
 
 const ids = {};
@@ -89,11 +134,32 @@ try {
             public.user_preferences.onboarding_completed_at, now())`;
     });
   }
+
+  // One lesson completion and one submission per learner, so the RLS smoke
+  // has rows of both learners to leak. They point at a dedicated DRAFT
+  // fixture version (never published, so no roadmap shows it). Only the
+  // owner writes these tables (via its owner policy), like the API functions.
+  const item = await fixtureItems(sql);
+  for (const { label } of learners) {
+    await sql`insert into public.lesson_progress (user_id, content_version_id,
+        content_item_id, stage_version_id, evidence_source, verification_status)
+      values (${ids[label]}, ${item.versionId}, ${item.lessonId},
+        ${item.stageId}, 'self_report', 'unverified')
+      on conflict do nothing`;
+    await sql`insert into public.assignment_submissions (user_id,
+        content_version_id, content_item_id, stage_version_id, status,
+        evidence_source, verification_status, github_url)
+      select ${ids[label]}, ${item.versionId}, ${item.assignmentId},
+        ${item.stageId}, 'submitted', 'github_url', 'unverified',
+        'https://github.com/example/local-smoke'
+      where not exists (select 1 from public.assignment_submissions
+        where user_id = ${ids[label]} and content_item_id = ${item.assignmentId})`;
+  }
 } finally {
   await sql.end();
 }
 
 console.log(
-  'Seeded learner-a@example.test and learner-b@example.test (confirmed, onboarded).',
+  'Seeded learner-a@example.test and learner-b@example.test (confirmed, onboarded, one lesson completion and one submission each).',
 );
 console.log('Credentials are in .env.local.seed.');
