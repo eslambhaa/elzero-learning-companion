@@ -16,7 +16,7 @@ This guide applies to people and coding agents working on Elzero Learning Compan
 - `packages/shared`: shared TypeScript types and Zod contracts; validate at API boundaries.
 - `packages/ui`: shared React components. `docs` holds supporting documentation.
 
-The grading worker must be a separate isolation boundary. Its hosting, isolation design and cost remain open decisions; no untrusted learner code may run in the API process or on developer machines. The product is responsive web, with no PWA. Implement Arabic and English, RTL/LTR, theme, responsive and accessible behavior when those capabilities are in scope.
+The grading worker must be a separate isolation boundary. Its hosting, isolation design and cost remain open decisions (see the proposal in [docs/grading-worker.md](docs/grading-worker.md)); no untrusted learner code may run in the API process or on developer machines. The product is responsive web, with no PWA. Implement Arabic and English, RTL/LTR, theme, responsive and accessible behavior when those capabilities are in scope.
 
 ## Security and owner review
 
