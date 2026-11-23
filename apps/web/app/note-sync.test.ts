@@ -76,6 +76,7 @@ test('the status for each save result', () => {
     ['ok', false, 'saved'],
     ['ok', true, 'unsaved'],
     ['unavailable', true, 'offline'],
+    ['unavailable', false, 'failed'],
     ['failed', true, 'failed'],
     ['invalid', true, 'failed'],
     ['unauthenticated', true, 'failed'],

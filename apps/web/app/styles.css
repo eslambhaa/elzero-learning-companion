@@ -2586,6 +2586,9 @@ html[data-focus-mode][dir='rtl'] .academy-canvas-frame {
   border-radius: 12px;
   background: var(--surface-container);
 }
+.lesson-notes-conflict p {
+  font-size: 0.875rem;
+}
 .lesson-notes-versions {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));

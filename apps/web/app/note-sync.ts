@@ -78,7 +78,9 @@ export function noteStatus({
   if (conflict) return 'conflict';
   if (saving) return 'saving';
   if (offline && dirty) return 'offline';
-  if (error === 'unavailable') return 'offline';
+  // An unreachable API keeps unsaved text as a local draft. With no text
+  // pending (a Review later save), it is a plain failure.
+  if (error === 'unavailable') return dirty ? 'offline' : 'failed';
   if (error && error !== 'ok' && error !== 'conflict') return 'failed';
   return dirty ? 'unsaved' : 'saved';
 }
