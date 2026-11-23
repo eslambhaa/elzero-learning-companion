@@ -1,0 +1,141 @@
+import { z } from 'zod';
+import { contentKeySchema, contentTitleSchema } from './content-registry.js';
+
+export const assignmentKeySchema = contentKeySchema;
+export const submissionIdSchema = z.string().uuid();
+
+const prefix = 'https://github.com';
+const owner = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
+const repository = /^[A-Za-z0-9._-]{1,100}$/;
+// RFC 3986 path characters, without the apostrophe.
+const segment = /^[A-Za-z0-9._~!$&()*+,;=:@%-]+$/;
+const dotSegment = /^(?:\.|%2e){1,2}$/i;
+
+// Returns https://github.com/<owner>/<repo>[/...] with the scheme and host
+// lowercased and one trailing slash removed, or null. Only the string is
+// checked: nothing fetches or resolves the URL.
+export function normalizeGithubRepositoryUrl(value: string): string | null {
+  if (value.length > 500 || !/^https:\/\/github\.com\//i.test(value))
+    return null;
+  if (/[\s\\\p{Cc}]/u.test(value) || /[?#]/.test(value)) return null;
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return null;
+  }
+  if (
+    url.hostname !== 'github.com' ||
+    url.username ||
+    url.password ||
+    url.port ||
+    url.search ||
+    url.hash
+  )
+    return null;
+  // The raw path, because URL parsing would resolve dot segments.
+  let path = value.slice(prefix.length);
+  if (path.endsWith('/')) path = path.slice(0, -1);
+  const [name, repo, ...rest] = path.slice(1).split('/');
+  if (
+    name === undefined ||
+    repo === undefined ||
+    !owner.test(name) ||
+    !repository.test(repo) ||
+    repo === '.' ||
+    repo === '..' ||
+    rest.some((part) => !segment.test(part) || dotSegment.test(part))
+  )
+    return null;
+  return `${prefix}${path}`;
+}
+
+export const githubRepositoryUrlSchema = z
+  .string()
+  .max(500)
+  .transform((value, ctx) => {
+    const normalized = normalizeGithubRepositoryUrl(value);
+    if (normalized === null) {
+      ctx.addIssue({ code: 'custom', message: 'Invalid GitHub URL' });
+      return z.NEVER;
+    }
+    return normalized;
+  });
+
+export const submissionCreateSchema = z
+  .object({
+    assignmentKey: assignmentKeySchema,
+    githubUrl: githubRepositoryUrlSchema,
+  })
+  .strict();
+export type SubmissionCreate = z.infer<typeof submissionCreateSchema>;
+
+// A submission is a learner's link that nobody has reviewed; a response
+// claiming any other state is invalid.
+export const submissionSchema = z
+  .object({
+    id: submissionIdSchema,
+    assignmentKey: assignmentKeySchema,
+    status: z.literal('submitted'),
+    evidenceSource: z.literal('github_url'),
+    verificationStatus: z.literal('unverified'),
+    githubUrl: z
+      .string()
+      .max(500)
+      .refine((value) => normalizeGithubRepositoryUrl(value) === value),
+    submittedAt: z.string().datetime(),
+  })
+  .strict();
+export type Submission = z.infer<typeof submissionSchema>;
+export const submissionResponseSchema = z
+  .object({ submission: submissionSchema })
+  .strict();
+export type SubmissionResponse = z.infer<typeof submissionResponseSchema>;
+
+const titles = { titleAr: contentTitleSchema, titleEn: contentTitleSchema };
+const hasTitle = (value: { titleAr: string | null; titleEn: string | null }) =>
+  value.titleAr !== null || value.titleEn !== null;
+const positive = z.number().int().positive();
+// Item, stage and version ids are deliberately not part of this response.
+export const assignmentResponseSchema = z
+  .object({
+    assignment: z
+      .object({
+        key: assignmentKeySchema,
+        ...titles,
+        source: z
+          .object({
+            url: z
+              .string()
+              .max(2048)
+              .url()
+              .refine((value) => value.startsWith('https://')),
+            sourceName: z.string().min(1).max(200),
+            retrievedOn: z.string().date(),
+            attributionNote: z.string().max(2000).nullable(),
+          })
+          .strict()
+          .nullable(),
+      })
+      .strict()
+      .refine(hasTitle),
+    course: z
+      .object({ key: contentKeySchema, ...titles })
+      .strict()
+      .refine(hasTitle),
+    group: z
+      .object({
+        key: contentKeySchema,
+        position: positive,
+        ...titles,
+        firstLesson: positive,
+        lastLesson: positive,
+      })
+      .strict()
+      .refine(hasTitle)
+      .refine((group) => group.lastLesson >= group.firstLesson)
+      .nullable(),
+    latestSubmission: submissionSchema.nullable(),
+  })
+  .strict();
+export type AssignmentResponse = z.infer<typeof assignmentResponseSchema>;

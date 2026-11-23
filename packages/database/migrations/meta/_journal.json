@@ -78,6 +78,13 @@
       "when": 1764547200000,
       "tag": "0010_lesson_read",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1764633600000,
+      "tag": "0011_assignment_submissions",
+      "breakpoints": true
     }
   ]
 }

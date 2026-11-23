@@ -4,6 +4,8 @@ import Fastify, {
   type FastifyRequest,
 } from 'fastify';
 import type {
+  AssignmentStore,
+  AssignmentSubmission,
   ContentAdminStore,
   LessonProgressStore,
   LessonStore,
@@ -14,6 +16,7 @@ import type {
   ReleaseHistoryStore,
 } from '@elzero/database';
 import {
+  assignmentResponseSchema,
   healthResponseSchema,
   idempotencyKeySchema,
   lessonIdSchema,
@@ -30,6 +33,8 @@ import {
   releaseComparisonQuerySchema,
   releaseComparisonResponseSchema,
   roadmapTrackKeySchema,
+  submissionCreateSchema,
+  submissionResponseSchema,
 } from '@elzero/shared';
 import { registerContentAdmin } from './content-admin.js';
 import { authenticate, type AuthConfig } from './auth.js';
@@ -45,6 +50,7 @@ export type AppOptions = {
   releaseHistory?: ReleaseHistoryStore | null;
   lessonProgress?: LessonProgressStore | null;
   lessons?: LessonStore | null;
+  assignments?: AssignmentStore | null;
   logStream?: FastifyLoggerOptions['stream'];
 };
 
@@ -64,6 +70,13 @@ function problem(
       ...(details !== undefined && { details }),
     }),
   );
+}
+
+function submissionResponse(submission: AssignmentSubmission) {
+  return {
+    ...submission,
+    submittedAt: submission.submittedAt.toISOString(),
+  };
 }
 
 function preferencesResponse(row: Preferences | null) {
@@ -122,6 +135,7 @@ export function createApp({
   releaseHistory = null,
   lessonProgress = null,
   lessons = null,
+  assignments = null,
   logStream,
 }: AppOptions = {}) {
   const app = Fastify({
@@ -567,6 +581,196 @@ export function createApp({
             'internal_error',
             'Something went wrong.',
           );
+        }
+      });
+      // An assignment with its group and the caller's latest submission. A
+      // locked stage is refused; an unknown one is served.
+      v1.get('/assignments/:id', async (request, reply) => {
+        const { id } = request.params as { id: string };
+        if (!assignments)
+          return problem(
+            request,
+            reply,
+            503,
+            'service_unavailable',
+            'Assignments are not configured.',
+          );
+        try {
+          const userId = request.userId;
+          if (!userId) throw new Error('Unauthenticated assignment request.');
+          const result = await assignments.get(userId, id);
+          if (result.outcome !== 'ok')
+            return result.outcome === 'locked'
+              ? problem(
+                  request,
+                  reply,
+                  403,
+                  'stage_locked',
+                  'Complete the earlier stages first.',
+                )
+              : problem(
+                  request,
+                  reply,
+                  404,
+                  'assignment_not_found',
+                  'Assignment not found.',
+                );
+          const { latestSubmission, ...read } = result.assignment;
+          return assignmentResponseSchema.parse({
+            ...read,
+            latestSubmission:
+              latestSubmission && submissionResponse(latestSubmission),
+          });
+        } catch {
+          // The key, user and token stay out of the log.
+          request.log.error(
+            { category: 'assignment_failed' },
+            'assignment failed',
+          );
+          return problem(
+            request,
+            reply,
+            500,
+            'internal_error',
+            'Something went wrong.',
+          );
+        }
+      });
+      // A submitted, unverified GitHub link for the verified token's user,
+      // recorded only when the server finds the assignment's stage available.
+      const submissionFailed = (
+        request: FastifyRequest,
+        reply: FastifyReply,
+      ) => {
+        // The key, body, URL and token stay out of the log.
+        request.log.error(
+          { category: 'submission_failed' },
+          'submission failed',
+        );
+        return problem(
+          request,
+          reply,
+          500,
+          'internal_error',
+          'Something went wrong.',
+        );
+      };
+      const submissionsUnavailable = (
+        request: FastifyRequest,
+        reply: FastifyReply,
+      ) =>
+        problem(
+          request,
+          reply,
+          503,
+          'service_unavailable',
+          'Submissions are not configured.',
+        );
+      v1.post('/submissions', {
+        // An empty, malformed or non-JSON body is an invalid request.
+        errorHandler: (error, request, reply) =>
+          error.code?.startsWith('FST_ERR_CTP_')
+            ? problem(
+                request,
+                reply,
+                400,
+                'invalid_request',
+                'The request is invalid.',
+                [{ path: 'body', code: 'invalid_type' }],
+              )
+            : submissionFailed(request, reply),
+        handler: async (request, reply) => {
+          const key = idempotencyKeySchema.safeParse(
+            request.headers['idempotency-key'],
+          );
+          const body = submissionCreateSchema.safeParse(request.body);
+          if (!key.success || !body.success)
+            return problem(
+              request,
+              reply,
+              400,
+              'invalid_request',
+              'The request is invalid.',
+              [
+                ...issuesAt('headers.idempotency-key', key),
+                ...issuesAt('body', body),
+              ],
+            );
+          if (!assignments) return submissionsUnavailable(request, reply);
+          try {
+            const userId = request.userId;
+            if (!userId) throw new Error('Unauthenticated submission request.');
+            const result = await assignments.submit(
+              userId,
+              body.data,
+              key.data,
+            );
+            switch (result.outcome) {
+              case 'not_found':
+                return problem(
+                  request,
+                  reply,
+                  404,
+                  'assignment_not_found',
+                  'Assignment not found.',
+                );
+              case 'locked':
+                return problem(
+                  request,
+                  reply,
+                  403,
+                  'stage_locked',
+                  'Complete the earlier stages first.',
+                );
+              case 'unknown':
+                return problem(
+                  request,
+                  reply,
+                  403,
+                  'stage_access_unknown',
+                  'This stage cannot accept submissions yet.',
+                );
+              case 'key_conflict':
+                return problem(
+                  request,
+                  reply,
+                  409,
+                  'idempotency_key_reused',
+                  'This idempotency key was used for another submission.',
+                );
+            }
+            return reply.code(201).send(
+              submissionResponseSchema.parse({
+                submission: submissionResponse(result.submission),
+              }),
+            );
+          } catch {
+            return submissionFailed(request, reply);
+          }
+        },
+      });
+      // Only the owner can read a submission. Malformed, unknown and other
+      // learners' ids all get the same 404.
+      v1.get('/submissions/:id', async (request, reply) => {
+        const { id } = request.params as { id: string };
+        if (!assignments) return submissionsUnavailable(request, reply);
+        try {
+          const userId = request.userId;
+          if (!userId) throw new Error('Unauthenticated submission request.');
+          const result = await assignments.getSubmission(userId, id);
+          if (result.outcome !== 'ok')
+            return problem(
+              request,
+              reply,
+              404,
+              'submission_not_found',
+              'Submission not found.',
+            );
+          return submissionResponseSchema.parse({
+            submission: submissionResponse(result.submission),
+          });
+        } catch {
+          return submissionFailed(request, reply);
         }
       });
     },

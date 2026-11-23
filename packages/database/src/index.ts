@@ -288,3 +288,12 @@ export {
   type LessonReadResult,
   type LessonStore,
 } from './lesson-read.js';
+export {
+  createAssignmentStore,
+  type AssignmentRead,
+  type AssignmentReadResult,
+  type AssignmentStore,
+  type AssignmentSubmission,
+  type SubmissionReadResult,
+  type SubmissionResult,
+} from './assignments.js';
