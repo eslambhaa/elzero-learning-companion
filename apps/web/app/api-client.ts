@@ -10,6 +10,9 @@ import {
   type ContentImportFieldErrors,
   roadmapResponseSchema,
   lessonResponseSchema,
+  lessonNoteConflictDetailsSchema,
+  lessonNotePutSchema,
+  lessonNoteResponseSchema,
   type LessonResponse,
   type RoadmapResponse,
 } from '@elzero/shared';
@@ -19,6 +22,7 @@ import {
   type ApiResult,
   type SavedPreferences,
 } from './api-preferences';
+import type { NoteResult } from './note-sync';
 import { createSupabaseServerClient } from './supabase-server';
 
 // Server-only: calls the API with the learner's Supabase access token. Every
@@ -129,6 +133,63 @@ export async function getLesson(key: string): Promise<LessonResult> {
   } catch {
     return { ok: false, error: 'unavailable' };
   }
+}
+
+// The caller's private note for a lesson. A 409 carries the server's note.
+async function noteRequest(key: string, body?: unknown): Promise<NoteResult> {
+  const base = process.env.NEXT_PUBLIC_API_URL;
+  if (!base) return { status: 'unavailable' };
+  const token = await sessionToken();
+  if (!token) return { status: 'unauthenticated' };
+  try {
+    const response = await fetch(
+      new URL(`/v1/lessons/${encodeURIComponent(key)}/notes`, base),
+      {
+        method: body === undefined ? 'GET' : 'PUT',
+        headers: {
+          authorization: `Bearer ${token}`,
+          ...(body !== undefined && { 'content-type': 'application/json' }),
+        },
+        ...(body !== undefined && { body: JSON.stringify(body) }),
+        cache: 'no-store',
+        signal: AbortSignal.timeout(timeoutMs),
+      },
+    );
+    if (response.status === 409) {
+      const problem = problemDetailsSchema.safeParse(
+        await response.json().catch(() => null),
+      );
+      const details = lessonNoteConflictDetailsSchema.safeParse(
+        problem.data?.details,
+      );
+      return details.success
+        ? { status: 'conflict', note: details.data.note }
+        : { status: 'failed' };
+    }
+    if (response.status === 400) return { status: 'invalid' };
+    if (response.status === 401) return { status: 'unauthenticated' };
+    if (response.status === 403) return { status: 'locked' };
+    if (response.status === 404) return { status: 'notFound' };
+    if (response.status === 503) return { status: 'unavailable' };
+    if (!response.ok) return { status: 'failed' };
+    const result = lessonNoteResponseSchema.safeParse(await response.json());
+    return result.success
+      ? { status: 'ok', note: result.data.note }
+      : { status: 'failed' };
+  } catch {
+    // An invalid URL, network error or timeout.
+    return { status: 'unavailable' };
+  }
+}
+
+export function getLessonNote(key: string) {
+  return noteRequest(key);
+}
+export function saveLessonNote(key: string, body: unknown) {
+  const parsed = lessonNotePutSchema.safeParse(body);
+  if (!parsed.success)
+    return Promise.resolve<NoteResult>({ status: 'invalid' });
+  return noteRequest(key, parsed.data);
 }
 
 export type AdminError =

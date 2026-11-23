@@ -3,6 +3,7 @@ import React from 'react';
 import Link from 'next/link';
 import type { LessonResponse } from '@elzero/shared';
 import type { LessonResult } from '../../api-client';
+import type { NoteResult } from '../../note-sync';
 import {
   lessonHref,
   localizedTitle,
@@ -10,6 +11,7 @@ import {
   watchUrl,
 } from '../../lesson-player';
 import type { Locale } from '../../preferences';
+import { LessonNotes, useLessonNote, type NoteActions } from './lesson-notes';
 
 const text = {
   en: {
@@ -27,6 +29,7 @@ const text = {
     watch: 'Watch on YouTube',
     source: 'Open the lesson on elzero.org',
     xp: 'Watching a video earns 0 XP and does not count as progress.',
+    reviewLater: 'Review later',
     unavailableTitle: 'Video unavailable here',
     unavailableBody:
       'The video cannot be shown on this page right now. Use the official links to watch or read the lesson, then come back.',
@@ -54,6 +57,7 @@ const text = {
     watch: 'شاهد على YouTube',
     source: 'افتح الدرس على elzero.org',
     xp: 'مشاهدة الفيديو لا تمنحك أي نقاط XP ولا تُحتسب كتقدّم.',
+    reviewLater: 'مراجعة لاحقًا',
     unavailableTitle: 'الفيديو غير متاح هنا',
     unavailableBody:
       'تعذّر عرض الفيديو في هذه الصفحة الآن. استخدم الروابط الرسمية لمشاهدة الدرس أو قراءته ثم عد إلى هنا.',
@@ -186,8 +190,10 @@ function YouTubeEmbed({
 
 function Icon({
   name,
+  filled,
 }: {
-  name: 'focus' | 'close' | 'chevron' | 'tv' | 'out';
+  name: 'focus' | 'close' | 'chevron' | 'tv' | 'out' | 'bookmark';
+  filled?: boolean;
 }) {
   const paths = {
     focus:
@@ -196,6 +202,8 @@ function Icon({
     chevron: 'M14 6l-6 6 6 6',
     tv: 'M5 7h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zM9 3l3 4 3-4',
     out: 'M14 5h5v5M19 5l-8 8M17 14v4a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h4',
+    bookmark:
+      'M8 4h8a2 2 0 0 1 2 2v13.2a.8.8 0 0 1-1.3.6L12 16.5l-4.7 3.3a.8.8 0 0 1-1.3-.6V6a2 2 0 0 1 2-2z',
   };
   return (
     <svg
@@ -204,7 +212,7 @@ function Icon({
       width="20"
       height="20"
       viewBox="0 0 24 24"
-      fill="none"
+      fill={filled ? 'currentColor' : 'none'}
       stroke="currentColor"
       strokeWidth="2"
       strokeLinecap="round"
@@ -274,11 +282,24 @@ function NeighbourLink({
 function LessonWorkspace({
   locale,
   lesson,
+  note: initialNote,
+  scope,
+  actions,
 }: {
   locale: Locale;
   lesson: LessonResponse;
+  note: NoteResult;
+  scope: string | null;
+  actions: NoteActions;
 }) {
   const t = text[locale];
+  const note = useLessonNote({
+    lessonKey: lesson.lesson.key,
+    scope,
+    initial: initialNote,
+    locale,
+    actions,
+  });
   const { video } = lesson;
   const [focus, setFocus] = React.useState(false);
   const toggle = React.useRef<HTMLButtonElement>(null);
@@ -428,6 +449,19 @@ function LessonWorkspace({
           )}
           <div className="lesson-actions" role="group" aria-label={t.actions}>
             <div className="lesson-links">
+              <button
+                className="lesson-button lesson-review-later"
+                type="button"
+                aria-pressed={note.reviewLater}
+                aria-busy={note.flagBusy || undefined}
+                disabled={note.flagDisabled}
+                onClick={note.toggleReviewLater}
+              >
+                <Icon name="bookmark" filled={note.reviewLater} />
+                {t.reviewLater}
+              </button>
+            </div>
+            <div className="lesson-links">
               <NeighbourLink
                 direction="previous"
                 label={t.previous}
@@ -454,6 +488,7 @@ function LessonWorkspace({
             <p className="lesson-xp">{t.xp}</p>
           </div>
         </div>
+        <LessonNotes note={note} />
       </div>
     </section>
   );
@@ -462,13 +497,27 @@ function LessonWorkspace({
 export function LessonView({
   locale,
   result,
+  note,
+  scope,
+  actions,
 }: {
   locale: Locale;
   result: LessonResult;
+  note: NoteResult;
+  scope: string | null;
+  actions: NoteActions;
 }) {
   const t = text[locale];
   if (result.ok)
-    return <LessonWorkspace locale={locale} lesson={result.data} />;
+    return (
+      <LessonWorkspace
+        locale={locale}
+        lesson={result.data}
+        note={note}
+        scope={scope}
+        actions={actions}
+      />
+    );
   const message = {
     unauthenticated: t.login,
     notFound: t.notFound,

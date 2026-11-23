@@ -7,6 +7,8 @@ import type {
   AssignmentStore,
   AssignmentSubmission,
   ContentAdminStore,
+  LessonNote,
+  LessonNoteStore,
   LessonProgressStore,
   LessonStore,
   PreferenceStore,
@@ -20,6 +22,8 @@ import {
   healthResponseSchema,
   idempotencyKeySchema,
   lessonIdSchema,
+  lessonNotePutSchema,
+  lessonNoteResponseSchema,
   lessonProgressPutSchema,
   lessonProgressResponseSchema,
   lessonResponseSchema,
@@ -50,6 +54,7 @@ export type AppOptions = {
   releaseHistory?: ReleaseHistoryStore | null;
   lessonProgress?: LessonProgressStore | null;
   lessons?: LessonStore | null;
+  notes?: LessonNoteStore | null;
   assignments?: AssignmentStore | null;
   logStream?: FastifyLoggerOptions['stream'];
 };
@@ -76,6 +81,13 @@ function submissionResponse(submission: AssignmentSubmission) {
   return {
     ...submission,
     submittedAt: submission.submittedAt.toISOString(),
+  };
+}
+
+function noteResponse(note: LessonNote) {
+  return {
+    ...note,
+    updatedAt: note.updatedAt?.toISOString() ?? null,
   };
 }
 
@@ -135,6 +147,7 @@ export function createApp({
   releaseHistory = null,
   lessonProgress = null,
   lessons = null,
+  notes = null,
   assignments = null,
   logStream,
 }: AppOptions = {}) {
@@ -582,6 +595,118 @@ export function createApp({
             'Something went wrong.',
           );
         }
+      });
+      // The verified token user's private note for a lesson. Like lesson
+      // reads, a locked stage is refused and an unknown one is served. The
+      // note text never reaches a log.
+      const noteFailed = (request: FastifyRequest, reply: FastifyReply) => {
+        // The key, user, body and token stay out of the log.
+        request.log.error(
+          { category: 'lesson_note_failed' },
+          'lesson note failed',
+        );
+        return problem(
+          request,
+          reply,
+          500,
+          'internal_error',
+          'Something went wrong.',
+        );
+      };
+      const notesUnavailable = (request: FastifyRequest, reply: FastifyReply) =>
+        problem(
+          request,
+          reply,
+          503,
+          'service_unavailable',
+          'Lesson notes are not configured.',
+        );
+      const noteRefused = (
+        request: FastifyRequest,
+        reply: FastifyReply,
+        outcome: 'locked' | 'not_found',
+      ) =>
+        outcome === 'locked'
+          ? problem(
+              request,
+              reply,
+              403,
+              'stage_locked',
+              'Complete the earlier stages first.',
+            )
+          : problem(
+              request,
+              reply,
+              404,
+              'lesson_not_found',
+              'Lesson not found.',
+            );
+      v1.get('/lessons/:id/notes', async (request, reply) => {
+        const { id } = request.params as { id: string };
+        if (!notes) return notesUnavailable(request, reply);
+        try {
+          const userId = request.userId;
+          if (!userId) throw new Error('Unauthenticated note request.');
+          const result = await notes.get(userId, id);
+          if (result.outcome !== 'ok')
+            return noteRefused(request, reply, result.outcome);
+          return lessonNoteResponseSchema.parse({
+            note: noteResponse(result.note),
+          });
+        } catch {
+          return noteFailed(request, reply);
+        }
+      });
+      // Saves only when baseVersion matches the stored version. Otherwise a
+      // 409 note_conflict carries the server's note and nothing is written.
+      v1.put('/lessons/:id/notes', {
+        // An empty, malformed or non-JSON body is an invalid request.
+        errorHandler: (error, request, reply) =>
+          error.code?.startsWith('FST_ERR_CTP_')
+            ? problem(
+                request,
+                reply,
+                400,
+                'invalid_request',
+                'The request is invalid.',
+                [{ path: 'body', code: 'invalid_type' }],
+              )
+            : noteFailed(request, reply),
+        handler: async (request, reply) => {
+          const { id } = request.params as { id: string };
+          const body = lessonNotePutSchema.safeParse(request.body);
+          if (!body.success)
+            return problem(
+              request,
+              reply,
+              400,
+              'invalid_request',
+              'The request is invalid.',
+              issuesAt('body', body),
+            );
+          if (!notes) return notesUnavailable(request, reply);
+          try {
+            const userId = request.userId;
+            if (!userId) throw new Error('Unauthenticated note request.');
+            const result = await notes.save(userId, id, body.data);
+            if (result.outcome === 'conflict')
+              return problem(
+                request,
+                reply,
+                409,
+                'note_conflict',
+                'The note was changed on another device.',
+                { note: noteResponse(result.note) },
+              );
+            if (result.outcome !== 'ok')
+              return noteRefused(request, reply, result.outcome);
+            return lessonNoteResponseSchema.parse({
+              note: noteResponse(result.note),
+            });
+          } catch {
+            return noteFailed(request, reply);
+          }
+        },
       });
       // An assignment with its group and the caller's latest submission. A
       // locked stage is refused; an unknown one is served.
