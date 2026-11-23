@@ -21,6 +21,7 @@
     "db:migrate": "tsx src/migrate.ts"
   },
   "dependencies": {
+    "@elzero/shared": "workspace:*",
     "drizzle-orm": "^0.44.7",
     "postgres": "^3.4.7"
   },

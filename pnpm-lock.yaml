@@ -88,6 +88,9 @@ importers:
 
   packages/database:
     dependencies:
+      '@elzero/shared':
+        specifier: workspace:*
+        version: link:../shared
       drizzle-orm:
         specifier: ^0.44.7
         version: 0.44.7(@electric-sql/pglite@0.5.17)(postgres@3.4.9)

@@ -2,6 +2,7 @@ import {
   date,
   foreignKey,
   integer,
+  jsonb,
   pgSchema,
   pgTable,
   primaryKey,
@@ -359,3 +360,28 @@ export const stageClassifications = pgTable(
     }).onDelete('cascade'),
   ],
 );
+
+// Focus timer sessions (0015). Times come from the server clock only.
+export const studySessions = pgTable('study_sessions', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => authUsers.id, { onDelete: 'cascade' }),
+  idempotencyKey: text('idempotency_key').notNull(),
+  state: text('state', { enum: ['running', 'paused', 'ended'] })
+    .notNull()
+    .default('running'),
+  startedAt: timestamp('started_at', { withTimezone: true }).notNull(),
+  endedAt: timestamp('ended_at', { withTimezone: true }),
+  accumulatedSeconds: integer('accumulated_seconds').notNull().default(0),
+  lastResumedAt: timestamp('last_resumed_at', { withTimezone: true }),
+  hiddenAt: timestamp('hidden_at', { withTimezone: true }),
+  segments: jsonb('segments').$type<[string, string][]>().notNull().default([]),
+  configVersion: integer('config_version').notNull().default(1),
+  createdAt: timestamp('created_at', { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});

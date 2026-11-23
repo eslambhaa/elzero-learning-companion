@@ -24,7 +24,7 @@ const navGroups: NavItem[][] = [
   [
     { icon: 'dashboard', href: '/dashboard' },
     { icon: 'roadmap', href: '/roadmap' },
-    { icon: 'planner' },
+    { icon: 'planner', href: '/planner' },
   ],
   [{ icon: 'progress' }, { icon: 'achievements' }, { icon: 'community' }],
 ];

@@ -49,6 +49,14 @@ export function searchItems(locale: Locale): SearchItem[] {
       keywords: ['roadmap', 'خارطة التعلم', 'stages', 'courses'],
     },
     {
+      id: 'page-planner',
+      group: 'pages',
+      label: ar ? 'المخطط' : 'Planner',
+      hint: '/planner',
+      href: '/planner',
+      keywords: ['planner', 'المخطط', 'focus', 'timer', 'مؤقت', 'التركيز'],
+    },
+    {
       id: 'page-setup',
       group: 'pages',
       label: ar ? 'إعداد التعلم' : 'Learning setup',

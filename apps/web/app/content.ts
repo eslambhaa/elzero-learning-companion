@@ -10,6 +10,9 @@ export const content = {
     welcome: 'Welcome',
     dashboard: 'Dashboard',
     roadmap: 'Roadmap',
+    planner: 'Planner',
+    plannerLabel: 'Daily plan',
+    plannerDescription: 'Track focused study time against your daily goals.',
     welcomeDescription: 'A companion for your front-end learning journey.',
     dashboardDescription:
       'Your dashboard will be available in a future update.',
@@ -76,6 +79,9 @@ export const content = {
     welcome: 'مرحبًا',
     dashboard: 'لوحة المتابعة',
     roadmap: 'خارطة التعلم',
+    planner: 'المخطط',
+    plannerLabel: 'خطة اليوم',
+    plannerDescription: 'تابع وقت المذاكرة المركّزة مقارنةً بأهدافك اليومية.',
     welcomeDescription: 'رفيق يساعدك في رحلة تعلم تطوير واجهات الويب.',
     dashboardDescription: 'ستتوفر لوحة المتابعة في تحديث لاحق.',
     roadmapDescription: 'ستتوفر خارطة التعلم في تحديث لاحق.',
@@ -126,4 +132,4 @@ export const content = {
   },
 } satisfies Record<Locale, Record<string, string>>;
 export type PageKey =
-  'welcome' | 'dashboard' | 'roadmap' | 'login' | 'onboarding';
+  'welcome' | 'dashboard' | 'roadmap' | 'planner' | 'login' | 'onboarding';

@@ -2629,3 +2629,54 @@ html[data-focus-mode][dir='rtl'] .academy-canvas-frame {
     order: 2;
   }
 }
+.planner-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 1rem;
+  margin-block-start: 1rem;
+}
+.planner-grid h2 {
+  margin: 0;
+  font-size: 1.125rem;
+}
+.planner-card-head,
+.planner-goal-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.planner-clock {
+  margin-block: 1rem;
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 2.5rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+.planner-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-block-end: 1rem;
+}
+.planner-goal {
+  display: grid;
+  gap: 0.5rem;
+  margin-block-start: 1rem;
+}
+.planner-goal-head span:last-child {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.planner-estimate {
+  margin-block-start: 1rem;
+}
+.planner-page .ui-button[aria-disabled='true'] {
+  opacity: 0.75;
+  cursor: progress;
+}
+.planner-page a.ui-button {
+  text-decoration: none;
+}
