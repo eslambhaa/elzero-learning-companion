@@ -1,5 +1,6 @@
 'use client';
 import React from 'react';
+import Link from 'next/link';
 import { Banner, Button, Card, ProgressBar, StatusBadge } from '@elzero/ui';
 import {
   studyTimerConfig,
@@ -62,6 +63,7 @@ const text = {
       'A session is already active in another tab or device. It is shown here now.',
     rateLimited: 'Too many changes. Wait a moment and try again.',
     retry: 'Try again',
+    signIn: 'Sign in',
   },
   ar: {
     title: 'المخطط',
@@ -96,6 +98,7 @@ const text = {
     conflict: 'توجد جلسة نشطة في تبويب أو جهاز آخر، وتظهر هنا الآن.',
     rateLimited: 'تغييرات كثيرة. انتظر لحظة ثم حاول مرة أخرى.',
     retry: 'إعادة المحاولة',
+    signIn: 'تسجيل الدخول',
   },
 };
 
@@ -113,6 +116,7 @@ const tones: Record<
 const percent = (value: number, goal: number | null) =>
   goal ? (value * 100) / goal : 0;
 const refreshMs = 60_000;
+const mainControlId = 'planner-main-control';
 
 export function PlannerView({
   locale,
@@ -126,6 +130,8 @@ export function PlannerView({
   const t = text[locale];
   const [today, setToday] = React.useState<Today>(initial);
   const [busy, setBusy] = React.useState(false);
+  // Guards double activation; buttons stay focusable while busy.
+  const busyRef = React.useRef(false);
   const [notice, setNotice] = React.useState<StudyError | null>(null);
   const [nowMs, setNowMs] = React.useState(() => Date.now());
   const session = today.ok ? today.data.session : null;
@@ -147,31 +153,42 @@ export function PlannerView({
   const send = React.useCallback(
     async (action: StudySessionAction, quiet = false) => {
       const current = sessionRef.current;
-      if (!current) return;
-      if (!quiet) setBusy(true);
+      if (!current || (!quiet && busyRef.current)) return;
+      if (!quiet) {
+        busyRef.current = true;
+        setBusy(true);
+      }
       try {
         apply(await actions.send(current.id, action));
       } catch {
         setNotice('unavailable');
       } finally {
-        if (!quiet) setBusy(false);
+        if (!quiet) {
+          busyRef.current = false;
+          setBusy(false);
+        }
       }
     },
     [actions, apply],
   );
 
   const start = async () => {
+    if (busyRef.current) return;
+    busyRef.current = true;
     setBusy(true);
     try {
       apply(await actions.start(crypto.randomUUID()));
     } catch {
       setNotice('unavailable');
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   };
 
   const reload = async () => {
+    if (busyRef.current) return;
+    busyRef.current = true;
     setBusy(true);
     try {
       setToday(await actions.reload());
@@ -179,8 +196,16 @@ export function PlannerView({
     } catch {
       setNotice('unavailable');
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
+  };
+
+  // The End button disappears once the session ends, so focus moves to the
+  // stable main control instead of falling to the page.
+  const end = async () => {
+    await send('end');
+    document.getElementById(mainControlId)?.focus();
   };
 
   // Ticks the clock and refreshes today's totals while running.
@@ -251,13 +276,22 @@ export function PlannerView({
               ? t.unavailable
               : t.error}
         </p>
-        {today.error !== 'unauthenticated' && (
-          <div className="actions">
-            <Button variant="outlined" onClick={reload} disabled={busy}>
+        <div className="actions">
+          {today.error === 'unauthenticated' ? (
+            <Link className="ui-button ui-button-filled" href="/login">
+              {t.signIn}
+            </Link>
+          ) : (
+            <Button
+              variant="outlined"
+              onClick={reload}
+              aria-disabled={busy}
+              aria-busy={busy}
+            >
               {t.retry}
             </Button>
-          </div>
-        )}
+          )}
+        </div>
       </section>
     );
   }
@@ -313,37 +347,44 @@ export function PlannerView({
             <p className="hint">{t.idle}</p>
           )}
           <div className="planner-controls">
-            {!session && (
-              <Button onClick={start} disabled={busy}>
-                {t.start}
-              </Button>
-            )}
-            {session?.state === 'running' && (
-              <Button
-                variant="tonal"
-                onClick={() => void send('pause')}
-                disabled={busy}
-              >
-                {t.pause}
-              </Button>
-            )}
-            {session?.state === 'paused' && (
-              <Button onClick={() => void send('resume')} disabled={busy}>
-                {t.resume}
-              </Button>
-            )}
+            {/* One stable main control: its label and action follow the
+                session state, so keyboard focus is never lost. */}
+            <Button
+              id={mainControlId}
+              variant={session?.state === 'running' ? 'tonal' : 'filled'}
+              onClick={() =>
+                void (!session
+                  ? start()
+                  : send(session.state === 'running' ? 'pause' : 'resume'))
+              }
+              aria-disabled={busy}
+              aria-busy={busy}
+            >
+              {!session
+                ? t.start
+                : session.state === 'running'
+                  ? t.pause
+                  : t.resume}
+            </Button>
             {session && (
               <Button
                 variant="outlined"
-                onClick={() => void send('end')}
-                disabled={busy}
+                onClick={() => void end()}
+                aria-disabled={busy}
               >
                 {t.end}
               </Button>
             )}
           </div>
           {noticeText && (
-            <Banner tone={notice === 'conflict' ? 'info' : 'warning'}>
+            <Banner
+              tone={notice === 'conflict' ? 'info' : 'warning'}
+              action={
+                notice === 'unauthenticated' ? (
+                  <Link href="/login">{t.signIn}</Link>
+                ) : undefined
+              }
+            >
               {noticeText}
             </Banner>
           )}
@@ -392,9 +433,15 @@ function Goal({
       <div className="planner-goal-head">
         <span>{label}</span>
         <span>
-          {goal === null
-            ? `${value} · ${t.noGoal}`
-            : `${value} ${t.of} ${goal}`}
+          {goal === null ? (
+            <>
+              <bdi>{value}</bdi> · {t.noGoal}
+            </>
+          ) : (
+            <>
+              <bdi>{value}</bdi> {t.of} <bdi>{goal}</bdi>
+            </>
+          )}
         </span>
       </div>
       <ProgressBar label={label} value={percent(value, goal)} />

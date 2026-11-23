@@ -27,7 +27,7 @@ test('quick search filters case-insensitively in both languages', () => {
     filterSearch(searchItems('ar'), 'خارطة').map((item) => item.id),
     ['page-roadmap'],
   );
-  assert.equal(filterSearch(searchItems('en'), '').length, 11);
+  assert.equal(filterSearch(searchItems('en'), '').length, 12);
   assert.equal(filterSearch(searchItems('en'), 'zzz').length, 0);
 });
 
@@ -36,6 +36,7 @@ test('quick search only links to routes that exist', () => {
   assert.deepEqual([...routes].sort(), [
     '/dashboard',
     '/onboarding',
+    '/planner',
     '/roadmap',
   ]);
 });

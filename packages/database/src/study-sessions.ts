@@ -48,6 +48,45 @@ function checkUser(userId: unknown) {
     throw new Error('Invalid learner id.');
 }
 
+// A row as returned by the private functions (to_jsonb).
+type StoredSession = {
+  id: string;
+  user_id: string;
+  idempotency_key: string;
+  state: Row['state'];
+  started_at: string;
+  ended_at: string | null;
+  accumulated_seconds: number;
+  last_resumed_at: string | null;
+  hidden_at: string | null;
+  segments: Segment[];
+  config_version: number;
+  created_at: string;
+  updated_at: string;
+};
+type Started = {
+  outcome: StudySessionStartResult['outcome'];
+  session: StoredSession;
+};
+
+const date = (value: string | null) =>
+  value === null ? null : new Date(value);
+const fromJson = (stored: StoredSession): Row => ({
+  id: stored.id,
+  userId: stored.user_id,
+  idempotencyKey: stored.idempotency_key,
+  state: stored.state,
+  startedAt: new Date(stored.started_at),
+  endedAt: date(stored.ended_at),
+  accumulatedSeconds: stored.accumulated_seconds,
+  lastResumedAt: date(stored.last_resumed_at),
+  hiddenAt: date(stored.hidden_at),
+  segments: stored.segments,
+  configVersion: stored.config_version,
+  createdAt: new Date(stored.created_at),
+  updatedAt: new Date(stored.updated_at),
+});
+
 const toRecord = (row: Row): StudySessionRecord => ({
   id: row.id,
   state: row.state,
@@ -133,6 +172,8 @@ function changesFor(
         // stopped at hidden + grace and a new one starts now.
         if (nowMs - row.hiddenAt.getTime() <= graceMs)
           return { hiddenAt: null };
+        if (row.segments.length >= maxSegments)
+          return { ...close(row, nowMs), state: 'paused' };
         return { ...close(row, nowMs), lastResumedAt: now, hiddenAt: null };
       }
       if (row.segments.length >= maxSegments) return null;
@@ -230,38 +271,19 @@ export function createStudySessionStore(
       checkUser(userId);
       if (typeof key !== 'string' || key.length < 1 || key.length > 128)
         throw new Error('Invalid idempotency key.');
-      return withUserContext(db, userId, async (tx) => {
-        const at = now();
-        const [created] = await tx
-          .insert(studySessions)
-          .values({
-            userId,
-            idempotencyKey: key,
-            state: 'running',
-            startedAt: at,
-            lastResumedAt: at,
-            configVersion: studyTimerConfig.version,
-          })
-          .onConflictDoNothing()
-          .returning();
-        if (created) return { outcome: 'created', session: toRecord(created) };
-        const [replayed] = await tx
-          .select()
-          .from(studySessions)
-          .where(
-            and(
-              eq(studySessions.userId, userId),
-              eq(studySessions.idempotencyKey, key),
-            ),
+      const at = now().toISOString();
+      return db.transaction(async (tx) => {
+        const [row] = await tx
+          .select({ result: sql<Started>`result` })
+          .from(
+            sql`study_sessions_private.start_session(${userId}::uuid, ${key}, ${at}::timestamptz, ${studyTimerConfig.version}::integer) as result`,
           );
-        if (replayed)
-          return { outcome: 'replayed', session: toRecord(replayed) };
-        const [current] = await tx
-          .select()
-          .from(studySessions)
-          .where(active(userId));
-        if (!current) throw new Error('Study session was not started.');
-        return { outcome: 'conflict', session: toRecord(current) };
+        const started = row?.result;
+        if (!started) throw new Error('Study session was not started.');
+        return {
+          outcome: started.outcome,
+          session: toRecord(fromJson(started.session)),
+        };
       });
     },
     // Applies an action to the learner's own session. Unknown and other
@@ -273,24 +295,25 @@ export function createStudySessionStore(
     ): Promise<StudySessionTransitionResult> {
       checkUser(userId);
       if (typeof id !== 'string' || !uuid.test(id)) return notFound;
-      return withUserContext(db, userId, async (tx) => {
-        const [row] = await tx
-          .select()
-          .from(studySessions)
-          .where(
-            and(eq(studySessions.id, id), eq(studySessions.userId, userId)),
-          )
-          .for('update');
-        if (!row) return notFound;
+      return db.transaction(async (tx) => {
+        const [locked] = await tx
+          .select({ result: sql<StoredSession | null>`result` })
+          .from(
+            sql`study_sessions_private.lock_session(${userId}::uuid, ${id}::uuid) as result`,
+          );
+        if (!locked?.result) return notFound;
+        const row = fromJson(locked.result);
         const changes = changesFor(row, action, now());
         if (!changes) return { outcome: 'ok', session: toRecord(row) };
-        const [updated] = await tx
-          .update(studySessions)
-          .set({ ...changes, updatedAt: sql`now()` })
-          .where(eq(studySessions.id, id))
-          .returning();
-        if (!updated) throw new Error('Study session was not updated.');
-        return { outcome: 'ok', session: toRecord(updated) };
+        const next = { ...row, ...changes };
+        const iso = (value: Date | null) => value?.toISOString() ?? null;
+        const [saved] = await tx
+          .select({ result: sql<StoredSession>`result` })
+          .from(
+            sql`study_sessions_private.save_session(${userId}::uuid, ${id}::uuid, ${next.state}, ${next.accumulatedSeconds}::integer, ${iso(next.lastResumedAt)}::timestamptz, ${iso(next.hiddenAt)}::timestamptz, ${iso(next.endedAt)}::timestamptz, ${JSON.stringify(next.segments)}::jsonb) as result`,
+          );
+        if (!saved?.result) throw new Error('Study session was not saved.');
+        return { outcome: 'ok', session: toRecord(fromJson(saved.result)) };
       });
     },
     // Today's study minutes and completed tasks in the learner's time zone.

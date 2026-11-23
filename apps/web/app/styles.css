@@ -2649,6 +2649,7 @@ html[data-focus-mode][dir='rtl'] .academy-canvas-frame {
 }
 .planner-clock {
   margin-block: 1rem;
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   font-size: 2.5rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -2671,4 +2672,11 @@ html[data-focus-mode][dir='rtl'] .academy-canvas-frame {
 }
 .planner-estimate {
   margin-block-start: 1rem;
+}
+.planner-page .ui-button[aria-disabled='true'] {
+  opacity: 0.75;
+  cursor: progress;
+}
+.planner-page a.ui-button {
+  text-decoration: none;
 }

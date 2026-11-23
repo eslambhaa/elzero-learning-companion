@@ -166,6 +166,7 @@ export function registerStudySessions(
   });
 
   v1.get('/study-sessions/today', async (request, reply) => {
+    if (!request.userId) return reject(request, reply, 'unauthenticated');
     if (!store) return reject(request, reply, 'service_unavailable');
     try {
       const userId = request.userId;
