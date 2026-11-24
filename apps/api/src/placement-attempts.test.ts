@@ -246,10 +246,14 @@ test('AC3/AC4/AC7: submit scores server-side, freezes, result has no pass/fail',
   assert.equal(result.statusCode, 200);
   const body = result.json();
   assert.equal(body.theoryScore, 100);
-  assert.ok(body.practical === null || body.practical === 'pending');
   assert.ok(body.configVersion !== undefined);
   assert.equal(body.assessmentRevision, s.blueprint.revision);
-  for (const key of ['passed', 'pass', 'overallScore', 'overall', 'result'])
+  // No verified practical score yet, so no verdict (B026).
+  assert.equal(body.practicalScore, null);
+  assert.equal(body.overallScore, null);
+  assert.equal(body.verdict, null);
+  assert.equal(body.retryEligibleAt, null);
+  for (const key of ['passed', 'pass', 'overall', 'result'])
     assert.ok(!(key in body), key);
 });
 

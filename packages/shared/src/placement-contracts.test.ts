@@ -19,19 +19,37 @@ test('placement submit accepts unique theory keys and rejects duplicates and ext
     assert.equal(placementSubmitSchema.safeParse(body).success, false);
 });
 
-test('placement attempt response has no overall score or pass/fail', () => {
+test('placement attempt response carries the server verdict and no extra keys', () => {
   const attempt = {
     id: '00000000-0000-4000-8000-000000000000',
     stageKey: 'html',
     assessmentRevision: 1,
     configVersion: 1,
     theoryScore: 100,
-    practical: 'pending',
+    practicalScore: null,
+    overallScore: null,
+    verdict: null,
+    thresholds: { overall: 80, theory: 60, practical: 70 },
+    retryEligibleAt: null,
     startedAt: new Date().toISOString(),
     submittedAt: new Date().toISOString(),
   };
   assert.ok(placementAttemptResponseSchema.safeParse(attempt).success);
-  for (const extra of [{ passed: true }, { overallScore: 81 }])
+  assert.ok(
+    placementAttemptResponseSchema.safeParse({
+      ...attempt,
+      practicalScore: 10,
+      overallScore: 46,
+      verdict: 'fail',
+      retryEligibleAt: new Date().toISOString(),
+    }).success,
+  );
+  for (const extra of [
+    { passed: true },
+    { verdict: 'passed' },
+    { overallScore: 101 },
+    { expectedAnswer: 'h1' },
+  ])
     assert.equal(
       placementAttemptResponseSchema.safeParse({ ...attempt, ...extra })
         .success,
