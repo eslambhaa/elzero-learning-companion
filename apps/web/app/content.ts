@@ -34,6 +34,12 @@ export const content = {
     loginFailed: 'We could not sign you in. Please try again.',
     loginUnavailable:
       'Sign-in is not available right now. Please try again later.',
+    loginCredentials: 'The email or password is not correct.',
+    localSignIn: 'Local test sign-in',
+    localSignInHint:
+      'Only on the local development stack. Use a seeded test learner.',
+    emailLabel: 'Email',
+    passwordLabel: 'Password',
     signIn: 'Sign in',
     signedIn: 'Signed in',
     signOut: 'Sign out',
@@ -98,6 +104,12 @@ export const content = {
     loginCancelled: 'تم إلغاء تسجيل الدخول. يمكنك المحاولة مرة أخرى متى شئت.',
     loginFailed: 'تعذّر تسجيل دخولك. يُرجى المحاولة مرة أخرى.',
     loginUnavailable: 'تسجيل الدخول غير متاح حاليًا. يُرجى المحاولة لاحقًا.',
+    loginCredentials: 'البريد الإلكتروني أو كلمة المرور غير صحيحة.',
+    localSignIn: 'تسجيل دخول تجريبي محلي',
+    localSignInHint:
+      'متاح فقط على بيئة التطوير المحلية. استخدم متعلّمًا تجريبيًا من بيانات التهيئة.',
+    emailLabel: 'البريد الإلكتروني',
+    passwordLabel: 'كلمة المرور',
     signIn: 'تسجيل الدخول',
     signedIn: 'تم تسجيل الدخول',
     signOut: 'تسجيل الخروج',

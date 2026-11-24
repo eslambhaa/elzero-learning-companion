@@ -12,6 +12,9 @@ v0.1 and Development Backlog v0.1 in the repository root.
 - Install with `pnpm install --frozen-lockfile`.
 - Run locally with `pnpm dev`; web defaults to port 3000 and API to 3001.
 - Run `.abdy/checks.sh` before review.
+- Live checks (Hana/QA) use the local Supabase stack: `supabase start`,
+  `pnpm local:migrate`, `pnpm local:api-role`, `pnpm local:seed`,
+  `pnpm dev:local`, `pnpm test:local-rls` (docs/environments.md).
 - Use the assigned port when running a web server for a Abdy job.
 
 ## Architecture and rules

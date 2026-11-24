@@ -1,0 +1,6 @@
+# Supabase CLI runtime state
+.branches
+.temp
+.env
+# Local signing key (private), see docs/environments.md
+signing_keys.json
