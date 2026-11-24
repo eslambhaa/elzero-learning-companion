@@ -346,3 +346,11 @@ export {
   type ManualReviewResult,
   type ManualReviewStore,
 } from './manual-review.js';
+export {
+  createStageAlternativeStore,
+  stageAlternativeConfig,
+  stageAlternativeConfigVersion,
+  type StageAlternativeConfig,
+  type StageAlternativeResult,
+  type StageAlternativeStore,
+} from './stage-alternative.js';

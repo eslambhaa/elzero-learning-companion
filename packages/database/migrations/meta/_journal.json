@@ -127,6 +127,13 @@
       "when": 1765152000000,
       "tag": "0017_manual_review",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1765238400000,
+      "tag": "0018_stage_alternative",
+      "breakpoints": true
     }
   ]
 }

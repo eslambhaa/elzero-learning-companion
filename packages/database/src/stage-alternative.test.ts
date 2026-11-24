@@ -9,7 +9,6 @@ import { createTestDatabase } from './testing.js';
 // resolves to 'completed_alternative' | 'already_completed' | 'not_completed'.
 let database: Awaited<ReturnType<typeof createTestDatabase>>;
 let version = '';
-let n = 0;
 const stages: Record<string, string> = {};
 const items: Record<string, string> = {};
 const config = {
@@ -53,7 +52,6 @@ async function freshUser() {
   await database.client.query('insert into auth.users (id) values ($1)', [
     user,
   ]);
-  n++;
   return user;
 }
 
