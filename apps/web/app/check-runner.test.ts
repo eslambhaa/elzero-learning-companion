@@ -7,6 +7,7 @@ import {
   checkView,
   contentBytes,
   readCheckMessage,
+  settleAction,
 } from './check-runner.js';
 
 const nonce = 'a1b2c3d4e5f6a7b8c9d0';
@@ -78,4 +79,31 @@ test('AC8: an error reads as pending, never as failed', () => {
 
 test('AC8: content size counts UTF-8 bytes', () => {
   assert.equal(contentBytes('é', 'a'), 3);
+});
+
+test('round 3: nested frames, objects and embeds are escaped like meta', () => {
+  const doc = checkDocument(
+    '<iframe srcdoc="&lt;meta http-equiv=refresh&gt;"></iframe><OBJECT data=x></OBJECT><embed/src=x><frame>',
+    '',
+    nonce,
+  );
+  assert.ok(!/<(iframe|object|embed|frame)\b/i.test(doc));
+});
+
+test('round 3: a rejected action settles to the offline result', async () => {
+  const offline = { ok: false, error: 'unavailable' } as const;
+  assert.deepEqual(
+    await settleAction(() => Promise.reject(new TypeError('offline')), offline),
+    offline,
+  );
+  assert.deepEqual(
+    await settleAction(() => {
+      throw new Error('sync');
+    }, offline),
+    offline,
+  );
+  assert.deepEqual(
+    await settleAction(() => Promise.resolve({ ok: true }), offline),
+    { ok: true },
+  );
 });

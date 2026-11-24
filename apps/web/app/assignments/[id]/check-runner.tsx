@@ -15,6 +15,7 @@ import {
   contentBytes,
   newNonce,
   readCheckMessage,
+  settleAction,
   type CheckResult,
   type CheckView,
 } from '../../check-runner';
@@ -58,7 +59,8 @@ const text = {
       notFound: 'This submission was not found.',
       unauthenticated: 'Sign in to run checks.',
       invalid: 'The check request was not valid.',
-      unavailable: 'Checks are not available right now. Try again later.',
+      unavailable:
+        'Could not reach the check service. Check your connection, then try again.',
       failed: 'Something went wrong. Try again.',
     },
     noSubmission: 'Submit this assignment first, then open its check.',
@@ -95,7 +97,8 @@ const text = {
       notFound: 'لم يُعثر على هذا التسليم.',
       unauthenticated: 'سجّل الدخول لتشغيل الفحص.',
       invalid: 'طلب الفحص غير صالح.',
-      unavailable: 'الفحص غير متاح الآن. حاول لاحقًا.',
+      unavailable:
+        'تعذّر الوصول إلى خدمة الفحص. تحقّق من اتصالك ثم حاول مرة أخرى.',
       failed: 'حدث خطأ ما. حاول مرة أخرى.',
     },
     noSubmission: 'سلّم هذا التكليف أولًا، ثم افتح الفحص الخاص به.',
@@ -136,6 +139,17 @@ export function CheckRunner({
   // creation leaves the run pending, so Retry reuses this job instead of
   // hitting the one-active-job rule.
   const jobId = React.useRef<string | null>(null);
+  // A rejected action (offline, network error) settles like an unavailable
+  // API: pending with Retry once a job exists, never stuck on Checking.
+  const safe = React.useMemo(() => {
+    const offline: ApiCheckResult = { ok: false, error: 'unavailable' };
+    return {
+      start: (input: unknown) =>
+        settleAction(() => actions.start(input), offline),
+      report: (id: string, report: unknown) =>
+        settleAction(() => actions.report(id, report), offline),
+    };
+  }, [actions]);
 
   const settle = React.useCallback((result: ApiCheckResult) => {
     setDoc(null);
@@ -171,7 +185,7 @@ export function CheckRunner({
         label: key,
         passed,
       }));
-      void actions
+      void safe
         .report(id, {
           outcome: found.every((r) => r.passed) ? 'passed' : 'failed',
           criteria,
@@ -181,14 +195,14 @@ export function CheckRunner({
     const timer = setTimeout(() => {
       window.removeEventListener('message', onMessage);
       if (runningJob.current !== id) return;
-      void actions.report(id, { outcome: 'error' }).then(settle);
+      void safe.report(id, { outcome: 'error' }).then(settle);
     }, checkTimeoutMs);
     window.addEventListener('message', onMessage);
     return () => {
       clearTimeout(timer);
       window.removeEventListener('message', onMessage);
     };
-  }, [doc, actions, settle]);
+  }, [doc, safe, settle]);
 
   const run = async () => {
     if (!submissionId || view === 'running' || view === 'needs_review') return;
@@ -203,28 +217,28 @@ export function CheckRunner({
     let id = jobId.current;
     let started: ApiCheckResult | null = null;
     if (id) {
-      started = await actions.report(id, { outcome: 'running' });
+      started = await safe.report(id, { outcome: 'running' });
       // Still running on the server (an earlier report was lost): close that
       // run as an error first, which keeps it retryable.
       if (!started.ok && started.error === 'conflict') {
-        const closed = await actions.report(id, { outcome: 'error' });
+        const closed = await safe.report(id, { outcome: 'error' });
         if (closed.ok && checkView(closed.data.job.status) !== 'pending')
           return settle(closed);
         started = closed.ok
-          ? await actions.report(id, { outcome: 'running' })
+          ? await safe.report(id, { outcome: 'running' })
           : null;
         // A final job cannot run again; start a new one below.
         if (!closed.ok) id = jobId.current = null;
       }
     }
     if (!id) {
-      const created = await actions.start({
+      const created = await safe.start({
         submissionId,
         contentBytes: contentBytes(html, css),
       });
       if (!created.ok) return settle(created);
       id = jobId.current = created.data.job.id;
-      started = await actions.report(id, { outcome: 'running' });
+      started = await safe.report(id, { outcome: 'running' });
     }
     if (!started) return settle({ ok: false, error: 'failed' });
     if (!started.ok) return settle(started);

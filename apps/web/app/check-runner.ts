@@ -53,8 +53,10 @@ const checkerScript = `(function () {
 // never entity-decoded, so escaping every literal "<meta" means the parser
 // cannot build any meta element from the markup, whatever its attributes
 // (entities, quoted '>'). This needs no DOMParser, so it also runs in tests.
+// Nested frames, objects and embeds are escaped the same way (an iframe
+// srcdoc attribute is entity-decoded and could hold its own meta refresh).
 // Nothing else in the markup can reach the network under the CSP below.
-const metaTag = /<meta(?=[\s/>]|$)/gi;
+const blockedTag = /<(meta|iframe|frame|object|embed)(?=[\s/>]|$)/gi;
 
 // The srcdoc for one run. Only the nonce'd checker script may run; the
 // learner's own scripts and inline handlers are blocked, and every fetch,
@@ -74,7 +76,7 @@ export function checkDocument(html: string, css: string, nonce: string) {
     `<meta http-equiv="Content-Security-Policy" content="${policy}">`,
     `<script nonce="${nonce}">${checkerScript}</script>`,
     `<style>${style}</style>`,
-    html.replace(metaTag, '&lt;meta'),
+    html.replace(blockedTag, '&lt;$1'),
   ].join('\n');
 }
 
@@ -116,5 +118,18 @@ export function checkView(status: CheckJobStatus): CheckView {
     case 'pending':
     case 'needs_review':
       return status;
+  }
+}
+
+// Runs a server action and turns a rejection (offline, network error) into
+// the given result, so a run always settles and never stays "Checking…".
+export async function settleAction<T>(
+  call: () => Promise<T>,
+  offline: T,
+): Promise<T> {
+  try {
+    return await call();
+  } catch {
+    return offline;
   }
 }
