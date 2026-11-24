@@ -21,7 +21,10 @@ test('AC7: habitsConfig is versioned with 4w pace, 2w ETA minimum, 3d return', (
 });
 
 test('AC2: ETA = remaining required / average completed per week over 4 weeks', () => {
-  const eta = computeEta({ remainingRequired: 32, completedPerWeek: [4, 4, 4, 4] });
+  const eta = computeEta({
+    remainingRequired: 32,
+    completedPerWeek: [4, 4, 4, 4],
+  });
   assert.equal(eta.status, 'ok');
   if (eta.status === 'ok') {
     assert.equal(eta.pacePerWeek, 4);
@@ -31,13 +34,17 @@ test('AC2: ETA = remaining required / average completed per week over 4 weeks', 
 
 test('AC3: fewer than 2 weeks of completions gives insufficient data', () => {
   assert.equal(
-    computeEta({ remainingRequired: 10, completedPerWeek: [0, 0, 0, 5] }).status,
+    computeEta({ remainingRequired: 10, completedPerWeek: [0, 0, 0, 5] })
+      .status,
     'insufficient_data',
   );
 });
 
 test('AC3: pace 0 gives insufficient data with no date or weeks', () => {
-  const eta = computeEta({ remainingRequired: 10, completedPerWeek: [0, 0, 0, 0] });
+  const eta = computeEta({
+    remainingRequired: 10,
+    completedPerWeek: [0, 0, 0, 0],
+  });
   assert.equal(eta.status, 'insufficient_data');
   assert.equal('weeksRemaining' in eta, false);
 });
@@ -52,8 +59,14 @@ test('AC2: ETA response schema rejects an ok state without pace', () => {
 
 test('AC6: returning after 3+ days (config value) is detected, 2 days is not', () => {
   const now = Date.UTC(2026, 10, 24, 12);
-  assert.equal(isReturningLearner({ lastActiveAtMs: now - 3 * day, nowMs: now }), true);
-  assert.equal(isReturningLearner({ lastActiveAtMs: now - 2 * day, nowMs: now }), false);
+  assert.equal(
+    isReturningLearner({ lastActiveAtMs: now - 3 * day, nowMs: now }),
+    true,
+  );
+  assert.equal(
+    isReturningLearner({ lastActiveAtMs: now - 2 * day, nowMs: now }),
+    false,
+  );
   assert.equal(isReturningLearner({ lastActiveAtMs: null, nowMs: now }), false);
 });
 
@@ -88,10 +101,17 @@ test('AC4: weekly summary accepts null streak (#30 absent) and separates evidenc
 });
 
 test('AC1: review queue schema carries lesson link data and allows empty', () => {
-  assert.equal(reviewQueueResponseSchema.safeParse({ items: [] }).success, true);
+  assert.equal(
+    reviewQueueResponseSchema.safeParse({ items: [] }).success,
+    true,
+  );
   const parsed = reviewQueueResponseSchema.safeParse({
     items: [
-      { lessonKey: 'css.lesson-01', title: 'Intro', updatedAt: '2026-11-20T10:00:00.000Z' },
+      {
+        lessonKey: 'css.lesson-01',
+        title: 'Intro',
+        updatedAt: '2026-11-20T10:00:00.000Z',
+      },
     ],
   });
   assert.equal(parsed.success, true);
@@ -99,7 +119,9 @@ test('AC1: review queue schema carries lesson link data and allows empty', () =>
 
 test('AC5: plan schema is a read-only list of next required items', () => {
   assert.equal(
-    planResponseSchema.safeParse({ items: [{ key: 'css.lesson-02', minutes: 20 }] }).success,
+    planResponseSchema.safeParse({
+      items: [{ key: 'css.lesson-02', minutes: 20 }],
+    }).success,
     true,
   );
 });

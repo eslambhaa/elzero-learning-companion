@@ -26,7 +26,11 @@ const navGroups: NavItem[][] = [
     { icon: 'roadmap', href: '/roadmap' },
     { icon: 'planner', href: '/planner' },
   ],
-  [{ icon: 'progress' }, { icon: 'achievements' }, { icon: 'community' }],
+  [
+    { icon: 'progress', href: '/progress' },
+    { icon: 'achievements' },
+    { icon: 'community' },
+  ],
 ];
 
 const shellCopy = {

@@ -7,6 +7,7 @@ import {
   SignJWT,
   type CryptoKey,
 } from 'jose';
+import { createHabitsStore, createPreferenceStore } from '@elzero/database';
 import { createTestDatabase } from '@elzero/database/testing';
 import {
   etaResponseSchema,
@@ -29,7 +30,12 @@ before(async () => {
   const jwk = { ...(await exportJWK(pair.publicKey)), kid, alg: 'ES256' };
   auth = { issuer, keys: createLocalJWKSet({ keys: [jwk] }) };
   database = await createTestDatabase();
-  app = createApp({ auth, db: database.db, logStream: { write: () => undefined } } as AppOptions);
+  app = createApp({
+    auth,
+    habits: createHabitsStore(database.db),
+    preferences: createPreferenceStore(database.db),
+    logStream: { write: () => undefined },
+  });
 });
 after(async () => {
   await app.close();
@@ -61,7 +67,8 @@ const routes = [
 ];
 
 test('AC7: every habits route requires auth', async () => {
-  for (const url of routes) assert.equal((await get(null, url)).statusCode, 401, url);
+  for (const url of routes)
+    assert.equal((await get(null, url)).statusCode, 401, url);
 });
 
 test('AC1/AC7: a learner with no data gets Zod-valid empty/insufficient responses', async () => {
@@ -71,7 +78,10 @@ test('AC1/AC7: a learner with no data gets Zod-valid empty/insufficient response
   const eta = await get(database.userA, '/v1/habits/eta');
   assert.equal(etaResponseSchema.parse(eta.json()).status, 'insufficient_data');
   const week = await get(database.userA, '/v1/habits/weekly-summary');
-  assert.equal(weeklySummaryResponseSchema.safeParse(week.json()).success, true);
+  assert.equal(
+    weeklySummaryResponseSchema.safeParse(week.json()).success,
+    true,
+  );
   const plan = await get(database.userA, '/v1/habits/plan');
   assert.equal(planResponseSchema.safeParse(plan.json()).success, true);
 });

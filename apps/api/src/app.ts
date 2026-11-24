@@ -8,6 +8,7 @@ import type {
   AssignmentSubmission,
   ContentAdminStore,
   GradingJobStore,
+  HabitsStore,
   LessonNote,
   LessonNoteStore,
   LessonProgressStore,
@@ -63,6 +64,7 @@ import { lessonVideo } from './lesson-videos.js';
 import { registerStudySessions } from './study-sessions.js';
 import { registerGradingJobs } from './grading-jobs.js';
 import { registerManualReviews } from './manual-review.js';
+import { registerHabits } from './habits.js';
 
 export type AppOptions = {
   contentAdmin?: ContentAdminStore | null;
@@ -80,6 +82,7 @@ export type AppOptions = {
   studySessions?: StudySessionStore | null;
   gradingJobs?: GradingJobStore | null;
   manualReviews?: ManualReviewStore | null;
+  habits?: HabitsStore | null;
   logStream?: FastifyLoggerOptions['stream'];
 };
 
@@ -187,6 +190,7 @@ export function createApp({
   studySessions = null,
   gradingJobs = null,
   manualReviews = null,
+  habits = null,
   logStream,
 }: AppOptions = {}) {
   const app = Fastify({
@@ -239,6 +243,7 @@ export function createApp({
         admitWrite(submissionLimit, request, reply),
       );
       registerManualReviews(v1, manualReviews);
+      registerHabits(v1, habits, preferences);
       v1.get('/tracks/front-end/releases', async (request, reply) => {
         const query = releaseHistoryQuerySchema.safeParse(request.query);
         if (!query.success)

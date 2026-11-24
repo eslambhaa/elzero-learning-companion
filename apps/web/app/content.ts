@@ -15,11 +15,15 @@ export const content = {
     plannerDescription: 'Track focused study time against your daily goals.',
     welcomeDescription: 'A companion for your front-end learning journey.',
     dashboardDescription:
-      'Your dashboard will be available in a future update.',
+      'Where to continue, what to review and how your week went.',
+    progress: 'Progress',
+    progressLabel: 'Your progress',
+    progressDescription:
+      'Your week, a finish estimate and the lessons you flagged for review.',
     roadmapDescription:
       'The learning roadmap will be available in a future update.',
     welcomeLabel: 'Learning companion',
-    dashboardLabel: 'Coming later',
+    dashboardLabel: 'Overview',
     roadmapLabel: 'Coming later',
     footer:
       'An independent learning companion, not affiliated with Elzero Web School.',
@@ -89,10 +93,14 @@ export const content = {
     plannerLabel: 'خطة اليوم',
     plannerDescription: 'تابع وقت المذاكرة المركّزة مقارنةً بأهدافك اليومية.',
     welcomeDescription: 'رفيق يساعدك في رحلة تعلم تطوير واجهات الويب.',
-    dashboardDescription: 'ستتوفر لوحة المتابعة في تحديث لاحق.',
+    dashboardDescription: 'من أين تتابع، وماذا تراجع، وكيف كان أسبوعك.',
+    progress: 'التقدم',
+    progressLabel: 'تقدمك',
+    progressDescription:
+      'أسبوعك، وتقدير موعد الإنهاء، والدروس التي حددتها للمراجعة.',
     roadmapDescription: 'ستتوفر خارطة التعلم في تحديث لاحق.',
     welcomeLabel: 'رفيق التعلم',
-    dashboardLabel: 'قريبًا',
+    dashboardLabel: 'نظرة عامة',
     roadmapLabel: 'قريبًا',
     footer: 'رفيق تعلم مستقل، غير تابع لأكاديمية الزيرو.',
     login: 'تسجيل الدخول',
@@ -144,4 +152,10 @@ export const content = {
   },
 } satisfies Record<Locale, Record<string, string>>;
 export type PageKey =
-  'welcome' | 'dashboard' | 'roadmap' | 'planner' | 'login' | 'onboarding';
+  | 'welcome'
+  | 'dashboard'
+  | 'roadmap'
+  | 'planner'
+  | 'progress'
+  | 'login'
+  | 'onboarding';

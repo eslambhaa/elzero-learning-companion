@@ -22,6 +22,10 @@ import {
   type StudyTodayResponse,
   type CheckJobResponse,
   type GradingReport,
+  etaResponseSchema,
+  planResponseSchema,
+  reviewQueueResponseSchema,
+  weeklySummaryResponseSchema,
 } from '@elzero/shared';
 import {
   errorKindForStatus,
@@ -435,3 +439,36 @@ export function reportCheckJob(id: string, report: GradingReport) {
     report,
   );
 }
+
+// Read-only habit views for the current session's learner. The API decides
+// the learner from the token; nothing is sent besides it.
+async function habitsRequest<T>(
+  path: string,
+  schema: { safeParse(value: unknown): { success: boolean; data?: T } },
+): Promise<ApiResult<T>> {
+  const base = process.env.NEXT_PUBLIC_API_URL;
+  if (!base) return { ok: false, error: 'unavailable' };
+  const token = await sessionToken();
+  if (!token) return { ok: false, error: 'unauthenticated' };
+  try {
+    const response = await fetch(new URL(`/v1/habits/${path}`, base), {
+      headers: { authorization: `Bearer ${token}` },
+      cache: 'no-store',
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (!response.ok)
+      return { ok: false, error: errorKindForStatus(response.status) };
+    const result = schema.safeParse(await response.json().catch(() => null));
+    return result.success && result.data !== undefined
+      ? { ok: true, data: result.data }
+      : { ok: false, error: 'failed' };
+  } catch {
+    return { ok: false, error: 'unavailable' };
+  }
+}
+export const getReviewQueue = () =>
+  habitsRequest('review-queue', reviewQueueResponseSchema);
+export const getEta = () => habitsRequest('eta', etaResponseSchema);
+export const getWeeklySummary = () =>
+  habitsRequest('weekly-summary', weeklySummaryResponseSchema);
+export const getPlan = () => habitsRequest('plan', planResponseSchema);
