@@ -55,11 +55,13 @@ const q = <R extends Record<string, unknown> = Record<string, unknown>>(
   sql: string,
   params: unknown[] = [],
 ) => database.client.query<R>(sql, params);
+// The jsonb a private function returns.
+type ReviewJson = { id: string; [column: string]: unknown };
 // Calls a private function as elzero_api and returns the jsonb result.
 const api = (fn: string, ...args: unknown[]) =>
   asApi(async () => {
     const marks = args.map((_, i) => `$${i + 1}`).join(', ');
-    const { rows } = await q<{ r: any }>(
+    const { rows } = await q<{ r: ReviewJson }>(
       `select ${P}.${fn}(${marks}) as r`,
       args,
     );
@@ -121,7 +123,13 @@ async function openReview(reason = 'project_submission') {
 async function finalized(reviewer: string, scores: object = good) {
   const ctx = await openReview();
   await api('claim_review', reviewer, ctx.review.id, 1);
-  await api('save_scores', reviewer, ctx.review.id, JSON.stringify(scores), 'ok');
+  await api(
+    'save_scores',
+    reviewer,
+    ctx.review.id,
+    JSON.stringify(scores),
+    'ok',
+  );
   const done = await api('finalize_review', reviewer, ctx.review.id);
   return { ...ctx, done };
 }
@@ -152,7 +160,9 @@ test('AC1: rubric v1 has 4 weighted criteria summing to 100 and is approved', as
 });
 
 test('AC1: a draft rubric cannot be used to claim a review', async () => {
-  await q(`insert into public.review_rubric_versions (version, status) values (2, 'draft')`);
+  await q(
+    `insert into public.review_rubric_versions (version, status) values (2, 'draft')`,
+  );
   const { review } = await openReview();
   const reviewer = await newReviewer();
   await assert.rejects(api('claim_review', reviewer, review.id, 2), invalid);
@@ -169,7 +179,9 @@ test('AC1: approving a rubric is operator-only and approved versions are immutab
   );
   assert.equal(rows[0].status, 'approved');
   await assert.rejects(
-    q(`update public.review_rubric_versions set status = 'draft' where version = 1`),
+    q(
+      `update public.review_rubric_versions set status = 'draft' where version = 1`,
+    ),
   );
   await assert.rejects(
     q(`update public.review_rubric_criteria set max_points = 50
@@ -254,19 +266,39 @@ test('AC4: scoring moves the review to audit, pins the rubric, and validates ran
   const { review } = await openReview();
   await api('claim_review', reviewer, review.id, 1);
   await assert.rejects(
-    api('save_scores', reviewer, review.id, JSON.stringify({ ...good, correctness: 41 }), 'x'),
+    api(
+      'save_scores',
+      reviewer,
+      review.id,
+      JSON.stringify({ ...good, correctness: 41 }),
+      'x',
+    ),
     invalid,
   );
   await assert.rejects(
-    api('save_scores', reviewer, review.id, JSON.stringify({ ...good, code_quality: -1 }), 'x'),
+    api(
+      'save_scores',
+      reviewer,
+      review.id,
+      JSON.stringify({ ...good, code_quality: -1 }),
+      'x',
+    ),
     invalid,
   );
-  const saved = await api('save_scores', reviewer, review.id, JSON.stringify(good), 'nice');
+  const saved = await api(
+    'save_scores',
+    reviewer,
+    review.id,
+    JSON.stringify(good),
+    'nice',
+  );
   assert.equal(saved.state, 'audit');
-  const row = (await q<{ rubric_version_id: string }>(
-    'select rubric_version_id from public.manual_reviews where id = $1',
-    [review.id],
-  )).rows[0];
+  const row = (
+    await q<{ rubric_version_id: string }>(
+      'select rubric_version_id from public.manual_reviews where id = $1',
+      [review.id],
+    )
+  ).rows[0];
   assert.ok(row.rubric_version_id);
 });
 
@@ -307,18 +339,26 @@ test('AC5: a finalized review cannot be changed by function, as elzero_api, or b
   );
   await assert.rejects(
     asApi(() =>
-      q(`update public.manual_reviews set feedback = 'x', verdict = 'fail' where id = $1`, [review.id]),
+      q(
+        `update public.manual_reviews set feedback = 'x', verdict = 'fail' where id = $1`,
+        [review.id],
+      ),
     ),
     /permission denied/,
   );
   await assert.rejects(
-    q(`update public.manual_reviews set total = 100, verdict = 'pass' where id = $1`, [review.id]),
+    q(
+      `update public.manual_reviews set total = 100, verdict = 'pass' where id = $1`,
+      [review.id],
+    ),
     /finalized|immutable/,
   );
-  const row = (await q<{ total: number; feedback: string }>(
-    'select total, feedback from public.manual_reviews where id = $1',
-    [review.id],
-  )).rows[0];
+  const row = (
+    await q<{ total: number; feedback: string }>(
+      'select total, feedback from public.manual_reviews where id = $1',
+      [review.id],
+    )
+  ).rows[0];
   assert.equal(row.total, 80);
   assert.equal(row.feedback, 'ok');
 });
@@ -336,11 +376,20 @@ test('AC5: every state change writes an audit row', async () => {
 test('AC5: elzero_api cannot update or delete audit rows', async () => {
   const { review } = await openReview();
   await assert.rejects(
-    asApi(() => q(`update public.manual_review_audit set action = 'x' where review_id = $1`, [review.id])),
+    asApi(() =>
+      q(
+        `update public.manual_review_audit set action = 'x' where review_id = $1`,
+        [review.id],
+      ),
+    ),
     /permission denied/,
   );
   await assert.rejects(
-    asApi(() => q('delete from public.manual_review_audit where review_id = $1', [review.id])),
+    asApi(() =>
+      q('delete from public.manual_review_audit where review_id = $1', [
+        review.id,
+      ]),
+    ),
     /permission denied/,
   );
   assert.ok((await audit(review.id)).length >= 1);
@@ -370,7 +419,10 @@ test('AC6: before finalize the learner view carries only state; after, the full 
 test('AC6: another learner cannot read the review', async () => {
   const { review } = await openReview();
   const other = await newUser();
-  await assert.rejects(api('learner_review', other, review.id), /review_not_found/);
+  await assert.rejects(
+    api('learner_review', other, review.id),
+    /review_not_found/,
+  );
 });
 
 // AC7
@@ -380,21 +432,29 @@ test('AC7: appeal creates a linked appeal review; a second appeal and an early a
   const appeal = await api('appeal_review', learner, review.id);
   assert.equal(appeal.reason, 'appeal');
   assert.equal(appeal.state, 'review_needed');
-  const link = (await q<{ original_review_id: string }>(
-    'select original_review_id from public.manual_reviews where id = $1',
-    [appeal.id],
-  )).rows[0];
+  const link = (
+    await q<{ original_review_id: string }>(
+      'select original_review_id from public.manual_reviews where id = $1',
+      [appeal.id],
+    )
+  ).rows[0];
   assert.equal(link.original_review_id, review.id);
   await assert.rejects(api('appeal_review', learner, review.id), conflict);
   const early = await openReview();
-  await assert.rejects(api('appeal_review', early.learner, early.review.id), conflict);
+  await assert.rejects(
+    api('appeal_review', early.learner, early.review.id),
+    conflict,
+  );
 });
 
 test('AC7: only the owner can appeal', async () => {
   const reviewer = await newReviewer();
   const { review } = await finalized(reviewer);
   const other = await newUser();
-  await assert.rejects(api('appeal_review', other, review.id), /review_not_found|review_forbidden/);
+  await assert.rejects(
+    api('appeal_review', other, review.id),
+    /review_not_found|review_forbidden/,
+  );
 });
 
 // AC8
@@ -406,7 +466,9 @@ test('AC8: an appeal cannot be claimed by the original finalizing reviewer', asy
   await assert.rejects(api('claim_review', first, appeal.id, 1), forbidden);
   const claimed = await api('claim_review', second, appeal.id, 1);
   assert.equal(claimed.reviewer_id, second);
-  assert.ok((await audit(appeal.id)).some((r) => r.action === 'appeal_assigned'));
+  assert.ok(
+    (await audit(appeal.id)).some((r) => r.action === 'appeal_assigned'),
+  );
 });
 
 // AC9
@@ -424,15 +486,23 @@ test('AC9: learners read only their own review rows, safe columns only', async (
   const { rows } = await asUser(mine.learner, (tx) =>
     tx.query<{ id: string }>('select id from public.manual_reviews'),
   );
-  assert.deepEqual(rows.map((r) => r.id), [mine.review.id]);
+  assert.deepEqual(
+    rows.map((r) => r.id),
+    [mine.review.id],
+  );
   assert.ok(!rows.some((r) => r.id === theirs.review.id));
   await assert.rejects(
-    asUser(mine.learner, (tx) => tx.query('select scores, feedback from public.manual_reviews')),
+    asUser(mine.learner, (tx) =>
+      tx.query('select scores, feedback from public.manual_reviews'),
+    ),
     /permission denied/,
   );
   await assert.rejects(
     asUser(mine.learner, (tx) =>
-      tx.query(`update public.manual_reviews set state = 'finalized' where id = $1`, [mine.review.id]),
+      tx.query(
+        `update public.manual_reviews set state = 'finalized' where id = $1`,
+        [mine.review.id],
+      ),
     ),
     /permission denied/,
   );
@@ -458,11 +528,15 @@ test('AC9: anon has no access', async () => {
 test('AC9: elzero_api has no direct write on reviews and cannot reach the private functions of others', async () => {
   const { review } = await openReview();
   await assert.rejects(
-    asApi(() => q(`delete from public.manual_reviews where id = $1`, [review.id])),
+    asApi(() =>
+      q(`delete from public.manual_reviews where id = $1`, [review.id]),
+    ),
     /permission denied/,
   );
   await assert.rejects(
-    asApi(() => q(`insert into ${P}.reviewers (user_id) values ($1)`, [randomUUID()])),
+    asApi(() =>
+      q(`insert into ${P}.reviewers (user_id) values ($1)`, [randomUUID()]),
+    ),
     /permission denied/,
   );
 });
@@ -471,17 +545,36 @@ test('AC9: deleting a learner cascades through reviews, appeals and audit rows',
   const reviewer = await newReviewer();
   const { learner, review } = await finalized(reviewer, weak);
   const appeal = await api('appeal_review', learner, review.id);
-  await assert.doesNotReject(q('delete from auth.users where id = $1', [learner]));
+  await assert.doesNotReject(
+    q('delete from auth.users where id = $1', [learner]),
+  );
   for (const id of [review.id, appeal.id]) {
-    assert.equal((await q('select 1 from public.manual_reviews where id = $1', [id])).rows.length, 0);
-    assert.equal((await q('select 1 from public.manual_review_audit where review_id = $1', [id])).rows.length, 0);
+    assert.equal(
+      (await q('select 1 from public.manual_reviews where id = $1', [id])).rows
+        .length,
+      0,
+    );
+    assert.equal(
+      (
+        await q(
+          'select 1 from public.manual_review_audit where review_id = $1',
+          [id],
+        )
+      ).rows.length,
+      0,
+    );
   }
 });
 
 test('AC9: deleting a reviewer account does not fail on finalized reviews', async () => {
   const reviewer = await newReviewer();
   const { review } = await finalized(reviewer);
-  await assert.doesNotReject(q('delete from auth.users where id = $1', [reviewer]));
-  const row = await q<{ total: number }>('select total from public.manual_reviews where id = $1', [review.id]);
+  await assert.doesNotReject(
+    q('delete from auth.users where id = $1', [reviewer]),
+  );
+  const row = await q<{ total: number }>(
+    'select total from public.manual_reviews where id = $1',
+    [review.id],
+  );
   assert.equal(row.rows[0].total, 80);
 });

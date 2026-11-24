@@ -44,8 +44,14 @@ before(async () => {
   const c = database.client;
   const id = async (s: string, p: unknown[]) =>
     (await c.query<{ id: string }>(s, p)).rows[0].id;
-  const track = await id('insert into public.tracks (key) values ($1) returning id', ['t']);
-  version = await id('insert into public.content_versions (track_id, label) values ($1, $2) returning id', [track, 'v']);
+  const track = await id(
+    'insert into public.tracks (key) values ($1) returning id',
+    ['t'],
+  );
+  version = await id(
+    'insert into public.content_versions (track_id, label) values ($1, $2) returning id',
+    [track, 'v'],
+  );
   stage = await id(
     `insert into public.stage_versions (content_version_id, stage_key, position, title_en)
      values ($1, 'base', 1, 'base') returning id`,
@@ -72,7 +78,12 @@ function sign(sub: string) {
     .setExpirationTime('5m')
     .sign(privateKey);
 }
-async function call(method: 'GET' | 'POST' | 'PUT', sub: string | null, url: string, body?: object) {
+async function call(
+  method: 'GET' | 'POST' | 'PUT',
+  sub: string | null,
+  url: string,
+  body?: object,
+) {
   return app.inject({
     method,
     url,
@@ -84,27 +95,36 @@ async function user(reviewer = false) {
   const id = randomUUID();
   await database.client.query('insert into auth.users (id) values ($1)', [id]);
   if (reviewer)
-    await database.client.query('select manual_review_private.set_reviewer($1, true)', [id]);
+    await database.client.query(
+      'select manual_review_private.set_reviewer($1, true)',
+      [id],
+    );
   return id;
 }
 async function review(owner: string) {
   const key = `task.${++seq}`;
   const c = database.client;
-  const item = (await c.query<{ id: string }>(
-    `insert into public.content_items (stage_version_id, content_version_id, item_key, kind, position, title_en)
+  const item = (
+    await c.query<{ id: string }>(
+      `insert into public.content_items (stage_version_id, content_version_id, item_key, kind, position, title_en)
      values ($1, $2, $3, 'assignment', $4, $3) returning id`,
-    [stage, version, key, seq],
-  )).rows[0].id;
-  const sub = (await c.query<{ id: string }>(
-    `insert into public.assignment_submissions (user_id, content_version_id, content_item_id, stage_version_id,
+      [stage, version, key, seq],
+    )
+  ).rows[0].id;
+  const sub = (
+    await c.query<{ id: string }>(
+      `insert into public.assignment_submissions (user_id, content_version_id, content_item_id, stage_version_id,
       status, evidence_source, verification_status, github_url)
      values ($1, $2, $3, $4, 'submitted', 'github_url', 'unverified', 'https://github.com/o/r') returning id`,
-    [owner, version, item, stage],
-  )).rows[0].id;
-  return (await c.query<{ id: string }>(
-    `select (manual_review_private.open_review($1, 'project_submission')->>'id') as id`,
-    [sub],
-  )).rows[0].id;
+      [owner, version, item, stage],
+    )
+  ).rows[0].id;
+  return (
+    await c.query<{ id: string }>(
+      `select (manual_review_private.open_review($1, 'project_submission')->>'id') as id`,
+      [sub],
+    )
+  ).rows[0].id;
 }
 const path = (id: string, tail = '') => `/v1/manual-reviews/${id}${tail}`;
 
@@ -113,28 +133,55 @@ test('AC3: unauthenticated is 401; a non-reviewer gets 403 on claim, scores and 
   const id = await review(learner);
   assert.equal((await call('POST', null, path(id, '/claim'))).statusCode, 401);
   const nobody = await user();
-  assert.equal((await call('POST', nobody, path(id, '/claim'))).statusCode, 403);
-  assert.equal((await call('PUT', nobody, path(id, '/scores'), { scores, feedback: 'x' })).statusCode, 403);
-  assert.equal((await call('POST', nobody, path(id, '/finalize'))).statusCode, 403);
+  assert.equal(
+    (await call('POST', nobody, path(id, '/claim'))).statusCode,
+    403,
+  );
+  assert.equal(
+    (await call('PUT', nobody, path(id, '/scores'), { scores, feedback: 'x' }))
+      .statusCode,
+    403,
+  );
+  assert.equal(
+    (await call('POST', nobody, path(id, '/finalize'))).statusCode,
+    403,
+  );
 });
 
 test('AC3: a reviewer cannot claim their own submission (403)', async () => {
   const reviewer = await user(true);
   const id = await review(reviewer);
-  assert.equal((await call('POST', reviewer, path(id, '/claim'))).statusCode, 403);
+  assert.equal(
+    (await call('POST', reviewer, path(id, '/claim'))).statusCode,
+    403,
+  );
 });
 
 test('AC4/AC6: full flow; learner sees only state until finalized', async () => {
   const learner = await user();
   const reviewer = await user(true);
   const id = await review(learner);
-  assert.equal((await call('POST', reviewer, path(id, '/claim'))).statusCode, 200);
-  assert.equal((await call('PUT', reviewer, path(id, '/scores'), { scores, feedback: 'secret' })).statusCode, 200);
+  assert.equal(
+    (await call('POST', reviewer, path(id, '/claim'))).statusCode,
+    200,
+  );
+  assert.equal(
+    (
+      await call('PUT', reviewer, path(id, '/scores'), {
+        scores,
+        feedback: 'secret',
+      })
+    ).statusCode,
+    200,
+  );
   const early = await call('GET', learner, path(id));
   assert.equal(early.statusCode, 200);
   assert.equal(early.json().state, 'audit');
   assert.ok(!early.body.includes('secret'));
-  assert.equal((await call('POST', reviewer, path(id, '/finalize'))).statusCode, 200);
+  assert.equal(
+    (await call('POST', reviewer, path(id, '/finalize'))).statusCode,
+    200,
+  );
   const done = (await call('GET', learner, path(id))).json();
   assert.equal(done.total, 80);
   assert.equal(done.verdict, 'pass');
@@ -151,14 +198,26 @@ test('AC7/AC8: appeal 409 rules and a different reviewer for the appeal', async 
   const first = await user(true);
   const second = await user(true);
   const id = await review(learner);
-  assert.equal((await call('POST', learner, path(id, '/appeal'))).statusCode, 409);
+  assert.equal(
+    (await call('POST', learner, path(id, '/appeal'))).statusCode,
+    409,
+  );
   await call('POST', first, path(id, '/claim'));
   await call('PUT', first, path(id, '/scores'), { scores, feedback: 'ok' });
   await call('POST', first, path(id, '/finalize'));
   const appeal = await call('POST', learner, path(id, '/appeal'));
   assert.equal(appeal.statusCode, 201);
-  assert.equal((await call('POST', learner, path(id, '/appeal'))).statusCode, 409);
+  assert.equal(
+    (await call('POST', learner, path(id, '/appeal'))).statusCode,
+    409,
+  );
   const appealId = appeal.json().id;
-  assert.equal((await call('POST', first, path(appealId, '/claim'))).statusCode, 403);
-  assert.equal((await call('POST', second, path(appealId, '/claim'))).statusCode, 200);
+  assert.equal(
+    (await call('POST', first, path(appealId, '/claim'))).statusCode,
+    403,
+  );
+  assert.equal(
+    (await call('POST', second, path(appealId, '/claim'))).statusCode,
+    200,
+  );
 });
