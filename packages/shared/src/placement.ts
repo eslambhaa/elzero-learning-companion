@@ -53,16 +53,30 @@ export type PlacementQuestionsResponse = z.infer<
   typeof placementQuestionsResponseSchema
 >;
 
-// The frozen pins and the theory component. Practical grading is pending and
-// there is deliberately no overall score or pass/fail here (B026).
+const placementScoreSchema = z.number().min(0).max(100);
+
+// The frozen pins, the scores and the pinned thresholds. verdict,
+// practicalScore and overallScore stay null until a trusted source records a
+// verified practical score; the server decides the verdict (B026).
+// retryEligibleAt is set only on a failed verdict.
 export const placementAttemptResponseSchema = z
   .object({
     id: placementAttemptIdSchema,
     stageKey: placementStageKeySchema,
     assessmentRevision: z.number().int().positive(),
     configVersion: z.number().int().positive(),
-    theoryScore: z.number().min(0).max(100).nullable(),
-    practical: z.literal('pending'),
+    theoryScore: placementScoreSchema.nullable(),
+    practicalScore: placementScoreSchema.nullable(),
+    overallScore: placementScoreSchema.nullable(),
+    verdict: z.enum(['pass', 'fail']).nullable(),
+    thresholds: z
+      .object({
+        overall: placementScoreSchema,
+        theory: placementScoreSchema,
+        practical: placementScoreSchema,
+      })
+      .strict(),
+    retryEligibleAt: z.string().datetime().nullable(),
     startedAt: z.string().datetime(),
     submittedAt: z.string().datetime().nullable(),
   })

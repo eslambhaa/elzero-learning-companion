@@ -321,8 +321,11 @@ export {
   type PlacementAttemptStore,
   type PlacementQuestion,
   type PlacementQuestionsResult,
+  type PlacementRecordResult,
+  type PlacementResultSource,
   type PlacementStartResult,
   type PlacementSubmitResult,
+  type PlacementThresholds,
 } from './placement-attempts.js';
 export {
   createStudySessionStore,

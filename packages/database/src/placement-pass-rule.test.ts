@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
 import type { Transaction } from '@electric-sql/pglite';
+import { createPlacementAttemptStore } from './placement-attempts.js';
 import { createTestDatabase } from './testing.js';
 
 // Contract (B026): placement_results (one insert-only row per attempt),
@@ -285,4 +286,45 @@ test('AC6: learners cannot write verdicts, scores or unlocks; they read only the
       .rows,
   }));
   assert.deepEqual(asB, { results: [], unlocks: [] });
+});
+
+test('results and unlocks reject a direct delete but follow the learner deletion cascade', async () => {
+  const p = await newAttempt(100);
+  await record(p.id, 100);
+  for (const table of ['placement_results', 'placement_unlocks'])
+    await assert.rejects(
+      database.client.query(`delete from public.${table} where user_id = $1`, [
+        p.user,
+      ]),
+      table,
+    );
+  await database.client.query('delete from auth.users where id = $1', [p.user]);
+  const { rows } = await database.client.query<{ n: number }>(
+    `select (select count(*) from public.placement_results where user_id = $1)
+       + (select count(*) from public.placement_unlocks where user_id = $1) as n`,
+    [p.user],
+  );
+  assert.equal(Number(rows[0].n), 0);
+});
+
+test('store recordResult returns the database outcome', async () => {
+  const store = createPlacementAttemptStore(database.db);
+  const a = await newAttempt(100);
+  assert.deepEqual(await store.recordResult(a.id, 100, 'grading_job', true), {
+    outcome: 'ok',
+    verdict: 'pass',
+  });
+  assert.deepEqual(await store.recordResult(a.id, 100, 'manual_review', true), {
+    outcome: 'already_recorded',
+  });
+  assert.deepEqual(
+    await store.recordResult(randomUUID(), 100, 'grading_job', true),
+    { outcome: 'not_found' },
+  );
+  assert.deepEqual(
+    await store.recordResult(a.id, Number.NaN, 'grading_job', true),
+    {
+      outcome: 'invalid_score',
+    },
+  );
 });

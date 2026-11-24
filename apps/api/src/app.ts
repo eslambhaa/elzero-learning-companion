@@ -108,11 +108,10 @@ function submissionResponse(submission: AssignmentSubmission) {
   };
 }
 
-// Practical grading is not built yet (ADR-T01), so it is always pending.
 function attemptResponse(attempt: PlacementAttempt) {
   return placementAttemptResponseSchema.parse({
     ...attempt,
-    practical: 'pending',
+    retryEligibleAt: attempt.retryEligibleAt?.toISOString() ?? null,
     startedAt: attempt.startedAt.toISOString(),
     submittedAt: attempt.submittedAt?.toISOString() ?? null,
   });
@@ -1043,6 +1042,20 @@ export function createApp({
           const userId = request.userId;
           if (!userId) throw new Error('Unauthenticated placement request.');
           const result = await placement.start(userId, stageId);
+          if (
+            result.outcome === 'retry_cooldown' ||
+            result.outcome === 'attempt_locked'
+          )
+            return problem(
+              request,
+              reply,
+              403,
+              result.outcome,
+              result.outcome === 'attempt_locked'
+                ? 'Placement attempts for this stage are locked for now.'
+                : 'Wait before retrying this placement test.',
+              { retryEligibleAt: result.retryEligibleAt.toISOString() },
+            );
           if (result.outcome !== 'ok')
             return problem(
               request,

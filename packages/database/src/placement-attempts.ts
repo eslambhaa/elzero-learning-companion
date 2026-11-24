@@ -1,14 +1,24 @@
 import { sql } from 'drizzle-orm';
 import type { Database } from './index.js';
 
-// Pins and the theory component only. Practical grading and any pass/fail
-// decision are not part of this store.
+// Pins, scores and, once a trusted source recorded the practical score, the
+// verdict decided by the database from the pinned config (B026).
+export type PlacementThresholds = {
+  overall: number;
+  theory: number;
+  practical: number;
+};
 export type PlacementAttempt = {
   id: string;
   stageKey: string;
   assessmentRevision: number;
   configVersion: number;
   theoryScore: number | null;
+  practicalScore: number | null;
+  overallScore: number | null;
+  verdict: 'pass' | 'fail' | null;
+  thresholds: PlacementThresholds;
+  retryEligibleAt: Date | null;
   startedAt: Date;
   submittedAt: Date | null;
 };
@@ -16,7 +26,9 @@ export type PlacementQuestion = { questionKey: string; prompt: string };
 export type PlacementAnswer = { questionKey: string; answer: string };
 
 export type PlacementStartResult =
-  { outcome: 'ok'; attempt: PlacementAttempt } | { outcome: 'not_found' };
+  | { outcome: 'ok'; attempt: PlacementAttempt }
+  | { outcome: 'not_found' }
+  | { outcome: 'retry_cooldown' | 'attempt_locked'; retryEligibleAt: Date };
 export type PlacementQuestionsResult =
   { outcome: 'ok'; questions: PlacementQuestion[] } | { outcome: 'not_found' };
 export type PlacementSubmitResult =
@@ -24,12 +36,37 @@ export type PlacementSubmitResult =
   | { outcome: 'not_found' | 'already_submitted' | 'invalid_answers' };
 export type PlacementAttemptResult =
   { outcome: 'ok'; attempt: PlacementAttempt } | { outcome: 'not_found' };
+// Only these server paths may record a verified practical score.
+export type PlacementResultSource = 'grading_job' | 'manual_review';
+export type PlacementRecordResult =
+  | { outcome: 'ok'; verdict: 'pass' | 'fail' }
+  | {
+      outcome:
+        | 'not_found'
+        | 'not_submitted'
+        | 'already_recorded'
+        | 'unverified'
+        | 'untrusted_source'
+        | 'practical_pending'
+        | 'invalid_score';
+    };
 
+type Score = number | string | null;
 type StoredAttempt = Omit<
   PlacementAttempt,
-  'theoryScore' | 'startedAt' | 'submittedAt'
+  | 'theoryScore'
+  | 'practicalScore'
+  | 'overallScore'
+  | 'thresholds'
+  | 'retryEligibleAt'
+  | 'startedAt'
+  | 'submittedAt'
 > & {
-  theoryScore: number | string | null;
+  theoryScore: Score;
+  practicalScore: Score;
+  overallScore: Score;
+  thresholds: { overall: Score; theory: Score; practical: Score };
+  retryEligibleAt: string | null;
   startedAt: string;
   submittedAt: string | null;
 };
@@ -46,14 +83,25 @@ function checkUser(userId: string) {
 const isId = (value: unknown): value is string =>
   typeof value === 'string' && uuid.test(value);
 
+const score = (value: Score) => (value === null ? null : Number(value));
+
 function attempt(stored: StoredAttempt): PlacementAttempt {
   return {
     id: stored.id,
     stageKey: stored.stageKey,
     assessmentRevision: stored.assessmentRevision,
     configVersion: stored.configVersion,
-    theoryScore:
-      stored.theoryScore === null ? null : Number(stored.theoryScore),
+    theoryScore: score(stored.theoryScore),
+    practicalScore: score(stored.practicalScore),
+    overallScore: score(stored.overallScore),
+    verdict: stored.verdict ?? null,
+    thresholds: {
+      overall: Number(stored.thresholds.overall),
+      theory: Number(stored.thresholds.theory),
+      practical: Number(stored.thresholds.practical),
+    },
+    retryEligibleAt:
+      stored.retryEligibleAt === null ? null : new Date(stored.retryEligibleAt),
     startedAt: new Date(stored.startedAt),
     submittedAt:
       stored.submittedAt === null ? null : new Date(stored.submittedAt),
@@ -82,11 +130,24 @@ export function createPlacementAttemptStore(db: Database) {
       )
         return { outcome: 'not_found' };
       const result = await call<
-        { outcome: 'not_found' } | { outcome: 'ok'; attempt: StoredAttempt }
+        | { outcome: 'not_found' }
+        | { outcome: 'ok'; attempt: StoredAttempt }
+        | {
+            outcome: 'retry_cooldown' | 'attempt_locked';
+            retryEligibleAt: string;
+          }
       >(
         sql`placement_attempts_private.start_attempt(${userId}::uuid, ${stageKey})`,
       );
       if (!result) throw new Error('Placement attempt was not started.');
+      if (
+        result.outcome === 'retry_cooldown' ||
+        result.outcome === 'attempt_locked'
+      )
+        return {
+          outcome: result.outcome,
+          retryEligibleAt: new Date(result.retryEligibleAt),
+        };
       if (result.outcome !== 'ok') return { outcome: 'not_found' };
       return { outcome: 'ok', attempt: attempt(result.attempt) };
     },
@@ -139,6 +200,22 @@ export function createPlacementAttemptStore(db: Database) {
       );
       if (!result) return { outcome: 'not_found' };
       return { outcome: 'ok', attempt: attempt(result) };
+    },
+    // Server-only: the grading job or a finalized manual review records a
+    // verified practical score. The database decides the verdict and unlock.
+    async recordResult(
+      attemptId: string,
+      practicalScore: number,
+      source: PlacementResultSource,
+      verified: boolean,
+    ): Promise<PlacementRecordResult> {
+      if (!isId(attemptId)) return { outcome: 'not_found' };
+      if (!Number.isFinite(practicalScore)) return { outcome: 'invalid_score' };
+      const result = await call<PlacementRecordResult>(
+        sql`placement_attempts_private.record_result(${attemptId}::uuid, ${practicalScore}::numeric, ${source}, ${verified === true})`,
+      );
+      if (!result) throw new Error('Placement result was not recorded.');
+      return result;
     },
   };
 }

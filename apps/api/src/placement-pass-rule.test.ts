@@ -34,11 +34,19 @@ async function setup(t: { after: (fn: () => unknown) => void }) {
   const fixture = await createTestDatabase();
   t.after(() => fixture.close());
   const { db, client, userA, userB } = fixture;
-  await client.query(
-    `insert into placement_private.assessment_revisions (assessment_key, revision, skill_scope, review_state)
+  // A revision starts as a draft and needs a question before review (0006).
+  await client.exec(`
+    insert into placement_private.assessment_revisions (assessment_key, revision, skill_scope)
      values ('html-placement', 1,
-       '{"inventory":{"trackKey":"front-end","courseKey":"html"},"skills":[{"key":"s"}]}', 'reviewed')`,
-  );
+       '{"inventory":{"trackKey":"front-end","courseKey":"html"},"skills":[{"key":"s"}]}');
+    insert into placement_private.question_revisions
+      (question_key, revision, kind, skill_keys, prompt, expected_answer)
+     values ('pr-q1', 1, 'theory', '{s}', 'Which tag is the main heading?', 'h1');
+    insert into placement_private.assessment_questions
+      (assessment_key, assessment_revision, position, question_key, question_revision)
+     values ('html-placement', 1, 1, 'pr-q1', 1);
+    update placement_private.assessment_revisions set review_state = 'reviewed';
+  `);
   const [track] = await db
     .insert(tracks)
     .values({ key: 'front-end' })
