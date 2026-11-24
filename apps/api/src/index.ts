@@ -6,6 +6,7 @@ import {
   createLessonNoteStore,
   createLessonProgressStore,
   createLessonStore,
+  createManualReviewStore,
   createPlacementAttemptStore,
   createPreferenceStore,
   createProfileStore,
@@ -36,6 +37,7 @@ const app = createApp({
   placement: database && createPlacementAttemptStore(database.db),
   studySessions: database && createStudySessionStore(database.db),
   gradingJobs: database && createGradingJobStore(database.db),
+  manualReviews: database && createManualReviewStore(database.db),
 });
 if (!auth) {
   app.log.warn(
@@ -46,7 +48,7 @@ if (database) {
   app.addHook('onClose', () => database.close());
 } else {
   app.log.warn(
-    'DATABASE_URL is missing; GET /v1/me, GET/PATCH /v1/me/preferences, GET /v1/lessons/:id, GET/PUT /v1/lessons/:id/notes, PUT /v1/lessons/:id/progress, GET /v1/progress, GET /v1/assignments/:id, POST /v1/submissions, GET /v1/submissions/:id, /v1/placement/*, /v1/study-sessions/* and /v1/check-jobs/* will return 503.',
+    'DATABASE_URL is missing; GET /v1/me, GET/PATCH /v1/me/preferences, GET /v1/lessons/:id, GET/PUT /v1/lessons/:id/notes, PUT /v1/lessons/:id/progress, GET /v1/progress, GET /v1/assignments/:id, POST /v1/submissions, GET /v1/submissions/:id, /v1/placement/*, /v1/study-sessions/*, /v1/check-jobs/* and /v1/manual-reviews/* will return 503.',
   );
 }
 const port = Number(process.env.PORT ?? 3001);

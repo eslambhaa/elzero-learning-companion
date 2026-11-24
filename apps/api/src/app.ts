@@ -12,6 +12,7 @@ import type {
   LessonNoteStore,
   LessonProgressStore,
   LessonStore,
+  ManualReviewStore,
   PlacementAttempt,
   PlacementAttemptStore,
   PreferenceStore,
@@ -61,6 +62,7 @@ import {
 import { lessonVideo } from './lesson-videos.js';
 import { registerStudySessions } from './study-sessions.js';
 import { registerGradingJobs } from './grading-jobs.js';
+import { registerManualReviews } from './manual-review.js';
 
 export type AppOptions = {
   contentAdmin?: ContentAdminStore | null;
@@ -77,6 +79,7 @@ export type AppOptions = {
   placement?: PlacementAttemptStore | null;
   studySessions?: StudySessionStore | null;
   gradingJobs?: GradingJobStore | null;
+  manualReviews?: ManualReviewStore | null;
   logStream?: FastifyLoggerOptions['stream'];
 };
 
@@ -184,6 +187,7 @@ export function createApp({
   placement = null,
   studySessions = null,
   gradingJobs = null,
+  manualReviews = null,
   logStream,
 }: AppOptions = {}) {
   const app = Fastify({
@@ -235,6 +239,7 @@ export function createApp({
       registerGradingJobs(v1, gradingJobs, (request, reply) =>
         admitWrite(submissionLimit, request, reply),
       );
+      registerManualReviews(v1, manualReviews);
       v1.get('/tracks/front-end/releases', async (request, reply) => {
         const query = releaseHistoryQuerySchema.safeParse(request.query);
         if (!query.success)

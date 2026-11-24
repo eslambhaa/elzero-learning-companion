@@ -340,3 +340,9 @@ export {
   type GradingJobReportResult,
   type GradingJobStore,
 } from './grading-jobs.js';
+export {
+  createManualReviewStore,
+  type ManualReviewFailure,
+  type ManualReviewResult,
+  type ManualReviewStore,
+} from './manual-review.js';
