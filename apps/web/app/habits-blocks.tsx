@@ -7,7 +7,7 @@ import type {
   WeeklySummaryResponse,
 } from '@elzero/shared';
 import type { ApiResult } from './api-preferences';
-import { etaLabel, fill, habitsText } from './habits-view';
+import { continueHref, etaLabel, fill, habitsText } from './habits-view';
 import { lessonHref, localizedTitle } from './lesson-player';
 import type { Locale } from './preferences';
 
@@ -52,10 +52,7 @@ export function ContinueBlock({
         </>
       ) : (
         <>
-          <Link
-            className="ui-button ui-button-filled"
-            href={lessonHref(`${first.key}.lesson-01`)}
-          >
+          <Link className="ui-button ui-button-filled" href={continueHref()}>
             {fill(t.continueCta, {
               course:
                 localizedTitle(

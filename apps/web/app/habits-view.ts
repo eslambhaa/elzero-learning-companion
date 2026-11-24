@@ -1,6 +1,12 @@
 import type { EtaResponse } from '@elzero/shared';
 import type { Locale } from './preferences';
 
+// The plan is course level, so the continue target opens the roadmap rather
+// than guessing a lesson inside the course.
+export function continueHref(): string {
+  return '/roadmap';
+}
+
 export type DashboardBlock = 'continue' | 'review' | 'weekly';
 
 // A returning learner gets a short way back in: where to continue, what they
@@ -21,7 +27,7 @@ export const habitsText = {
     welcomeBack:
       'Welcome back. Here is a short plan to pick up where you left off.',
     continueTitle: 'Continue learning',
-    continueCta: 'Continue {course}',
+    continueCta: 'Find {course} in the roadmap',
     planTitle: 'Suggested for today',
     planItem: '{tasks} tasks, about {minutes} min',
     planRemaining: '{remaining} left in this course',
@@ -56,7 +62,7 @@ export const habitsText = {
   ar: {
     welcomeBack: 'أهلًا بعودتك. إليك خطة قصيرة لتكمل من حيث توقفت.',
     continueTitle: 'تابع التعلّم',
-    continueCta: 'تابع {course}',
+    continueCta: 'اعثر على {course} في خارطة التعلم',
     planTitle: 'مقترح لليوم',
     planItem: '{tasks} مهام، حوالي {minutes} دقيقة',
     planRemaining: 'متبقٍ {remaining} في هذا المسار',
