@@ -165,9 +165,11 @@ $$;
 --   error: queued or running -> error_retryable, or needs_review once
 --          max_attempts runs have started (first run + retries)
 -- passed, failed and needs_review are final. Anything else is
--- invalid_transition and changes nothing.
+-- invalid_transition and changes nothing. The actor's abandoned jobs expire
+-- first, so a result reported after the wall limit is refused.
 create function grading_private.report_result(actor uuid, job_id uuid,
-  report_outcome text, report_criteria jsonb, max_attempts integer)
+  report_outcome text, report_criteria jsonb, wall_seconds integer,
+  max_attempts integer)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   current_row public.assignment_check_jobs%rowtype;
@@ -180,6 +182,7 @@ begin
     or max_attempts is null or max_attempts < 1 then
     raise exception 'invalid check job request';
   end if;
+  perform grading_private.expire_stale(actor, wall_seconds, max_attempts);
   select * into current_row from public.assignment_check_jobs j
     where j.id = job_id and j.user_id = actor for update;
   if not found then
@@ -216,5 +219,5 @@ grant usage on schema grading_private to elzero_api;
 grant execute on function grading_private.expire_stale(uuid, integer, integer),
   grading_private.create_job(uuid, uuid, bigint, integer, integer, integer, integer, integer),
   grading_private.get_job(uuid, uuid),
-  grading_private.report_result(uuid, uuid, text, jsonb, integer)
+  grading_private.report_result(uuid, uuid, text, jsonb, integer, integer)
   to elzero_api;

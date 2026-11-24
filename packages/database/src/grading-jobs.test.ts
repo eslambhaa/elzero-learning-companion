@@ -369,3 +369,33 @@ test('AC7: foreign job is not_found with no change; illegal transitions are refu
   assert.equal(back.outcome, 'invalid_transition');
   assert.equal((await jobRows('id = $1', [id]))[0].state, 'passed');
 });
+
+test('round 2: a late result after the wall limit is refused; labels come from the server', async () => {
+  await reset();
+  const late = await createOk(database.userA);
+  await store.reportResult(database.userA, late.job.id, { outcome: 'running' });
+  await database.client.query(
+    "update public.assignment_check_jobs set updated_at = now() - interval '31 seconds'",
+  );
+  const refused = await store.reportResult(database.userA, late.job.id, {
+    outcome: 'passed',
+    criteria,
+  });
+  assert.equal(refused.outcome, 'invalid_transition');
+  assert.equal(
+    (await jobRows('id = $1', [late.job.id]))[0].state,
+    'error_retryable',
+  );
+  const fresh = await createOk(database.userA, items[1]);
+  await store.reportResult(database.userA, fresh.job.id, {
+    outcome: 'running',
+  });
+  await store.reportResult(database.userA, fresh.job.id, {
+    outcome: 'passed',
+    criteria: [{ id: 'has-h1', label: 'Client text', passed: true }],
+  });
+  const [row] = await jobRows('id = $1', [fresh.job.id]);
+  assert.deepEqual(row.criteria, [
+    { id: 'has-h1', label: 'The page has one h1 heading', passed: true },
+  ]);
+});

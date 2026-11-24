@@ -1,4 +1,8 @@
-import { gradingLimits, type CheckJobStatus } from '@elzero/shared';
+import {
+  gradingCheckCriteria,
+  gradingLimits,
+  type CheckJobStatus,
+} from '@elzero/shared';
 
 // Browser HTML/CSS checks (ADR-T03). The learner's code runs only in a
 // sandboxed iframe in their own browser: scripts allowed for the checker,
@@ -7,32 +11,7 @@ import { gradingLimits, type CheckJobStatus } from '@elzero/shared';
 // never a pass.
 export const checkSandbox = 'allow-scripts';
 
-// A starter set of generic structure checks, until assignments carry their
-// own check definitions.
-export const checkCriteria = [
-  { id: 'has-title', en: 'The page has a title', ar: 'للصفحة عنوان (title)' },
-  {
-    id: 'has-h1',
-    en: 'The page has one h1 heading',
-    ar: 'في الصفحة عنوان h1 واحد',
-  },
-  {
-    id: 'html-lang',
-    en: 'The html element has a lang attribute',
-    ar: 'عنصر html له خاصية lang',
-  },
-  {
-    id: 'img-alt',
-    en: 'Every image has alt text',
-    ar: 'كل صورة لها نص بديل (alt)',
-  },
-  {
-    id: 'semantic',
-    en: 'Uses semantic layout elements',
-    ar: 'تستخدم عناصر تخطيط دلالية',
-  },
-  { id: 'has-css', en: 'The page has CSS rules', ar: 'في الصفحة قواعد CSS' },
-] as const;
+export const checkCriteria = gradingCheckCriteria;
 export type CheckCriterionId = (typeof checkCriteria)[number]['id'];
 export type CheckResult = { id: CheckCriterionId; passed: boolean };
 
@@ -70,9 +49,12 @@ const checkerScript = `(function () {
   else run();
 })();`;
 
-// A meta refresh could navigate the frame away; nothing else in the markup
-// can reach the network under the CSP below.
-const refresh = /<meta\b[^>]*http-equiv\s*=\s*["']?\s*refresh[^>]*>/gi;
+// A meta refresh could navigate the frame away from the CSP. Tag names are
+// never entity-decoded, so escaping every literal "<meta" means the parser
+// cannot build any meta element from the markup, whatever its attributes
+// (entities, quoted '>'). This needs no DOMParser, so it also runs in tests.
+// Nothing else in the markup can reach the network under the CSP below.
+const metaTag = /<meta(?=[\s/>]|$)/gi;
 
 // The srcdoc for one run. Only the nonce'd checker script may run; the
 // learner's own scripts and inline handlers are blocked, and every fetch,
@@ -92,7 +74,7 @@ export function checkDocument(html: string, css: string, nonce: string) {
     `<meta http-equiv="Content-Security-Policy" content="${policy}">`,
     `<script nonce="${nonce}">${checkerScript}</script>`,
     `<style>${style}</style>`,
-    html.replace(refresh, ''),
+    html.replace(metaTag, '&lt;meta'),
   ].join('\n');
 }
 

@@ -1,5 +1,9 @@
 import { sql } from 'drizzle-orm';
-import { gradingLimits, type GradingReport } from '@elzero/shared';
+import {
+  gradingCheckCriteria,
+  gradingLimits,
+  type GradingReport,
+} from '@elzero/shared';
 import type { Database } from './index.js';
 import type { assignmentCheckJobs } from './schema.js';
 
@@ -113,12 +117,19 @@ export function createGradingJobStore(db: Database): GradingJobStore {
       checkUser(userId);
       if (typeof jobId !== 'string' || !uuid.test(jobId))
         return { outcome: 'not_found' };
-      const criteria = JSON.stringify(report.criteria ?? []);
+      // Labels come from the shared catalog, never from the client.
+      const criteria = JSON.stringify(
+        (report.criteria ?? []).map(({ id, passed }) => ({
+          id,
+          label: gradingCheckCriteria.find((c) => c.id === id)?.en ?? id,
+          passed,
+        })),
+      );
       const result = await call<
         | { outcome: 'ok'; job: StoredJob }
         | { outcome: 'not_found' | 'invalid_transition' }
       >(
-        sql`grading_private.report_result(${userId}::uuid, ${jobId}::uuid, ${report.outcome}, ${criteria}::jsonb, ${maxAttempts}::integer)`,
+        sql`grading_private.report_result(${userId}::uuid, ${jobId}::uuid, ${report.outcome}, ${criteria}::jsonb, ${gradingLimits.job.wallSeconds}::integer, ${maxAttempts}::integer)`,
       );
       if (!result) throw new Error('Check job result was not saved.');
       return result.outcome === 'ok'

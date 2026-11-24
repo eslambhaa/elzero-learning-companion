@@ -33,7 +33,16 @@ test('AC8: meta refresh and a closing style tag in CSS cannot escape', () => {
     'a{}</style><script>alert(1)</script>',
     nonce,
   );
-  assert.ok(!/http-equiv="refresh"/i.test(doc));
+  assert.ok(!/<meta http-equiv="refresh"/i.test(doc));
+  for (const tag of [
+    '<META http-equiv="&#114;efresh" content="0;url=https://example.test">',
+    '<meta content="a>b" http-equiv=refresh>',
+    '<meta/http-equiv=refresh>',
+  ])
+    assert.equal(
+      (checkDocument(tag, '', nonce).match(/<meta/gi) ?? []).length,
+      1, // only the CSP meta
+    );
   assert.ok(!doc.includes('</style><script>'));
   assert.throws(() => checkDocument('', '', 'bad nonce!'));
 });
