@@ -112,6 +112,16 @@ The timer rules are versioned config in `studyTimerConfig` (`packages/shared/src
 
 Before applying it to staging, confirm with the owner connection that `study_sessions_private` is absent from the Data API's exposed schemas, that `elzero_api` has `EXECUTE` only on the three functions and no table privileges, that `authenticated` has `SELECT` only on `public.study_sessions`, and that forced RLS is on. Run `pnpm --filter @elzero/database test` for the RLS suite (direct insert and update rejected for owner and foreign users, private functions not callable by `authenticated`, cap and check constraints) and the study-session store tests. Run `pnpm --filter @elzero/api test` for the route contract and the isolation checks. The planner at `/planner` is the only consumer. Rolling back the planner and the study-session routes stops new writes; the schema stays in place.
 
+### Grading checks migration
+
+Migration `0016_grading_jobs` is additive. It creates `public.assignment_check_jobs` for browser-run HTML/CSS checks (B020), the private `grading_private` schema and four security-definer functions (`create_job`, `report_result`, `get_job`, `expire_stale`). It changes no existing table, row or policy.
+
+Access is read-only for learners. `authenticated` gets `SELECT` only, limited to `user_id = auth.uid()`. No client role has insert, update or delete, and `anon` has no access. `elzero_api` can execute only the four functions and has no direct table privileges. The functions decide every state change, including `needs_review`. Limits come from `gradingLimits` (`packages/shared/src/grading-limits.ts`, version 1) and are passed in as arguments, so the SQL has no limit literals: 10 jobs per learner per hour, 1 active job per learner and assignment, 500 per day globally, 1 MB submission, 30 s wall time, 2 retries. A third error sets `needs_review`.
+
+No worker exists and no learner code runs on the server (ADR-T01 deferred). A browser result is unverified feedback: it never changes submissions, stage progress or XP, and never unlocks a stage.
+
+Before applying it to staging, confirm with the owner connection that `grading_private` is absent from the Data API's exposed schemas, that `elzero_api` has `EXECUTE` only on the four functions and no table privileges, that `authenticated` has `SELECT` only on `public.assignment_check_jobs`, and that forced RLS is on. Run `pnpm --filter @elzero/database test` for the grading-jobs suite (RLS and cross-user access, per-learner, global and size limits, 30 s late result, 3rd error to `needs_review`) and `pnpm --filter @elzero/api test` for the check routes. Owner security review of the RLS, grants and functions is required before staging. Rolling back the check routes stops new jobs; the schema stays in place.
+
 ### Private placement migration
 
 Migration `0006_private_placement` is additive. It creates an empty bank with three tables and three trigger functions in `placement_private`. It leaves existing registry and progress rows intact. Run `pnpm --filter @elzero/database test` for the populated 0005 upgrade, pinned revisions, mutation guards and role checks. Build the workspace dependencies and run `pnpm --filter @elzero/api test` for the learner contract and log checks. Both suites use isolated synthetic data.

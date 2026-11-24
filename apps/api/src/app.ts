@@ -7,6 +7,7 @@ import type {
   AssignmentStore,
   AssignmentSubmission,
   ContentAdminStore,
+  GradingJobStore,
   LessonNote,
   LessonNoteStore,
   LessonProgressStore,
@@ -59,6 +60,7 @@ import {
 } from './write-limit.js';
 import { lessonVideo } from './lesson-videos.js';
 import { registerStudySessions } from './study-sessions.js';
+import { registerGradingJobs } from './grading-jobs.js';
 
 export type AppOptions = {
   contentAdmin?: ContentAdminStore | null;
@@ -74,6 +76,7 @@ export type AppOptions = {
   progress?: ProgressStore | null;
   placement?: PlacementAttemptStore | null;
   studySessions?: StudySessionStore | null;
+  gradingJobs?: GradingJobStore | null;
   logStream?: FastifyLoggerOptions['stream'];
 };
 
@@ -180,6 +183,7 @@ export function createApp({
   progress = null,
   placement = null,
   studySessions = null,
+  gradingJobs = null,
   logStream,
 }: AppOptions = {}) {
   const app = Fastify({
@@ -228,6 +232,9 @@ export function createApp({
       v1.addHook('onRequest', authenticate(auth));
       registerContentAdmin(v1, contentAdmin);
       registerStudySessions(v1, studySessions, preferences);
+      registerGradingJobs(v1, gradingJobs, (request, reply) =>
+        admitWrite(submissionLimit, request, reply),
+      );
       v1.get('/tracks/front-end/releases', async (request, reply) => {
         const query = releaseHistoryQuerySchema.safeParse(request.query);
         if (!query.success)

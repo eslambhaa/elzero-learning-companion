@@ -1,0 +1,304 @@
+import { randomUUID } from 'node:crypto';
+import { after, before, test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  createLocalJWKSet,
+  exportJWK,
+  generateKeyPair,
+  SignJWT,
+  type CryptoKey,
+} from 'jose';
+import { createGradingJobStore } from '@elzero/database';
+import { createTestDatabase } from '@elzero/database/testing';
+import { createApp, type AppOptions } from './app.js';
+
+const issuer = 'https://project-ref.supabase.co/auth/v1';
+const kid = 'test-key';
+let privateKey: CryptoKey;
+let auth: AppOptions['auth'];
+let database: Awaited<ReturnType<typeof createTestDatabase>>;
+let app: ReturnType<typeof createApp>;
+let version = '';
+let stage = '';
+const items: string[] = [];
+const subs = new Map<string, string>();
+const criteria = [{ id: 'has-h1', label: 'Has an h1', passed: true }];
+
+before(async () => {
+  const pair = await generateKeyPair('ES256');
+  privateKey = pair.privateKey;
+  const jwk = { ...(await exportJWK(pair.publicKey)), kid, alg: 'ES256' };
+  auth = { issuer, keys: createLocalJWKSet({ keys: [jwk] }) };
+  database = await createTestDatabase();
+  const { client } = database;
+  const id = async (text: string, params: unknown[]) =>
+    (await client.query<{ id: string }>(text, params)).rows[0].id;
+  const track = await id(
+    "insert into public.tracks (key) values ('front-end') returning id",
+    [],
+  );
+  version = await id(
+    "insert into public.content_versions (track_id, label) values ($1, 'v') returning id",
+    [track],
+  );
+  stage = await id(
+    `insert into public.stage_versions (content_version_id, stage_key, position, title_en)
+     values ($1, 'css', 1, 'css') returning id`,
+    [version],
+  );
+  for (const [i, key] of ['css.a-01', 'css.a-02'].entries()) {
+    items.push(
+      await id(
+        `insert into public.content_items (stage_version_id, content_version_id, item_key, kind, position, title_en)
+         values ($1, $2, $3, 'assignment', $4, $3) returning id`,
+        [stage, version, key, i + 1],
+      ),
+    );
+  }
+  app = createApp({
+    auth,
+    gradingJobs: createGradingJobStore(database.db),
+    logStream: { write: () => undefined },
+  });
+});
+after(async () => {
+  await app.close();
+  await database.close();
+});
+
+function sign(sub: string) {
+  return new SignJWT({ role: 'authenticated' })
+    .setProtectedHeader({ alg: 'ES256', kid })
+    .setSubject(sub)
+    .setIssuer(issuer)
+    .setAudience('authenticated')
+    .setIssuedAt()
+    .setExpirationTime('5m')
+    .sign(privateKey);
+}
+async function call(
+  method: 'GET' | 'POST',
+  sub: string | null,
+  url: string,
+  body?: object,
+) {
+  return app.inject({
+    method,
+    url,
+    headers: sub ? { authorization: `Bearer ${await sign(sub)}` } : {},
+    ...(body !== undefined && { payload: body }),
+  });
+}
+async function submission(user: string, item = items[0]) {
+  const key = `${user}:${item}`;
+  const known = subs.get(key);
+  if (known) return known;
+  const { rows } = await database.client.query<{ id: string }>(
+    `insert into public.assignment_submissions (user_id, content_version_id, content_item_id,
+      stage_version_id, status, evidence_source, verification_status, github_url)
+     values ($1, $2, $3, $4, 'submitted', 'github_url', 'unverified', 'https://github.com/o/r')
+     returning id`,
+    [user, version, item, stage],
+  );
+  subs.set(key, rows[0].id);
+  return rows[0].id;
+}
+const create = async (
+  user: string | null,
+  item = items[0],
+  contentBytes = 100,
+) =>
+  call('POST', user, '/v1/check-jobs', {
+    submissionId: await submission(user ?? database.userA, item),
+    contentBytes,
+  });
+const report = (user: string, id: string, body: object) =>
+  call('POST', user, `/v1/check-jobs/${id}/result`, body);
+const reset = () =>
+  database.client.query('delete from public.assignment_check_jobs');
+const rows = () =>
+  database.client
+    .query<Record<string, unknown>>(
+      'select * from public.assignment_check_jobs',
+    )
+    .then((r) => r.rows);
+
+test('AC2: requires auth; creates a queued unverified job (201)', async () => {
+  await reset();
+  assert.equal((await create(null)).statusCode, 401);
+  const res = await create(database.userA);
+  assert.equal(res.statusCode, 201);
+  const { job } = res.json();
+  assert.equal(job.status, 'queued');
+  assert.equal(job.verified, false);
+  assert.equal(job.resultSource, 'browser');
+  assert.equal(job.verificationStatus, 'unverified');
+  assert.equal((await rows()).length, 1);
+});
+
+test('AC2: second active job for the same assignment is 409 and writes no row', async () => {
+  await reset();
+  assert.equal((await create(database.userA)).statusCode, 201);
+  const second = await create(database.userA);
+  assert.equal(second.statusCode, 409);
+  assert.equal((await rows()).length, 1);
+});
+
+test('AC3: submission above 1 MB is 413 before any insert', async () => {
+  await reset();
+  const res = await create(database.userA, items[0], 1024 * 1024 + 1);
+  assert.equal(res.statusCode, 413);
+  assert.equal((await rows()).length, 0);
+});
+
+test('AC3: 11th job in an hour is 429 with Retry-After (survives a new app instance)', async () => {
+  await reset();
+  const sub = await submission(database.userA);
+  await database.client.query(
+    `insert into public.assignment_check_jobs (user_id, submission_id, content_item_id, state, created_at, updated_at)
+     select $1, $2, $3, 'failed', now() - interval '5 minutes', now() - interval '5 minutes' from generate_series(1, 10)`,
+    [database.userA, sub, items[0]],
+  );
+  const res = await create(database.userA);
+  assert.equal(res.statusCode, 429);
+  assert.ok(Number(res.headers['retry-after']) > 0);
+  assert.equal((await rows()).length, 10);
+});
+
+test('AC3: 500 jobs in a day globally is 429 with Retry-After', async () => {
+  await reset();
+  const sub = await submission(database.userB);
+  await database.client.query(
+    `insert into public.assignment_check_jobs (user_id, submission_id, content_item_id, state, created_at, updated_at)
+     select $1, $2, $3, 'failed', now() - interval '3 hours', now() - interval '3 hours' from generate_series(1, 500)`,
+    [database.userB, sub, items[0]],
+  );
+  const res = await create(database.userA);
+  assert.equal(res.statusCode, 429);
+  assert.ok(Number(res.headers['retry-after']) > 0);
+  assert.equal(
+    (await rows()).filter((r) => r.user_id === database.userA).length,
+    0,
+  );
+});
+
+test('AC5: error report is pending to the learner, error_retryable in the DB, never failed', async () => {
+  await reset();
+  const { job } = (await create(database.userA)).json();
+  assert.equal(
+    (await report(database.userA, job.id, { outcome: 'running' })).statusCode,
+    200,
+  );
+  const res = await report(database.userA, job.id, { outcome: 'error' });
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.json().job.status, 'pending');
+  assert.equal(res.json().job.verified, false);
+  assert.equal((await rows())[0].state, 'error_retryable');
+  const read = await call('GET', database.userA, `/v1/check-jobs/${job.id}`);
+  assert.equal(read.json().job.status, 'pending');
+});
+
+test('AC5: after 2 retries the job is needs_review (set server-side)', async () => {
+  await reset();
+  const { job } = (await create(database.userA)).json();
+  let last: Awaited<ReturnType<typeof report>> | undefined;
+  for (let i = 0; i < 3; i += 1) {
+    await report(database.userA, job.id, { outcome: 'running' });
+    last = await report(database.userA, job.id, { outcome: 'error' });
+  }
+  assert.equal(last?.json().job.status, 'needs_review');
+  assert.equal((await rows())[0].state, 'needs_review');
+  // the client cannot set it
+  const forged = await report(database.userA, job.id, {
+    outcome: 'needs_review',
+  });
+  assert.equal(forged.statusCode, 400);
+});
+
+test('AC6: passed/failed are unverified and change nothing else', async () => {
+  await reset();
+  const before = await database.client.query(
+    'select * from public.assignment_submissions order by id',
+  );
+  const { job } = (await create(database.userA)).json();
+  await report(database.userA, job.id, { outcome: 'running' });
+  const res = await report(database.userA, job.id, {
+    outcome: 'passed',
+    criteria,
+  });
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.json().job.status, 'passed');
+  assert.equal(res.json().job.verified, false);
+  const after = await database.client.query(
+    'select * from public.assignment_submissions order by id',
+  );
+  assert.deepEqual(after.rows, before.rows);
+  const tables = await database.client.query<{ n: string }>(
+    `select table_name n from information_schema.tables where table_schema = 'public'
+     and table_name in ('stage_progress','xp_events','xp_ledger')`,
+  );
+  for (const { n } of tables.rows) {
+    const c = await database.client.query<{ c: number }>(
+      `select count(*)::int c from public.${n}`,
+    );
+    assert.equal(c.rows[0].c, 0, `${n} untouched`);
+  }
+});
+
+test('AC7: another learner reporting or reading gets 404 and no change', async () => {
+  await reset();
+  const { job } = (await create(database.userA)).json();
+  assert.equal(
+    (await report(database.userB, job.id, { outcome: 'running' })).statusCode,
+    404,
+  );
+  assert.equal(
+    (await call('GET', database.userB, `/v1/check-jobs/${job.id}`)).statusCode,
+    404,
+  );
+  assert.equal(
+    (await report(database.userB, randomUUID(), { outcome: 'running' }))
+      .statusCode,
+    404,
+  );
+  assert.equal((await rows())[0].state, 'queued');
+});
+
+test('AC7: illegal transition is 409; invalid body is 400', async () => {
+  await reset();
+  const { job } = (await create(database.userA)).json();
+  await report(database.userA, job.id, { outcome: 'running' });
+  await report(database.userA, job.id, { outcome: 'passed', criteria });
+  assert.equal(
+    (await report(database.userA, job.id, { outcome: 'running' })).statusCode,
+    409,
+  );
+  assert.equal((await rows())[0].state, 'passed');
+  assert.equal(
+    (await report(database.userA, job.id, { outcome: 'nope' })).statusCode,
+    400,
+  );
+  assert.equal(
+    (await report(database.userA, job.id, { outcome: 'failed', html: '<b>' }))
+      .statusCode,
+    400,
+  );
+});
+
+test('AC9: job creation reuses the per-learner submission write limit (429 after the per-window cap)', async () => {
+  await reset();
+  const codes: number[] = [];
+  for (let i = 0; i < 12; i += 1) {
+    const res = await create(database.userB, items[1]);
+    codes.push(res.statusCode);
+    await reset();
+  }
+  assert.ok(
+    codes.slice(0, 10).every((c) => c === 201),
+    codes.join(),
+  );
+  assert.ok(
+    codes.slice(10).every((c) => c === 429),
+    codes.join(),
+  );
+});

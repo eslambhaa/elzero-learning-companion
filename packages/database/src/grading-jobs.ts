@@ -1,0 +1,160 @@
+import { sql } from 'drizzle-orm';
+import {
+  gradingCheckCriteria,
+  gradingLimits,
+  type GradingReport,
+} from '@elzero/shared';
+import type { Database } from './index.js';
+import type { assignmentCheckJobs } from './schema.js';
+
+type Row = typeof assignmentCheckJobs.$inferSelect;
+
+export type GradingJob = {
+  id: string;
+  submissionId: string;
+  contentItemId: string;
+  state: Row['state'];
+  attemptCount: number;
+  resultSource: 'browser';
+  verificationStatus: 'unverified';
+  criteria: Row['criteria'];
+  createdAt: Date;
+  updatedAt: Date;
+};
+export type GradingJobCreateResult =
+  | { outcome: 'ok'; job: GradingJob }
+  | { outcome: 'too_large' }
+  | { outcome: 'active_conflict' }
+  | { outcome: 'learner_limited'; retryAfterSeconds: number }
+  | { outcome: 'global_limited'; retryAfterSeconds: number }
+  | { outcome: 'not_found' };
+export type GradingJobReportResult =
+  | { outcome: 'ok'; job: GradingJob }
+  | { outcome: 'not_found' }
+  | { outcome: 'invalid_transition' };
+export type GradingJobReadResult =
+  { outcome: 'ok'; job: GradingJob } | { outcome: 'not_found' };
+export type GradingJobStore = {
+  createJob(
+    userId: string,
+    input: { submissionId: string; contentBytes: number },
+  ): Promise<GradingJobCreateResult>;
+  reportResult(
+    userId: string,
+    jobId: string,
+    report: GradingReport,
+  ): Promise<GradingJobReportResult>;
+  getJob(userId: string, jobId: string): Promise<GradingJobReadResult>;
+};
+
+// A row as returned by the private functions (to_jsonb).
+type StoredJob = {
+  id: string;
+  submission_id: string;
+  content_item_id: string;
+  state: Row['state'];
+  attempt_count: number;
+  result_source: 'browser';
+  verification_status: 'unverified';
+  criteria: Row['criteria'];
+  created_at: string;
+  updated_at: string;
+};
+
+const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
+// First run plus the allowed retries.
+const maxAttempts = gradingLimits.maxRetries + 1;
+
+function checkUser(userId: unknown) {
+  if (typeof userId !== 'string' || !uuid.test(userId))
+    throw new Error('Invalid learner id.');
+}
+
+const toJob = (stored: StoredJob): GradingJob => ({
+  id: stored.id,
+  submissionId: stored.submission_id,
+  contentItemId: stored.content_item_id,
+  state: stored.state,
+  attemptCount: stored.attempt_count,
+  resultSource: stored.result_source,
+  verificationStatus: stored.verification_status,
+  criteria: stored.criteria,
+  createdAt: new Date(stored.created_at),
+  updatedAt: new Date(stored.updated_at),
+});
+
+// Browser check jobs. Every state change, limit and expiry is decided by the
+// grading_private functions; a result is unverified feedback and never
+// touches submissions, stage progress or XP.
+export function createGradingJobStore(db: Database): GradingJobStore {
+  const call = async <T>(query: ReturnType<typeof sql>) => {
+    const [row] = await db
+      .select({ result: sql<T>`result` })
+      .from(sql`${query} as result`);
+    return row?.result ?? null;
+  };
+  return {
+    async createJob(userId, { submissionId, contentBytes }) {
+      checkUser(userId);
+      if (!Number.isSafeInteger(contentBytes) || contentBytes < 0)
+        throw new Error('Invalid content size.');
+      if (contentBytes > gradingLimits.maxSubmissionBytes)
+        return { outcome: 'too_large' };
+      if (typeof submissionId !== 'string' || !uuid.test(submissionId))
+        return { outcome: 'not_found' };
+      const result = await call<
+        | { outcome: 'ok'; job: StoredJob }
+        | Exclude<GradingJobCreateResult, { outcome: 'ok' }>
+      >(
+        sql`grading_private.create_job(${userId}::uuid, ${submissionId}::uuid, ${contentBytes}::bigint, ${gradingLimits.maxSubmissionBytes}::integer, ${gradingLimits.perLearnerPerHour}::integer, ${gradingLimits.globalPerDay}::integer, ${gradingLimits.job.wallSeconds}::integer, ${maxAttempts}::integer)`,
+      );
+      if (!result) throw new Error('Check job was not created.');
+      return result.outcome === 'ok'
+        ? { outcome: 'ok', job: toJob(result.job) }
+        : result;
+    },
+    async reportResult(userId, jobId, report) {
+      checkUser(userId);
+      if (typeof jobId !== 'string' || !uuid.test(jobId))
+        return { outcome: 'not_found' };
+      // Labels come from the shared catalog, never from the client.
+      const criteria = JSON.stringify(
+        (report.criteria ?? []).map(({ id, passed }) => ({
+          id,
+          label: gradingCheckCriteria.find((c) => c.id === id)?.en ?? id,
+          passed,
+        })),
+      );
+      const result = await call<
+        | { outcome: 'ok'; job: StoredJob }
+        | { outcome: 'not_found' | 'invalid_transition' }
+      >(
+        sql`grading_private.report_result(${userId}::uuid, ${jobId}::uuid, ${report.outcome}, ${criteria}::jsonb, ${gradingLimits.job.wallSeconds}::integer, ${maxAttempts}::integer)`,
+      );
+      if (!result) throw new Error('Check job result was not saved.');
+      return result.outcome === 'ok'
+        ? { outcome: 'ok', job: toJob(result.job) }
+        : result;
+    },
+    // Reading first turns the learner's abandoned queued or running jobs
+    // into error_retryable, so a closed tab cannot hold the active slot.
+    async getJob(userId, jobId) {
+      checkUser(userId);
+      if (typeof jobId !== 'string' || !uuid.test(jobId))
+        return { outcome: 'not_found' };
+      return db.transaction(async (tx) => {
+        await tx.execute(
+          sql`select grading_private.expire_stale(${userId}::uuid, ${gradingLimits.job.wallSeconds}::integer, ${maxAttempts}::integer)`,
+        );
+        const [row] = await tx
+          .select({ result: sql<StoredJob | null>`result` })
+          .from(
+            sql`grading_private.get_job(${userId}::uuid, ${jobId}::uuid) as result`,
+          );
+        return row?.result
+          ? { outcome: 'ok', job: toJob(row.result) }
+          : { outcome: 'not_found' };
+      });
+    },
+  };
+}

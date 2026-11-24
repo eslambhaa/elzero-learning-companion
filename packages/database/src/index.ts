@@ -332,3 +332,11 @@ export {
   type StudySessionTransitionResult,
   type StudyToday,
 } from './study-sessions.js';
+export {
+  createGradingJobStore,
+  type GradingJob,
+  type GradingJobCreateResult,
+  type GradingJobReadResult,
+  type GradingJobReportResult,
+  type GradingJobStore,
+} from './grading-jobs.js';

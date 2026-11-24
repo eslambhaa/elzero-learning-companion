@@ -6,7 +6,8 @@ Scope: backlog item B019 (issue #19). It gives the owner the evidence to decide 
 
 ## Current state
 
-- No grading worker, `grader/` app, queue or `grading_jobs` table exists yet.
+- First slice (B020, issue #20) is browser-only (ADR-T03): HTML/CSS checks run in a sandboxed iframe in the learner's browser (`sandbox="allow-scripts"`, no `allow-same-origin`, CSP `default-src 'none'`). No learner code runs on the server and no worker exists. Results are stored in `public.assignment_check_jobs` (migration `0016_grading_jobs`) with `result_source = 'browser'` and `verification_status = 'unverified'`; they never pass an assignment, change stage progress or XP, or unlock a stage. Limits live in `gradingLimits` (`packages/shared/src/grading-limits.ts`). A worker migration will widen `result_source` once ADR-T01 is decided.
+- No grading worker, `grader/` app or queue exists yet.
 - Submissions are stored as `status = 'submitted'`, `evidence_source = 'github_url'` and `verification_status = 'unverified'` (`packages/database/src/assignments.ts`, migration `0011_assignment_submissions`).
 - `githubRepositoryUrlSchema` (`packages/shared/src/assignment.ts`) validates GitHub URLs. Nothing fetches, clones or runs them today (see [architecture](architecture.md)).
 - The API connects as the limited `elzero_api` role, never uses the service-role key, and writes through `security definer` functions in unexposed schemas.
