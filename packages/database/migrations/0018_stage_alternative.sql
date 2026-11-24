@@ -4,7 +4,8 @@
 -- quiz claim. The required list is versioned config in code
 -- (stageAlternativeConfig) and comes in as an argument. Only the API role
 -- writes, through the function below; no role gets a direct insert grant.
--- An existing row (any source or outcome) is never changed.
+-- A server completed row is never changed or downgraded; any other row
+-- (self_report, external_unverified, server incomplete/pending) is replaced.
 create policy stage_progress_owner on public.stage_progress
   to current_user using (true) with check (true);
 --> statement-breakpoint
@@ -57,7 +58,10 @@ begin
   insert into public.stage_progress
     (user_id, content_version_id, stage_version_id, source, outcome)
     values (actor, version_id, stage_id, 'server', 'completed_alternative')
-    on conflict do nothing;
+    on conflict (user_id, content_version_id, stage_version_id) do update
+      set source = 'server', outcome = 'completed_alternative'
+      where stage_progress.source <> 'server'
+        or stage_progress.outcome not in ('completed_learning', 'completed_alternative');
   if found then
     return 'completed_alternative';
   end if;

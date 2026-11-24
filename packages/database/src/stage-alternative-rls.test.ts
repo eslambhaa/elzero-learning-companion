@@ -136,3 +136,58 @@ test('a key outside the stage never completes it', async () => {
   assert.equal(result, 'not_completed');
   assert.equal(await rowCount(user), 0);
 });
+
+test('a non-completed row becomes completed_alternative once all tasks pass', async () => {
+  for (const [source, outcome] of [
+    ['self_report', 'completed_alternative'],
+    ['self_report', 'incomplete'],
+    ['external_unverified', 'completed_learning'],
+    ['server', 'incomplete'],
+    ['server', 'pending'],
+  ]) {
+    const user = await passedUser();
+    await q('insert into public.stage_progress values ($1, $2, $3, $4, $5)', [
+      user,
+      version,
+      stage,
+      source,
+      outcome,
+    ]);
+    const result = await asRole('elzero_api', () =>
+      createStageAlternativeStore(database.db, config).evaluate(
+        user,
+        version,
+        stage,
+      ),
+    );
+    assert.equal(result, 'completed_alternative', `${source}/${outcome}`);
+    const { rows } = await database.client.query(
+      'select source, outcome from public.stage_progress where user_id = $1',
+      [user],
+    );
+    assert.deepEqual(rows, [
+      { source: 'server', outcome: 'completed_alternative' },
+    ]);
+  }
+});
+
+test('a server completed_learning row is never changed', async () => {
+  const user = await passedUser();
+  await q(
+    "insert into public.stage_progress values ($1, $2, $3, 'server', 'completed_learning')",
+    [user, version, stage],
+  );
+  const result = await asRole('elzero_api', () =>
+    createStageAlternativeStore(database.db, config).evaluate(
+      user,
+      version,
+      stage,
+    ),
+  );
+  assert.equal(result, 'already_completed');
+  const { rows } = await database.client.query(
+    'select source, outcome from public.stage_progress where user_id = $1',
+    [user],
+  );
+  assert.deepEqual(rows, [{ source: 'server', outcome: 'completed_learning' }]);
+});
