@@ -1567,6 +1567,27 @@ html[data-motion='reduce'] *::after {
   font-size: 1.25rem;
   margin-inline-end: 0.5rem;
 }
+.local-sign-in {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 22rem;
+  margin-block-start: 1.5rem;
+  padding: 1rem;
+  border: 1px dashed var(--outline);
+  border-radius: 16px;
+  background: var(--surface-container);
+}
+.local-sign-in h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+.local-sign-in input {
+  min-height: 44px;
+  border: 1px solid var(--outline);
+  border-radius: 12px;
+  background: var(--surface-container-low);
+  color: inherit;
+}
 .privacy-note {
   padding: 1rem;
   background: var(--secondary-container);

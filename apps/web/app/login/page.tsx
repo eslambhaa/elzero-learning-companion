@@ -2,12 +2,14 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { content } from '../content';
 import { CourseIcon } from '../course-icon';
+import { localPasswordSignInEnabled } from '../local-auth';
 import { pageMetadata } from '../page-content';
 import { safeNextPath } from '../redirect';
 import { getPreferences } from '../server-preferences';
 
 const errors = {
   cancelled: 'loginCancelled',
+  credentials: 'loginCredentials',
   failed: 'loginFailed',
   unavailable: 'loginUnavailable',
 } as const;
@@ -71,6 +73,48 @@ export default async function Login({
             </form>
           ))}
         </div>
+        {localPasswordSignInEnabled() && (
+          <form
+            className="local-sign-in"
+            method="post"
+            action="/auth/password"
+            aria-labelledby="local-sign-in-title"
+            aria-describedby="local-sign-in-hint"
+          >
+            <h2 id="local-sign-in-title">{t.localSignIn}</h2>
+            <p id="local-sign-in-hint" className="hint">
+              {t.localSignInHint}
+            </p>
+            <input type="hidden" name="next" value={nextPath} />
+            <div className="field">
+              <label htmlFor="local-email">{t.emailLabel}</label>
+              <input
+                id="local-email"
+                name="email"
+                type="email"
+                autoComplete="username"
+                dir="ltr"
+                required
+                aria-invalid={error === 'credentials' || undefined}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="local-password">{t.passwordLabel}</label>
+              <input
+                id="local-password"
+                name="password"
+                type="password"
+                autoComplete="current-password"
+                dir="ltr"
+                required
+                aria-invalid={error === 'credentials' || undefined}
+              />
+            </div>
+            <button className="provider-button" type="submit">
+              {t.signIn}
+            </button>
+          </form>
+        )}
         <div className="login-divider">
           <span>{locale === 'ar' ? 'أو استكشف أولًا' : 'Or explore first'}</span>
         </div>

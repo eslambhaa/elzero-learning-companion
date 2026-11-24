@@ -2,7 +2,7 @@
 // stack. Checks the stack with `supabase status`, writes the ignored
 // apps/web/.env.local and apps/api/.env.local, builds the workspace
 // packages, then starts both apps. The API verifies tokens only through the
-// local JWKS at SUPABASE_URL (http://127.0.0.1:54321/auth/v1).
+// local JWKS at SUPABASE_URL (http://127.0.0.1:54331/auth/v1).
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';

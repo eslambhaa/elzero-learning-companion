@@ -4,13 +4,14 @@
 #
 # Migrations live in packages/database/migrations and are applied with
 # `pnpm local:migrate` (Drizzle). Keep supabase/migrations empty.
-# All ports use the 543xx block so web and API keep their usual ports.
+# All ports use the 5433x block (54330-54339): web and API keep 3000/3001,
+# and the CLI default 5432x block is left free (often taken on macOS).
 
 project_id = "elzero-learning-companion"
 
 [api]
 enabled = true
-port = 54321
+port = 54331
 # Never expose private schemas (placement_private, *_private, content_admin,
 # release_history, lesson_read) through the Data API.
 schemas = ["public", "graphql_public"]
@@ -18,13 +19,13 @@ extra_search_path = ["public", "extensions"]
 max_rows = 1000
 
 [db]
-port = 54322
-shadow_port = 54320
+port = 54332
+shadow_port = 54330
 major_version = 17
 
 [db.pooler]
 enabled = false
-port = 54329
+port = 54339
 
 [db.seed]
 # Learners are seeded through the Auth admin API by `pnpm local:seed`.
@@ -35,13 +36,13 @@ enabled = false
 
 [studio]
 enabled = true
-port = 54323
+port = 54333
 api_url = "http://127.0.0.1"
 
 # Captures auth emails locally (Inbucket/Mailpit); nothing is sent.
 [local_smtp]
 enabled = true
-port = 54324
+port = 54334
 
 [storage]
 enabled = false
@@ -51,7 +52,7 @@ enabled = false
 
 [analytics]
 enabled = false
-port = 54327
+port = 54337
 backend = "postgres"
 
 [auth]

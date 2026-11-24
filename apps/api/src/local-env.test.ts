@@ -34,13 +34,13 @@ function gitIgnored(path: string): boolean {
   }
 }
 
-test('AC2: config.toml ports use the 543xx block, never 3000/3001', () => {
+test('AC2: config.toml ports use the 5433x block, never 3000/3001', () => {
   const ports = [...toml().matchAll(/^\s*port\s*=\s*(\d+)/gm)].map((m) =>
     Number(m[1]),
   );
   assert.ok(ports.length > 0);
   for (const p of ports) {
-    assert.ok(p >= 54300 && p <= 54399, `port ${p} outside 543xx`);
+    assert.ok(p >= 54330 && p <= 54339, `port ${p} outside 5433x`);
   }
   assert.ok(
     !/\b300[01]\b/.test(toml().replace(/^\s*#.*$/gm, '')),
@@ -191,5 +191,5 @@ test('AC6: dev-local script targets web 3000 and API 3001 and local JWKS-only wi
   assert.match(src, /supabase status/);
   assert.match(src, /3000/);
   assert.match(src, /3001/);
-  assert.match(src, /127\.0\.0\.1:54321|SUPABASE_URL/);
+  assert.match(src, /127\.0\.0\.1:54331|SUPABASE_URL/);
 });
