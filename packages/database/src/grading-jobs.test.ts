@@ -1,12 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
+import type { Transaction } from '@electric-sql/pglite';
 import { createGradingJobStore, type GradingJobStore } from './index.js';
 import { createTestDatabase } from './testing.js';
 
 let database: Awaited<ReturnType<typeof createTestDatabase>>;
 let store: GradingJobStore;
-let items: string[] = [];
+const items: string[] = [];
 let version = '';
 let stage = '';
 const submissions = new Map<string, string>();
@@ -33,7 +34,13 @@ async function create(user: string, item = items[0], contentBytes = 100) {
     contentBytes,
   });
 }
-const asUser = <T>(sub: string, fn: (tx: any) => Promise<T>) =>
+async function createOk(user: string, item = items[0]) {
+  const result = await create(user, item);
+  if (result.outcome !== 'ok')
+    throw new Error(`expected ok, got ${result.outcome}`);
+  return result;
+}
+const asUser = <T>(sub: string, fn: (tx: Transaction) => Promise<T>) =>
   database.client.transaction(async (tx) => {
     await tx.query('set local role authenticated');
     await tx.query(`select set_config('request.jwt.claims', $1, true)`, [
@@ -43,7 +50,7 @@ const asUser = <T>(sub: string, fn: (tx: any) => Promise<T>) =>
   });
 const jobRows = (where = 'true', params: unknown[] = []) =>
   database.client
-    .query<Record<string, any>>(
+    .query<Record<string, unknown>>(
       `select * from public.assignment_check_jobs where ${where}`,
       params,
     )
@@ -57,8 +64,14 @@ before(async () => {
   const { client } = database;
   const id = async (text: string, params: unknown[]) =>
     (await client.query<{ id: string }>(text, params)).rows[0].id;
-  const track = await id("insert into public.tracks (key) values ('front-end') returning id", []);
-  version = await id("insert into public.content_versions (track_id, label) values ($1, 'v') returning id", [track]);
+  const track = await id(
+    "insert into public.tracks (key) values ('front-end') returning id",
+    [],
+  );
+  version = await id(
+    "insert into public.content_versions (track_id, label) values ($1, 'v') returning id",
+    [track],
+  );
   stage = await id(
     `insert into public.stage_versions (content_version_id, stage_key, position, title_en)
      values ($1, 'css', 1, 'css') returning id`,
@@ -86,26 +99,36 @@ test('AC1: table, CHECK states, forced RLS, browser/unverified defaults', async 
   assert.equal(row.result_source, 'browser');
   assert.equal(row.verification_status, 'unverified');
   assert.equal(row.user_id, database.userA);
-  const { rows } = await database.client.query<{ relforcerowsecurity: boolean; relrowsecurity: boolean }>(
+  const { rows } = await database.client.query<{
+    relforcerowsecurity: boolean;
+    relrowsecurity: boolean;
+  }>(
     "select relrowsecurity, relforcerowsecurity from pg_class where oid = 'public.assignment_check_jobs'::regclass",
   );
-  assert.deepEqual(rows[0], { relrowsecurity: true, relforcerowsecurity: true });
+  assert.deepEqual(rows[0], {
+    relrowsecurity: true,
+    relforcerowsecurity: true,
+  });
   const bad = (set: string) =>
     database.client.query(`update public.assignment_check_jobs set ${set}`);
   await assert.rejects(bad("state = 'bogus'"), /check constraint/);
   await assert.rejects(bad("result_source = 'worker'"), /check constraint/);
-  await assert.rejects(bad("verification_status = 'verified'"), /check constraint/);
+  await assert.rejects(
+    bad("verification_status = 'verified'"),
+    /check constraint/,
+  );
 });
 
 test('AC1: own-row select only; no direct writes by authenticated', async () => {
   await reset();
   await create(database.userA);
   await create(database.userB);
-  const own = await asUser(database.userA, (tx) =>
-    tx.query('select user_id from public.assignment_check_jobs'),
+  const own = await asUser<{ rows: { user_id: string }[] }>(
+    database.userA,
+    (tx) => tx.query('select user_id from public.assignment_check_jobs'),
   );
   assert.ok(own.rows.length >= 1);
-  assert.ok(own.rows.every((r: any) => r.user_id === database.userA));
+  assert.ok(own.rows.every((r) => r.user_id === database.userA));
   await assert.rejects(
     asUser(database.userA, (tx) =>
       tx.query("update public.assignment_check_jobs set state = 'passed'"),
@@ -123,7 +146,10 @@ test('AC1: own-row select only; no direct writes by authenticated', async () => 
 test('AC1: private functions are not executable by authenticated', async () => {
   await assert.rejects(
     asUser(database.userA, (tx) =>
-      tx.query('select grading_private.get_job($1, $2)', [database.userA, randomUUID()]),
+      tx.query('select grading_private.get_job($1, $2)', [
+        database.userA,
+        randomUUID(),
+      ]),
     ),
     /permission denied/,
   );
@@ -152,7 +178,9 @@ test('AC2: a partial unique index enforces it below the function', async () => {
     ),
     /unique|duplicate/,
   );
-  await database.client.query("update public.assignment_check_jobs set state = 'passed'");
+  await database.client.query(
+    "update public.assignment_check_jobs set state = 'passed'",
+  );
   assert.equal((await create(database.userA)).outcome, 'ok');
 });
 
@@ -161,7 +189,10 @@ test('AC3: submission above 1 MB is too_large, no insert; exactly 1 MB is fine',
   const over = await create(database.userA, items[0], 1024 * 1024 + 1);
   assert.equal(over.outcome, 'too_large');
   assert.equal((await jobRows()).length, 0);
-  assert.equal((await create(database.userA, items[0], 1024 * 1024)).outcome, 'ok');
+  assert.equal(
+    (await create(database.userA, items[0], 1024 * 1024)).outcome,
+    'ok',
+  );
 });
 
 test('AC3: 11th job in an hour for one learner is learner_limited with retryAfterSeconds', async () => {
@@ -179,7 +210,9 @@ test('AC3: 11th job in an hour for one learner is learner_limited with retryAfte
   }
   assert.equal((await jobRows()).length, 10);
   // old rows do not count: only the hour window
-  await database.client.query("update public.assignment_check_jobs set created_at = now() - interval '2 hours'");
+  await database.client.query(
+    "update public.assignment_check_jobs set created_at = now() - interval '2 hours'",
+  );
   assert.equal((await create(database.userA)).outcome, 'ok');
   // another learner is unaffected
   assert.equal((await create(database.userB)).outcome, 'ok');
@@ -196,7 +229,9 @@ test('AC3: 500 jobs in a day globally is global_limited with retryAfterSeconds',
   const result = await create(database.userA);
   assert.equal(result.outcome, 'global_limited');
   if (result.outcome === 'global_limited') {
-    assert.ok(result.retryAfterSeconds > 0 && result.retryAfterSeconds <= 86400);
+    assert.ok(
+      result.retryAfterSeconds > 0 && result.retryAfterSeconds <= 86400,
+    );
   }
   assert.equal((await jobRows('user_id = $1', [database.userA])).length, 0);
 });
@@ -205,11 +240,19 @@ test('AC5: error report gives error_retryable, never failed; 3rd error (after 2 
   await reset();
   const created = await create(database.userA);
   assert.equal(created.outcome, 'ok');
-  const id = (created as any).job.id as string;
-  for (const expected of ['error_retryable', 'error_retryable', 'needs_review']) {
-    const running = await store.reportResult(database.userA, id, { outcome: 'running' });
+  const id = created.outcome === 'ok' ? created.job.id : '';
+  for (const expected of [
+    'error_retryable',
+    'error_retryable',
+    'needs_review',
+  ]) {
+    const running = await store.reportResult(database.userA, id, {
+      outcome: 'running',
+    });
     assert.equal(running.outcome, 'ok');
-    const err = await store.reportResult(database.userA, id, { outcome: 'error' });
+    const err = await store.reportResult(database.userA, id, {
+      outcome: 'error',
+    });
     assert.equal(err.outcome, 'ok');
     const [row] = await jobRows('id = $1', [id]);
     assert.equal(row.state, expected);
@@ -218,65 +261,111 @@ test('AC5: error report gives error_retryable, never failed; 3rd error (after 2 
   const [row] = await jobRows('id = $1', [id]);
   assert.equal(row.attempt_count, 3);
   // needs_review is terminal and set by the DB, not the client
-  const again = await store.reportResult(database.userA, id, { outcome: 'running' });
+  const again = await store.reportResult(database.userA, id, {
+    outcome: 'running',
+  });
   assert.equal(again.outcome, 'invalid_transition');
 });
 
 test('AC5: error_retryable is not an active state (a new job may be created)', async () => {
   await reset();
-  const created = (await create(database.userA)) as any;
-  await store.reportResult(database.userA, created.job.id, { outcome: 'running' });
-  await store.reportResult(database.userA, created.job.id, { outcome: 'error' });
+  const created = await createOk(database.userA);
+  await store.reportResult(database.userA, created.job.id, {
+    outcome: 'running',
+  });
+  await store.reportResult(database.userA, created.job.id, {
+    outcome: 'error',
+  });
   assert.equal((await create(database.userA)).outcome, 'ok');
 });
 
 test('AC5: queued/running older than 30 s read as error_retryable and free the active slot', async () => {
   await reset();
-  const created = (await create(database.userA)) as any;
-  await database.client.query("update public.assignment_check_jobs set updated_at = now() - interval '31 seconds'");
+  const created = await createOk(database.userA);
+  await database.client.query(
+    "update public.assignment_check_jobs set updated_at = now() - interval '31 seconds'",
+  );
   const read = await store.getJob(database.userA, created.job.id);
   assert.equal(read.outcome, 'ok');
-  assert.equal((await jobRows('id = $1', [created.job.id]))[0].state, 'error_retryable');
+  assert.equal(
+    (await jobRows('id = $1', [created.job.id]))[0].state,
+    'error_retryable',
+  );
   // and on create, without a prior read
   await reset();
   await create(database.userA);
-  await database.client.query("update public.assignment_check_jobs set state = 'running', updated_at = now() - interval '31 seconds'");
+  await database.client.query(
+    "update public.assignment_check_jobs set state = 'running', updated_at = now() - interval '31 seconds'",
+  );
   assert.equal((await create(database.userA)).outcome, 'ok');
 });
 
 test('AC6: passed/failed are stored unverified and never touch submissions', async () => {
   await reset();
-  const before = await database.client.query('select * from public.assignment_submissions order by id');
-  const created = (await create(database.userA)) as any;
-  await store.reportResult(database.userA, created.job.id, { outcome: 'running' });
-  const done = await store.reportResult(database.userA, created.job.id, { outcome: 'passed', criteria });
+  const before = await database.client.query(
+    'select * from public.assignment_submissions order by id',
+  );
+  const created = await createOk(database.userA);
+  await store.reportResult(database.userA, created.job.id, {
+    outcome: 'running',
+  });
+  const done = await store.reportResult(database.userA, created.job.id, {
+    outcome: 'passed',
+    criteria,
+  });
   assert.equal(done.outcome, 'ok');
   const [row] = await jobRows('id = $1', [created.job.id]);
   assert.equal(row.state, 'passed');
   assert.equal(row.verification_status, 'unverified');
   assert.equal(row.result_source, 'browser');
-  const after = await database.client.query('select * from public.assignment_submissions order by id');
+  const after = await database.client.query(
+    'select * from public.assignment_submissions order by id',
+  );
   assert.deepEqual(after.rows, before.rows);
-  const failed = (await create(database.userA, items[1])) as any;
-  await store.reportResult(database.userA, failed.job.id, { outcome: 'running' });
-  await store.reportResult(database.userA, failed.job.id, { outcome: 'failed', criteria });
+  const failed = await createOk(database.userA, items[1]);
+  await store.reportResult(database.userA, failed.job.id, {
+    outcome: 'running',
+  });
+  await store.reportResult(database.userA, failed.job.id, {
+    outcome: 'failed',
+    criteria,
+  });
   assert.equal((await jobRows('id = $1', [failed.job.id]))[0].state, 'failed');
 });
 
 test('AC7: foreign job is not_found with no change; illegal transitions are refused', async () => {
   await reset();
-  const created = (await create(database.userA)) as any;
+  const created = await createOk(database.userA);
   const id = created.job.id as string;
-  const foreign = await store.reportResult(database.userB, id, { outcome: 'running' });
+  const foreign = await store.reportResult(database.userB, id, {
+    outcome: 'running',
+  });
   assert.equal(foreign.outcome, 'not_found');
   assert.equal((await store.getJob(database.userB, id)).outcome, 'not_found');
-  assert.equal((await store.reportResult(database.userA, randomUUID(), { outcome: 'running' })).outcome, 'not_found');
+  assert.equal(
+    (
+      await store.reportResult(database.userA, randomUUID(), {
+        outcome: 'running',
+      })
+    ).outcome,
+    'not_found',
+  );
   assert.equal((await jobRows('id = $1', [id]))[0].state, 'queued');
   // queued cannot jump to passed
-  assert.equal((await store.reportResult(database.userA, id, { outcome: 'passed', criteria })).outcome, 'invalid_transition');
+  assert.equal(
+    (
+      await store.reportResult(database.userA, id, {
+        outcome: 'passed',
+        criteria,
+      })
+    ).outcome,
+    'invalid_transition',
+  );
   await store.reportResult(database.userA, id, { outcome: 'running' });
   await store.reportResult(database.userA, id, { outcome: 'passed', criteria });
-  const back = await store.reportResult(database.userA, id, { outcome: 'running' });
+  const back = await store.reportResult(database.userA, id, {
+    outcome: 'running',
+  });
   assert.equal(back.outcome, 'invalid_transition');
   assert.equal((await jobRows('id = $1', [id]))[0].state, 'passed');
 });

@@ -385,3 +385,47 @@ export const studySessions = pgTable('study_sessions', {
     .notNull()
     .defaultNow(),
 });
+
+// Browser check jobs (B020). RLS, grants and the write functions live in
+// migration 0016; the API writes only through grading_private.
+export const assignmentCheckJobs = pgTable('assignment_check_jobs', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => authUsers.id, { onDelete: 'cascade' }),
+  submissionId: uuid('submission_id')
+    .notNull()
+    .references(() => assignmentSubmissions.id, { onDelete: 'cascade' }),
+  contentItemId: uuid('content_item_id')
+    .notNull()
+    .references(() => contentItems.id, { onDelete: 'restrict' }),
+  state: text('state', {
+    enum: [
+      'queued',
+      'running',
+      'passed',
+      'failed',
+      'needs_review',
+      'error_retryable',
+    ],
+  })
+    .notNull()
+    .default('queued'),
+  attemptCount: integer('attempt_count').notNull().default(0),
+  resultSource: text('result_source', { enum: ['browser'] })
+    .notNull()
+    .default('browser'),
+  verificationStatus: text('verification_status', { enum: ['unverified'] })
+    .notNull()
+    .default('unverified'),
+  criteria: jsonb('criteria')
+    .$type<{ id: string; label: string; passed: boolean }[]>()
+    .notNull()
+    .default([]),
+  createdAt: timestamp('created_at', { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});

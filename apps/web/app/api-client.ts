@@ -15,10 +15,13 @@ import {
   lessonNoteResponseSchema,
   type LessonResponse,
   type RoadmapResponse,
+  checkJobResponseSchema,
   studySessionResponseSchema,
   studyTodayResponseSchema,
   type StudySessionAction,
   type StudyTodayResponse,
+  type CheckJobResponse,
+  type GradingReport,
 } from '@elzero/shared';
 import {
   errorKindForStatus,
@@ -383,5 +386,52 @@ export function updateStudySession(id: string, action: StudySessionAction) {
     `/v1/study-sessions/${encodeURIComponent(id)}`,
     { method: 'PATCH', body: { action } },
     parseSession,
+  );
+}
+
+export type CheckError = StudyError | 'tooLarge';
+export type CheckResult =
+  { ok: true; data: CheckJobResponse } | { ok: false; error: CheckError };
+
+// Browser check jobs. The API decides the owner, the limits and every state;
+// a result is unverified feedback only.
+async function checkRequest(path: string, body: object): Promise<CheckResult> {
+  const base = process.env.NEXT_PUBLIC_API_URL;
+  if (!base) return { ok: false, error: 'unavailable' };
+  const token = await sessionToken();
+  if (!token) return { ok: false, error: 'unauthenticated' };
+  try {
+    const response = await fetch(new URL(path, base), {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${token}`,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify(body),
+      cache: 'no-store',
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (response.status === 404) return { ok: false, error: 'notFound' };
+    if (response.status === 409) return { ok: false, error: 'conflict' };
+    if (response.status === 413) return { ok: false, error: 'tooLarge' };
+    if (response.status === 429) return { ok: false, error: 'rateLimited' };
+    if (!response.ok)
+      return { ok: false, error: errorKindForStatus(response.status) };
+    const data = checkJobResponseSchema.safeParse(
+      await response.json().catch(() => null),
+    ).data;
+    return data ? { ok: true, data } : { ok: false, error: 'failed' };
+  } catch {
+    return { ok: false, error: 'unavailable' };
+  }
+}
+
+export function createCheckJob(submissionId: string, contentBytes: number) {
+  return checkRequest('/v1/check-jobs', { submissionId, contentBytes });
+}
+export function reportCheckJob(id: string, report: GradingReport) {
+  return checkRequest(
+    `/v1/check-jobs/${encodeURIComponent(id)}/result`,
+    report,
   );
 }

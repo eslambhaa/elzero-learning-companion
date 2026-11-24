@@ -30,10 +30,20 @@ test('AC7: report body rejects unknown outcomes, extra keys, long text and big l
   bad({ outcome: 'needs_review' });
   bad({ outcome: 'error_retryable' });
   bad({ outcome: 'passed', html: '<b>x</b>' });
-  bad({ outcome: 'passed', criteria: [{ id: 'a', label: 'x', passed: true, html: '<i>' }] });
-  bad({ outcome: 'passed', criteria: [{ id: 'a', label: 'x'.repeat(5000), passed: true }] });
   bad({
     outcome: 'passed',
-    criteria: Array.from({ length: 200 }, (_, i) => ({ id: `c${i}`, label: 'x', passed: true })),
+    criteria: [{ id: 'a', label: 'x', passed: true, html: '<i>' }],
+  });
+  bad({
+    outcome: 'passed',
+    criteria: [{ id: 'a', label: 'x'.repeat(5000), passed: true }],
+  });
+  bad({
+    outcome: 'passed',
+    criteria: Array.from({ length: 200 }, (_, i) => ({
+      id: `c${i}`,
+      label: 'x',
+      passed: true,
+    })),
   });
 });
