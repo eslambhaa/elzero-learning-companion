@@ -1056,6 +1056,14 @@ export function createApp({
                 : 'Wait before retrying this placement test.',
               { retryEligibleAt: result.retryEligibleAt.toISOString() },
             );
+          if (result.outcome === 'result_pending')
+            return problem(
+              request,
+              reply,
+              409,
+              'placement_result_pending',
+              'Your last placement attempt for this stage is waiting for its result.',
+            );
           if (result.outcome !== 'ok')
             return problem(
               request,

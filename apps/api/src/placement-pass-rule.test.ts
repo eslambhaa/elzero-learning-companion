@@ -340,3 +340,23 @@ test('AC8: start is rate limited per learner and failures log only the category'
   assert.match(output, /placement_failed/);
   assert.doesNotMatch(output, /secret-detail-xyz/);
 });
+
+test('start maps result_pending to 409', async (t) => {
+  const { auth, sign } = await signer();
+  const app = createApp({
+    auth,
+    placement: {
+      start: async () => ({ outcome: 'result_pending' }),
+    } as never,
+  });
+  t.after(() => app.close());
+  const res = await app.inject({
+    method: 'POST',
+    url: '/v1/placement/html/attempts',
+    headers: {
+      authorization: `Bearer ${await sign('0f8fad5b-d9cb-469f-a165-708677289501')}`,
+    },
+  });
+  assert.equal(res.statusCode, 409);
+  assert.equal(res.json().code, 'placement_result_pending');
+});

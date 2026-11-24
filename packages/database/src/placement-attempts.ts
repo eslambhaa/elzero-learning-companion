@@ -27,7 +27,7 @@ export type PlacementAnswer = { questionKey: string; answer: string };
 
 export type PlacementStartResult =
   | { outcome: 'ok'; attempt: PlacementAttempt }
-  | { outcome: 'not_found' }
+  | { outcome: 'not_found' | 'result_pending' }
   | { outcome: 'retry_cooldown' | 'attempt_locked'; retryEligibleAt: Date };
 export type PlacementQuestionsResult =
   { outcome: 'ok'; questions: PlacementQuestion[] } | { outcome: 'not_found' };
@@ -130,7 +130,7 @@ export function createPlacementAttemptStore(db: Database) {
       )
         return { outcome: 'not_found' };
       const result = await call<
-        | { outcome: 'not_found' }
+        | { outcome: 'not_found' | 'result_pending' }
         | { outcome: 'ok'; attempt: StoredAttempt }
         | {
             outcome: 'retry_cooldown' | 'attempt_locked';
@@ -148,6 +148,7 @@ export function createPlacementAttemptStore(db: Database) {
           outcome: result.outcome,
           retryEligibleAt: new Date(result.retryEligibleAt),
         };
+      if (result.outcome === 'result_pending') return result;
       if (result.outcome !== 'ok') return { outcome: 'not_found' };
       return { outcome: 'ok', attempt: attempt(result.attempt) };
     },

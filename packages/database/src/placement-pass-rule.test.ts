@@ -328,3 +328,64 @@ test('store recordResult returns the database outcome', async () => {
     },
   );
 });
+
+test('one unrecorded attempt per learner and stage: parallel starts cannot bypass the cooldown', async () => {
+  const { client } = database;
+  await client.exec(`
+    insert into placement_private.assessment_revisions (assessment_key, revision, skill_scope)
+      values ('pr-css', 1,
+        '{"inventory":{"trackKey":"front-end","courseKey":"css"},"skills":[{"key":"s"}]}');
+    insert into placement_private.question_revisions
+      (question_key, revision, kind, skill_keys, prompt, expected_answer)
+      values ('pr-css-q1', 1, 'theory', '{s}', 'Which property sets text colour?', 'color');
+    insert into placement_private.assessment_questions
+      (assessment_key, assessment_revision, position, question_key, question_revision)
+      values ('pr-css', 1, 1, 'pr-css-q1', 1);
+    update placement_private.assessment_revisions set review_state = 'reviewed'
+      where assessment_key = 'pr-css';
+    insert into public.tracks (key) values ('front-end');
+    insert into public.content_versions (track_id, label)
+      select id, 'pr-roadmap' from public.tracks where key = 'front-end';
+    insert into public.stage_versions (content_version_id, stage_key, position, title_en)
+      select id, 'css', 1, 'CSS' from public.content_versions where label = 'pr-roadmap';
+    update public.content_versions set status = 'published' where label = 'pr-roadmap';
+  `);
+  const user = randomUUID();
+  await client.query('insert into auth.users (id) values ($1)', [user]);
+  const call = <T>(text: string, params: unknown[]) =>
+    asRole(
+      'elzero_api',
+      null,
+      async (tx) => (await tx.query<{ r: T }>(text, params)).rows[0].r,
+    );
+  type Start = { outcome: string; attempt?: { id: string } };
+  const start = () =>
+    call<Start>(
+      "select placement_attempts_private.start_attempt($1::uuid, 'css') as r",
+      [user],
+    );
+
+  // Two starts in a row resume the same open attempt.
+  const first = await start();
+  const second = await start();
+  assert.equal(first.outcome, 'ok');
+  assert.equal(second.outcome, 'ok');
+  assert.equal(second.attempt?.id, first.attempt?.id);
+
+  // Submitted but not graded: no new attempt until the result is recorded.
+  const id = first.attempt!.id;
+  await call(
+    'select placement_attempts_private.submit_attempt($1::uuid, $2::uuid, $3::jsonb) as r',
+    [user, id, JSON.stringify([{ questionKey: 'pr-css-q1', answer: 'font' }])],
+  );
+  assert.equal((await start()).outcome, 'result_pending');
+
+  // Once the fail is recorded, the cooldown applies.
+  await record(id, 10);
+  assert.equal((await start()).outcome, 'retry_cooldown');
+  const { rows } = await client.query<{ n: number }>(
+    'select count(*) as n from public.placement_attempts where user_id = $1',
+    [user],
+  );
+  assert.equal(Number(rows[0].n), 1);
+});

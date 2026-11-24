@@ -135,7 +135,9 @@ $$;
 -- last of them, and the count starts again after the lock. A lock wins over
 -- the 24h cooldown of the latest failure. Unsubmitted or unrecorded attempts
 -- do not count. Time is the DB clock. An advisory lock per learner and stage
--- makes parallel starts wait for each other.
+-- makes parallel starts wait for each other. A learner has at most one
+-- attempt without a recorded result per stage: an open one is resumed, and a
+-- submitted one waiting for its practical result returns result_pending.
 create or replace function placement_attempts_private.start_attempt(actor uuid, stage_key text)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
@@ -145,6 +147,7 @@ declare
   chosen_config integer;
   created uuid;
   failure record;
+  pending record;
   failures integer := 0;
   locked_until timestamptz;
   cooldown_until timestamptz;
@@ -162,6 +165,21 @@ begin
   end if;
   perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(
     'placement_attempts_private.start_attempt:' || actor::text || ':' || start_attempt.stage_key, 0));
+  select a.id, a.submitted_at into pending
+    from public.placement_attempts a
+    join placement_private.assessment_revisions s
+      on s.assessment_key = a.assessment_key and s.revision = a.assessment_revision
+    where a.user_id = actor
+      and s.skill_scope -> 'inventory' ->> 'courseKey' = start_attempt.stage_key
+      and not exists (select 1 from public.placement_results r where r.attempt_id = a.id)
+    order by a.created_at desc, a.id
+    limit 1;
+  if pending.id is not null then
+    if pending.submitted_at is not null then
+      return jsonb_build_object('outcome', 'result_pending');
+    end if;
+    return jsonb_build_object('outcome', 'ok', 'attempt', placement_attempts_private.attempt_json(pending.id));
+  end if;
   for failure in
     select r.failed_at, r.retry_eligible_at, c.attempt_cap, c.lock_hours
     from public.placement_results r
