@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createManualReviewStore } from './manual-review.js';
+import { createXpStore } from './xp.js';
 import { createTestDatabase } from './testing.js';
 
 // B027 AC6: a finalized manual review pass awards XP once, through the store
@@ -183,4 +184,44 @@ test('a passed appeal of a failed project review awards project_accepted', async
   assert.deepEqual(await ledger(learner), [
     { event_kind: 'project_accepted', source_id: 'task.a', xp: 60 },
   ]);
+});
+
+test('badges: server-completed stages and unreversed awards only', async () => {
+  const learner = await user();
+  const other = await one(
+    `insert into public.stage_versions (content_version_id, stage_key, position, title_en)
+     values ($1, 'other', 2, 'other') returning id`,
+    [versionId],
+  );
+  // Learners read stage keys of the published version only (0003).
+  await q(
+    `update public.content_versions set status = 'published' where id = $1`,
+    [versionId],
+  );
+  await q(
+    `insert into public.stage_progress (user_id, content_version_id, stage_version_id, source, outcome)
+     values ($1, $2, $3, 'server', 'completed_learning'),
+            ($1, $2, $4, 'self_report', 'completed_learning')`,
+    [learner, versionId, stageId, other],
+  );
+  const xp = createXpStore(database.db);
+  await xp.award(learner, 'assignment_pass', 'task.b');
+  await xp.award(learner, 'project_accepted', 'task.q');
+  const award = (
+    await q<{ id: string }>(
+      `select id from public.xp_ledger where user_id = $1 and source_id = 'task.b'`,
+      [learner],
+    )
+  ).rows[0].id;
+  await q(`select xp_private.reverse($1, $2, 'mistake', null)`, [
+    learner,
+    award,
+  ]);
+  const rewards = await xp.rewardsFor(learner);
+  assert.deepEqual(rewards.badges.sort(), [
+    'first_project',
+    'stage_complete:base',
+  ]);
+  assert.equal(rewards.balance, 60);
+  assert.equal(rewards.level, 2);
 });
