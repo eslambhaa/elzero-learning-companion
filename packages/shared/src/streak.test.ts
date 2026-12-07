@@ -115,6 +115,7 @@ test('AC7: invalid or missing timezone falls back to UTC', () => {
     assert.equal(resolveTimeZone(tz as string | null | undefined), 'UTC');
   }
   assert.equal(resolveTimeZone('Africa/Cairo'), 'Africa/Cairo');
+  assert.equal(resolveTimeZone('africa/cairo'), 'Africa/Cairo'); // Postgres needs exact case
   const r = at('2026-06-10T12:00:00Z', 'Mars/Base');
   assert.equal(r.eventTimeZone, 'UTC');
   assert.equal(r.attributedDate, '2026-06-10');

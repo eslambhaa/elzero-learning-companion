@@ -18,9 +18,14 @@ export const streakConfig = {
 export type StreakKind = (typeof streakConfig.eligibleKinds)[number];
 
 // A valid IANA zone name, else UTC. Offset forms such as +03:00 are rejected
-// so the API and Postgres (pg_timezone_names) agree.
+// so the API and Postgres (pg_timezone_names) agree. The canonical spelling
+// is returned because Intl ignores case and Postgres does not.
 export function resolveTimeZone(timeZone: string | null | undefined): string {
-  return timeZoneSchema.safeParse(timeZone).success ? timeZone! : 'UTC';
+  return timeZoneSchema.safeParse(timeZone).success
+    ? new Intl.DateTimeFormat('en-US', {
+        timeZone: timeZone!,
+      }).resolvedOptions().timeZone
+    : 'UTC';
 }
 
 // Local calendar date (YYYY-MM-DD) and hour of the instant in the zone.
