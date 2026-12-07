@@ -20,8 +20,6 @@ create table public.streak_days (
   unique (user_id, source_kind, source_ref)
 );
 --> statement-breakpoint
-create index streak_days_user_date on public.streak_days (user_id, attributed_date desc);
---> statement-breakpoint
 -- Rows never change, for every role. A direct DELETE is rejected too; only
 -- the cascade from deleting the learner removes rows, which runs inside the
 -- foreign key's own trigger (depth > 1).
@@ -70,7 +68,10 @@ revoke all on schema streak_private from public, anon, authenticated, service_ro
 -- Attributes one event and returns 'attributed', 'grace' or 'duplicate'.
 -- Same rule as attributeActivity in @elzero/shared: the local date comes from
 -- the tz database (so DST days need no hour arithmetic); before grace_hours
--- local time the event goes to the previous day if that day has no row. An
+-- local time the event goes to the previous day if that day has no row. Only
+-- the earliest morning event gets grace: when the previous day's row is the
+-- grace of an earlier event this same local morning, later morning events add
+-- nothing, so one morning never credits two days. An
 -- unknown zone (or a POSIX offset form, which Postgres would accept) is UTC.
 -- An advisory lock per learner serializes parallel events, and a known
 -- (kind, ref) is never attributed again, so a retry cannot move or double it.
@@ -100,6 +101,12 @@ begin
   end if;
   local_at := occurred at time zone zone;
   day := local_at::date;
+  if local_at::time < pg_catalog.make_time(grace_hours, 0, 0)
+    and exists (select 1 from public.streak_days s
+      where s.user_id = actor and s.attributed_date = day - 1 and s.grace
+        and (s.event_at at time zone s.event_timezone)::date = day) then
+    return 'grace';
+  end if;
   if local_at::time < pg_catalog.make_time(grace_hours, 0, 0)
     and not exists (select 1 from public.streak_days s
       where s.user_id = actor and s.attributed_date = day - 1) then

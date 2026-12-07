@@ -55,6 +55,10 @@ export function addDays(date: string, days: number) {
   return new Date(Date.UTC(y!, m! - 1, d! + days)).toISOString().slice(0, 10);
 }
 
+// Attribution of the earliest event of a local morning. A later event of the
+// same morning adds nothing once the earliest one took the grace day (the
+// database function returns 'grace' and stores no row), so one morning never
+// credits two days.
 export function attributeActivity({
   occurredAt,
   timeZone,

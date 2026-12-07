@@ -105,16 +105,34 @@ test('AC2: the private function rejects an ineligible kind', async () => {
   assert.equal((await rows(u)).length, 0);
 });
 
-test('AC3/AC4: grace, then own-day, and a later morning event never moves rows', async () => {
+test('AC3/AC4: grace, then later same-morning events never move or double it', async () => {
   const u = await newUser();
   assert.equal(await rec(u, '2026-06-10T08:00:00Z', 'a'), 'grace');
-  assert.equal(await rec(u, '2026-06-10T09:00:00Z', 'b'), 'attributed');
-  await rec(u, '2026-06-10T10:00:00Z', 'c');
-  const r = await rows(u);
+  await rec(u, '2026-06-10T09:00:00Z', 'b');
+  await rec(u, '2026-06-10T11:59:59Z', 'c');
   assert.deepEqual(
-    r.map((x) => [x.attributed_date, x.grace]),
+    (await rows(u)).map((x) => [x.attributed_date, x.grace]),
+    [['2026-06-09', true]],
+  );
+  // The afternoon of the same day counts for its own day.
+  assert.equal(await rec(u, '2026-06-10T12:00:00Z', 'd'), 'attributed');
+  assert.deepEqual(
+    (await rows(u)).map((x) => [x.attributed_date, x.grace]),
     [
       ['2026-06-09', true],
+      ['2026-06-10', false],
+    ],
+  );
+});
+
+test('AC3: a morning event counts for its own day when the previous day had its own activity', async () => {
+  const u = await newUser();
+  assert.equal(await rec(u, '2026-06-09T15:00:00Z', 'a'), 'attributed');
+  assert.equal(await rec(u, '2026-06-10T08:00:00Z', 'b'), 'attributed');
+  assert.deepEqual(
+    (await rows(u)).map((x) => [x.attributed_date, x.grace]),
+    [
+      ['2026-06-09', false],
       ['2026-06-10', false],
     ],
   );
