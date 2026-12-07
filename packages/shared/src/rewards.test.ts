@@ -1,10 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  rewardsConfig,
-  levelForXp,
-  rewardsResponseSchema,
-} from './index.js';
+import { rewardsConfig, levelForXp, rewardsResponseSchema } from './index.js';
 
 test('rewards-config v1 has the approved XP values and 0 for challenge', () => {
   assert.equal(rewardsConfig.version, 1);

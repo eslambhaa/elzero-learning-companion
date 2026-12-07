@@ -151,7 +151,7 @@ test('reverse inserts an equal negative row once and restores the balance', asyn
   assert.equal(await reverse(user, original), 'reversed');
   const back = (
     await q(
-      `select xp, reverses_id, reason, reviewer from public.xp_ledger where reverses_id = $1`,
+      `select xp, reverses_id, reason, reviewer_id as reviewer from public.xp_ledger where reverses_id = $1`,
       [original],
     )
   ).rows;
@@ -202,6 +202,19 @@ test('deleting the auth user still cascades the ledger rows', async () => {
   const user = crypto.randomUUID();
   await q('insert into auth.users (id) values ($1)', [user]);
   await award(user, 'assignment_pass', 'cascade-1');
+  await q('delete from auth.users where id = $1', [user]);
+  assert.equal((await rows(user)).length, 0);
+});
+
+test('deleting the auth user cascades an award and its reversal', async () => {
+  const user = crypto.randomUUID();
+  await q('insert into auth.users (id) values ($1)', [user]);
+  await award(user, 'project_accepted', 'cascade-2', 60);
+  const original = (
+    await q(`select id from public.xp_ledger where user_id = $1`, [user])
+  ).rows[0].id;
+  assert.equal(await reverse(user, original), 'reversed');
+  assert.equal(await reverse(database.userA, original), 'not_found');
   await q('delete from auth.users where id = $1', [user]);
   assert.equal((await rows(user)).length, 0);
 });

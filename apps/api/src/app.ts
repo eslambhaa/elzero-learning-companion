@@ -24,6 +24,7 @@ import type {
   ReleaseHistoryStore,
   StudySessionStore,
   StreakStore,
+  XpStore,
 } from '@elzero/database';
 import {
   assignmentResponseSchema,
@@ -67,6 +68,7 @@ import { registerGradingJobs } from './grading-jobs.js';
 import { registerManualReviews } from './manual-review.js';
 import { registerHabits } from './habits.js';
 import { registerStreak } from './streak.js';
+import { registerRewards } from './rewards.js';
 
 export type AppOptions = {
   contentAdmin?: ContentAdminStore | null;
@@ -86,6 +88,7 @@ export type AppOptions = {
   manualReviews?: ManualReviewStore | null;
   habits?: HabitsStore | null;
   streak?: StreakStore | null;
+  rewards?: XpStore | null;
   logStream?: FastifyLoggerOptions['stream'];
 };
 
@@ -195,6 +198,7 @@ export function createApp({
   manualReviews = null,
   habits = null,
   streak = null,
+  rewards = null,
   logStream,
 }: AppOptions = {}) {
   const app = Fastify({
@@ -249,6 +253,7 @@ export function createApp({
       registerManualReviews(v1, manualReviews);
       registerHabits(v1, habits, preferences);
       registerStreak(v1, streak, preferences);
+      registerRewards(v1, rewards);
       v1.get('/tracks/front-end/releases', async (request, reply) => {
         const query = releaseHistoryQuerySchema.safeParse(request.query);
         if (!query.success)

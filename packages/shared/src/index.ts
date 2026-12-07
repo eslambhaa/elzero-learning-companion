@@ -194,3 +194,4 @@ export * from './manual-review.js';
 export * from './local-day.js';
 export * from './habits.js';
 export * from './streak.js';
+export * from './rewards.js';

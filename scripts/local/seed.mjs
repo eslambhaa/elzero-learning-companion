@@ -2,7 +2,8 @@
 // learner-b@example.test) through the local Auth admin API, with random
 // credentials kept in the ignored .env.local.seed file. Each learner gets a
 // profile and completed onboarding in user_preferences so sign-in lands on
-// /planner, plus one lesson_progress row and one assignment submission on a
+// /planner, plus one lesson_progress row, one assignment submission and one
+// XP award on a
 // local draft fixture so the RLS smoke has rows to protect. Safe to re-run:
 // existing learners and rows are reused, never duplicated.
 import {
@@ -154,12 +155,15 @@ try {
         'https://github.com/example/local-smoke'
       where not exists (select 1 from public.assignment_submissions
         where user_id = ${ids[label]} and content_item_id = ${item.assignmentId})`;
+    // One XP award each, through the same function the API uses (idempotent).
+    await sql`select xp_private.award(${ids[label]}, 'assignment_pass',
+      'local-smoke', 1, 20)`;
   }
 } finally {
   await sql.end();
 }
 
 console.log(
-  'Seeded learner-a@example.test and learner-b@example.test (confirmed, onboarded, one lesson completion and one submission each).',
+  'Seeded learner-a@example.test and learner-b@example.test (confirmed, onboarded, one lesson completion, one submission and one XP award each).',
 );
 console.log('Credentials are in .env.local.seed.');
