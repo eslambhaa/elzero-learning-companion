@@ -49,7 +49,11 @@ const sign = (sub: string) =>
     .setIssuedAt()
     .setExpirationTime('5m')
     .sign(privateKey);
-async function call(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', sub: string | null, url = '/v1/streak') {
+async function call(
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+  sub: string | null,
+  url = '/v1/streak',
+) {
   return app.inject({
     method,
     url,
@@ -76,9 +80,16 @@ test('AC9: returns the caller shape with zeros for a new learner', async () => {
 test('AC9/AC5: returns only the caller streak, never another learner rows', async () => {
   const owner = randomUUID();
   const other = randomUUID();
-  await database.client.query('insert into auth.users (id) values ($1), ($2)', [owner, other]);
+  await database.client.query('insert into auth.users (id) values ($1), ($2)', [
+    owner,
+    other,
+  ]);
   await store.recordActivity({
-    userId: owner, kind: 'task', ref: 'a', occurredAt: today(), timeZone: 'UTC',
+    userId: owner,
+    kind: 'task',
+    ref: 'a',
+    occurredAt: today(),
+    timeZone: 'UTC',
   });
   const mine = (await call('GET', owner)).json();
   assert.equal(mine.current, 1);
@@ -94,7 +105,13 @@ test('AC9/AC5: returns only the caller streak, never another learner rows', asyn
 test('AC9: no write or choice endpoint exists', async () => {
   for (const method of ['POST', 'PUT', 'PATCH', 'DELETE'] as const) {
     const res = await call(method, database.userA);
-    assert.ok([404, 405].includes(res.statusCode), `${method} ${res.statusCode}`);
+    assert.ok(
+      [404, 405].includes(res.statusCode),
+      `${method} ${res.statusCode}`,
+    );
   }
-  assert.equal((await call('POST', database.userA, '/v1/streak/grace')).statusCode, 404);
+  assert.equal(
+    (await call('POST', database.userA, '/v1/streak/grace')).statusCode,
+    404,
+  );
 });

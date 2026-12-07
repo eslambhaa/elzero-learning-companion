@@ -104,7 +104,10 @@ test('AC7: stored event timezone is the one passed, a later change does not re-a
   assert.equal(first.eventTimeZone, 'Africa/Cairo');
   const again = at('2026-06-10T08:00:00Z', 'Africa/Cairo', true);
   assert.deepEqual(first, again);
-  assert.equal(at('2026-06-10T08:00:00Z', 'Pacific/Auckland', true).eventTimeZone, 'Pacific/Auckland');
+  assert.equal(
+    at('2026-06-10T08:00:00Z', 'Pacific/Auckland', true).eventTimeZone,
+    'Pacific/Auckland',
+  );
 });
 
 test('AC7: invalid or missing timezone falls back to UTC', () => {
@@ -118,7 +121,13 @@ test('AC7: invalid or missing timezone falls back to UTC', () => {
 });
 
 test('AC5: current counts a run ending today or yesterday; longest is history', () => {
-  const dates = ['2026-06-01', '2026-06-02', '2026-06-03', '2026-06-08', '2026-06-09'];
+  const dates = [
+    '2026-06-01',
+    '2026-06-02',
+    '2026-06-03',
+    '2026-06-08',
+    '2026-06-09',
+  ];
   assert.deepEqual(computeStreak(dates, '2026-06-09'), {
     current: 2,
     longest: 3,
@@ -128,8 +137,15 @@ test('AC5: current counts a run ending today or yesterday; longest is history', 
 });
 
 test('AC5: an uncovered missed day resets current to 0, longest stays', () => {
-  const r = computeStreak(['2026-06-01', '2026-06-02', '2026-06-03'], '2026-06-05');
-  assert.deepEqual(r, { current: 0, longest: 3, lastAttributedDate: '2026-06-03' });
+  const r = computeStreak(
+    ['2026-06-01', '2026-06-02', '2026-06-03'],
+    '2026-06-05',
+  );
+  assert.deepEqual(r, {
+    current: 0,
+    longest: 3,
+    lastAttributedDate: '2026-06-03',
+  });
 });
 
 test('AC5: no days gives zeros and null last date; duplicates and order are tolerated', () => {
@@ -138,11 +154,20 @@ test('AC5: no days gives zeros and null last date; duplicates and order are tole
     longest: 0,
     lastAttributedDate: null,
   });
-  assert.equal(computeStreak(['2026-06-05', '2026-06-04', '2026-06-04'], '2026-06-05').current, 2);
+  assert.equal(
+    computeStreak(['2026-06-05', '2026-06-04', '2026-06-04'], '2026-06-05')
+      .current,
+    2,
+  );
 });
 
 test('AC9: response schema allows null current and rejects extras shape errors', () => {
-  const ok = { current: null, longest: 0, lastAttributedDate: null, ruleVersion: 1 };
+  const ok = {
+    current: null,
+    longest: 0,
+    lastAttributedDate: null,
+    ruleVersion: 1,
+  };
   assert.deepEqual(streakResponseSchema.parse(ok), ok);
   assert.equal(
     streakResponseSchema.safeParse({ ...ok, current: 'x' }).success,

@@ -1,4 +1,5 @@
 import {
+  boolean,
   date,
   foreignKey,
   integer,
@@ -429,3 +430,31 @@ export const assignmentCheckJobs = pgTable('assignment_check_jobs', {
     .notNull()
     .defaultNow(),
 });
+
+// Daily streak days (B030). Insert-only; RLS, the guard and the write
+// function live in migration 0020; the API writes only through streak_private.
+export const streakDays = pgTable(
+  'streak_days',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => authUsers.id, { onDelete: 'cascade' }),
+    attributedDate: date('attributed_date').notNull(),
+    sourceKind: text('source_kind', {
+      enum: ['task', 'assessment', 'lesson'],
+    }).notNull(),
+    sourceRef: text('source_ref').notNull(),
+    eventAt: timestamp('event_at', { withTimezone: true }).notNull(),
+    eventTimezone: text('event_timezone').notNull(),
+    ruleVersion: integer('rule_version').notNull(),
+    grace: boolean('grace').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    unique().on(table.userId, table.attributedDate),
+    unique().on(table.userId, table.sourceKind, table.sourceRef),
+  ],
+);

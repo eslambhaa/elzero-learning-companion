@@ -20,11 +20,17 @@ async function newUser() {
 const rec = (
   userId: string,
   iso: string,
-  ref = randomUUID(),
+  ref: string = randomUUID(),
   timeZone = 'UTC',
   kind = 'task',
 ) =>
-  store().recordActivity({ userId, kind, ref, occurredAt: new Date(iso), timeZone });
+  store().recordActivity({
+    userId,
+    kind,
+    ref,
+    occurredAt: new Date(iso),
+    timeZone,
+  });
 const rows = async (userId: string) =>
   (
     await q<{
@@ -48,7 +54,10 @@ after(() => database.close());
 
 test('AC1: an eligible event stores one row with date, version and timezone', async () => {
   const u = await newUser();
-  assert.equal(await rec(u, '2026-06-10T15:00:00Z', 'e1', 'Africa/Cairo'), 'attributed');
+  assert.equal(
+    await rec(u, '2026-06-10T15:00:00Z', 'e1', 'Africa/Cairo'),
+    'attributed',
+  );
   const r = await rows(u);
   assert.equal(r.length, 1);
   assert.equal(r[0].attributed_date, '2026-06-10');
@@ -62,7 +71,10 @@ test('AC1: each eligible kind is accepted', async () => {
   for (const [i, kind] of ['task', 'assessment', 'lesson'].entries()) {
     await rec(u, `2026-06-0${i + 1}T15:00:00Z`, `k${i}`, 'UTC', kind);
   }
-  assert.deepEqual((await rows(u)).map((r) => r.source_kind), ['task', 'assessment', 'lesson']);
+  assert.deepEqual(
+    (await rows(u)).map((r) => r.source_kind),
+    ['task', 'assessment', 'lesson'],
+  );
 });
 
 test('AC1: unset timezone input is stored as UTC', async () => {
@@ -74,7 +86,10 @@ test('AC1: unset timezone input is stored as UTC', async () => {
 test('AC2: timer, video, self-declared and unverified kinds create no row', async () => {
   const u = await newUser();
   for (const kind of ['timer', 'video', 'self_declared', 'unverified', '']) {
-    assert.equal(await rec(u, '2026-06-10T15:00:00Z', 'x', 'UTC', kind), 'ignored');
+    assert.equal(
+      await rec(u, '2026-06-10T15:00:00Z', 'x', 'UTC', kind),
+      'ignored',
+    );
   }
   assert.equal((await rows(u)).length, 0);
 });
@@ -108,20 +123,32 @@ test('AC3/AC4: grace, then own-day, and a later morning event never moves rows',
 test('AC3: an event at 12:00 local with an empty previous day counts for its own day', async () => {
   const u = await newUser();
   assert.equal(await rec(u, '2026-06-10T12:00:00Z', 'a'), 'attributed');
-  assert.deepEqual((await rows(u)).map((x) => x.attributed_date), ['2026-06-10']);
+  assert.deepEqual(
+    (await rows(u)).map((x) => x.attributed_date),
+    ['2026-06-10'],
+  );
 });
 
 test('AC3/AC7: grace uses the learner local time (Cairo 02:00 = 23:00Z previous day)', async () => {
   const u = await newUser();
-  assert.equal(await rec(u, '2026-06-09T23:00:00Z', 'a', 'Africa/Cairo'), 'grace');
-  assert.deepEqual((await rows(u)).map((x) => x.attributed_date), ['2026-06-09']);
+  assert.equal(
+    await rec(u, '2026-06-09T23:00:00Z', 'a', 'Africa/Cairo'),
+    'grace',
+  );
+  assert.deepEqual(
+    (await rows(u)).map((x) => x.attributed_date),
+    ['2026-06-09'],
+  );
 });
 
 test('AC4: the same source recorded twice or retried is attributed once', async () => {
   const u = await newUser();
   assert.equal(await rec(u, '2026-06-10T08:00:00Z', 'same'), 'grace');
   assert.equal(await rec(u, '2026-06-10T08:00:00Z', 'same'), 'duplicate');
-  assert.equal(await rec(u, '2026-06-20T20:00:00Z', 'same', 'Asia/Tokyo'), 'duplicate');
+  assert.equal(
+    await rec(u, '2026-06-20T20:00:00Z', 'same', 'Asia/Tokyo'),
+    'duplicate',
+  );
   const r = await rows(u);
   assert.equal(r.length, 1);
   assert.equal(r[0].attributed_date, '2026-06-09');
@@ -130,7 +157,10 @@ test('AC4: the same source recorded twice or retried is attributed once', async 
 test('AC4: the same ref under another kind is a different event', async () => {
   const u = await newUser();
   await rec(u, '2026-06-10T15:00:00Z', 'r', 'UTC', 'task');
-  assert.equal(await rec(u, '2026-06-11T15:00:00Z', 'r', 'UTC', 'lesson'), 'attributed');
+  assert.equal(
+    await rec(u, '2026-06-11T15:00:00Z', 'r', 'UTC', 'lesson'),
+    'attributed',
+  );
   assert.equal((await rows(u)).length, 2);
 });
 
@@ -156,7 +186,11 @@ test('AC5/AC9: streakFor derives current, longest, last date and rule version', 
     lastAttributedDate: '2026-06-09',
     ruleVersion: 1,
   });
-  assert.equal((await store().streakFor(u, 'UTC', new Date('2026-06-10T09:00:00Z'))).current, 2);
+  assert.equal(
+    (await store().streakFor(u, 'UTC', new Date('2026-06-10T09:00:00Z')))
+      .current,
+    2,
+  );
 });
 
 test('AC5: a missed uncovered day gives current 0 and keeps longest', async () => {
@@ -179,32 +213,60 @@ test('AC5: streakFor uses the learner timezone for today', async () => {
 
 test('AC5: a user with no rows gets zeros and null last date', async () => {
   const u = await newUser();
-  assert.deepEqual(await store().streakFor(u, 'UTC', new Date('2026-06-10T00:00:00Z')), {
-    current: 0,
-    longest: 0,
-    lastAttributedDate: null,
-    ruleVersion: 1,
-  });
+  assert.deepEqual(
+    await store().streakFor(u, 'UTC', new Date('2026-06-10T00:00:00Z')),
+    {
+      current: 0,
+      longest: 0,
+      lastAttributedDate: null,
+      ruleVersion: 1,
+    },
+  );
 });
 
 test('AC6: a break deletes or reduces nothing', async () => {
   const u = await newUser();
   for (const d of ['01', '02']) await rec(u, `2026-06-${d}T15:00:00Z`, d);
   const count = async (t: string) =>
-    (await q<{ n: number }>(`select count(*)::int as n from public.${t}`)).rows[0].n;
+    (await q<{ n: number }>(`select count(*)::int as n from public.${t}`))
+      .rows[0].n;
   const before = [await count('streak_days'), await count('study_sessions')];
-  assert.equal((await store().streakFor(u, 'UTC', new Date('2026-07-01T00:00:00Z'))).current, 0);
-  assert.deepEqual([await count('streak_days'), await count('study_sessions')], before);
+  assert.equal(
+    (await store().streakFor(u, 'UTC', new Date('2026-07-01T00:00:00Z')))
+      .current,
+    0,
+  );
+  assert.deepEqual(
+    [await count('streak_days'), await count('study_sessions')],
+    before,
+  );
   assert.equal((await rows(u)).length, 2);
 });
 
 test('AC8: old rows keep their rule version when the config version changes', async () => {
   const u = await newUser();
-  await createStreakStore(database.db, { ruleVersion: 1, graceHours: 12 }).recordActivity({
-    userId: u, kind: 'task', ref: 'v1', occurredAt: new Date('2026-06-10T15:00:00Z'), timeZone: 'UTC',
+  await createStreakStore(database.db, {
+    ruleVersion: 1,
+    graceHours: 12,
+  }).recordActivity({
+    userId: u,
+    kind: 'task',
+    ref: 'v1',
+    occurredAt: new Date('2026-06-10T15:00:00Z'),
+    timeZone: 'UTC',
   });
-  await createStreakStore(database.db, { ruleVersion: 2, graceHours: 12 }).recordActivity({
-    userId: u, kind: 'task', ref: 'v2', occurredAt: new Date('2026-06-11T15:00:00Z'), timeZone: 'UTC',
+  await createStreakStore(database.db, {
+    ruleVersion: 2,
+    graceHours: 12,
+  }).recordActivity({
+    userId: u,
+    kind: 'task',
+    ref: 'v2',
+    occurredAt: new Date('2026-06-11T15:00:00Z'),
+    timeZone: 'UTC',
   });
-  assert.deepEqual((await rows(u)).map((r) => r.rule_version), [1, 2]);
+  assert.deepEqual(
+    (await rows(u)).map((r) => r.rule_version),
+    [1, 2],
+  );
 });

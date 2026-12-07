@@ -45,7 +45,11 @@ async function newUser() {
 }
 const record = (u: string, ref: string, iso: string) =>
   createStreakStore(database.db).recordActivity({
-    userId: u, kind: 'task', ref, occurredAt: new Date(iso), timeZone: 'UTC',
+    userId: u,
+    kind: 'task',
+    ref,
+    occurredAt: new Date(iso),
+    timeZone: 'UTC',
   });
 
 before(async () => {
@@ -65,28 +69,39 @@ test('UUID rule: id is a uuid primary key with a default; (user_id, attributed_d
      join pg_attribute a on a.attrelid = i.indrelid and a.attnum = any(i.indkey)
      where i.indrelid = 'public.streak_days'::regclass and i.indisprimary`,
   );
-  assert.deepEqual(pk.rows.map((r) => r.column_name), ['id']);
+  assert.deepEqual(
+    pk.rows.map((r) => r.column_name),
+    ['id'],
+  );
   const u = await newUser();
   await q(insertSql, [u, '2026-06-10', 'a']);
-  await assert.rejects(q(insertSql, [u, '2026-06-10', 'b']), /unique|duplicate/i);
-  await assert.rejects(q(insertSql, [u, '2026-06-11', 'a']), /unique|duplicate/i);
+  await assert.rejects(
+    q(insertSql, [u, '2026-06-10', 'b']),
+    /unique|duplicate/i,
+  );
+  await assert.rejects(
+    q(insertSql, [u, '2026-06-11', 'a']),
+    /unique|duplicate/i,
+  );
 });
 
 test('elzero_api records through the private function but cannot write streak_days', async () => {
   const u = await newUser();
-  const r = await asRole('elzero_api', async () =>
-    (
-      await q<{ r: string }>(
-        `select streak_private.record_activity($1, 'task', 'p1', '2026-06-10T15:00:00Z', 'UTC', 1, 12) as r`,
-        [u],
-      )
-    ).rows[0].r,
+  const r = await asRole(
+    'elzero_api',
+    async () =>
+      (
+        await q<{ r: string }>(
+          `select streak_private.record_activity($1, 'task', 'p1', '2026-06-10T15:00:00Z', 'UTC', 1, 12) as r`,
+          [u],
+        )
+      ).rows[0].r,
   );
   assert.equal(r, 'attributed');
   assert.equal(await count(u), 1);
   for (const sql of [
     insertSql.replace('$2', "'2026-07-01'").replace('$3', "'z'"),
-    "update public.streak_days set rule_version = 9",
+    'update public.streak_days set rule_version = 9',
     'delete from public.streak_days',
   ]) {
     await assert.rejects(
@@ -111,12 +126,17 @@ for (const role of ['authenticated', 'anon', 'service_role']) {
     const u = await newUser();
     await assert.rejects(
       asRole(role, () =>
-        q(`select streak_private.record_activity($1, 'task', 'x', now(), 'UTC', 1, 12)`, [u]),
+        q(
+          `select streak_private.record_activity($1, 'task', 'x', now(), 'UTC', 1, 12)`,
+          [u],
+        ),
       ),
       /permission denied/,
     );
     await assert.rejects(
-      asRole(role, () => q('select * from streak_private.summary($1, current_date)', [u])),
+      asRole(role, () =>
+        q('select * from streak_private.summary($1, current_date)', [u]),
+      ),
       /permission denied/,
     );
     await assert.rejects(
@@ -133,15 +153,24 @@ test('authenticated sees own rows only and cannot update or delete them', async 
   await record(a, 'a1', '2026-06-10T15:00:00Z');
   await record(b, 'b1', '2026-06-10T15:00:00Z');
   await record(b, 'b2', '2026-06-11T15:00:00Z');
-  const seen = await asUser(a, async () =>
-    (await q<{ user_id: string }>('select user_id from public.streak_days')).rows,
+  const seen = await asUser(
+    a,
+    async () =>
+      (await q<{ user_id: string }>('select user_id from public.streak_days'))
+        .rows,
   );
-  assert.deepEqual(seen.map((r) => r.user_id), [a]);
+  assert.deepEqual(
+    seen.map((r) => r.user_id),
+    [a],
+  );
   for (const sql of [
-    "update public.streak_days set rule_version = 9",
+    'update public.streak_days set rule_version = 9',
     'delete from public.streak_days',
   ]) {
-    await assert.rejects(asUser(a, () => q(sql)), /permission denied/);
+    await assert.rejects(
+      asUser(a, () => q(sql)),
+      /permission denied/,
+    );
   }
   assert.equal(await count(b), 2);
 });
@@ -149,16 +178,27 @@ test('authenticated sees own rows only and cannot update or delete them', async 
 test('authenticated without claims and anon select nothing / are denied', async () => {
   const u = await newUser();
   await record(u, 'a', '2026-06-10T15:00:00Z');
-  const none = await asRole('authenticated', () => q('select * from public.streak_days'));
+  const none = await asRole('authenticated', () =>
+    q('select * from public.streak_days'),
+  );
   assert.equal(none.rows.length, 0);
-  await assert.rejects(asRole('anon', () => q('select * from public.streak_days')), /permission denied/);
+  await assert.rejects(
+    asRole('anon', () => q('select * from public.streak_days')),
+    /permission denied/,
+  );
 });
 
 test('guard: even the owner cannot update or delete a row directly', async () => {
   const u = await newUser();
   await record(u, 'a', '2026-06-10T15:00:00Z');
-  await assert.rejects(q('update public.streak_days set rule_version = 9 where user_id = $1', [u]), /insert-only/);
-  await assert.rejects(q('delete from public.streak_days where user_id = $1', [u]), /insert-only/);
+  await assert.rejects(
+    q('update public.streak_days set rule_version = 9 where user_id = $1', [u]),
+    /insert-only/,
+  );
+  await assert.rejects(
+    q('delete from public.streak_days where user_id = $1', [u]),
+    /insert-only/,
+  );
   assert.equal(await count(u), 1);
 });
 
@@ -171,6 +211,12 @@ test('deleting the auth user cascades its rows', async () => {
 
 test('check constraints: kind and rule_version', async () => {
   const u = await newUser();
-  await assert.rejects(q(insertSql.replace("'task'", "'timer'"), [u, '2026-06-10', 'a']), /check constraint/);
-  await assert.rejects(q(insertSql.replace(', 1, false', ', 0, false'), [u, '2026-06-10', 'a']), /check constraint/);
+  await assert.rejects(
+    q(insertSql.replace("'task'", "'timer'"), [u, '2026-06-10', 'a']),
+    /check constraint/,
+  );
+  await assert.rejects(
+    q(insertSql.replace(', 1, false', ', 0, false'), [u, '2026-06-10', 'a']),
+    /check constraint/,
+  );
 });
