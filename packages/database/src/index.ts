@@ -363,3 +363,8 @@ export {
   type ReviewQueueEntry,
   type WeeklySummary,
 } from './habits.js';
+export {
+  createStreakStore,
+  type StreakRecordResult,
+  type StreakStore,
+} from './streak.js';
