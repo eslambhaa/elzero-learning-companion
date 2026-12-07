@@ -218,3 +218,33 @@ test('deleting the auth user cascades an award and its reversal', async () => {
   await q('delete from auth.users where id = $1', [user]);
   assert.equal((await rows(user)).length, 0);
 });
+
+test('a reversal needs a reviewer: the function and the table both refuse none', async () => {
+  const user = database.userA;
+  await award(user, 'assignment_pass', 'no-reviewer');
+  const original = (
+    await q(`select id from public.xp_ledger where source_id = 'no-reviewer'`)
+  ).rows[0].id;
+  await assert.rejects(
+    asRole('elzero_api', () =>
+      q(`select xp_private.reverse($1, $2, 'mistake', null)`, [user, original]),
+    ),
+    /invalid xp reversal/,
+  );
+  await assert.rejects(
+    q(
+      `insert into public.xp_ledger (user_id, entry_kind, event_kind, source_id, award_version, xp, reverses_id, reason)
+       values ($1, 'reversal', 'assignment_pass', 'no-reviewer', 1, -20, $2, 'mistake')`,
+      [user, original],
+    ),
+    /check constraint/,
+  );
+  assert.equal(
+    (
+      await q(`select 1 as x from public.xp_ledger where reverses_id = $1`, [
+        original,
+      ])
+    ).rows.length,
+    0,
+  );
+});

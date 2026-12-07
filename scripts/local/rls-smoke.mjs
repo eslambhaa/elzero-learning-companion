@@ -129,7 +129,7 @@ async function checkXp(owner) {
       const [{ id }] = await tx`select id from public.xp_ledger
         where user_id = ${mine} and source_id = 'smoke-xp' and entry_kind = 'award'`;
       const reverse = () =>
-        tx`select xp_private.reverse(${mine}, ${id}, 'smoke', null) as r`;
+        tx`select xp_private.reverse(${mine}, ${id}, 'smoke', ${session.B.userId}) as r`;
       report((await reverse())[0].r === 'reversed', 'award is reversed');
       report(
         (await reverse())[0].r === 'already_reversed',

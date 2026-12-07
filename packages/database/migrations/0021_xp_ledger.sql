@@ -19,7 +19,7 @@ create table public.xp_ledger (
   created_at timestamptz not null default now(),
   check ((entry_kind = 'award') = (reverses_id is null)),
   check (entry_kind = 'reversal' or (xp > 0 and reason is null and reviewer_id is null)),
-  check (entry_kind = 'award' or (xp < 0 and reason is not null))
+  check (entry_kind = 'award' or (xp < 0 and reason is not null and reviewer_id is not null))
 );
 --> statement-breakpoint
 -- The idempotency key: a retry or re-tick of the same verified event adds nothing.
@@ -94,7 +94,8 @@ begin
 end
 $$;
 --> statement-breakpoint
--- Reverses one award of the learner with an equal negative row: 'reversed',
+-- Reverses one award of the learner with an equal negative row, with a
+-- required reason and reviewer: 'reversed',
 -- 'already_reversed' or 'not_found' (also for another learner's row). A
 -- reversal cannot be reversed. An advisory lock per original serializes
 -- parallel calls; the unique reverses_id is the final guard.
@@ -103,7 +104,7 @@ returns text language plpgsql security definer set search_path = '' as $$
 declare
   original public.xp_ledger%rowtype;
 begin
-  if actor is null or ledger_id is null or reason is null
+  if actor is null or ledger_id is null or reviewer is null or reason is null
     or length(reason) not between 1 and 1000 then
     raise exception 'invalid xp reversal';
   end if;

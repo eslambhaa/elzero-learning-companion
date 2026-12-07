@@ -213,10 +213,7 @@ test('badges: server-completed stages and unreversed awards only', async () => {
       [learner],
     )
   ).rows[0].id;
-  await q(`select xp_private.reverse($1, $2, 'mistake', null)`, [
-    learner,
-    award,
-  ]);
+  await q(`select xp_private.reverse($1, $2, 'mistake', $1)`, [learner, award]);
   const rewards = await xp.rewardsFor(learner);
   assert.deepEqual(rewards.badges.sort(), [
     'first_project',
