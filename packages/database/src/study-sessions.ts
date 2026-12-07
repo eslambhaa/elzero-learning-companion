@@ -1,12 +1,17 @@
 import { and, eq, gt, isNull, lt, ne, or, sql } from 'drizzle-orm';
 import {
   countedSessionSeconds,
+  localDay,
   studyTimerConfig,
   unionIntervalSeconds,
   type StudyInterval,
   type StudySessionAction,
 } from '@elzero/shared';
-import { withUserContext, type Database } from './index.js';
+import {
+  withUserContext,
+  type Database,
+  type UserTransaction,
+} from './index.js';
 import { studySessions } from './schema.js';
 
 export type StudySessionRecord = {
@@ -182,63 +187,6 @@ function changesFor(
   }
 }
 
-// Offset of the time zone from UTC at the instant, in milliseconds.
-function offsetMs(format: Intl.DateTimeFormat, ms: number) {
-  const parts = Object.fromEntries(
-    format.formatToParts(new Date(ms)).map(({ type, value }) => [type, value]),
-  );
-  const local = Date.UTC(
-    Number(parts.year),
-    Number(parts.month) - 1,
-    Number(parts.day),
-    Number(parts.hour) % 24,
-    Number(parts.minute),
-    Number(parts.second),
-  );
-  return local - Math.floor(ms / 1000) * 1000;
-}
-
-function zoneFormat(timeZone: string) {
-  return new Intl.DateTimeFormat('en-US', {
-    timeZone,
-    hourCycle: 'h23',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-  });
-}
-
-// The learner's local day around the instant: its date and UTC bounds.
-export function localDay(timeZone: string, nowMs: number) {
-  let zone = timeZone;
-  let format: Intl.DateTimeFormat;
-  try {
-    format = zoneFormat(zone);
-  } catch {
-    zone = 'UTC';
-    format = zoneFormat(zone);
-  }
-  const local = new Date(nowMs + offsetMs(format, nowMs));
-  const midnight = (dayOffset: number) => {
-    const guess = Date.UTC(
-      local.getUTCFullYear(),
-      local.getUTCMonth(),
-      local.getUTCDate() + dayOffset,
-    );
-    const first = guess - offsetMs(format, guess);
-    return guess - offsetMs(format, first);
-  };
-  return {
-    timeZone: zone,
-    date: local.toISOString().slice(0, 10),
-    startMs: midnight(0),
-    endMs: midnight(1),
-  };
-}
-
 // The stretches a session counted, for daily totals. Rows without stored
 // stretches count their accumulated time from the start.
 function intervalsOf(row: Row, nowMs: number): StudyInterval[] {
@@ -253,6 +201,37 @@ function intervalsOf(row: Row, nowMs: number): StudyInterval[] {
     intervals.push({ startMs, endMs: startMs + row.accumulatedSeconds * 1000 });
   }
   return intervals;
+}
+
+// Counted study minutes of the learner inside the bounds, read under RLS.
+// Overlapping sessions count once and sessions over a bound are split.
+export async function studyMinutes(
+  tx: UserTransaction,
+  userId: string,
+  bounds: StudyInterval,
+  nowMs: number,
+) {
+  const rows = await tx
+    .select()
+    .from(studySessions)
+    .where(
+      and(
+        eq(studySessions.userId, userId),
+        lt(studySessions.startedAt, new Date(bounds.endMs)),
+        or(
+          isNull(studySessions.endedAt),
+          gt(studySessions.endedAt, new Date(bounds.startMs)),
+        ),
+      ),
+    )
+    .limit(maxSessionsPerDay);
+  const clipped = rows
+    .flatMap((row) => intervalsOf(row, nowMs))
+    .map(({ startMs, endMs }) => ({
+      startMs: Math.max(startMs, bounds.startMs),
+      endMs: Math.min(endMs, bounds.endMs),
+    }));
+  return Math.floor(unionIntervalSeconds(clipped) / 60);
 }
 
 const notFound = { outcome: 'not_found' } as StudySessionTransitionResult;
@@ -328,27 +307,7 @@ export function createStudySessionStore(
       const dayStart = new Date(day.startMs);
       const dayEnd = new Date(day.endMs);
       return withUserContext(db, userId, async (tx) => {
-        const rows = await tx
-          .select()
-          .from(studySessions)
-          .where(
-            and(
-              eq(studySessions.userId, userId),
-              lt(studySessions.startedAt, dayEnd),
-              or(
-                isNull(studySessions.endedAt),
-                gt(studySessions.endedAt, dayStart),
-              ),
-            ),
-          )
-          .limit(maxSessionsPerDay);
-        const clipped = rows
-          .flatMap((row) => intervalsOf(row, nowMs))
-          .map(({ startMs, endMs }) => ({
-            startMs: Math.max(startMs, day.startMs),
-            endMs: Math.min(endMs, day.endMs),
-          }));
-        const minutes = Math.floor(unionIntervalSeconds(clipped) / 60);
+        const minutes = await studyMinutes(tx, userId, day, nowMs);
         const from = dayStart.toISOString();
         const to = dayEnd.toISOString();
         // Qualifying completions: self-reported lessons completed today and

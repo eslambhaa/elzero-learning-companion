@@ -357,3 +357,9 @@ export {
   type StageAlternativeResult,
   type StageAlternativeStore,
 } from './stage-alternative.js';
+export {
+  createHabitsStore,
+  type HabitsStore,
+  type ReviewQueueEntry,
+  type WeeklySummary,
+} from './habits.js';
