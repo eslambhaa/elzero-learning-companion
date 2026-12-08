@@ -16,7 +16,7 @@ export default async function RootLayout({
       lang={locale}
       dir={locale === 'ar' ? 'rtl' : 'ltr'}
       data-theme={theme}
-      data-motion={motion}
+      data-reduced-motion={motion === 'reduce' ? 'true' : undefined}
     >
       <body>
         <Shell

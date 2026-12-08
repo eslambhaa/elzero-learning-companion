@@ -1,6 +1,13 @@
 'use client';
 
-import { AppIcon, IconButton, ModalDialog, type AppIconName } from '@elzero/ui';
+import {
+  AppIcon,
+  Button,
+  IconButton,
+  Mascot,
+  ModalDialog,
+  type AppIconName,
+} from '@elzero/ui';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
@@ -13,6 +20,7 @@ import {
 } from 'react';
 import { content } from './content';
 import { CourseIcon } from './course-icon';
+import { mascotStorageKey } from './milestones';
 import type { Locale, Motion, Theme } from './preferences';
 import { isActiveRoute, isPublicRoute } from './shell-routes';
 import { filterSearch, searchItems } from './shell-search';
@@ -57,6 +65,11 @@ const shellCopy = {
     toLight: 'Switch to light theme',
     toDark: 'Switch to dark theme',
     motion: 'Reduce motion',
+    mascot: 'Study buddy',
+    mascotTip:
+      'Small steps add up. Open the roadmap and pick up where you left off.',
+    hideMascot: 'Hide study buddy',
+    showMascot: 'Show study buddy',
     account: 'Account',
   },
   ar: {
@@ -82,6 +95,11 @@ const shellCopy = {
     toLight: 'التبديل إلى المظهر الفاتح',
     toDark: 'التبديل إلى المظهر الداكن',
     motion: 'تقليل الحركة',
+    mascot: 'رفيق المذاكرة',
+    mascotTip:
+      'الخطوات الصغيرة تصنع الفرق. افتح خارطة التعلم وتابع من حيث توقفت.',
+    hideMascot: 'إخفاء رفيق المذاكرة',
+    showMascot: 'إظهار رفيق المذاكرة',
     account: 'الحساب',
   },
 } as const;
@@ -116,6 +134,13 @@ export function Shell({
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [mobile, setMobile] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  // Browser-side hide preference; unknown until mounted so nothing flashes.
+  const [mascot, setMascot] = useState<'unknown' | 'shown' | 'hidden'>(
+    'unknown',
+  );
+  const [mascotOpen, setMascotOpen] = useState(false);
+  const mascotButton = useRef<HTMLButtonElement>(null);
+  const mascotFocus = useRef(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const canvas = useRef<HTMLDivElement>(null);
   const sidebar = useRef<HTMLElement>(null);
@@ -131,6 +156,21 @@ export function Shell({
     query.addEventListener('change', update);
     return () => query.removeEventListener('change', update);
   }, []);
+  useEffect(() => {
+    let hidden = false;
+    try {
+      hidden = window.localStorage.getItem(mascotStorageKey) === '1';
+    } catch {
+      // Blocked storage: show the mascot; hiding lasts for this page only.
+    }
+    setMascot(hidden ? 'hidden' : 'shown');
+  }, []);
+  useEffect(() => {
+    // Keep keyboard focus on the mascot control after hiding or showing it.
+    if (!mascotFocus.current) return;
+    mascotFocus.current = false;
+    mascotButton.current?.focus();
+  }, [mascot]);
   useEffect(() => {
     setDrawerOpen(false);
     setSearchOpen(false);
@@ -182,6 +222,17 @@ export function Shell({
   function save(name: string, value: string) {
     document.cookie = `${name}=${value}; Path=/; Max-Age=31536000; SameSite=Lax`;
     router.refresh();
+  }
+  function setMascotHidden(hidden: boolean) {
+    try {
+      if (hidden) window.localStorage.setItem(mascotStorageKey, '1');
+      else window.localStorage.removeItem(mascotStorageKey);
+    } catch {
+      // Storage can be blocked; the choice then lasts for this page only.
+    }
+    mascotFocus.current = true;
+    setMascotOpen(false);
+    setMascot(hidden ? 'hidden' : 'shown');
   }
 
   const brand = (
@@ -351,6 +402,31 @@ export function Shell({
             </kbd>
           </button>
           <div className="topbar-actions">
+            {mascot === 'shown' && (
+              <button
+                ref={mascotButton}
+                type="button"
+                className="ui-icon-button mascot-launcher"
+                aria-label={s.mascot}
+                title={s.mascot}
+                aria-haspopup="dialog"
+                onClick={() => setMascotOpen(true)}
+              >
+                <Mascot size={30} />
+              </button>
+            )}
+            {mascot === 'hidden' && (
+              <button
+                ref={mascotButton}
+                type="button"
+                className="ui-icon-button mascot-toggle"
+                aria-label={s.showMascot}
+                title={s.showMascot}
+                onClick={() => setMascotHidden(false)}
+              >
+                <Mascot size={24} variant="outline" />
+              </button>
+            )}
             {languageToggle}
             {themeToggle}
             <IconButton
@@ -472,6 +548,30 @@ export function Shell({
         className="search-modal"
       >
         <QuickSearch locale={locale} onNavigate={() => setSearchOpen(false)} />
+      </ModalDialog>
+      <ModalDialog
+        open={mascotOpen}
+        onClose={() => setMascotOpen(false)}
+        title={s.mascot}
+        closeLabel={s.close}
+        className="mascot-dialog"
+      >
+        <div className="mascot-sheet">
+          <Mascot size={64} />
+          <p>{s.mascotTip}</p>
+          <div className="mascot-actions">
+            <Link
+              className="ui-button ui-button-tonal"
+              href="/roadmap"
+              onClick={() => setMascotOpen(false)}
+            >
+              {s.roadmap}
+            </Link>
+            <Button variant="text" onClick={() => setMascotHidden(true)}>
+              {s.hideMascot}
+            </Button>
+          </div>
+        </div>
       </ModalDialog>
     </>
   );

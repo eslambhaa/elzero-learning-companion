@@ -58,6 +58,10 @@ export const habitsText = {
     loading: 'Loading…',
     error: 'This section could not be loaded. Try again later.',
     signIn: 'Sign in to see your learning summary.',
+    milestoneTitle: 'You reached {percent}% of the Full Track',
+    milestoneBody: 'Steady work pays off. Keep going at your own pace.',
+    milestoneDone: 'You completed every required item in the Full Track.',
+    milestoneClose: 'Close',
   },
   ar: {
     welcomeBack: 'أهلًا بعودتك. إليك خطة قصيرة لتكمل من حيث توقفت.',
@@ -92,6 +96,10 @@ export const habitsText = {
     loading: 'جارٍ التحميل…',
     error: 'تعذّر تحميل هذا القسم. حاول مرة أخرى لاحقًا.',
     signIn: 'سجّل الدخول لعرض ملخص تعلّمك.',
+    milestoneTitle: 'وصلت إلى {percent}% من المسار الكامل',
+    milestoneBody: 'الاستمرار يصنع الفرق. تابع بالسرعة التي تناسبك.',
+    milestoneDone: 'أكملت كل العناصر المطلوبة في المسار الكامل.',
+    milestoneClose: 'إغلاق',
   },
 } satisfies Record<Locale, Record<string, string>>;
 

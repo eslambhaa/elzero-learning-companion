@@ -859,9 +859,17 @@ button.nav-item:hover {
   }
   .search-trigger {
     flex: none;
-    inline-size: 40px;
+    inline-size: 36px;
     justify-content: center;
     padding: 0;
+  }
+  /* Room for the mascot slot next to the other top bar controls. */
+  .academy-topbar .ui-icon-button {
+    width: 36px;
+    height: 36px;
+  }
+  .topbar-actions {
+    gap: 0;
   }
 }
 
@@ -1165,9 +1173,9 @@ button.nav-item:hover {
     animation-iteration-count: 1 !important;
   }
 }
-html[data-motion='reduce'] *,
-html[data-motion='reduce'] *::before,
-html[data-motion='reduce'] *::after {
+html[data-reduced-motion='true'] *,
+html[data-reduced-motion='true'] *::before,
+html[data-reduced-motion='true'] *::after {
   scroll-behavior: auto !important;
   transition-duration: 0.01ms !important;
   animation-duration: 0.01ms !important;
@@ -2506,7 +2514,9 @@ html[data-theme='dark'] .extra-courses {
 html[data-focus-mode] .academy-topbar,
 html[data-focus-mode] .academy-sidebar,
 html[data-focus-mode] .drawer-backdrop,
-html[data-focus-mode] .lesson-outline {
+html[data-focus-mode] .lesson-outline,
+html[data-focus-mode] .mascot-launcher,
+html[data-focus-mode] .mascot-toggle {
   display: none;
 }
 html[data-focus-mode] .lesson-grid {
@@ -2876,4 +2886,109 @@ html[data-focus-mode][dir='rtl'] .academy-canvas-frame {
 }
 .community-attribution {
   margin-block-start: 1.5rem;
+}
+
+/* Companion mascot (F41): docked in the top bar so it never covers content. */
+.ui-mascot-filled .ui-mascot-body {
+  fill: var(--accent);
+}
+.ui-mascot-filled .ui-mascot-ear {
+  fill: var(--accent-soft);
+}
+.ui-mascot-filled .ui-mascot-eye {
+  fill: var(--surface);
+}
+.ui-mascot-filled .ui-mascot-smile {
+  fill: none;
+  stroke: var(--surface);
+  stroke-width: 2.4;
+}
+.ui-mascot-filled .ui-mascot-antenna {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.4;
+}
+.ui-mascot-filled .ui-mascot-spark {
+  fill: var(--warning);
+}
+.ui-mascot-outline * {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+}
+.ui-mascot-outline .ui-mascot-eye {
+  fill: currentColor;
+  stroke: none;
+}
+.mascot-launcher .ui-mascot {
+  animation: mascot-bob 2.4s cubic-bezier(0.2, 0, 0, 1) 2;
+}
+@keyframes mascot-bob {
+  50% {
+    transform: translateY(-2px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mascot-launcher .ui-mascot {
+    animation: none;
+  }
+}
+html[data-reduced-motion='true'] .mascot-launcher .ui-mascot {
+  animation: none;
+}
+.mascot-sheet {
+  display: grid;
+  justify-items: center;
+  gap: 1rem;
+  text-align: center;
+}
+.mascot-sheet p {
+  margin: 0;
+  max-width: 32ch;
+}
+.mascot-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+/* Full Track milestone celebration; confetti only renders with motion on. */
+.milestone-celebration {
+  margin-block-end: 1rem;
+}
+.ui-confetti {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 40;
+}
+.ui-confetti-piece {
+  position: absolute;
+  inset-block-start: -12px;
+  inset-inline-start: var(--confetti-x);
+  width: 8px;
+  height: 12px;
+  border-radius: 3px;
+  animation: confetti-fall 1.6s cubic-bezier(0.2, 0, 0, 1) var(--confetti-delay)
+    both;
+}
+.ui-confetti-tone-0 {
+  background: var(--accent);
+}
+.ui-confetti-tone-1 {
+  background: var(--warning);
+}
+.ui-confetti-tone-2 {
+  background: var(--success);
+}
+.ui-confetti-tone-3 {
+  background: var(--accent-soft);
+}
+@keyframes confetti-fall {
+  to {
+    transform: translateY(105vh) rotate(var(--confetti-turn));
+    opacity: 0.2;
+  }
 }
