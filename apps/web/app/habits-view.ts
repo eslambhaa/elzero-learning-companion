@@ -97,8 +97,8 @@ export const habitsText = {
     error: 'تعذّر تحميل هذا القسم. حاول مرة أخرى لاحقًا.',
     signIn: 'سجّل الدخول لعرض ملخص تعلّمك.',
     milestoneTitle: 'وصلت إلى {percent}% من المسار الكامل',
-    milestoneBody: 'الاستمرار بيفرق. كمّل بالسرعة اللي تناسبك.',
-    milestoneDone: 'خلّصت كل العناصر المطلوبة في المسار الكامل.',
+    milestoneBody: 'الاستمرار يصنع الفرق. تابع بالسرعة التي تناسبك.',
+    milestoneDone: 'أكملت كل العناصر المطلوبة في المسار الكامل.',
     milestoneClose: 'إغلاق',
   },
 } satisfies Record<Locale, Record<string, string>>;

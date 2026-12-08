@@ -859,9 +859,17 @@ button.nav-item:hover {
   }
   .search-trigger {
     flex: none;
-    inline-size: 40px;
+    inline-size: 36px;
     justify-content: center;
     padding: 0;
+  }
+  /* Room for the mascot slot next to the other top bar controls. */
+  .academy-topbar .ui-icon-button {
+    width: 36px;
+    height: 36px;
+  }
+  .topbar-actions {
+    gap: 0;
   }
 }
 
