@@ -25,6 +25,7 @@ import type {
   StudySessionStore,
   StreakStore,
   XpStore,
+  CommunityStore,
 } from '@elzero/database';
 import {
   assignmentResponseSchema,
@@ -69,6 +70,7 @@ import { registerManualReviews } from './manual-review.js';
 import { registerHabits } from './habits.js';
 import { registerStreak } from './streak.js';
 import { registerRewards } from './rewards.js';
+import { registerCommunity } from './community.js';
 
 export type AppOptions = {
   contentAdmin?: ContentAdminStore | null;
@@ -89,6 +91,7 @@ export type AppOptions = {
   habits?: HabitsStore | null;
   streak?: StreakStore | null;
   rewards?: XpStore | null;
+  community?: CommunityStore | null;
   logStream?: FastifyLoggerOptions['stream'];
 };
 
@@ -199,6 +202,7 @@ export function createApp({
   habits = null,
   streak = null,
   rewards = null,
+  community = null,
   logStream,
 }: AppOptions = {}) {
   const app = Fastify({
@@ -241,6 +245,7 @@ export function createApp({
     );
   };
   app.decorateRequest('userId', null);
+  app.decorateRequest('identity', null);
   app.get('/health', async () => healthResponseSchema.parse({ status: 'ok' }));
   app.register(
     async (v1) => {
@@ -254,6 +259,7 @@ export function createApp({
       registerHabits(v1, habits, preferences);
       registerStreak(v1, streak, preferences);
       registerRewards(v1, rewards);
+      registerCommunity(v1, community);
       v1.get('/tracks/front-end/releases', async (request, reply) => {
         const query = releaseHistoryQuerySchema.safeParse(request.query);
         if (!query.success)

@@ -57,6 +57,14 @@ export function searchItems(locale: Locale): SearchItem[] {
       keywords: ['planner', 'المخطط', 'focus', 'timer', 'مؤقت', 'التركيز'],
     },
     {
+      id: 'page-community',
+      group: 'pages',
+      label: ar ? 'المجتمع' : 'Community',
+      hint: '/community',
+      href: '/community',
+      keywords: ['community', 'المجتمع', 'leaderboard', 'لوحة الصدارة'],
+    },
+    {
       id: 'page-setup',
       group: 'pages',
       label: ar ? 'إعداد التعلم' : 'Learning setup',

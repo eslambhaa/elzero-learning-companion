@@ -10,6 +10,9 @@ import { problemDetailsSchema, userIdSchema } from '@elzero/shared';
 declare module 'fastify' {
   interface FastifyRequest {
     userId: string | null;
+    // Email and Google/GitHub names from the verified token, used only to
+    // keep them out of a public alias. Never logged.
+    identity: { email: string | null; names: string[] } | null;
   }
 }
 
@@ -58,7 +61,10 @@ function unauthorized(request: FastifyRequest, reply: FastifyReply) {
 async function verify(
   header: string | undefined,
   auth: AuthConfig | null,
-): Promise<{ userId: string } | { reason: string }> {
+): Promise<
+  | { userId: string; identity: NonNullable<FastifyRequest['identity']> }
+  | { reason: string }
+> {
   if (!auth) return { reason: 'not_configured' };
   const token = header?.match(bearer)?.[1];
   if (!token) return { reason: 'missing_credentials' };
@@ -70,7 +76,16 @@ async function verify(
       requiredClaims: ['exp', 'sub'],
     });
     const sub = userIdSchema.safeParse(payload.sub);
-    return sub.success ? { userId: sub.data } : { reason: 'invalid_subject' };
+    if (!sub.success) return { reason: 'invalid_subject' };
+    const meta =
+      payload.user_metadata && typeof payload.user_metadata === 'object'
+        ? (payload.user_metadata as Record<string, unknown>)
+        : {};
+    const names = ['full_name', 'name', 'user_name', 'preferred_username']
+      .map((key) => meta[key])
+      .filter((value): value is string => typeof value === 'string');
+    const email = typeof payload.email === 'string' ? payload.email : null;
+    return { userId: sub.data, identity: { email, names } };
   } catch (error) {
     // jose error codes are fixed categories such as ERR_JWT_EXPIRED.
     return {
@@ -87,5 +102,6 @@ export function authenticate(auth: AuthConfig | null) {
       return unauthorized(request, reply);
     }
     request.userId = result.userId;
+    request.identity = result.identity;
   };
 }

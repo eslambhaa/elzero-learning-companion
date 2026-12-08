@@ -21,11 +21,11 @@ let auth: AppOptions['auth'];
 let app: ReturnType<typeof createApp>;
 let unconfigured: ReturnType<typeof createApp>;
 const calls: string[] = [];
-const pct: Record<string, number> = { [A]: 0.3, [B]: 0.6 };
+const pct: Record<string, number> = { [A]: 30, [B]: 60 };
 const store = {
   status: async (u: string) => ({ fullTrackPct: pct[u], joined: false }),
   join: async (u: string, alias: string) => {
-    if (pct[u] < 0.5)
+    if (pct[u] < 50)
       throw Object.assign(new Error('below_threshold'), {
         code: 'below_threshold',
       });
@@ -34,7 +34,7 @@ const store = {
   setAlias: async (u: string, alias: string) =>
     void calls.push(`alias:${u}:${alias}`),
   withdraw: async (u: string) => void calls.push(`withdraw:${u}`),
-  leaderboard: async () => [{ rank: 1, alias: 'owl_one', full_track_pct: 0.9 }],
+  leaderboard: async () => [{ rank: 1, alias: 'owl_one', full_track_pct: 90 }],
 };
 
 before(async () => {
@@ -95,6 +95,7 @@ test('invitation_eligible is absent below 50% and true at or above', async () =>
 
 test('join below 50% is a problem-details error and never lists the user', async () => {
   const res = await call(app, 'POST', '/v1/community/join', A, {
+    consent: true,
     alias: 'low_user',
   });
   assert.ok(res.statusCode >= 400 && res.statusCode < 500);
@@ -107,8 +108,9 @@ test('join below 50% is a problem-details error and never lists the user', async
 
 test('join, alias change and withdraw act on the caller only; client pct is ignored', async () => {
   const j = await call(app, 'POST', '/v1/community/join', B, {
+    consent: true,
     alias: 'owl_two',
-    fullTrackPct: 1,
+    fullTrackPct: 100,
     userId: A,
   });
   assert.ok(j.statusCode < 300);
@@ -146,4 +148,29 @@ test('leaderboard output has only rank, alias, full_track_pct', async () => {
     'full_track_pct',
     'rank',
   ]);
+});
+
+test('alias equal to the token email or provider name is refused', async () => {
+  const token = await new SignJWT({
+    role: 'authenticated',
+    email: 'Sara.Ahmed@example.test',
+    user_metadata: { full_name: 'Blue Owl' },
+  })
+    .setProtectedHeader({ alg: 'ES256', kid })
+    .setSubject(B)
+    .setIssuer(issuer)
+    .setAudience('authenticated')
+    .setIssuedAt()
+    .setExpirationTime('5m')
+    .sign(privateKey);
+  for (const alias of ['sara_ahmed', 'blue_owl']) {
+    const res = await app.inject({
+      method: 'PUT',
+      url: '/v1/community/alias',
+      payload: { alias },
+      headers: { authorization: `Bearer ${token}` },
+    });
+    assert.equal(res.statusCode, 400, alias);
+    assert.equal(res.json().code, 'invalid_alias');
+  }
 });
