@@ -16,7 +16,7 @@ create unique index community_consent_active
 --> statement-breakpoint
 create table public.public_aliases (
   id uuid primary key default gen_random_uuid(),
-  user_id uuid not null unique,
+  user_id uuid not null unique references auth.users (id) on delete cascade,
   alias text not null check (alias ~ '^[a-z][a-z0-9_]{2,19}$'),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()

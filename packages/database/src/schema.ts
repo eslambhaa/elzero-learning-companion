@@ -528,7 +528,10 @@ export const publicAliases = pgTable(
   'public_aliases',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    userId: uuid('user_id').notNull().unique(),
+    userId: uuid('user_id')
+      .notNull()
+      .unique()
+      .references(() => authUsers.id, { onDelete: 'cascade' }),
     alias: text('alias').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()

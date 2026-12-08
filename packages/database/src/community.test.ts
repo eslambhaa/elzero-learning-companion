@@ -172,3 +172,18 @@ test('write functions run as elzero_api only; the pct helper as nobody', async (
       role,
     );
 });
+
+test('deleting the auth user removes their alias row', async () => {
+  const { userB } = database;
+  assert.equal(
+    (await q('select 1 from public.public_aliases where user_id = $1', [userB]))
+      .rows.length,
+    1,
+  );
+  await q('delete from auth.users where id = $1', [userB]);
+  assert.equal(
+    (await q('select 1 from public.public_aliases where user_id = $1', [userB]))
+      .rows.length,
+    0,
+  );
+});
