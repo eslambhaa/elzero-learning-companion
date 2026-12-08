@@ -145,3 +145,30 @@ test('withdraw hides, keeps progress and alias; re-join restores; set_alias', as
     { rank: 1, alias: 'owl_new', full_track_pct: 50 },
   ]);
 });
+
+test('write functions run as elzero_api only; the pct helper as nobody', async () => {
+  const can = async (role: string, fn: string) =>
+    (
+      await q('select has_function_privilege($1, $2, $3) h', [
+        role,
+        fn,
+        'EXECUTE',
+      ])
+    ).rows[0].h;
+  const writes = [
+    'community_private.join(uuid, text)',
+    'community_private.withdraw(uuid)',
+    'community_private.set_alias(uuid, text)',
+  ];
+  for (const fn of writes) {
+    for (const role of ['anon', 'authenticated', 'service_role'])
+      assert.equal(await can(role, fn), false, `${role} ${fn}`);
+    assert.equal(await can('elzero_api', fn), true, fn);
+  }
+  for (const role of ['anon', 'authenticated', 'service_role', 'elzero_api'])
+    assert.equal(
+      await can(role, 'community_private.full_track_pct(uuid)'),
+      false,
+      role,
+    );
+});

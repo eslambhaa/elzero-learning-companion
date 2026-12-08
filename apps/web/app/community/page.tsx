@@ -4,7 +4,8 @@ import { PageContent, pageMetadata } from '../page-content';
 import { getPreferences } from '../server-preferences';
 import { getSignedIn } from '../supabase-server';
 import { aliasAction, joinAction, withdrawAction } from './actions';
-import { CommunityView, communityText } from './community-view';
+import { communityText } from './community-text';
+import { CommunityView } from './community-view';
 
 export async function generateMetadata() {
   return pageMetadata('community');
