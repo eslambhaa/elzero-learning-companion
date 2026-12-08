@@ -2845,11 +2845,23 @@ html[data-focus-mode][dir='rtl'] .academy-canvas-frame {
   border: 0;
   min-inline-size: 0;
 }
-.community-step:disabled {
+.community-step:disabled > :not(legend) {
   opacity: 0.6;
 }
 .community-step legend {
   padding: 0;
+}
+.community-messages {
+  margin-block-start: 1rem;
+}
+.community-messages:focus {
+  outline: none;
+}
+.community-messages:empty {
+  display: none;
+}
+.community-table-wrap {
+  overflow-x: auto;
 }
 .community-table {
   inline-size: 100%;

@@ -29,6 +29,11 @@ export const communityText = {
     pct: 'Full Track %',
     empty: 'Nobody has joined yet.',
     boardError: 'The leaderboard could not be loaded.',
+    notices: {
+      joined: 'You joined the community.',
+      left: 'You left the community and are hidden from the leaderboard.',
+      aliasChanged: 'Your pseudonym was changed.',
+    },
     errors: {
       invalid_alias: 'Choose another pseudonym that follows the rules.',
       alias_taken: 'This pseudonym is taken. Try another one.',
@@ -70,6 +75,11 @@ export const communityText = {
     pct: 'نسبة المسار الكامل',
     empty: 'لم ينضم أحد بعد.',
     boardError: 'تعذّر تحميل لوحة الصدارة.',
+    notices: {
+      joined: 'انضممت إلى المجتمع.',
+      left: 'غادرت المجتمع، وأصبحت مخفيًا من لوحة الصدارة.',
+      aliasChanged: 'تم تغيير اسمك المستعار.',
+    },
     errors: {
       invalid_alias: 'اختر اسمًا مستعارًا آخر يتبع القواعد.',
       alias_taken: 'هذا الاسم المستعار مستخدم. جرّب اسمًا آخر.',
