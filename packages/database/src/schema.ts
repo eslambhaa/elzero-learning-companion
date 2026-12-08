@@ -1,7 +1,9 @@
+import { sql } from 'drizzle-orm';
 import {
   boolean,
   date,
   foreignKey,
+  index,
   integer,
   jsonb,
   pgSchema,
@@ -10,7 +12,9 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
+  type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
 
 // Managed by Supabase Auth; declared only so profiles can reference it.
@@ -456,5 +460,44 @@ export const streakDays = pgTable(
   (table) => [
     unique().on(table.userId, table.attributedDate),
     unique().on(table.userId, table.sourceKind, table.sourceRef),
+  ],
+);
+
+// XP ledger (B027). Insert-only; RLS, the guard, the idempotency index and the
+// write functions live in migration 0021; the API writes only through
+// xp_private.
+export const xpLedger = pgTable(
+  'xp_ledger',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => authUsers.id, { onDelete: 'cascade' }),
+    entryKind: text('entry_kind', { enum: ['award', 'reversal'] }).notNull(),
+    eventKind: text('event_kind', {
+      enum: [
+        'assignment_pass',
+        'project_accepted',
+        'placement_pass',
+        'challenge_verified',
+      ],
+    }).notNull(),
+    sourceId: text('source_id').notNull(),
+    awardVersion: integer('award_version').notNull(),
+    xp: integer('xp').notNull(),
+    reversesId: uuid('reverses_id')
+      .unique()
+      .references((): AnyPgColumn => xpLedger.id, { onDelete: 'cascade' }),
+    reason: text('reason'),
+    reviewerId: uuid('reviewer_id'),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('xp_ledger_award_once')
+      .on(table.userId, table.eventKind, table.sourceId, table.awardVersion)
+      .where(sql`${table.entryKind} = 'award'`),
+    index('xp_ledger_user_created').on(table.userId, table.createdAt.desc()),
   ],
 );

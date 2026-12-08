@@ -24,6 +24,7 @@ const tables = [
   { name: 'user_preferences', ownerCount: false },
   { name: 'lesson_progress', ownerCount: true },
   { name: 'assignment_submissions', ownerCount: true },
+  { name: 'xp_ledger', ownerCount: true },
 ];
 const forceLeak = process.argv.includes('--force-leak');
 
@@ -90,6 +91,58 @@ async function check(owner) {
   }
 }
 
+// xp_ledger (B027): learners cannot write it, and through its functions a
+// repeated award adds nothing and one reversal restores the balance. The
+// owner checks run in a transaction that is always rolled back.
+async function checkXp(owner) {
+  const mine = session.A.userId;
+  for (const [method, query] of [
+    ['POST', ''],
+    ['PATCH', `?user_id=eq.${mine}`],
+    ['DELETE', `?user_id=eq.${mine}`],
+  ]) {
+    const res = await authFetch(stack, `/rest/v1/xp_ledger${query}`, {
+      method,
+      bearer: session.A.accessToken,
+      body:
+        method === 'DELETE'
+          ? undefined
+          : JSON.stringify({ user_id: mine, xp: 1000 }),
+    });
+    report(res.status >= 400, `A ${method} xp_ledger: HTTP ${res.status}`);
+  }
+  const rollback = new Error('rollback');
+  await owner
+    .begin(async (tx) => {
+      const sum = async () =>
+        Number(
+          (
+            await tx`select coalesce(sum(xp), 0)::int as n from public.xp_ledger
+              where user_id = ${mine}`
+          )[0].n,
+        );
+      const start = await sum();
+      const award = () =>
+        tx`select xp_private.award(${mine}, 'project_accepted', 'smoke-xp', 1, 60) as r`;
+      report((await award())[0].r === 'awarded', 'first award is awarded');
+      report((await award())[0].r === 'duplicate', 'repeated award is a no-op');
+      const [{ id }] = await tx`select id from public.xp_ledger
+        where user_id = ${mine} and source_id = 'smoke-xp' and entry_kind = 'award'`;
+      const reverse = () =>
+        tx`select xp_private.reverse(${mine}, ${id}, 'smoke', ${session.B.userId}) as r`;
+      report((await reverse())[0].r === 'reversed', 'award is reversed');
+      report(
+        (await reverse())[0].r === 'already_reversed',
+        'second reversal is refused',
+      );
+      report((await sum()) === start, 'reversal restores the balance');
+      throw rollback;
+    })
+    .catch((error) => {
+      if (error !== rollback) throw error;
+    });
+}
+
 const policy = 'zz_local_smoke_force_leak';
 const owner = sqlClient(stack.dbUrl);
 try {
@@ -102,6 +155,7 @@ try {
     console.log('forced leak: temporary permissive policy on public.profiles');
   }
   await check(owner);
+  await checkXp(owner);
 } finally {
   if (forceLeak) {
     await owner.unsafe(`drop policy if exists ${policy} on public.profiles`);

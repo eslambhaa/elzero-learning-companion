@@ -148,6 +148,13 @@
       "when": 1765411200000,
       "tag": "0020_streak",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1765497600000,
+      "tag": "0021_xp_ledger",
+      "breakpoints": true
     }
   ]
 }

@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import type { Database } from './index.js';
+import { awardXp } from './xp.js';
 
 // Pins, scores and, once a trusted source recorded the practical score, the
 // verdict decided by the database from the pinned config (B026).
@@ -204,19 +205,37 @@ export function createPlacementAttemptStore(db: Database) {
     },
     // Server-only: the grading job or a finalized manual review records a
     // verified practical score. The database decides the verdict and unlock.
+    // A pass awards placement XP in the same transaction, once per learner
+    // and stage (B027). The attempt must belong to userId.
     async recordResult(
+      userId: string,
       attemptId: string,
       practicalScore: number,
       source: PlacementResultSource,
       verified: boolean,
     ): Promise<PlacementRecordResult> {
+      checkUser(userId);
       if (!isId(attemptId)) return { outcome: 'not_found' };
       if (!Number.isFinite(practicalScore)) return { outcome: 'invalid_score' };
-      const result = await call<PlacementRecordResult>(
-        sql`placement_attempts_private.record_result(${attemptId}::uuid, ${practicalScore}::numeric, ${source}, ${verified === true})`,
-      );
-      if (!result) throw new Error('Placement result was not recorded.');
-      return result;
+      return db.transaction(async (tx) => {
+        const one = async <T>(query: ReturnType<typeof sql>) =>
+          (
+            await tx
+              .select({ result: sql<T | null>`result` })
+              .from(sql`${query} as result`)
+          )[0]?.result ?? null;
+        const owned = await one<StoredAttempt>(
+          sql`placement_attempts_private.get_attempt(${userId}::uuid, ${attemptId}::uuid)`,
+        );
+        if (!owned) return { outcome: 'not_found' };
+        const result = await one<PlacementRecordResult>(
+          sql`placement_attempts_private.record_result(${attemptId}::uuid, ${practicalScore}::numeric, ${source}, ${verified === true})`,
+        );
+        if (!result) throw new Error('Placement result was not recorded.');
+        if (result.outcome === 'ok' && result.verdict === 'pass')
+          await awardXp(tx, userId, 'placement_pass', owned.stageKey);
+        return result;
+      });
     },
   };
 }

@@ -307,26 +307,51 @@ test('results and unlocks reject a direct delete but follow the learner deletion
   assert.equal(Number(rows[0].n), 0);
 });
 
-test('store recordResult returns the database outcome', async () => {
+test('store recordResult returns the database outcome and awards placement XP once', async () => {
   const store = createPlacementAttemptStore(database.db);
   const a = await newAttempt(100);
-  assert.deepEqual(await store.recordResult(a.id, 100, 'grading_job', true), {
-    outcome: 'ok',
-    verdict: 'pass',
-  });
-  assert.deepEqual(await store.recordResult(a.id, 100, 'manual_review', true), {
-    outcome: 'already_recorded',
-  });
+  const xp = async (user: string) =>
+    (
+      await database.client.query<{ event_kind: string; xp: number }>(
+        'select event_kind, xp from public.xp_ledger where user_id = $1',
+        [user],
+      )
+    ).rows;
   assert.deepEqual(
-    await store.recordResult(randomUUID(), 100, 'grading_job', true),
+    await store.recordResult(randomUUID(), a.id, 100, 'grading_job', true),
     { outcome: 'not_found' },
   );
   assert.deepEqual(
-    await store.recordResult(a.id, Number.NaN, 'grading_job', true),
-    {
-      outcome: 'invalid_score',
-    },
+    await store.recordResult(a.user, a.id, 100, 'grading_job', true),
+    { outcome: 'ok', verdict: 'pass' },
   );
+  assert.deepEqual(
+    await store.recordResult(a.user, a.id, 100, 'manual_review', true),
+    { outcome: 'already_recorded' },
+  );
+  // Another pass of the same stage earns nothing more.
+  const again = await newAttempt(100, { user: a.user });
+  assert.deepEqual(
+    await store.recordResult(a.user, again.id, 100, 'grading_job', true),
+    { outcome: 'ok', verdict: 'pass' },
+  );
+  assert.deepEqual(await xp(a.user), [
+    { event_kind: 'placement_pass', xp: 30 },
+  ]);
+  assert.deepEqual(
+    await store.recordResult(a.user, randomUUID(), 100, 'grading_job', true),
+    { outcome: 'not_found' },
+  );
+  assert.deepEqual(
+    await store.recordResult(a.user, a.id, Number.NaN, 'grading_job', true),
+    { outcome: 'invalid_score' },
+  );
+  const failed = await newAttempt(0);
+  assert.deepEqual(
+    await store.recordResult(failed.user, failed.id, 0, 'grading_job', true),
+    { outcome: 'ok', verdict: 'fail' },
+  );
+  assert.deepEqual(await xp(failed.user), []);
 });
 
 test('one unrecorded attempt per learner and stage: parallel starts cannot bypass the cooldown', async () => {

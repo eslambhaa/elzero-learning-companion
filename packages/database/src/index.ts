@@ -368,3 +368,9 @@ export {
   type StreakRecordResult,
   type StreakStore,
 } from './streak.js';
+export {
+  awardXp,
+  createXpStore,
+  type XpAwardResult,
+  type XpStore,
+} from './xp.js';

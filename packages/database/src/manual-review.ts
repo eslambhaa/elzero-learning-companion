@@ -3,7 +3,8 @@ import type {
   ManualReviewLearnerView,
   ManualReviewReviewerView,
 } from '@elzero/shared';
-import type { Database } from './index.js';
+import type { Database, UserTransaction } from './index.js';
+import { awardXp } from './xp.js';
 
 // Outcomes of the manual_review_private functions (migration 0017). The
 // functions check the reviewer permission, ownership and state themselves;
@@ -40,6 +41,8 @@ export type ManualReviewStore = {
 
 type Stored = {
   id: string;
+  user_id?: string;
+  submission_id?: string;
   reason: ManualReviewLearnerView['reason'];
   state: ManualReviewLearnerView['state'];
   due_at: string;
@@ -101,12 +104,45 @@ const reviewer = (row: Stored): ManualReviewReviewerView => ({
   finalizedAt: row.finalized_at ? iso(row.finalized_at) : null,
 });
 
+// A finalized pass is a human-verified result, so it earns XP in the same
+// transaction (B027): a project review earns project_accepted, a failed-check
+// review assignment_pass, and an appeal the kind of the review it appeals.
+// The source is the assignment key, so a resubmission or a passed appeal of
+// the same assignment earns nothing more.
+async function awardPass(tx: UserTransaction, row: Stored) {
+  if (row.state !== 'finalized' || row.verdict !== 'pass') return;
+  const userId = row.user_id as string;
+  let reason: string | undefined = row.reason;
+  if (reason === 'appeal') {
+    const [original] = await tx
+      .select({ result: sql<{ reason: string }>`result` })
+      .from(
+        sql`manual_review_private.learner_review(${userId}::uuid, ${row.original_review_id}::uuid) as result`,
+      );
+    reason = original?.result.reason;
+  }
+  const [submission] = await tx
+    .select({ result: sql<{ assignmentKey: string } | null>`result` })
+    .from(
+      sql`assignment_private.get_submission(${userId}::uuid, ${row.submission_id}::uuid) as result`,
+    );
+  const key = submission?.result?.assignmentKey;
+  if (!key) throw new Error('Reviewed submission was not found.');
+  await awardXp(
+    tx,
+    userId,
+    reason === 'project_submission' ? 'project_accepted' : 'assignment_pass',
+    key,
+  );
+}
+
 export function createManualReviewStore(db: Database): ManualReviewStore {
   // Runs one private function; unknown ids are not_found without a query.
   async function run<T>(
     ids: unknown[],
     call: ReturnType<typeof sql>,
     view: (row: Stored) => T,
+    after?: (tx: UserTransaction, row: Stored) => Promise<void>,
   ): Promise<ManualReviewResult<T>> {
     if (!ids.every((id) => typeof id === 'string' && uuid.test(id)))
       return { outcome: 'not_found' };
@@ -115,6 +151,7 @@ export function createManualReviewStore(db: Database): ManualReviewStore {
         const [result] = await tx
           .select({ result: sql<Stored>`result` })
           .from(sql`${call} as result`);
+        if (result && after) await after(tx, result.result);
         return result?.result;
       });
       if (!row) throw new Error('Manual review returned no row.');
@@ -156,6 +193,7 @@ export function createManualReviewStore(db: Database): ManualReviewStore {
         [actor, id],
         sql`manual_review_private.finalize_review(${actor}::uuid, ${id}::uuid)`,
         reviewer,
+        awardPass,
       ),
   };
 }
