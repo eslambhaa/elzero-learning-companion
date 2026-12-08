@@ -24,6 +24,7 @@ import type {
   ReleaseHistoryStore,
   StudySessionStore,
   StreakStore,
+  ChallengeStore,
   XpStore,
   CommunityStore,
 } from '@elzero/database';
@@ -69,6 +70,7 @@ import { registerGradingJobs } from './grading-jobs.js';
 import { registerManualReviews } from './manual-review.js';
 import { registerHabits } from './habits.js';
 import { registerStreak } from './streak.js';
+import { registerChallenges } from './challenges.js';
 import { registerRewards } from './rewards.js';
 import { registerCommunity } from './community.js';
 
@@ -90,6 +92,7 @@ export type AppOptions = {
   manualReviews?: ManualReviewStore | null;
   habits?: HabitsStore | null;
   streak?: StreakStore | null;
+  challenges?: ChallengeStore | null;
   rewards?: XpStore | null;
   community?: CommunityStore | null;
   logStream?: FastifyLoggerOptions['stream'];
@@ -201,6 +204,7 @@ export function createApp({
   manualReviews = null,
   habits = null,
   streak = null,
+  challenges = null,
   rewards = null,
   community = null,
   logStream,
@@ -258,6 +262,7 @@ export function createApp({
       registerManualReviews(v1, manualReviews);
       registerHabits(v1, habits, preferences);
       registerStreak(v1, streak, preferences);
+      registerChallenges(v1, challenges, preferences);
       registerRewards(v1, rewards);
       registerCommunity(v1, community);
       v1.get('/tracks/front-end/releases', async (request, reply) => {

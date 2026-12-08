@@ -11,15 +11,19 @@ export const rewardsConfig = {
     assignment_pass: 20,
     project_accepted: 60,
     placement_pass: 30,
-    // B028 sets this when verified challenges exist.
-    challenge: 0,
+    // Each challenge carries its own xp and version (challengeSeeds); there
+    // is no default, so an award without an explicit xp is rejected.
+    challenge_verified: 0,
   },
   // XP needed for level 1, 2, 3, ... (level = index + 1).
   levels: [0, 50, 120, 220, 350, 520, 740, 1000],
 } as const;
 
 export type XpEventKind =
-  'assignment_pass' | 'project_accepted' | 'placement_pass';
+  | 'assignment_pass'
+  | 'project_accepted'
+  | 'placement_pass'
+  | 'challenge_verified';
 
 // Badges derive from the ledger and verified stage state; nothing is stored.
 // A stage badge id is `stage_complete:<stageKey>`.

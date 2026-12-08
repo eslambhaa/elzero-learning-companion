@@ -196,3 +196,4 @@ export * from './habits.js';
 export * from './streak.js';
 export * from './rewards.js';
 export * from './community.js';
+export * from './challenges.js';

@@ -47,7 +47,11 @@ test('AC1: the seed schema rejects bad kind, version, xp, target and date', () =
     { effectiveFrom: '01/01/2026' },
     { key: '' },
   ])
-    assert.throws(() => challengeSeedSchema.parse({ ...ok, ...bad }), bad);
+    assert.throws(
+      () => challengeSeedSchema.parse({ ...ok, ...bad }),
+      Error,
+      JSON.stringify(bad),
+    );
 });
 
 test('AC1: the version in effect at the period start is used', () => {

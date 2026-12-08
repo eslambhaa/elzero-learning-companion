@@ -105,9 +105,11 @@ test('AC3: rows outside the period, other kinds and unverified work give 0', asy
   assert.equal(wk.completed, false);
   // Both assignment passes are still in December.
   assert.equal(find(await status(u), 'mo').progress, 2);
-  assert.deepEqual(await awards(u), []);
+  // Only the hand-inserted challenge row exists; the run adds nothing.
+  const existing = await awards(u);
+  assert.equal(existing.length, 1);
   await run(u);
-  assert.deepEqual(await awards(u), []);
+  assert.deepEqual(await awards(u), existing);
 });
 
 test('AC3: the learner timezone moves the week boundary', async () => {
@@ -206,9 +208,10 @@ test('AC5: a new week awards again under a new source id', async () => {
   await row(u, 'assignment_pass', '2026-12-14T10:00:00Z');
   await run(u);
   await run(u, 'UTC', new Date('2026-12-16T12:00:00Z'));
+  // The four December passes also meet the monthly target (3) once.
   assert.deepEqual(
     (await awards(u)).map((a) => a.source_id),
-    ['wk:2026-12-05', 'wk:2026-12-12'],
+    ['mo:2026-12-01', 'wk:2026-12-05', 'wk:2026-12-12'],
   );
 });
 
