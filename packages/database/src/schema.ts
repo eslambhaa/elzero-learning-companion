@@ -501,3 +501,46 @@ export const xpLedger = pgTable(
     index('xp_ledger_user_created').on(table.userId, table.createdAt.desc()),
   ],
 );
+
+// Community consent and pseudonyms (B033). RLS, indexes and the write
+// functions live in migration 0022; the API writes only through
+// community_private.
+export const communityConsent = pgTable(
+  'community_consent',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => authUsers.id, { onDelete: 'cascade' }),
+    consentedAt: timestamp('consented_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    withdrawnAt: timestamp('withdrawn_at', { withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex('community_consent_active')
+      .on(table.userId)
+      .where(sql`${table.withdrawnAt} is null`),
+  ],
+);
+
+export const publicAliases = pgTable(
+  'public_aliases',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .unique()
+      .references(() => authUsers.id, { onDelete: 'cascade' }),
+    alias: text('alias').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('public_aliases_alias_lower').on(sql`lower(${table.alias})`),
+  ],
+);

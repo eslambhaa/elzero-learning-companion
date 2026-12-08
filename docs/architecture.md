@@ -139,3 +139,15 @@ Migration `0021_xp_ledger` adds `public.xp_ledger` (B027, design owner approved 
 Writes go only through `xp_private.award`, `xp_private.reverse` and `xp_private.balance` (security definer, `search_path = ''`, executable only by `elzero_api`). Values come from `rewardsConfig` v1 in `@elzero/shared` (assignment pass 20, project accepted 60, placement pass 30; level curve and badge labels are placeholders to calibrate before launch). Balance, level and badges are derived on read, never stored. A passed `finalize_review` awards XP in the same transaction, keyed on the assignment key. The placement store's `recordResult(userId, …)` checks the attempt owner and awards `placement_pass` on a pass in the same transaction, keyed on the stage key (no route calls it yet). Browser check jobs never award (unverified). A reversal needs a reason and a reviewer.
 
 `GET /v1/rewards` returns `{ configVersion, balance, level, nextLevelAt, badges, ledger }` for the verified caller, with the newest 100 ledger rows.
+
+### Opt-in community leaderboard
+
+Migration `0022_community_leaderboard` (B033, owner approved 2026-12-08) adds `public.community_consent` (one active consent per learner) and `public.public_aliases` (one alias per learner, unique case-insensitively, checked by regex). Both have own-row select only under row level security; every write is revoked from client roles and `elzero_api`. Writes go only through `community_private.join`, `withdraw`, `set_alias` and `leaderboard` (security definer, `search_path = ''`, executable only by `elzero_api`).
+
+Join needs a server-computed Full Track percent of at least 50 (the progress formula), otherwise it fails with `community_below_threshold`. Consent and alias are written in one transaction, so a refused or clashing join writes nothing. Withdraw hides the learner and keeps progress and alias; re-joining restores them. The leaderboard ranks by percent (highest first, then consent time) and returns rank, alias and percent, never user ids.
+
+Aliases are checked on the server (`checkAlias` in `@elzero/shared`) against reserved words, the learner's email local part and provider names taken from the verified token. Those values are never logged or stored.
+
+Routes (all under `/v1`): `GET /community`, `POST /community/join`, `PUT /community/alias`, `DELETE /community`, `GET /community/leaderboard`.
+
+Pending owner decision: `public_aliases.user_id` has no foreign key to `auth.users` yet, so a deleted learner's alias stays reserved (answers-2 Q1; proposed fix is `references auth.users (id) on delete cascade` in 0022 before merge).

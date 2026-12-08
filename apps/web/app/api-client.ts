@@ -26,6 +26,10 @@ import {
   planResponseSchema,
   reviewQueueResponseSchema,
   weeklySummaryResponseSchema,
+  communityStatusSchema,
+  leaderboardResponseSchema,
+  type CommunityStatus,
+  type LeaderboardResponse,
 } from '@elzero/shared';
 import {
   errorKindForStatus,
@@ -472,3 +476,84 @@ export const getEta = () => habitsRequest('eta', etaResponseSchema);
 export const getWeeklySummary = () =>
   habitsRequest('weekly-summary', weeklySummaryResponseSchema);
 export const getPlan = () => habitsRequest('plan', planResponseSchema);
+
+// Community (B033). The API decides the learner, the 50% gate and every
+// write; the client sends only the alias and the explicit opt-in.
+export type CommunityError =
+  | 'unauthenticated'
+  | 'unavailable'
+  | 'failed'
+  | 'invalid_alias'
+  | 'alias_taken'
+  | 'below_threshold'
+  | 'already_joined'
+  | 'not_joined';
+export type CommunityResult<T> =
+  { ok: true; data: T } | { ok: false; error: CommunityError };
+const communityCodes: CommunityError[] = [
+  'invalid_alias',
+  'alias_taken',
+  'below_threshold',
+  'already_joined',
+  'not_joined',
+];
+
+async function communityRequest<T>(
+  path: string,
+  init: { method: 'GET' | 'POST' | 'PUT' | 'DELETE'; body?: object },
+  schema?: { safeParse(value: unknown): { success: boolean; data?: T } },
+): Promise<CommunityResult<T | null>> {
+  const base = process.env.NEXT_PUBLIC_API_URL;
+  if (!base) return { ok: false, error: 'unavailable' };
+  const token = await sessionToken();
+  if (!token) return { ok: false, error: 'unauthenticated' };
+  try {
+    const response = await fetch(new URL(path, base), {
+      method: init.method,
+      headers: {
+        authorization: `Bearer ${token}`,
+        ...(init.body && { 'content-type': 'application/json' }),
+      },
+      ...(init.body && { body: JSON.stringify(init.body) }),
+      cache: 'no-store',
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (!response.ok) {
+      const code = problemDetailsSchema.safeParse(
+        await response.json().catch(() => null),
+      ).data?.code;
+      const known = communityCodes.find((c) => c === code);
+      if (known) return { ok: false, error: known };
+      const kind = errorKindForStatus(response.status);
+      return { ok: false, error: kind === 'invalid' ? 'failed' : kind };
+    }
+    if (!schema) return { ok: true, data: null };
+    const result = schema.safeParse(await response.json().catch(() => null));
+    return result.success && result.data !== undefined
+      ? { ok: true, data: result.data }
+      : { ok: false, error: 'failed' };
+  } catch {
+    return { ok: false, error: 'unavailable' };
+  }
+}
+export const getCommunity = () =>
+  communityRequest<CommunityStatus>(
+    '/v1/community',
+    { method: 'GET' },
+    communityStatusSchema,
+  );
+export const getLeaderboard = () =>
+  communityRequest<LeaderboardResponse>(
+    '/v1/community/leaderboard?limit=50&offset=0',
+    { method: 'GET' },
+    leaderboardResponseSchema,
+  );
+export const joinCommunity = (alias: string) =>
+  communityRequest('/v1/community/join', {
+    method: 'POST',
+    body: { consent: true, alias },
+  });
+export const changeCommunityAlias = (alias: string) =>
+  communityRequest('/v1/community/alias', { method: 'PUT', body: { alias } });
+export const withdrawCommunity = () =>
+  communityRequest('/v1/community', { method: 'DELETE' });

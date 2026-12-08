@@ -195,3 +195,4 @@ export * from './local-day.js';
 export * from './habits.js';
 export * from './streak.js';
 export * from './rewards.js';
+export * from './community.js';

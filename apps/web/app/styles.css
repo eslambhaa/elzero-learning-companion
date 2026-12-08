@@ -2832,3 +2832,48 @@ html[data-focus-mode][dir='rtl'] .academy-canvas-frame {
   font-variant-numeric: tabular-nums;
   color: var(--text);
 }
+.community-consent {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.community-step {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+.community-step:disabled > :not(legend) {
+  opacity: 0.6;
+}
+.community-step legend {
+  padding: 0;
+}
+.community-messages {
+  margin-block-start: 1rem;
+}
+.community-messages:focus {
+  outline: none;
+}
+.community-messages:empty {
+  display: none;
+}
+.community-table-wrap {
+  overflow-x: auto;
+}
+.community-table {
+  inline-size: 100%;
+  border-collapse: collapse;
+}
+.community-table th,
+.community-table td {
+  padding-block: 0.5rem;
+  padding-inline: 0.75rem;
+  text-align: start;
+  border-block-end: 1px solid var(--border);
+}
+.community-attribution {
+  margin-block-start: 1.5rem;
+}

@@ -16,6 +16,10 @@ export const content = {
     welcomeDescription: 'A companion for your front-end learning journey.',
     dashboardDescription:
       'Where to continue, what to review and how your week went.',
+    community: 'Community',
+    communityLabel: 'Opt-in community',
+    communityDescription:
+      'A private-by-default leaderboard under a pseudonym you choose.',
     progress: 'Progress',
     progressLabel: 'Your progress',
     progressDescription:
@@ -94,6 +98,9 @@ export const content = {
     plannerDescription: 'تابع وقت المذاكرة المركّزة مقارنةً بأهدافك اليومية.',
     welcomeDescription: 'رفيق يساعدك في رحلة تعلم تطوير واجهات الويب.',
     dashboardDescription: 'من أين تتابع، وماذا تراجع، وكيف كان أسبوعك.',
+    community: 'المجتمع',
+    communityLabel: 'مجتمع اختياري',
+    communityDescription: 'لوحة صدارة خاصة افتراضيًا باسم مستعار تختاره أنت.',
     progress: 'التقدم',
     progressLabel: 'تقدمك',
     progressDescription:
@@ -157,5 +164,6 @@ export type PageKey =
   | 'roadmap'
   | 'planner'
   | 'progress'
+  | 'community'
   | 'login'
   | 'onboarding';

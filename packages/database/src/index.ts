@@ -374,3 +374,9 @@ export {
   type XpAwardResult,
   type XpStore,
 } from './xp.js';
+export {
+  CommunityError,
+  createCommunityStore,
+  type CommunityFailure,
+  type CommunityStore,
+} from './community.js';
