@@ -1,6 +1,12 @@
-import { getEta, getReviewQueue, getWeeklySummary } from '../api-client';
+import {
+  getEta,
+  getProgress,
+  getReviewQueue,
+  getWeeklySummary,
+} from '../api-client';
 import { EtaCard, ReviewBlock, WeeklyCard } from '../habits-blocks';
 import { habitsText } from '../habits-view';
+import { MilestoneCelebration } from '../milestone-celebration';
 import { PageContent, pageMetadata } from '../page-content';
 import { getPreferences } from '../server-preferences';
 import { getSignedIn } from '../supabase-server';
@@ -18,13 +24,19 @@ export default async function Progress() {
         <p className="hint">{habitsText[locale].signIn}</p>
       </PageContent>
     );
-  const [week, eta, review] = await Promise.all([
+  const [week, eta, review, progress] = await Promise.all([
     getWeeklySummary(),
     getEta(),
     getReviewQueue(),
+    getProgress(),
   ]);
   return (
     <PageContent page="progress">
+      <MilestoneCelebration
+        percent={progress.ok ? progress.data.completion.full.percent : null}
+        curriculum={progress.ok ? (progress.data.version?.label ?? null) : null}
+        locale={locale}
+      />
       <div className="habits-grid">
         <WeeklyCard result={week} locale={locale} />
         <EtaCard result={eta} locale={locale} />

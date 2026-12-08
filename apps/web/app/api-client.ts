@@ -24,6 +24,7 @@ import {
   type GradingReport,
   etaResponseSchema,
   planResponseSchema,
+  progressResponseSchema,
   reviewQueueResponseSchema,
   weeklySummaryResponseSchema,
   communityStatusSchema,
@@ -444,9 +445,9 @@ export function reportCheckJob(id: string, report: GradingReport) {
   );
 }
 
-// Read-only habit views for the current session's learner. The API decides
+// Read-only views (habits, progress) for the current session's learner. The API decides
 // the learner from the token; nothing is sent besides it.
-async function habitsRequest<T>(
+async function getRequest<T>(
   path: string,
   schema: { safeParse(value: unknown): { success: boolean; data?: T } },
 ): Promise<ApiResult<T>> {
@@ -455,7 +456,7 @@ async function habitsRequest<T>(
   const token = await sessionToken();
   if (!token) return { ok: false, error: 'unauthenticated' };
   try {
-    const response = await fetch(new URL(`/v1/habits/${path}`, base), {
+    const response = await fetch(new URL(`/v1/${path}`, base), {
       headers: { authorization: `Bearer ${token}` },
       cache: 'no-store',
       signal: AbortSignal.timeout(timeoutMs),
@@ -471,11 +472,12 @@ async function habitsRequest<T>(
   }
 }
 export const getReviewQueue = () =>
-  habitsRequest('review-queue', reviewQueueResponseSchema);
-export const getEta = () => habitsRequest('eta', etaResponseSchema);
+  getRequest('habits/review-queue', reviewQueueResponseSchema);
+export const getEta = () => getRequest('habits/eta', etaResponseSchema);
 export const getWeeklySummary = () =>
-  habitsRequest('weekly-summary', weeklySummaryResponseSchema);
-export const getPlan = () => habitsRequest('plan', planResponseSchema);
+  getRequest('habits/weekly-summary', weeklySummaryResponseSchema);
+export const getPlan = () => getRequest('habits/plan', planResponseSchema);
+export const getProgress = () => getRequest('progress', progressResponseSchema);
 
 // Community (B033). The API decides the learner, the 50% gate and every
 // write; the client sends only the alias and the explicit opt-in.

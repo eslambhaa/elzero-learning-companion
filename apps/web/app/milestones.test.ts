@@ -33,16 +33,28 @@ test('AC3 only new thresholds fire as progress grows', () => {
 });
 test('AC3 version change re-arms', () => {
   const a = detectMilestones(100, {}, 'v1');
-  assert.deepEqual(detectMilestones(100, a.seen, 'v2').fresh, [10, 25, 50, 100]);
+  assert.deepEqual(
+    detectMilestones(100, a.seen, 'v2').fresh,
+    [10, 25, 50, 100],
+  );
 });
 test('AC3 parseSeen tolerates garbage storage', () => {
   assert.deepEqual(parseSeen(null), {});
   assert.deepEqual(parseSeen('{not json'), {});
 });
 test('AC4 confetti only with motion on', () => {
-  assert.equal(confettiAllowed({ prefersReduced: false, dataReducedMotion: false }), true);
-  assert.equal(confettiAllowed({ prefersReduced: true, dataReducedMotion: false }), false);
-  assert.equal(confettiAllowed({ prefersReduced: false, dataReducedMotion: true }), false);
+  assert.equal(
+    confettiAllowed({ prefersReduced: false, dataReducedMotion: false }),
+    true,
+  );
+  assert.equal(
+    confettiAllowed({ prefersReduced: true, dataReducedMotion: false }),
+    false,
+  );
+  assert.equal(
+    confettiAllowed({ prefersReduced: false, dataReducedMotion: true }),
+    false,
+  );
 });
 test('AC2 mascot hidden when dismissed or in focus mode', () => {
   assert.equal(mascotVisible({ dismissed: false, focusMode: false }), true);
@@ -54,6 +66,10 @@ test('AC6 no hex colors in new mascot/confetti components', () => {
   const files = readdirSync(dir).filter((f) => /mascot|confetti/i.test(f));
   assert.ok(files.length > 0, 'mascot/confetti component files exist');
   for (const f of files) {
-    assert.doesNotMatch(readFileSync(new URL(f, dir), 'utf8'), /#[0-9a-fA-F]{3,8}\b/, f);
+    assert.doesNotMatch(
+      readFileSync(new URL(f, dir), 'utf8'),
+      /#[0-9a-fA-F]{3,8}\b/,
+      f,
+    );
   }
 });

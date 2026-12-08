@@ -1,6 +1,12 @@
-import { getPlan, getReviewQueue, getWeeklySummary } from '../api-client';
+import {
+  getPlan,
+  getProgress,
+  getReviewQueue,
+  getWeeklySummary,
+} from '../api-client';
 import { ContinueBlock, ReviewBlock, WeeklyCard } from '../habits-blocks';
 import { dashboardBlocks } from '../habits-view';
+import { MilestoneCelebration } from '../milestone-celebration';
 import { PageContent, pageMetadata } from '../page-content';
 import { getPreferences } from '../server-preferences';
 import { getSignedIn } from '../supabase-server';
@@ -16,10 +22,11 @@ export default async function Dashboard() {
     getSignedIn(),
   ]);
   if (!signedIn) return <PageContent page="dashboard" />;
-  const [plan, review, week] = await Promise.all([
+  const [plan, review, week, progress] = await Promise.all([
     getPlan(),
     getReviewQueue(),
     getWeeklySummary(),
+    getProgress(),
   ]);
   const returning = week.ok && week.data.returning === true;
   const blocks = {
@@ -43,6 +50,11 @@ export default async function Dashboard() {
   };
   return (
     <PageContent page="dashboard">
+      <MilestoneCelebration
+        percent={progress.ok ? progress.data.completion.full.percent : null}
+        curriculum={progress.ok ? (progress.data.version?.label ?? null) : null}
+        locale={locale}
+      />
       <div className="habits-grid">
         {dashboardBlocks({ returning }).map((block) => blocks[block])}
       </div>

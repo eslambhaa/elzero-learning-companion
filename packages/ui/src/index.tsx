@@ -13,6 +13,8 @@ export {
   type ButtonVariant,
   type StatusTone,
 } from './primitives.js';
+export { Confetti } from './confetti.js';
+export { Mascot } from './mascot.js';
 export { ModalDialog, SegmentedTabs, Switch } from './interactive.js';
 
 export function Heading({ children }: { children: ReactNode }) {
