@@ -47,10 +47,3 @@ export function confettiAllowed(motion: {
 }) {
   return !motion.prefersReduced && !motion.dataReducedMotion;
 }
-
-export function mascotVisible(state: {
-  dismissed: boolean;
-  focusMode: boolean;
-}) {
-  return !state.dismissed && !state.focusMode;
-}

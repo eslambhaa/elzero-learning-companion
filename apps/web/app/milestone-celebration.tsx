@@ -29,8 +29,9 @@ export function MilestoneCelebration({
   const [confetti, setConfetti] = useState(false);
 
   useEffect(() => {
-    if (percent === null) return;
-    const version = `${MILESTONE_CONFIG.version}:${curriculum ?? 'none'}`;
+    // A missing curriculum label would re-arm milestones on the next load.
+    if (percent === null || curriculum === null) return;
+    const version = `${MILESTONE_CONFIG.version}:${curriculum}`;
     let stored: string | null = null;
     try {
       stored = window.localStorage.getItem(milestoneStorageKey);

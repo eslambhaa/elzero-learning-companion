@@ -5,7 +5,6 @@ import {
   MILESTONE_CONFIG,
   confettiAllowed,
   detectMilestones,
-  mascotVisible,
   parseSeen,
 } from './milestones.ts';
 
@@ -56,10 +55,56 @@ test('AC4 confetti only with motion on', () => {
     false,
   );
 });
-test('AC2 mascot hidden when dismissed or in focus mode', () => {
-  assert.equal(mascotVisible({ dismissed: false, focusMode: false }), true);
-  assert.equal(mascotVisible({ dismissed: true, focusMode: false }), false);
-  assert.equal(mascotVisible({ dismissed: false, focusMode: true }), false);
+// No DOM harness in the repo: these check the shipped source and CSS.
+const css = readFileSync(new URL('./styles.css', import.meta.url), 'utf8');
+const shell = readFileSync(new URL('./shell.tsx', import.meta.url), 'utf8');
+
+test('AC2 mascot launcher and toggle are hidden in Focus Mode', () => {
+  assert.match(
+    css,
+    /html\[data-focus-mode\] \.mascot-launcher,\s*html\[data-focus-mode\] \.mascot-toggle\s*\{\s*display: none;/,
+  );
+});
+test('AC6 mascot launcher and toggle are keyboard buttons with AR/EN names', () => {
+  for (const cls of ['mascot-launcher', 'mascot-toggle']) {
+    assert.match(
+      shell,
+      new RegExp(
+        `<button[^>]*?type="button"[^>]*?className="ui-icon-button ${cls}"[^>]*?aria-label=\\{s\\.`,
+      ),
+      cls,
+    );
+  }
+  for (const name of [
+    'Study buddy',
+    'Show study buddy',
+    'رفيق المذاكرة',
+    'إظهار رفيق المذاكرة',
+  ]) {
+    assert.ok(shell.includes(`'${name}'`), name);
+  }
+  // Dialog is the native <dialog> via ModalDialog (Esc closes, focus returns).
+  assert.match(shell, /<ModalDialog[\s\S]*?className="mascot-dialog"/);
+});
+test('AC6 reduced motion stops mascot animation (OS setting and shell toggle)', () => {
+  assert.match(
+    css,
+    /@media \(prefers-reduced-motion: reduce\) \{\s*\.mascot-launcher \.ui-mascot \{\s*animation: none;/,
+  );
+  assert.match(
+    css,
+    /html\[data-reduced-motion='true'\] \.mascot-launcher \.ui-mascot \{\s*animation: none;/,
+  );
+  assert.match(css, /html\[data-reduced-motion='true'\] \*,/);
+});
+test('AC5 shell motion toggle persists browser-side and sets data-reduced-motion', () => {
+  assert.match(shell, /aria-pressed=\{motion === 'reduce'\}/);
+  assert.match(shell, /save\('elzero-motion'/);
+  const layout = readFileSync(new URL('./layout.tsx', import.meta.url), 'utf8');
+  assert.match(
+    layout,
+    /data-reduced-motion=\{motion === 'reduce' \? 'true' : undefined\}/,
+  );
 });
 test('AC6 no hex colors in new mascot/confetti components', () => {
   const dir = new URL('../../../packages/ui/src/', import.meta.url);

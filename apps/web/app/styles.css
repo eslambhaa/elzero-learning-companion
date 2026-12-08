@@ -2886,6 +2886,7 @@ html[data-focus-mode][dir='rtl'] .academy-canvas-frame {
 }
 .community-attribution {
   margin-block-start: 1.5rem;
+}
 
 /* Companion mascot (F41): docked in the top bar so it never covers content. */
 .ui-mascot-filled .ui-mascot-body {

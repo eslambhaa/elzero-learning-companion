@@ -157,11 +157,13 @@ export function Shell({
     return () => query.removeEventListener('change', update);
   }, []);
   useEffect(() => {
-    setMascot(
-      window.localStorage.getItem(mascotStorageKey) === '1'
-        ? 'hidden'
-        : 'shown',
-    );
+    let hidden = false;
+    try {
+      hidden = window.localStorage.getItem(mascotStorageKey) === '1';
+    } catch {
+      // Blocked storage: show the mascot; hiding lasts for this page only.
+    }
+    setMascot(hidden ? 'hidden' : 'shown');
   }, []);
   useEffect(() => {
     // Keep keyboard focus on the mascot control after hiding or showing it.
