@@ -18,7 +18,8 @@
     "lint": "eslint src",
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test src/*.test.ts",
-    "db:migrate": "tsx src/migrate.ts"
+    "db:migrate": "tsx src/migrate.ts",
+    "verify:staging": "tsx src/verify-staging-cli.ts"
   },
   "dependencies": {
     "@elzero/shared": "workspace:*",
