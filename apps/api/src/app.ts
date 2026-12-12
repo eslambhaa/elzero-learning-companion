@@ -27,6 +27,7 @@ import type {
   ChallengeStore,
   XpStore,
   CommunityStore,
+  CertificateStore,
 } from '@elzero/database';
 import {
   assignmentResponseSchema,
@@ -73,6 +74,12 @@ import { registerStreak } from './streak.js';
 import { registerChallenges } from './challenges.js';
 import { registerRewards } from './rewards.js';
 import { registerCommunity } from './community.js';
+import {
+  createCertificateVerification,
+  isCertificateVerifyPath,
+  maskCertificatePath,
+  registerCertificates,
+} from './certificates.js';
 
 export type AppOptions = {
   contentAdmin?: ContentAdminStore | null;
@@ -95,6 +102,9 @@ export type AppOptions = {
   challenges?: ChallengeStore | null;
   rewards?: XpStore | null;
   community?: CommunityStore | null;
+  certificates?: CertificateStore | null;
+  // Tests inject a fixed sequence to force a code collision.
+  generateVerificationCode?: () => string;
   logStream?: FastifyLoggerOptions['stream'];
 };
 
@@ -207,20 +217,67 @@ export function createApp({
   challenges = null,
   rewards = null,
   community = null,
+  certificates = null,
+  generateVerificationCode,
   logStream,
 }: AppOptions = {}) {
+  const certificateVerification = createCertificateVerification(certificates);
   const app = Fastify({
     logger: {
       redact: ['req.headers.authorization', 'headers.authorization'],
       serializers: {
         req: (request: { method?: string; url?: string }) => ({
           method: request.method,
-          url: request.url?.split('?')[0],
+          // The query is dropped and a certificate code is cut to 4
+          // characters.
+          url:
+            request.url === undefined
+              ? undefined
+              : maskCertificatePath(request.url.split('?')[0]),
         }),
       },
       ...(logStream && { stream: logStream }),
     },
+    // Router errors (a path parameter over the router's limit, a malformed
+    // URL) answer in the problem shape and never echo the URL. A verify URL
+    // gets the same 404 as an unknown code.
+    frameworkErrors: (error, request, reply) => {
+      if (isCertificateVerifyPath(request.url))
+        return certificateVerification.notFound(request, reply);
+      if (error.code === 'FST_ERR_MAX_PARAM_LENGTH')
+        return problem(
+          request,
+          reply,
+          414,
+          'uri_too_long',
+          'The request path is too long.',
+        );
+      if (error.code === 'FST_ERR_BAD_URL')
+        return problem(
+          request,
+          reply,
+          400,
+          'invalid_request',
+          'The request is invalid.',
+        );
+      request.log.error({ category: 'router_error' }, 'router error');
+      return problem(
+        request,
+        reply,
+        500,
+        'internal_error',
+        'Something went wrong.',
+      );
+    },
   });
+  // Unmatched routes log nothing beyond the masked request line and never
+  // echo the URL (Fastify's default handler logs and returns it, which
+  // would carry a verification code from a URL the route does not match).
+  app.setNotFoundHandler((request, reply) =>
+    isCertificateVerifyPath(request.url)
+      ? certificateVerification.notFound(request, reply)
+      : problem(request, reply, 404, 'not_found', 'Not found.'),
+  );
   const comparisonLimit = createComparisonLimit();
   const progressLimit = createWriteLimit({
     maxPerWindow: PROGRESS_WRITES_PER_WINDOW,
@@ -265,6 +322,12 @@ export function createApp({
       registerChallenges(v1, challenges, preferences);
       registerRewards(v1, rewards);
       registerCommunity(v1, community);
+      registerCertificates(
+        v1,
+        certificates,
+        progress,
+        generateVerificationCode,
+      );
       v1.get('/tracks/front-end/releases', async (request, reply) => {
         const query = releaseHistoryQuerySchema.safeParse(request.query);
         if (!query.success)
@@ -1197,5 +1260,10 @@ export function createApp({
     },
     { prefix: '/v1' },
   );
+  // Public certificate verification: its own plugin, so the authenticate
+  // hook above never runs for it.
+  app.register(async (open) => certificateVerification.register(open), {
+    prefix: '/v1',
+  });
   return app;
 }

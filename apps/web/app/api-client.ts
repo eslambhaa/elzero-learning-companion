@@ -37,6 +37,12 @@ import {
   type FriendsResponse,
   type MemberSearchResponse,
   type ReportReason,
+  certificateIssueResponseSchema,
+  certificateMeResponseSchema,
+  certificateVerifyResponseSchema,
+  type CertificateIssueResponse,
+  type CertificateMeResponse,
+  type CertificateVerifyResponse,
 } from '@elzero/shared';
 import {
   errorKindForStatus,
@@ -632,3 +638,101 @@ export const reportMember = (
     method: 'POST',
     body: { alias, reason, ...(details && { details }) },
   });
+
+// Unofficial Full Track certificate (#36, 36a). The API decides the learner,
+// the 100% check and the code; the client sends only the typed name.
+export type CertificateError =
+  | 'unauthenticated'
+  | 'unavailable'
+  | 'failed'
+  | 'not_eligible'
+  | 'invalid_request'
+  | 'rate_limited';
+export type CertificateResult<T> =
+  { ok: true; data: T } | { ok: false; error: CertificateError };
+const certificateCodes: CertificateError[] = [
+  'not_eligible',
+  'invalid_request',
+  'rate_limited',
+];
+
+async function certificateRequest<T>(
+  init: { method: 'GET' } | { method: 'POST'; body: object },
+  schema: { safeParse(value: unknown): { success: boolean; data?: T } },
+): Promise<CertificateResult<T>> {
+  const base = process.env.NEXT_PUBLIC_API_URL;
+  if (!base) return { ok: false, error: 'unavailable' };
+  const token = await sessionToken();
+  if (!token) return { ok: false, error: 'unauthenticated' };
+  try {
+    const response = await fetch(
+      new URL(
+        init.method === 'GET' ? '/v1/certificates/me' : '/v1/certificates',
+        base,
+      ),
+      {
+        method: init.method,
+        headers: {
+          authorization: `Bearer ${token}`,
+          ...(init.method === 'POST' && {
+            'content-type': 'application/json',
+          }),
+        },
+        ...(init.method === 'POST' && { body: JSON.stringify(init.body) }),
+        cache: 'no-store',
+        signal: AbortSignal.timeout(timeoutMs),
+      },
+    );
+    if (!response.ok) {
+      const code = problemDetailsSchema.safeParse(
+        await response.json().catch(() => null),
+      ).data?.code;
+      const known = certificateCodes.find((c) => c === code);
+      if (known) return { ok: false, error: known };
+      const kind = errorKindForStatus(response.status);
+      return { ok: false, error: kind === 'invalid' ? 'failed' : kind };
+    }
+    const result = schema.safeParse(await response.json().catch(() => null));
+    return result.success && result.data !== undefined
+      ? { ok: true, data: result.data }
+      : { ok: false, error: 'failed' };
+  } catch {
+    return { ok: false, error: 'unavailable' };
+  }
+}
+export const getCertificate = () =>
+  certificateRequest<CertificateMeResponse>(
+    { method: 'GET' },
+    certificateMeResponseSchema,
+  );
+export const issueCertificate = (printedName: string) =>
+  certificateRequest<CertificateIssueResponse>(
+    { method: 'POST', body: { printedName } },
+    certificateIssueResponseSchema,
+  );
+
+// Public verification (#36, 36a). Never sends the visitor's session token:
+// the answer is the same for everyone. The code is never logged.
+export type CertificateVerifyResult =
+  CertificateVerifyResponse | 'not_found' | 'rate_limited' | 'unavailable';
+export async function verifyCertificate(
+  code: string,
+): Promise<CertificateVerifyResult> {
+  const base = process.env.NEXT_PUBLIC_API_URL;
+  if (!base) return 'unavailable';
+  try {
+    const response = await fetch(
+      new URL(`/v1/certificates/verify/${encodeURIComponent(code)}`, base),
+      { cache: 'no-store', signal: AbortSignal.timeout(timeoutMs) },
+    );
+    if (response.status === 404) return 'not_found';
+    if (response.status === 429) return 'rate_limited';
+    if (!response.ok) return 'unavailable';
+    const result = certificateVerifyResponseSchema.safeParse(
+      await response.json().catch(() => null),
+    );
+    return result.success ? result.data : 'unavailable';
+  } catch {
+    return 'unavailable';
+  }
+}

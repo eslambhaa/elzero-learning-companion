@@ -5,6 +5,7 @@ import {
   getWeeklySummary,
 } from '../api-client';
 import { EtaCard, ReviewBlock, WeeklyCard } from '../habits-blocks';
+import { certificateText } from '../certificate/certificate-text';
 import { habitsText } from '../habits-view';
 import { MilestoneCelebration } from '../milestone-celebration';
 import { PageContent, pageMetadata } from '../page-content';
@@ -42,6 +43,11 @@ export default async function Progress() {
         <EtaCard result={eta} locale={locale} />
         <ReviewBlock result={review} locale={locale} />
       </div>
+      <p className="certificate-entry">
+        <a href="/certificate" className="certificate-link">
+          {certificateText[locale].fromProgress}
+        </a>
+      </p>
     </PageContent>
   );
 }

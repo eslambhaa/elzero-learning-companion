@@ -411,6 +411,33 @@ test('nothing stored is verified, and only a stored verified status counts', asy
   });
 });
 
+test('the lean completion read equals the full read, for every learner and with no version', async () => {
+  const empty = await fresh();
+  const completionOf = async (fixture: Fixture, user: string) => {
+    await fixture.client.exec('set session authorization elzero_api');
+    try {
+      return await createProgressStore(fixture.db).completion(user);
+    } finally {
+      await fixture.client.exec('set session authorization postgres');
+    }
+  };
+  assert.deepEqual(await completionOf(empty, empty.userA), {
+    completion: (await read(empty, empty.userA)).completion,
+  });
+  const fixture = await fresh();
+  const seeded = await seed(fixture, 'v1', mix);
+  await complete(fixture, fixture.userA, seeded, 'm1.l1');
+  await complete(fixture, fixture.userA, seeded, 'e1.l1');
+  await submit(fixture, fixture.userA, seeded, 'm1.a1');
+  for (const user of [fixture.userA, fixture.userB])
+    assert.deepEqual(await completionOf(fixture, user), {
+      completion: (await read(fixture, user)).completion,
+    });
+  await assert.rejects(
+    createProgressStore(fixture.db).completion('not-a-uuid'),
+  );
+});
+
 test('an invalid learner id is rejected', async () => {
   const fixture = await fresh();
   await assert.rejects(createProgressStore(fixture.db).get('not-a-uuid'));

@@ -177,85 +177,101 @@ export function calculateProgress(input: ProgressInput): Progress {
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 
 export function createProgressStore(db: Database) {
-  return {
-    // The server must supply the verified learner identity. The version
-    // structure is read as the API role; everything about the learner is read
-    // as that learner under RLS, in one snapshot.
-    async get(userId: string): Promise<Progress> {
-      if (typeof userId !== 'string' || !uuid.test(userId))
-        throw new Error('Invalid learner id.');
-      return db.transaction(
-        async (tx) => {
-          const [row] = await tx
-            .select({ result: sql<ProgressStructure | null>`result` })
-            .from(sql`progress_read.version_structure() as result`);
-          const structure = row?.result ?? null;
-          if (!structure) {
-            return calculateProgress({
-              structure: null,
-              lessonRecords: [],
-              submissionRecords: [],
-              stageStates: new Map(),
-            });
-          }
+  // The server must supply the verified learner identity. The version
+  // structure is read as the API role; everything about the learner is read
+  // as that learner under RLS, in one snapshot. Without withStages the stage
+  // states (one access query per stage) are skipped: completion never reads
+  // them.
+  async function read(userId: string, withStages: boolean): Promise<Progress> {
+    if (typeof userId !== 'string' || !uuid.test(userId))
+      throw new Error('Invalid learner id.');
+    return db.transaction(
+      async (tx) => {
+        const [row] = await tx
+          .select({ result: sql<ProgressStructure | null>`result` })
+          .from(sql`progress_read.version_structure() as result`);
+        const structure = row?.result ?? null;
+        if (!structure) {
+          return calculateProgress({
+            structure: null,
+            lessonRecords: [],
+            submissionRecords: [],
+            stageStates: new Map(),
+          });
+        }
 
-          const claims = JSON.stringify({ sub: userId, role: 'authenticated' });
-          await tx.execute(sql`set local role authenticated`);
-          await tx.execute(
-            sql`select set_config('request.jwt.claims', ${claims}, true)`,
-          );
-          const versionId = structure.versionId;
-          const lessonRecords = await tx
-            .select({
-              stageId: sql<string>`stage_version_id`,
-              itemId: sql<string>`content_item_id`,
-              verificationStatus: sql<string>`verification_status`,
-            })
-            .from(sql`public.lesson_progress`)
-            .where(sql`content_version_id = ${versionId}::uuid`);
-          const submissionRecords = await tx
-            .select({
-              stageId: assignmentSubmissions.stageVersionId,
-              itemId: assignmentSubmissions.contentItemId,
-              verificationStatus: assignmentSubmissions.verificationStatus,
-            })
-            .from(assignmentSubmissions)
-            .where(eq(assignmentSubmissions.contentVersionId, versionId));
-          const completed = new Set(
-            (
-              await tx
-                .select({ stageId: stageProgress.stageVersionId })
-                .from(stageProgress)
-                .where(
-                  and(
-                    eq(stageProgress.contentVersionId, versionId),
-                    eq(stageProgress.source, 'server'),
-                    inArray(stageProgress.outcome, [
-                      'completed_learning',
-                      'completed_alternative',
-                    ]),
-                  ),
-                )
-            ).map((progress) => progress.stageId),
-          );
-          const stageStates: ProgressInput['stageStates'] = new Map();
-          for (const { stageId } of structure.stages) {
-            stageStates.set(
-              stageId,
-              completed.has(stageId)
-                ? 'completed'
-                : await evaluateStageAccess(tx, userId, versionId, stageId),
-            );
-          }
+        const claims = JSON.stringify({ sub: userId, role: 'authenticated' });
+        await tx.execute(sql`set local role authenticated`);
+        await tx.execute(
+          sql`select set_config('request.jwt.claims', ${claims}, true)`,
+        );
+        const versionId = structure.versionId;
+        const lessonRecords = await tx
+          .select({
+            stageId: sql<string>`stage_version_id`,
+            itemId: sql<string>`content_item_id`,
+            verificationStatus: sql<string>`verification_status`,
+          })
+          .from(sql`public.lesson_progress`)
+          .where(sql`content_version_id = ${versionId}::uuid`);
+        const submissionRecords = await tx
+          .select({
+            stageId: assignmentSubmissions.stageVersionId,
+            itemId: assignmentSubmissions.contentItemId,
+            verificationStatus: assignmentSubmissions.verificationStatus,
+          })
+          .from(assignmentSubmissions)
+          .where(eq(assignmentSubmissions.contentVersionId, versionId));
+        const stageStates: ProgressInput['stageStates'] = new Map();
+        if (!withStages)
           return calculateProgress({
             structure,
             lessonRecords,
             submissionRecords,
             stageStates,
           });
-        },
-        { isolationLevel: 'repeatable read' },
-      );
+        const completed = new Set(
+          (
+            await tx
+              .select({ stageId: stageProgress.stageVersionId })
+              .from(stageProgress)
+              .where(
+                and(
+                  eq(stageProgress.contentVersionId, versionId),
+                  eq(stageProgress.source, 'server'),
+                  inArray(stageProgress.outcome, [
+                    'completed_learning',
+                    'completed_alternative',
+                  ]),
+                ),
+              )
+          ).map((progress) => progress.stageId),
+        );
+        for (const { stageId } of structure.stages) {
+          stageStates.set(
+            stageId,
+            completed.has(stageId)
+              ? 'completed'
+              : await evaluateStageAccess(tx, userId, versionId, stageId),
+          );
+        }
+        return calculateProgress({
+          structure,
+          lessonRecords,
+          submissionRecords,
+          stageStates,
+        });
+      },
+      { isolationLevel: 'repeatable read' },
+    );
+  }
+  return {
+    get: (userId: string): Promise<Progress> => read(userId, true),
+    // Only the Core and Full completion counts, with the same formula as
+    // get (used by the certificate's 100% check).
+    async completion(userId: string): Promise<Pick<Progress, 'completion'>> {
+      const { completion } = await read(userId, false);
+      return { completion };
     },
   };
 }

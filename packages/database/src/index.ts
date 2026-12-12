@@ -389,3 +389,12 @@ export {
   type ChallengeReversalResult,
   type ChallengeStore,
 } from './challenges.js';
+export {
+  CertificateError,
+  createCertificateStore,
+  type CertificateFailure,
+  type CertificateIssueResult,
+  type CertificateRecord,
+  type CertificateStore,
+  type CertificateVerification,
+} from './certificates.js';

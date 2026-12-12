@@ -108,6 +108,7 @@ export function ModalDialog({
   hideTitle = false,
   closeLabel,
   className,
+  describedBy,
   children,
 }: {
   open: boolean;
@@ -116,6 +117,8 @@ export function ModalDialog({
   hideTitle?: boolean;
   closeLabel: string;
   className?: string;
+  // Ids of the elements a screen reader reads with the title on open.
+  describedBy?: string;
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -143,6 +146,7 @@ export function ModalDialog({
       ref={ref}
       className={['ui-modal', className].filter(Boolean).join(' ')}
       aria-labelledby={titleId}
+      aria-describedby={describedBy}
       onCancel={(event) => {
         event.preventDefault();
         onClose();
