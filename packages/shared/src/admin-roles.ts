@@ -140,15 +140,23 @@ const bigintMax = 9223372036854775807n;
 // The opaque audit cursor, decoded: the (occurred_at, src, id) key of the
 // last event of a page. The time keeps microseconds. Every value that passes
 // is also a valid Postgres timestamptz and bigint, so a tampered cursor is a
-// 400 and never a database error: the year is 0001 or later (Postgres has no
-// year 0000) and the id fits a bigint.
+// 400 and never a database error: the date exists, the year is 0001 or later
+// (Postgres has no year 0000) and the id fits a bigint.
 export const adminAuditCursorSchema = z
   .object({
     at: z
       .string()
       .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?Z$/)
       .refine((value) => !value.startsWith('0000'))
-      .refine((value) => !Number.isNaN(Date.parse(value))),
+      // Date rolls an impossible day over (2026-02-30 becomes March 2), but
+      // Postgres refuses it, so the date part must survive a round trip.
+      .refine((value) => {
+        const time = Date.parse(value);
+        return (
+          !Number.isNaN(time) &&
+          new Date(time).toISOString().slice(0, 10) === value.slice(0, 10)
+        );
+      }),
     src: z.number().int().min(1).max(3),
     id: z.union([
       z.number().int().positive().max(Number.MAX_SAFE_INTEGER),

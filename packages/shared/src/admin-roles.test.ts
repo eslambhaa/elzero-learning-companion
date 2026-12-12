@@ -287,6 +287,13 @@ test('adminAuditCursorSchema accepts only keys Postgres can compare', () => {
     { at: '0000-01-01T00:00:00Z', src: 3, id: 1 },
     'year 0000',
   );
+  for (const day of ['2026-02-30', '2026-02-29', '2026-04-31'])
+    bad(
+      'adminAuditCursorSchema',
+      { at: `${day}T00:00:00Z`, src: 3, id: 1 },
+      `impossible date ${day}`,
+    );
+  ok('adminAuditCursorSchema', { at: '2028-02-29T00:00:00Z', src: 3, id: 1 });
   for (const id of ['9223372036854775808', '9999999999999999999'])
     bad('adminAuditCursorSchema', { at: when, src: 3, id }, `id ${id}`);
 });

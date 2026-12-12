@@ -1414,8 +1414,12 @@ test('store: a malformed or tampered cursor is invalid', async () => {
     encode({ at: new Date().toISOString(), src: 3, id: -1 }),
     encode({ at: new Date().toISOString(), src: 3 }),
     encode({ at: new Date().toISOString(), src: 3, id: 1, extra: true }),
-    // Valid shapes outside Postgres' ranges: no year 0000, id over bigint.
+    // Valid shapes outside Postgres' ranges: no year 0000, no impossible
+    // date, id over bigint.
     encode({ at: '0000-01-01T00:00:00Z', src: 3, id: 1 }),
+    encode({ at: '2026-02-30T00:00:00Z', src: 3, id: 1 }),
+    encode({ at: '2026-02-29T00:00:00Z', src: 3, id: 1 }),
+    encode({ at: '2026-04-31T00:00:00Z', src: 3, id: 1 }),
     encode({ at: new Date().toISOString(), src: 3, id: '9999999999999999999' }),
     encode({ at: new Date().toISOString(), src: 3, id: '9223372036854775808' }),
   ])

@@ -825,6 +825,9 @@ test('AC8: real store: the bootstrap admin grants editor through the API, the ed
       Buffer.from(JSON.stringify(value)).toString('base64url');
     for (const cursor of [
       tampered({ at: '0000-01-01T00:00:00Z', src: 3, id: '1' }),
+      tampered({ at: '2026-02-30T00:00:00Z', src: 3, id: '1' }),
+      tampered({ at: '2026-02-29T00:00:00Z', src: 3, id: '1' }),
+      tampered({ at: '2026-04-31T00:00:00Z', src: 3, id: '1' }),
       tampered({
         at: '2026-12-12T10:00:00Z',
         src: 3,
