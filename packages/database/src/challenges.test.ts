@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { ChallengeSeed } from '@elzero/shared';
+import { PgDialect } from 'drizzle-orm/pg-core';
+import type { SQL } from 'drizzle-orm';
 import { createChallengeStore } from './challenges.js';
 import { createXpStore } from './xp.js';
 import { createTestDatabase } from './testing.js';
@@ -234,6 +236,57 @@ test('AC5: concurrent runs award exactly once', async () => {
   const outcomes = results.map((r) => find(r, 'wk').award).sort();
   assert.equal(outcomes.filter((o) => o === 'awarded').length, 1);
   assert.equal((await awards(u)).length, 1);
+});
+
+test('AC5: the award run is read committed and locks on the lowercased learner id', async () => {
+  const u = await user();
+  await row(u, 'assignment_pass', '2026-12-06T10:00:00Z');
+  await row(u, 'assignment_pass', '2026-12-07T10:00:00Z');
+  const configs: unknown[] = [];
+  const params: unknown[] = [];
+  const dialect = new PgDialect();
+  const db = database.db;
+  // Records the transaction config and every bound parameter the store sends.
+  const spy = new Proxy(db, {
+    get(target, prop, receiver) {
+      if (prop !== 'transaction') return Reflect.get(target, prop, receiver);
+      return (fn: (tx: unknown) => Promise<unknown>, config?: unknown) => {
+        configs.push(config);
+        return target.transaction(
+          (tx) =>
+            fn(
+              new Proxy(tx, {
+                get(t, p, r) {
+                  if (p !== 'execute') return Reflect.get(t, p, r);
+                  return (query: SQL) => {
+                    params.push(...dialect.sqlToQuery(query).params);
+                    return t.execute(query);
+                  };
+                },
+              }),
+            ),
+          config as Parameters<typeof target.transaction>[1],
+        );
+      };
+    },
+  }) as typeof db;
+  const result = await asApi(() =>
+    createChallengeStore(spy, seeds).evaluateAndAward(
+      u.toUpperCase(),
+      'UTC',
+      now,
+    ),
+  );
+  assert.equal(find(result, 'wk').award, 'awarded');
+  assert.deepEqual(configs, [{ isolationLevel: 'read committed' }]);
+  const locks = params.filter(
+    (p) => typeof p === 'string' && p.startsWith('challenge_award:'),
+  );
+  assert.deepEqual(locks, [
+    `challenge_award:${u}:mo`,
+    `challenge_award:${u}:wk`,
+  ]);
+  assert.equal(find(await run(u), 'wk').award, 'duplicate');
 });
 
 test('AC5: a new week awards again under a new source id', async () => {

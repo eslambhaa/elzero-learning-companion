@@ -139,11 +139,12 @@ export function createChallengeStore(
 
   // Read only: the caller's active challenges with their period and progress.
   function statusFor(
-    userId: string,
+    learnerId: string,
     timeZone: string | null | undefined,
     now: Date,
   ): Promise<ChallengeStatus[]> {
-    if (!uuid.test(userId)) throw new Error('Invalid learner id.');
+    if (!uuid.test(learnerId)) throw new Error('Invalid learner id.');
+    const userId = learnerId.toLowerCase();
     return withUserContext(
       db,
       userId,
@@ -155,48 +156,53 @@ export function createChallengeStore(
 
   return {
     statusFor,
-    // Awards each met challenge once per period. One read-committed
-    // transaction: lock each (learner, challenge) first, read as the learner
-    // under RLS (each statement sees awards committed before the lock), then
-    // reset to the API role, which alone may execute xp_private.award.
-    // Not wired yet: no verified-award path calls this.
+    // Awards each met challenge once per period. One transaction, pinned to
+    // read committed: lock each (learner, challenge) first, read as the
+    // learner under RLS (each statement sees awards committed before the
+    // lock), then reset to the API role, which alone may execute
+    // xp_private.award. The learner id is lowercased so one learner always
+    // takes the same lock. Not wired yet: no verified-award path calls this.
     evaluateAndAward(
-      userId: string,
+      learnerId: string,
       timeZone: string | null | undefined,
       now: Date,
     ): Promise<ChallengeAward[]> {
-      if (!uuid.test(userId)) throw new Error('Invalid learner id.');
+      if (!uuid.test(learnerId)) throw new Error('Invalid learner id.');
+      const userId = learnerId.toLowerCase();
       const claims = JSON.stringify({ sub: userId, role: 'authenticated' });
-      return db.transaction(async (tx) => {
-        for (const key of keys)
+      return db.transaction(
+        async (tx) => {
+          for (const key of keys)
+            await tx.execute(
+              sql`select pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(${`challenge_award:${userId}:${key}`}, 0))`,
+            );
+          await tx.execute(sql`set local role authenticated`);
           await tx.execute(
-            sql`select pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(${`challenge_award:${userId}:${key}`}, 0))`,
+            sql`select set_config('request.jwt.claims', ${claims}, true)`,
           );
-        await tx.execute(sql`set local role authenticated`);
-        await tx.execute(
-          sql`select set_config('request.jwt.claims', ${claims}, true)`,
-        );
-        const evaluations = await evaluate(tx, userId, timeZone, now);
-        await tx.execute(sql`set local role none`);
-        const result: ChallengeAward[] = [];
-        for (const { status, source, awarded } of evaluations)
-          result.push({
-            ...status,
-            award: awarded
-              ? 'duplicate'
-              : status.completed
-                ? await awardXp(
-                    tx,
-                    userId,
-                    'challenge_verified',
-                    source,
-                    status.version,
-                    status.xp,
-                  )
-                : 'none',
-          });
-        return result;
-      });
+          const evaluations = await evaluate(tx, userId, timeZone, now);
+          await tx.execute(sql`set local role none`);
+          const result: ChallengeAward[] = [];
+          for (const { status, source, awarded } of evaluations)
+            result.push({
+              ...status,
+              award: awarded
+                ? 'duplicate'
+                : status.completed
+                  ? await awardXp(
+                      tx,
+                      userId,
+                      'challenge_verified',
+                      source,
+                      status.version,
+                      status.xp,
+                    )
+                  : 'none',
+            });
+          return result;
+        },
+        { isolationLevel: 'read committed' },
+      );
     },
   };
 }
