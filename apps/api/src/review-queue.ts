@@ -37,10 +37,12 @@ const failures = {
   invalid: 'invalid_request',
 } as const;
 
-// The ids in grading queue paths are replaced before a path is logged, so
-// a log line names no job or review. Applied to the decoded path, since the
-// router matches percent-encoded spellings too.
-const queuePath = /(\/review-queue\/+(?:checks|reviews)\/+)[^/]+/gi;
+// The ids in grading queue paths, and in the 0017 /manual-reviews/:id paths
+// the review screen calls (claim, scores, finalize), are replaced before a
+// path is logged, so a log line names no job or review. Applied to the
+// decoded path, since the router matches percent-encoded spellings too.
+const queuePath =
+  /(\/(?:review-queue\/+(?:checks|reviews)|manual-reviews)\/+)[^/]+/gi;
 export function maskReviewQueuePath(url: string): string {
   let path = url;
   try {

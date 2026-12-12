@@ -237,7 +237,7 @@ export function createApp({
         req: (request: { method?: string; url?: string }) => ({
           method: request.method,
           // The query is dropped, a certificate code is cut to 4
-          // characters and grading queue ids are masked.
+          // characters and grading queue and manual review ids are masked.
           url:
             request.url === undefined
               ? undefined

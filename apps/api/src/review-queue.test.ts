@@ -624,6 +624,7 @@ test('AC10/AC14: real stores: a reviewer starts, scores, re-scores and finalizes
   const asApi = () => c.exec('set session authorization elzero_api');
   const id = async (text: string, params: unknown[] = []) =>
     String((await c.query<{ id: string }>(text, params)).rows[0].id);
+  const logs: string[] = [];
   try {
     const { userA: reviewer, userB: learner } = database;
     const admin = randomUUID();
@@ -680,7 +681,7 @@ test('AC10/AC14: real stores: a reviewer starts, scores, re-scores and finalizes
         gradingQueue: create!(database.db),
         manualReviews: createManualReviewStore(database.db),
         adminRoles: createAdminRoleStore(database.db),
-        logStream: { write: () => undefined },
+        logStream: { write: (line: string) => void logs.push(line) },
       }),
     );
     const queue = await call(app, 'GET', '/review-queue', reviewer);
@@ -831,6 +832,25 @@ test('AC10/AC14: real stores: a reviewer starts, scores, re-scores and finalizes
     for (const value of [learner, feedbackText, githubUrl, '"scores"'])
       assert.ok(!audit.body.includes(value), `audit contains ${value}`);
     problem(await call(app, 'GET', '/admin/audit', reviewer), 403, 'forbidden');
+
+    // The 0017 routes the review screen calls are logged with the id masked.
+    const claimed = await call(
+      app,
+      'POST',
+      `/manual-reviews/${review}/claim`,
+      reviewer,
+    );
+    assert.ok(claimed.statusCode >= 200, 'claim answered');
+    const logged = logs.join('\n');
+    for (const path of [
+      '/v1/manual-reviews/:id/claim',
+      '/v1/manual-reviews/:id/scores',
+      '/v1/manual-reviews/:id/finalize',
+      '/v1/review-queue/checks/:id/start',
+    ])
+      assert.ok(logged.includes(path), `log line for ${path}`);
+    for (const value of [review, job, learner])
+      assert.ok(!logged.includes(value), `logs contain ${value}`);
 
     await asOperator();
     const ledger = await c.query<{ event_kind: string; source_id: string }>(
