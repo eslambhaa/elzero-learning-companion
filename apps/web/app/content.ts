@@ -112,7 +112,7 @@ export const content = {
     certificate: 'الشهادة',
     certificateLabel: 'شهادة المسار الكامل',
     certificateDescription:
-      'شهادة إكمال غير رسمية تصدرها مرة واحدة عند إتمام المسار الكامل بنسبة 100%.',
+      'شهادة إكمال غير رسمية تصدرها مرة واحدة عند إتمام المسار الكامل بنسبة ١٠٠٪.',
     certificateVerify: 'التحقق من شهادة',
     certificateVerifyLabel: 'تحقق عام',
     certificateVerifyDescription:

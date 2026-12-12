@@ -45,7 +45,7 @@ export default async function VerifyCode({
   }
   return (
     <PageContent page="certificateVerify">
-      <VerifyView locale={locale} result={result} />
+      <VerifyView locale={locale} result={result} code={code ?? undefined} />
     </PageContent>
   );
 }

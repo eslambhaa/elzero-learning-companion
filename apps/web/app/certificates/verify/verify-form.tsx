@@ -9,12 +9,14 @@ export function VerifyForm({ locale }: { locale: Locale }) {
   const t = certificateText[locale].verify;
   const id = useId();
   const [state, action, pending] = useActionState(verifyFormAction, null);
-  const invalid = state === 'invalid';
+  const invalid = state?.error === 'invalid';
   return (
     <form action={action} className="certificate-form" noValidate>
       <div className="field">
         <label htmlFor={`${id}-code`}>{t.codeLabel}</label>
         <input
+          key={state?.attempt ?? 0}
+          defaultValue={state?.value ?? ''}
           id={`${id}-code`}
           name="code"
           type="text"

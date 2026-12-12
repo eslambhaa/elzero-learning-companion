@@ -88,10 +88,11 @@ export function CertificateView({
     const percent =
       me.fullTrackPercent === null
         ? t.notAvailable
-        : new Intl.NumberFormat(number, {
+        : // Rounded down, so 99.96% never reads as 100% while locked.
+          new Intl.NumberFormat(number, {
             style: 'percent',
             maximumFractionDigits: 1,
-          }).format(me.fullTrackPercent / 100);
+          }).format(Math.floor(me.fullTrackPercent * 10 + 1e-9) / 1000);
     return (
       <Card className="certificate-card" aria-labelledby={`${id}-locked`}>
         <h2 id={`${id}-locked`} className="certificate-heading">
@@ -102,6 +103,7 @@ export function CertificateView({
           {t.lockedPercent}: <strong>{percent}</strong>
         </p>
         <p>{t.coreOnly}</p>
+        <p className="hint">{t.quizzesLater}</p>
         <a href="/progress" className="certificate-link">
           {t.progressLink}
         </a>
@@ -131,6 +133,9 @@ export function CertificateView({
         setConfirmName(null);
         if (result) {
           setError(errorKeyOf(result));
+          // A timed-out request may still have issued the certificate: a
+          // fresh /me shows it as issued if so.
+          if (result === 'unavailable') router.refresh();
           return;
         }
         setJustIssued(true);
@@ -202,14 +207,17 @@ export function CertificateView({
           title={t.confirmTitle}
           closeLabel={t.close}
           className="certificate-modal"
+          describedBy={`${id}-confirm-name ${id}-confirm-final`}
         >
           {confirmName !== null && (
             <>
-              <p>{t.confirmName}:</p>
-              <p className="certificate-confirm-name">
-                <bdi dir="auto">{confirmName}</bdi>
-              </p>
-              <p>{t.nameFinal}</p>
+              <div id={`${id}-confirm-name`}>
+                <p>{t.confirmName}:</p>
+                <p className="certificate-confirm-name">
+                  <bdi dir="auto">{confirmName}</bdi>
+                </p>
+              </div>
+              <p id={`${id}-confirm-final`}>{t.nameFinal}</p>
               {unofficial}
               <div className="certificate-dialog-actions">
                 <Button

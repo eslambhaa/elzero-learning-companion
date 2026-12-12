@@ -40,6 +40,15 @@ export function createVerifyLimit({
 
 // The client address as set by the hosting platform: the first
 // x-forwarded-for entry, else x-real-ip, else one shared key.
+//
+// Accepted for now (spec open question 5): the web host is not chosen yet
+// (Technical Design §G), so which hop the platform itself sets is not known.
+// On a host that appends to a client-sent x-forwarded-for, the first entry
+// is the client's own claim: rotating it skips this limit, and filling the
+// key table makes new visitors wait up to a minute. Neither exposes anything,
+// since codes have 160 bits, and the API's one shared bucket still caps
+// database load. When the host is chosen, key on the hop that platform sets
+// (its own header, or the rightmost entry its proxy appends).
 export function verifyClientKey(headers: Headers): string {
   const forwarded = headers.get('x-forwarded-for')?.split(',')[0]?.trim();
   const real = headers.get('x-real-ip')?.trim();

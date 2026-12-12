@@ -3,37 +3,47 @@ import type { CertificateVerifyResponse } from '@elzero/shared';
 import type { Locale } from '../../preferences';
 import { certificateText, withDate } from '../../certificate/certificate-text';
 
+// One result per page, so a fixed id names the result card.
+const headingId = 'certificate-verify-result';
+
 export type VerifyResult =
   CertificateVerifyResponse | 'not_found' | 'rate_limited' | 'unavailable';
 
 // The public result (#36, 36a): only the status, the name and the issue date
 // (or the revocation date), and never the code or any account detail.
+// `code` is the canonical code already in the page address, used only for
+// the "Try again" link after a limit or an outage.
 export function VerifyView({
   locale,
   result,
+  code,
 }: {
   locale: Locale;
   result: VerifyResult;
+  code?: string;
 }) {
   const all = certificateText[locale];
   const t = all.verify;
+  const retry = (message: string) => (
+    <>
+      <p>{message}</p>
+      <p>{t.retryHint}</p>
+      {code && (
+        <a href={`/certificates/verify/${code}`} className="certificate-link">
+          {t.retry}
+        </a>
+      )}
+    </>
+  );
   const date = (iso: string) =>
     new Intl.DateTimeFormat(locale === 'ar' ? 'ar-EG' : 'en', {
       dateStyle: 'long',
       timeZone: 'UTC',
     }).format(new Date(iso));
   const body = () => {
-    if (result === 'not_found')
-      return (
-        <>
-          <p>{t.notFound}</p>
-          <a href="/certificates/verify" className="certificate-link">
-            {t.another}
-          </a>
-        </>
-      );
-    if (result === 'rate_limited') return <p>{t.rateLimited}</p>;
-    if (result === 'unavailable') return <p>{t.unavailable}</p>;
+    if (result === 'not_found') return <p>{t.notFound}</p>;
+    if (result === 'rate_limited') return retry(t.rateLimited);
+    if (result === 'unavailable') return retry(t.unavailable);
     if (result.status === 'revoked')
       return (
         <>
@@ -71,9 +81,14 @@ export function VerifyView({
     );
   };
   return (
-    <Card className="certificate-card" aria-label={t.resultTitle}>
-      <h2 className="certificate-heading">{t.resultTitle}</h2>
+    <Card className="certificate-card" aria-labelledby={headingId}>
+      <h2 id={headingId} className="certificate-heading">
+        {t.resultTitle}
+      </h2>
       {body()}
+      <a href="/certificates/verify" className="certificate-link">
+        {t.another}
+      </a>
       <p className="hint certificate-note">{all.unofficial}</p>
       <p className="hint">{t.privacy}</p>
     </Card>

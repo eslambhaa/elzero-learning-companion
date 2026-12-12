@@ -10,7 +10,7 @@ import {
 export const certificateText = {
   en: {
     signIn: 'Sign in to see your certificate.',
-    error: 'Your certificate could not be loaded.',
+    error: 'Your certificate could not be loaded. Try again in a minute.',
     loading: 'Loading your certificate…',
     unofficial: CERTIFICATE_UNOFFICIAL_EN,
     deletion:
@@ -19,6 +19,8 @@ export const certificateText = {
     lockedPercent: 'Your Full Track progress',
     notAvailable: 'not available',
     coreOnly: 'Finishing the Core Track alone does not issue a certificate.',
+    quizzesLater:
+      'Quizzes count toward the Full Track and open in a later update.',
     progressLink: 'See your progress',
     eligibleTitle: 'You completed the Full Track',
     eligibleBody:
@@ -76,6 +78,9 @@ export const certificateText = {
         'No certificate matches this code. Check the code and try again.',
       rateLimited: 'Too many checks. Try again in a minute.',
       unavailable: 'Verification is not available right now.',
+      retryHint: 'The service may be starting up. Try again in a minute.',
+      retry: 'Try again',
+      loading: 'Checking the certificate…',
       privacy:
         'This page shows only the status, name and issue date. It never shows email, grades or other account details.',
       another: 'Check another code',
@@ -84,22 +89,24 @@ export const certificateText = {
   },
   ar: {
     signIn: 'سجّل الدخول لترى شهادتك.',
-    error: 'تعذّر تحميل شهادتك.',
+    error: 'تعذّر تحميل شهادتك. حاول مرة أخرى بعد دقيقة.',
     loading: 'جارٍ تحميل شهادتك…',
     unofficial: CERTIFICATE_UNOFFICIAL_AR,
     deletion: 'حذف حسابك يحذف شهادتك، ويتوقف رقم التحقق الخاص بها عن العمل.',
-    lockedTitle: 'تتطلب الشهادة إتمام المسار الكامل بنسبة 100%',
+    lockedTitle: 'تتطلب الشهادة إتمام المسار الكامل بنسبة ١٠٠٪',
     lockedPercent: 'تقدمك في المسار الكامل',
     notAvailable: 'غير متاح',
     coreOnly: 'إنهاء المسار الأساسي وحده لا يمنحك شهادة.',
+    quizzesLater: 'الاختبارات تُحسب ضمن المسار الكامل، وستُتاح في تحديث قادم.',
     progressLink: 'اعرض تقدمك',
     eligibleTitle: 'أتممت المسار الكامل',
     eligibleBody: 'اكتب الاسم الذي سيُطبع على شهادتك. يمكنك إصدارها مرة واحدة.',
     nameLabel: 'الاسم المطبوع',
-    nameHint: "حروف ومسافات و . ' - فقط. من 2 إلى 80 حرفًا.",
+    nameHint:
+      "حروف ومسافات فقط، ويمكن استخدام النقطة والفاصلة العليا (') والشرطة (-). من ٢ إلى ٨٠ حرفًا.",
     nameFinal: 'يُطبع هذا الاسم كما تكتبه تمامًا، ولا يمكن تغييره لاحقًا.',
     nameInvalid:
-      "اكتب اسمًا من 2 إلى 80 حرفًا فيه حرفان على الأقل، باستخدام الحروف والمسافات و . ' - فقط.",
+      "اكتب اسمًا من ٢ إلى ٨٠ حرفًا فيه حرفان على الأقل، باستخدام الحروف والمسافات والنقطة والفاصلة العليا (') والشرطة (-) فقط.",
     issue: 'إصدار الشهادة',
     confirmTitle: 'هل تريد إصدار شهادتك؟',
     confirmName: 'الاسم الذي سيُطبع',
@@ -121,7 +128,7 @@ export const certificateText = {
     openVerify: 'افتح صفحة التحقق العامة',
     fromProgress: 'شهادة المسار الكامل',
     errors: {
-      not_eligible: 'الشهادة متاحة فقط عند إتمام المسار الكامل بنسبة 100%.',
+      not_eligible: 'الشهادة متاحة فقط عند إتمام المسار الكامل بنسبة ١٠٠٪.',
       invalid_request: 'لا يمكن طباعة هذا الاسم. راجعه وحاول مرة أخرى.',
       rate_limited: 'محاولات كثيرة. انتظر دقيقة ثم حاول مرة أخرى.',
       unavailable: 'الشهادات غير متاحة حاليًا.',
@@ -130,7 +137,7 @@ export const certificateText = {
     verify: {
       title: 'تحقق من شهادة',
       codeLabel: 'رقم التحقق',
-      codeHint: 'يتكون الرقم من 32 حرفًا ورقمًا. تُتجاهل الشرطات والمسافات.',
+      codeHint: 'يتكون الرقم من ٣٢ حرفًا ورقمًا. تُتجاهل الشرطات والمسافات.',
       check: 'تحقق',
       invalid: 'هذا ليس رقم تحقق صحيحًا.',
       resultTitle: 'النتيجة',
@@ -144,6 +151,9 @@ export const certificateText = {
       notFound: 'لا توجد شهادة بهذا الرقم. راجع الرقم وحاول مرة أخرى.',
       rateLimited: 'عمليات تحقق كثيرة. حاول مرة أخرى بعد دقيقة.',
       unavailable: 'التحقق غير متاح حاليًا.',
+      retryHint: 'قد تكون الخدمة في طور التشغيل. حاول مرة أخرى بعد دقيقة.',
+      retry: 'حاول مرة أخرى',
+      loading: 'جارٍ التحقق من الشهادة…',
       privacy:
         'تعرض هذه الصفحة الحالة والاسم وتاريخ الإصدار فقط، ولا تعرض أبدًا البريد الإلكتروني أو الدرجات أو أي بيانات أخرى للحساب.',
       another: 'تحقق من رقم آخر',

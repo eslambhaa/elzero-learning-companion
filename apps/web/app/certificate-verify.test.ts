@@ -156,6 +156,67 @@ test('AC21: not found, rate limited and unavailable each show their message and 
   assert.match(await render('not_found'), /href="\/certificates\/verify"/);
 });
 
+test('AC21: rate limited and unavailable offer a retry of the same code, and every result links to another check', async () => {
+  const { VerifyView } = await load('./certificates/verify/verify-view');
+  const withCode = (result: Result) =>
+    renderToStaticMarkup(
+      createElement(
+        VerifyView as never,
+        { locale: 'en', result, code: sample } as never,
+      ),
+    );
+  for (const result of ['rate_limited', 'unavailable'] as Result[]) {
+    const html = withCode(result);
+    assert.ok(
+      html.includes(`href="/certificates/verify/${sample}"`),
+      String(result),
+    );
+    assert.ok(plain(html).includes('Try again'), String(result));
+    assert.ok(
+      plain(html).includes(
+        'The service may be starting up. Try again in a minute.',
+      ),
+    );
+  }
+  for (const result of [active, 'not_found', 'rate_limited'] as Result[]) {
+    const html = await render(result);
+    assert.match(html, /href="\/certificates\/verify"/, JSON.stringify(result));
+    assert.match(html, /aria-labelledby="certificate-verify-result"/);
+    assert.match(html, /<h2 id="certificate-verify-result"/);
+    assert.doesNotMatch(html, /aria-label="Result"/);
+  }
+  assert.ok(
+    existsSync(
+      new URL('./certificates/verify/[code]/loading.tsx', import.meta.url),
+    ),
+    'loading state while the lookup runs',
+  );
+});
+
+test('AC21: an invalid code keeps what was typed in the field', async () => {
+  const { verifyFormAction } = (await load(
+    './certificates/verify/actions',
+  )) as {
+    verifyFormAction: (
+      previous: unknown,
+      form: FormData,
+    ) => Promise<{ error: string; value: string; attempt: number } | null>;
+  };
+  const form = new FormData();
+  form.set('code', `${sample.slice(1)}-`);
+  const first = await verifyFormAction(null, form);
+  assert.deepEqual(first, {
+    error: 'invalid',
+    value: `${sample.slice(1)}-`,
+    attempt: 1,
+  });
+  const second = await verifyFormAction(first, form);
+  assert.equal(second?.attempt, 2);
+  const view = source('./certificates/verify/verify-form.tsx');
+  assert.match(view, /defaultValue=\{state\?\.value \?\? ''\}/);
+  assert.match(view, /key=\{state\?\.attempt \?\? 0\}/);
+});
+
 test('AC23/AC24: Arabic renders the Arabic sentences and no English text', async () => {
   for (const result of [active, 'not_found'] as Result[]) {
     const page = plain(await render(result, 'ar'));

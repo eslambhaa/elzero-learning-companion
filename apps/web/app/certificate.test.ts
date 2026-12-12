@@ -188,7 +188,9 @@ test('AC19: error keys exist in both languages; Arabic has every English key and
   const en = valuesOf(t.en);
   for (const value of ar)
     assert.ok(
-      /[؀-ۿ]/.test(value) || !en.includes(value) || /^[\d%\s.–-]*$/.test(value),
+      /[\u0600-\u06ff]/.test(value) ||
+        !en.includes(value) ||
+        /^[\d%\s.\u2013-]*$/.test(value),
       `untranslated Arabic: ${value}`,
     );
 });
@@ -226,6 +228,48 @@ test('AC19: locked shows the 100% requirement, the percent, the Core-only senten
   assert.ok(page.includes(unofficialEn));
   assert.doesNotMatch(html, /<input|<form/, 'no issue form when locked');
   assert.doesNotMatch(page, /Issue certificate/);
+});
+
+test('AC19: the locked percent is rounded down, so 99.96% never shows as 100%', async () => {
+  for (const [percent, shown] of [
+    [99.96, '99.9%'],
+    [99.99, '99.9%'],
+    [92.5, '92.5%'],
+    [100 / 3, '33.3%'],
+  ] as const) {
+    const html = await render({ state: 'locked', fullTrackPercent: percent });
+    assert.ok(
+      html.includes(`<strong>${shown}</strong>`),
+      `${percent}: ${shown}`,
+    );
+    assert.equal(
+      html.includes('<strong>100%</strong>'),
+      false,
+      String(percent),
+    );
+  }
+});
+
+test('AC19: locked explains that quizzes count and open later', async () => {
+  const page = plain(await render({ state: 'locked', fullTrackPercent: 92 }));
+  assert.ok(
+    page.includes(
+      'Quizzes count toward the Full Track and open in a later update.',
+    ),
+  );
+});
+
+test('AC20: the confirm dialog is described by the printed name and the cannot-change sentence', async () => {
+  const html = await render({ state: 'eligible', suggestedName: null });
+  const dialog = /<dialog[^>]*>/.exec(html)?.[0] ?? '';
+  const described = /aria-describedby="([^"]+)"/.exec(dialog)?.[1] ?? '';
+  const ids = described.split(' ');
+  assert.equal(ids.length, 2, dialog);
+  assert.match(ids[0] ?? '', /-confirm-name$/);
+  assert.match(ids[1] ?? '', /-confirm-final$/);
+  const src = sourcesIn('./certificate/');
+  assert.match(src, /id=\{`\$\{id\}-confirm-name`\}/);
+  assert.match(src, /<p id=\{`\$\{id\}-confirm-final`\}>\{t\.nameFinal\}<\/p>/);
 });
 
 test('AC19: locked with no percent says not available', async () => {

@@ -306,11 +306,12 @@ Migration `0024_certificates` adds `public.certificates` with forced RLS, the ow
 
 After approval, apply the additive migration to an isolated staging database using the owner migration command. Verify RLS enabled and forced (`select relrowsecurity, relforcerowsecurity from pg_class where oid = 'public.certificates'::regclass`), that `has_table_privilege` is true only for `authenticated` with SELECT and false for every other role and privilege, that `has_function_privilege(role, 'certificates_private.issue(uuid, text, text)', 'EXECUTE')` and the same for `certificates_private.verify(text)` are true only for `elzero_api`, that `has_schema_privilege(role, 'certificates_private', 'USAGE')` is true only for `elzero_api`, and that `public.certificates_guard()` is executable by no client role. Keep `certificates_private` out of the Supabase Data API's exposed schemas. With an authorized staging test learner, confirm `GET /v1/certificates/me` answers `locked` (no real learner can reach 100% yet) and that `GET /v1/certificates/verify/<32 characters>` answers `404 certificate_not_found` without a token. `pnpm test:local-rls` checks, on the local stack, that learners cannot write the table and that two concurrent issues on two API-role connections leave one row; it needs a published Front-End version where 100% is reachable.
 
-There is no revoke route or UI in 36a. An operator revokes a certificate with SQL as the owner (the trigger allows only this change, and a revoked certificate is never re-issued):
+There is no revoke route or UI in 36a. An operator revokes a certificate with SQL as the owner (the trigger allows only this change, and a revoked certificate is never re-issued). First write the code in its canonical form: lower case, with the dashes and spaces removed (`0123-4567-89AB-…` becomes `0123456789ab…`, 32 characters). Then replace `<code>` below with it, keeping the quotes, and run the statement in psql or the Supabase SQL editor. It must report `UPDATE 1`; `UPDATE 0` means the code is wrong or the certificate is already revoked.
 
 ```sql
-update public.certificates set status = 'revoked', revoked_at = now()
-  where verification_code = $1;
+update public.certificates
+  set status = 'revoked', revoked_at = now()
+  where verification_code = '<code>' and status = 'active';
 ```
 
 To reverse, first disable the three `/v1/certificates` routes and the `/certificate` and `/certificates/verify` pages. Then, as the owner, back up `public.certificates` (dropping it deletes every certificate and its code stops verifying), run `drop schema certificates_private cascade; drop table public.certificates; drop function public.certificates_guard();` and remove journal entry idx 24 before any reapplication. Verify with `to_regclass('public.certificates')` and `to_regnamespace('certificates_private')` returning null.
