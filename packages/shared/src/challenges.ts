@@ -140,20 +140,28 @@ export function challengeVersionFor(
 // The award's source id: the challenge key, the local period start and the
 // period's UTC window. The window lets an award in one time zone keep the
 // evidence it used from counting again in an overlapping period of another
-// zone.
+// zone. A re-award of a period whose earlier awards were reversed (#130)
+// appends `#<attempt>` from attempt 2, so its id stays unique without a
+// change to the ledger's award-once index.
 export function challengeAwardSource(
   key: string,
   period: { start: string; startMs: number; endMs: number },
+  attempt = 1,
 ) {
+  if (!Number.isInteger(attempt) || attempt < 1)
+    throw new Error('Invalid challenge award attempt.');
   const iso = (ms: number) => new Date(ms).toISOString();
-  return `${key}:${period.start}:${iso(period.startMs)}/${iso(period.endMs)}`;
+  const base = `${key}:${period.start}:${iso(period.startMs)}/${iso(period.endMs)}`;
+  return attempt === 1 ? base : `${base}#${attempt}`;
 }
 
 const awardSource =
-  /^(\d{4}-\d{2}-\d{2})(?::(\d{4}-\d{2}-\d{2}T[\d:.]+Z)\/(\d{4}-\d{2}-\d{2}T[\d:.]+Z))?$/;
+  /^(\d{4}-\d{2}-\d{2})(?::(\d{4}-\d{2}-\d{2}T[\d:.]+Z)\/(\d{4}-\d{2}-\d{2}T[\d:.]+Z)(?:#([2-9]|[1-9]\d+))?)?$/;
 
 // Reads a challenge award source id of key. window is null when the source
-// has no readable window (an id that is only `<key>:<periodStart>`).
+// has no readable window (an id that is only `<key>:<periodStart>`). attempt
+// is 1 without a suffix; a `#<n>` suffix (n >= 2, no leading zero) is read
+// only after a readable window.
 export function parseChallengeAwardSource(key: string, sourceId: string) {
   const prefix = `${key}:`;
   if (!sourceId.startsWith(prefix)) return null;
@@ -161,12 +169,15 @@ export function parseChallengeAwardSource(key: string, sourceId: string) {
   if (!match) return null;
   const startMs = match[2] ? Date.parse(match[2]) : NaN;
   const endMs = match[3] ? Date.parse(match[3]) : NaN;
+  const window =
+    Number.isFinite(startMs) && Number.isFinite(endMs) && startMs < endMs
+      ? { startMs, endMs }
+      : null;
+  if (match[4] && !window) return null;
   return {
     periodStart: match[1]!,
-    window:
-      Number.isFinite(startMs) && Number.isFinite(endMs) && startMs < endMs
-        ? { startMs, endMs }
-        : null,
+    window,
+    attempt: match[4] ? Number(match[4]) : 1,
   };
 }
 

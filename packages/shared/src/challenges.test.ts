@@ -232,13 +232,76 @@ test('AC5: an award source holds the key, the local period start and the UTC win
   assert.deepEqual(parseChallengeAwardSource('wk', source), {
     periodStart: '2026-12-05',
     window: { startMs: period.startMs, endMs: period.endMs },
+    attempt: 1,
   });
   assert.deepEqual(parseChallengeAwardSource('wk', 'wk:2026-12-05'), {
     periodStart: '2026-12-05',
     window: null,
+    attempt: 1,
   });
   assert.equal(parseChallengeAwardSource('w', source), null);
   assert.equal(parseChallengeAwardSource('wk', 'wk:junk'), null);
   // Keys hold no ':' so one key's prefix never matches another's ids.
   assert.equal(parseChallengeAwardSource('wk', 'wk_x:2026-12-05'), null);
+});
+
+// #130 AC1-AC2. Expected contract, for the implementer:
+//   challengeAwardSource(key, period, attempt = 1): attempt >= 2 appends `#<attempt>`; a non-integer or < 1 attempt throws
+//   parseChallengeAwardSource(key, sourceId) -> { periodStart, window, attempt } (attempt 1 without a suffix) | null
+const utcWeek = challengePeriod('weekly', 'UTC', at('2026-12-09T12:00:00Z'));
+const base = 'wk:2026-12-05:2026-12-05T00:00:00.000Z/2026-12-12T00:00:00.000Z';
+
+test('#130 AC1: a re-award source adds an attempt suffix from attempt 2', () => {
+  assert.equal(challengeAwardSource('wk', utcWeek), base);
+  assert.equal(challengeAwardSource('wk', utcWeek, 1), base);
+  assert.equal(challengeAwardSource('wk', utcWeek, 2), `${base}#2`);
+  assert.equal(challengeAwardSource('wk', utcWeek, 3), `${base}#3`);
+  assert.equal(challengeAwardSource('wk', utcWeek, 12), `${base}#12`);
+  for (const attempt of [0, 1.5, -1, Number.NaN])
+    assert.throws(
+      () => challengeAwardSource('wk', utcWeek, attempt),
+      Error,
+      String(attempt),
+    );
+});
+
+test('#130 AC2: the parser reads an attempt suffix after a window only', () => {
+  const window = { startMs: utcWeek.startMs, endMs: utcWeek.endMs };
+  assert.deepEqual(parseChallengeAwardSource('wk', base), {
+    periodStart: '2026-12-05',
+    window,
+    attempt: 1,
+  });
+  assert.deepEqual(parseChallengeAwardSource('wk', `${base}#2`), {
+    periodStart: '2026-12-05',
+    window,
+    attempt: 2,
+  });
+  assert.deepEqual(parseChallengeAwardSource('wk', `${base}#10`), {
+    periodStart: '2026-12-05',
+    window,
+    attempt: 10,
+  });
+  // The suffix round-trips through challengeAwardSource.
+  assert.equal(
+    parseChallengeAwardSource('wk', challengeAwardSource('wk', utcWeek, 7))
+      ?.attempt,
+    7,
+  );
+  for (const bad of [
+    `${base}#1`,
+    `${base}#01`,
+    `${base}#0`,
+    `${base}#x`,
+    `${base}#`,
+    `${base}#-2`,
+    `${base}#2.5`,
+    `${base}#2#3`,
+    `${base}#2x`,
+    `${base} #2`,
+    `${base}x`,
+    'wk:2026-12-05#2',
+    'wk:2026-12-05:#2',
+  ])
+    assert.equal(parseChallengeAwardSource('wk', bad), null, bad);
 });

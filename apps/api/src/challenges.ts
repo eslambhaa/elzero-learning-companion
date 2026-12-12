@@ -22,7 +22,9 @@ function reject(
 // Read-only verified challenges of the caller (B028): period, progress and
 // target. There is no write endpoint. Awards are to be made on the server by
 // evaluateAndAward (@elzero/database), which is not wired to any verified
-// award path yet, so no challenge XP is awarded today.
+// award path yet, so no challenge XP is awarded today. Taking an award back
+// when its evidence is reversed (reconcileAfterReversal and
+// reverseVerifiedEvent, #130) is not wired to any route either.
 export function registerChallenges(
   v1: FastifyInstance,
   store: ChallengeStore | null,
