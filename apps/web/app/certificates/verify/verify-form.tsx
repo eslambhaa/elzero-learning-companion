@@ -1,5 +1,5 @@
 'use client';
-import { useActionState, useId } from 'react';
+import { useActionState, useEffect, useId, useRef } from 'react';
 import { Button } from '@elzero/ui';
 import type { Locale } from '../../preferences';
 import { certificateText } from '../../certificate/certificate-text';
@@ -10,12 +10,19 @@ export function VerifyForm({ locale }: { locale: Locale }) {
   const id = useId();
   const [state, action, pending] = useActionState(verifyFormAction, null);
   const invalid = state?.error === 'invalid';
+  const input = useRef<HTMLInputElement>(null);
+  // A new attempt remounts the field (to keep the typed value), which drops
+  // focus: put it back so the visitor can fix the code in place.
+  useEffect(() => {
+    if (state?.error === 'invalid') input.current?.focus();
+  }, [state?.error, state?.attempt]);
   return (
     <form action={action} className="certificate-form" noValidate>
       <div className="field">
         <label htmlFor={`${id}-code`}>{t.codeLabel}</label>
         <input
           key={state?.attempt ?? 0}
+          ref={input}
           defaultValue={state?.value ?? ''}
           id={`${id}-code`}
           name="code"

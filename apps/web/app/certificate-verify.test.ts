@@ -172,11 +172,31 @@ test('AC21: rate limited and unavailable offer a retry of the same code, and eve
       String(result),
     );
     assert.ok(plain(html).includes('Try again'), String(result));
-    assert.ok(
+    // The cold-start hint fits an outage only, never the visitor's own limit.
+    assert.equal(
       plain(html).includes(
         'The service may be starting up. Try again in a minute.',
       ),
+      result === 'unavailable',
+      String(result),
     );
+  }
+  for (const locale of ['en', 'ar'] as const) {
+    const { certificateText } = (await load(
+      './certificate/certificate-text',
+    )) as {
+      certificateText: Record<'en' | 'ar', { verify: { retryHint: string } }>;
+    };
+    const hint = certificateText[locale].verify.retryHint;
+    const limited = plain(
+      renderToStaticMarkup(
+        createElement(
+          VerifyView as never,
+          { locale, result: 'rate_limited', code: sample } as never,
+        ),
+      ),
+    );
+    assert.equal(limited.includes(hint), false, `${locale} rate limited`);
   }
   for (const result of [active, 'not_found', 'rate_limited'] as Result[]) {
     const html = await render(result);
@@ -215,6 +235,12 @@ test('AC21: an invalid code keeps what was typed in the field', async () => {
   const view = source('./certificates/verify/verify-form.tsx');
   assert.match(view, /defaultValue=\{state\?\.value \?\? ''\}/);
   assert.match(view, /key=\{state\?\.attempt \?\? 0\}/);
+  // The remounted field gets focus back after each invalid attempt.
+  assert.match(view, /ref=\{input\}/);
+  assert.match(
+    view,
+    /useEffect\(\(\) => \{\s*if \(state\?\.error === 'invalid'\) input\.current\?\.focus\(\);\s*\}, \[state\?\.error, state\?\.attempt\]\)/,
+  );
 });
 
 test('AC23/AC24: Arabic renders the Arabic sentences and no English text', async () => {

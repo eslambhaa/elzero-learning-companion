@@ -24,10 +24,12 @@ export function VerifyView({
 }) {
   const all = certificateText[locale];
   const t = all.verify;
-  const retry = (message: string) => (
+  // The "service may be starting up" hint fits an outage only: a limit is
+  // the visitor's own checks.
+  const retry = (message: string, hint?: string) => (
     <>
       <p>{message}</p>
-      <p>{t.retryHint}</p>
+      {hint && <p>{hint}</p>}
       {code && (
         <a href={`/certificates/verify/${code}`} className="certificate-link">
           {t.retry}
@@ -43,7 +45,7 @@ export function VerifyView({
   const body = () => {
     if (result === 'not_found') return <p>{t.notFound}</p>;
     if (result === 'rate_limited') return retry(t.rateLimited);
-    if (result === 'unavailable') return retry(t.unavailable);
+    if (result === 'unavailable') return retry(t.unavailable, t.retryHint);
     if (result.status === 'revoked')
       return (
         <>

@@ -134,8 +134,12 @@ export function CertificateView({
         if (result) {
           setError(errorKeyOf(result));
           // A timed-out request may still have issued the certificate: a
-          // fresh /me shows it as issued if so.
-          if (result === 'unavailable') router.refresh();
+          // fresh /me shows it as issued if so, and the issued heading then
+          // takes focus. If it stays eligible, the error keeps focus.
+          if (result === 'unavailable') {
+            setJustIssued(true);
+            router.refresh();
+          }
           return;
         }
         setJustIssued(true);

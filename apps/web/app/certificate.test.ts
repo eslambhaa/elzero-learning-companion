@@ -393,6 +393,18 @@ test('AC19: the page renders a sign-in hint when signed out and uses the API cli
   assert.match(actionsSource, /issueCertificate\(/);
 });
 
+test('AC20: an unavailable issue that went through lands focus on the issued heading', () => {
+  const view = source('./certificate/certificate-view.tsx');
+  assert.match(
+    view,
+    /if \(result === 'unavailable'\) \{\s*setJustIssued\(true\);\s*router\.refresh\(\);\s*\}/,
+  );
+  assert.match(
+    view,
+    /if \(justIssued && me\?\.state === 'issued'\) statusHeading\.current\?\.focus\(\)/,
+  );
+});
+
 test('AC20: the confirm step is a modal dialog showing the name, with busy state and linked errors', () => {
   const src = sourcesIn('./certificate/');
   assert.match(
