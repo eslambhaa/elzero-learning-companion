@@ -14,6 +14,13 @@
 // audit row. Learner B is made admin for the check through the owner SQL and
 // the grants are revoked afterwards; the audit rows stay (append-only).
 //
+// Grading queue (#37, 37b): two reviewers starting the same needs_review check
+// job on two real API-role connections give one claimed review and one
+// `review_conflict`. The job belongs to a temporary account with a copy of
+// learner A's seeded submission; both learners are made reviewers for the
+// check. Deleting the temporary account removes its submission, job and
+// review; reviewer grants made here are revoked (their audit rows stay).
+//
 // `--force-leak` adds a temporary permissive policy on public.profiles (local
 // database only) to prove the check fails; the policy is always dropped.
 import { randomBytes } from 'node:crypto';
@@ -353,6 +360,87 @@ async function checkAdminRoles(owner) {
   }
 }
 
+// grading queue (#37, 37b): learners A and B start one needs_review job of a
+// temporary account at the same time; one claims it, the other gets
+// review_conflict. Needs an approved review rubric (claim_review pins one).
+async function checkReviewQueue(owner) {
+  const [rubric] = await owner`select 1 from public.review_rubric_versions
+    where status = 'approved' limit 1`;
+  if (!rubric) {
+    report(
+      false,
+      'review queue concurrency: no approved review rubric (approve one first)',
+    );
+    return;
+  }
+  const [seeded] = await owner`select content_version_id, content_item_id,
+      stage_version_id from public.assignment_submissions
+    where user_id = ${session.A.userId} limit 1`;
+  if (!seeded) {
+    report(false, 'review queue concurrency: learner A has no submission');
+    return;
+  }
+  const apiPass =
+    process.env.ELZERO_API_DB_PASSWORD ||
+    readEnvFile(dbFile).ELZERO_API_DB_PASSWORD;
+  if (!apiPass) fail('no API role password. Run `pnpm local:api-role` first.');
+  const reviewers = [session.A.userId, session.B.userId];
+  const granted = [];
+  const [{ id: learner }] =
+    await owner`insert into auth.users (id) values (gen_random_uuid()) returning id`;
+  const first = sqlClient(apiRoleUrl(stack.dbUrl, apiPass));
+  const second = sqlClient(apiRoleUrl(stack.dbUrl, apiPass));
+  try {
+    for (const user of reviewers) {
+      const [{ r }] = await owner`select admin_private.roles_of(${user}) as r`;
+      if (r.reviewer === true) continue;
+      await owner`select admin_private.operator_set_role(${user}, 'reviewer', true, 'Local smoke')`;
+      granted.push(user);
+    }
+    const [{ id: submission }] =
+      await owner`insert into public.assignment_submissions (user_id,
+        content_version_id, content_item_id, stage_version_id, status,
+        evidence_source, verification_status, github_url)
+      values (${learner}, ${seeded.content_version_id},
+        ${seeded.content_item_id}, ${seeded.stage_version_id}, 'submitted',
+        'github_url', 'unverified', 'https://github.com/example/local-smoke')
+      returning id`;
+    const [{ id: job }] =
+      await owner`insert into public.assignment_check_jobs (user_id,
+        submission_id, content_item_id, state)
+      values (${learner}, ${submission}, ${seeded.content_item_id},
+        'needs_review')
+      returning id`;
+    const start = (sql, actor) =>
+      sql`select manual_review_private.start_check_review(${actor}, ${job}) as r`.then(
+        () => 'claimed',
+        (error) =>
+          String(error?.message ?? '').startsWith('review_conflict')
+            ? 'review_conflict'
+            : `error: ${error?.message}`,
+      );
+    const outcomes = await Promise.all([
+      start(first, reviewers[0]),
+      start(second, reviewers[1]),
+    ]);
+    report(
+      outcomes.sort().join() === 'claimed,review_conflict',
+      `concurrent check review starts: ${outcomes.join(', ')}`,
+    );
+    const [{ n }] = await owner`select count(*)::int as n
+      from public.manual_reviews
+      where submission_id = ${submission} and reason = 'check_failed'
+        and reviewer_id is not null`;
+    report(n === 1, `concurrent check review starts: ${n} claimed review(s)`);
+  } finally {
+    await owner`delete from auth.users where id = ${learner}`;
+    for (const user of granted)
+      await owner`select admin_private.operator_set_role(${user}, 'reviewer', false, 'Local smoke cleanup')`;
+    await first.end();
+    await second.end();
+  }
+}
+
 const policy = 'zz_local_smoke_force_leak';
 const owner = sqlClient(stack.dbUrl);
 try {
@@ -368,6 +456,7 @@ try {
   await checkXp(owner);
   await checkCertificates(owner);
   await checkAdminRoles(owner);
+  await checkReviewQueue(owner);
 } finally {
   if (forceLeak) {
     await owner.unsafe(`drop policy if exists ${policy} on public.profiles`);
