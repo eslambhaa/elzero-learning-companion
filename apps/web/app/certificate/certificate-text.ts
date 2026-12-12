@@ -1,0 +1,159 @@
+import {
+  CERTIFICATE_UNOFFICIAL_AR,
+  CERTIFICATE_UNOFFICIAL_EN,
+} from '@elzero/shared';
+
+// Shared by the server pages and the client views, so it is not a client
+// module. The certificate is issued by Elzero Learning Companion, never by
+// Elzero Web School; every surface shows the unofficial sentence.
+// "{date}" is replaced with the formatted date.
+export const certificateText = {
+  en: {
+    signIn: 'Sign in to see your certificate.',
+    error: 'Your certificate could not be loaded.',
+    loading: 'Loading your certificate…',
+    unofficial: CERTIFICATE_UNOFFICIAL_EN,
+    deletion:
+      'Deleting your account deletes your certificate; its verification code will stop working.',
+    lockedTitle: 'Certificate requires 100% of the Full Track',
+    lockedPercent: 'Your Full Track progress',
+    notAvailable: 'not available',
+    coreOnly: 'Finishing the Core Track alone does not issue a certificate.',
+    progressLink: 'See your progress',
+    eligibleTitle: 'You completed the Full Track',
+    eligibleBody:
+      'Type the name to print on your certificate. You can issue it once.',
+    nameLabel: 'Name to print',
+    nameHint: "Letters, spaces, . ' - only. 2–80 characters.",
+    nameFinal:
+      'This name is printed exactly as you write it and cannot be changed later.',
+    nameInvalid:
+      "Enter a name of 2 to 80 characters with at least 2 letters, using only letters, spaces and . ' -",
+    issue: 'Issue certificate',
+    confirmTitle: 'Issue your certificate?',
+    confirmName: 'The name that will be printed',
+    confirm: 'Confirm and issue',
+    back: 'Back',
+    close: 'Close',
+    issuedTitle: 'Your certificate',
+    status: 'Status',
+    valid: 'Valid',
+    revoked: 'Revoked',
+    revokedOn: 'This certificate was revoked on {date}.',
+    name: 'Name',
+    issuedOn: 'Issue date',
+    codeLabel: 'Verification code',
+    copy: 'Copy',
+    copyLabel: 'Copy verification code',
+    copied: 'Verification code copied.',
+    copyFailed: 'Copying failed. Select the code and copy it yourself.',
+    openVerify: 'Open public verification page',
+    fromProgress: 'Your Full Track certificate',
+    errors: {
+      not_eligible:
+        'The certificate is available only at 100% of the Full Track.',
+      invalid_request: 'This name cannot be printed. Check it and try again.',
+      rate_limited: 'Too many attempts. Wait a minute and try again.',
+      unavailable: 'Certificates are not available right now.',
+      error: 'Something went wrong. Try again.',
+    },
+    verify: {
+      title: 'Check a certificate',
+      codeLabel: 'Verification code',
+      codeHint:
+        'The code has 32 letters and digits. Dashes and spaces are ignored.',
+      check: 'Check',
+      invalid: 'This is not a valid verification code.',
+      resultTitle: 'Result',
+      valid: 'Valid',
+      revoked: 'Revoked',
+      name: 'Name',
+      issuedOn: 'Issue date',
+      issuedBy:
+        'Issued by Elzero Learning Companion for completing the Front-End Full Track.',
+      revokedOn: 'This certificate was revoked on {date}.',
+      notFound:
+        'No certificate matches this code. Check the code and try again.',
+      rateLimited: 'Too many checks. Try again in a minute.',
+      unavailable: 'Verification is not available right now.',
+      privacy:
+        'This page shows only the status, name and issue date. It never shows email, grades or other account details.',
+      another: 'Check another code',
+      metaTitle: 'Certificate check',
+    },
+  },
+  ar: {
+    signIn: 'سجّل الدخول لترى شهادتك.',
+    error: 'تعذّر تحميل شهادتك.',
+    loading: 'جارٍ تحميل شهادتك…',
+    unofficial: CERTIFICATE_UNOFFICIAL_AR,
+    deletion: 'حذف حسابك يحذف شهادتك، ويتوقف رقم التحقق الخاص بها عن العمل.',
+    lockedTitle: 'تتطلب الشهادة إتمام المسار الكامل بنسبة 100%',
+    lockedPercent: 'تقدمك في المسار الكامل',
+    notAvailable: 'غير متاح',
+    coreOnly: 'إنهاء المسار الأساسي وحده لا يمنحك شهادة.',
+    progressLink: 'اعرض تقدمك',
+    eligibleTitle: 'أتممت المسار الكامل',
+    eligibleBody: 'اكتب الاسم الذي سيُطبع على شهادتك. يمكنك إصدارها مرة واحدة.',
+    nameLabel: 'الاسم المطبوع',
+    nameHint: "حروف ومسافات و . ' - فقط. من 2 إلى 80 حرفًا.",
+    nameFinal: 'يُطبع هذا الاسم كما تكتبه تمامًا، ولا يمكن تغييره لاحقًا.',
+    nameInvalid:
+      "اكتب اسمًا من 2 إلى 80 حرفًا فيه حرفان على الأقل، باستخدام الحروف والمسافات و . ' - فقط.",
+    issue: 'إصدار الشهادة',
+    confirmTitle: 'هل تريد إصدار شهادتك؟',
+    confirmName: 'الاسم الذي سيُطبع',
+    confirm: 'تأكيد وإصدار',
+    back: 'رجوع',
+    close: 'إغلاق',
+    issuedTitle: 'شهادتك',
+    status: 'الحالة',
+    valid: 'صالحة',
+    revoked: 'ملغاة',
+    revokedOn: 'أُلغيت هذه الشهادة في {date}.',
+    name: 'الاسم',
+    issuedOn: 'تاريخ الإصدار',
+    codeLabel: 'رقم التحقق',
+    copy: 'نسخ',
+    copyLabel: 'نسخ رقم التحقق',
+    copied: 'تم نسخ رقم التحقق.',
+    copyFailed: 'تعذّر النسخ. حدّد الرقم وانسخه بنفسك.',
+    openVerify: 'افتح صفحة التحقق العامة',
+    fromProgress: 'شهادة المسار الكامل',
+    errors: {
+      not_eligible: 'الشهادة متاحة فقط عند إتمام المسار الكامل بنسبة 100%.',
+      invalid_request: 'لا يمكن طباعة هذا الاسم. راجعه وحاول مرة أخرى.',
+      rate_limited: 'محاولات كثيرة. انتظر دقيقة ثم حاول مرة أخرى.',
+      unavailable: 'الشهادات غير متاحة حاليًا.',
+      error: 'حدث خطأ. حاول مرة أخرى.',
+    },
+    verify: {
+      title: 'تحقق من شهادة',
+      codeLabel: 'رقم التحقق',
+      codeHint: 'يتكون الرقم من 32 حرفًا ورقمًا. تُتجاهل الشرطات والمسافات.',
+      check: 'تحقق',
+      invalid: 'هذا ليس رقم تحقق صحيحًا.',
+      resultTitle: 'النتيجة',
+      valid: 'صالحة',
+      revoked: 'ملغاة',
+      name: 'الاسم',
+      issuedOn: 'تاريخ الإصدار',
+      issuedBy:
+        'أصدرها Elzero Learning Companion، رفيق التعلم المستقل، لإتمام المسار الكامل لتطوير الواجهات الأمامية.',
+      revokedOn: 'أُلغيت هذه الشهادة في {date}.',
+      notFound: 'لا توجد شهادة بهذا الرقم. راجع الرقم وحاول مرة أخرى.',
+      rateLimited: 'عمليات تحقق كثيرة. حاول مرة أخرى بعد دقيقة.',
+      unavailable: 'التحقق غير متاح حاليًا.',
+      privacy:
+        'تعرض هذه الصفحة الحالة والاسم وتاريخ الإصدار فقط، ولا تعرض أبدًا البريد الإلكتروني أو الدرجات أو أي بيانات أخرى للحساب.',
+      another: 'تحقق من رقم آخر',
+      metaTitle: 'التحقق من الشهادة',
+    },
+  },
+} as const;
+
+export type CertificateText = (typeof certificateText)['en'];
+export type CertificateErrorKey = keyof CertificateText['errors'];
+
+export const withDate = (template: string, date: string) =>
+  template.replace('{date}', date);

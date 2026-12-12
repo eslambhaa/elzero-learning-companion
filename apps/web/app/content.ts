@@ -20,6 +20,14 @@ export const content = {
     communityLabel: 'Opt-in community',
     communityDescription:
       'A private-by-default leaderboard under a pseudonym you choose.',
+    certificate: 'Certificate',
+    certificateLabel: 'Full Track certificate',
+    certificateDescription:
+      'An unofficial completion certificate you can issue once at 100% of the Full Track.',
+    certificateVerify: 'Verify a certificate',
+    certificateVerifyLabel: 'Public check',
+    certificateVerifyDescription:
+      'Enter the verification code from a certificate to see whether it is valid.',
     progress: 'Progress',
     progressLabel: 'Your progress',
     progressDescription:
@@ -101,6 +109,14 @@ export const content = {
     community: 'المجتمع',
     communityLabel: 'مجتمع اختياري',
     communityDescription: 'لوحة صدارة خاصة افتراضيًا باسم مستعار تختاره أنت.',
+    certificate: 'الشهادة',
+    certificateLabel: 'شهادة المسار الكامل',
+    certificateDescription:
+      'شهادة إكمال غير رسمية تصدرها مرة واحدة عند إتمام المسار الكامل بنسبة 100%.',
+    certificateVerify: 'التحقق من شهادة',
+    certificateVerifyLabel: 'تحقق عام',
+    certificateVerifyDescription:
+      'أدخل رقم التحقق المكتوب على الشهادة لتعرف هل هي صالحة.',
     progress: 'التقدم',
     progressLabel: 'تقدمك',
     progressDescription:
@@ -165,5 +181,7 @@ export type PageKey =
   | 'planner'
   | 'progress'
   | 'community'
+  | 'certificate'
+  | 'certificateVerify'
   | 'login'
   | 'onboarding';

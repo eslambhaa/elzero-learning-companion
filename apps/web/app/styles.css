@@ -3222,3 +3222,114 @@ html[data-reduced-motion='true'] .mascot-launcher .ui-mascot {
     opacity: 0.2;
   }
 }
+/* Unofficial Full Track certificate (#36, 36a). Theme variables and logical
+   properties only; status is shown by text and icon, never by colour alone. */
+.certificate-card {
+  display: grid;
+  align-content: start;
+  gap: 0.75rem;
+  max-inline-size: 42rem;
+  margin-block-start: 1rem;
+}
+.certificate-card p {
+  margin: 0;
+}
+.certificate-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  font-size: 1.125rem;
+}
+.certificate-heading:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+.certificate-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.certificate-status .ui-status-badge {
+  gap: 0.25rem;
+}
+.certificate-facts {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+}
+.certificate-facts > div {
+  display: grid;
+  gap: 0.15rem;
+}
+.certificate-facts dt {
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.certificate-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.certificate-code-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.mono {
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  letter-spacing: 0.02em;
+}
+.certificate-form {
+  display: grid;
+  gap: 0.75rem;
+}
+.certificate-form .ui-button {
+  justify-self: start;
+}
+.certificate-error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 0.875rem;
+}
+.certificate-link {
+  justify-self: start;
+}
+.certificate-note {
+  padding-block: 0.5rem;
+  padding-inline: 0.75rem;
+  border-inline-start: 3px solid var(--outline);
+  background: var(--surface-container-low);
+}
+.certificate-messages {
+  margin-block-start: 1rem;
+}
+.certificate-messages:focus {
+  outline: none;
+}
+.certificate-messages:empty {
+  display: none;
+}
+.certificate-confirm-name {
+  font-size: 1.25rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.certificate-modal .ui-modal-surface {
+  display: grid;
+  gap: 0.75rem;
+}
+.certificate-modal p {
+  margin: 0;
+}
+.certificate-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+.certificate-entry {
+  margin-block-start: 1rem;
+}

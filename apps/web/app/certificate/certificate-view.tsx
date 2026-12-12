@@ -1,0 +1,309 @@
+'use client';
+import { useEffect, useId, useRef, useState, useTransition } from 'react';
+import { useRouter } from 'next/navigation';
+import {
+  AppIcon,
+  Banner,
+  Button,
+  Card,
+  ModalDialog,
+  StatusBadge,
+} from '@elzero/ui';
+import {
+  PRINTED_NAME_MAX,
+  formatVerificationCode,
+  printedNameSchema,
+  type CertificateMeResponse,
+} from '@elzero/shared';
+import type { Locale } from '../preferences';
+import {
+  certificateText,
+  withDate,
+  type CertificateErrorKey,
+} from './certificate-text';
+
+export type CertificateActions = {
+  // Resolves to an error kind, or null once the certificate is issued.
+  issue: (printedName: unknown) => Promise<string | null>;
+};
+
+const printedNameMax = PRINTED_NAME_MAX;
+const errorKeys: CertificateErrorKey[] = [
+  'not_eligible',
+  'invalid_request',
+  'rate_limited',
+  'unavailable',
+];
+const errorKeyOf = (value: string): CertificateErrorKey =>
+  errorKeys.find((key) => key === value) ?? 'error';
+
+// The learner's certificate (#36, 36a): locked below 100% Full Track, a name
+// form and a confirm step when eligible, and the issued summary. The API
+// decides every state; this only shows it and forwards the typed name.
+export function CertificateView({
+  locale,
+  me,
+  actions,
+}: {
+  locale: Locale;
+  // GET /v1/certificates/me, or null when that fetch failed.
+  me: CertificateMeResponse | null;
+  actions: CertificateActions;
+}) {
+  const t = certificateText[locale];
+  const number = locale === 'ar' ? 'ar-EG' : 'en';
+  const id = useId();
+  const router = useRouter();
+  const [name, setName] = useState(
+    me?.state === 'eligible' ? (me.suggestedName ?? '') : '',
+  );
+  const [nameError, setNameError] = useState(false);
+  const [confirmName, setConfirmName] = useState<string | null>(null);
+  const [error, setError] = useState<CertificateErrorKey | null>(null);
+  const [copyState, setCopyState] = useState<'copied' | 'failed' | null>(null);
+  const [justIssued, setJustIssued] = useState(false);
+  const [pending, start] = useTransition();
+  const statusHeading = useRef<HTMLHeadingElement>(null);
+  const messages = useRef<HTMLDivElement>(null);
+
+  // After issuing, the page re-renders as issued: focus its status heading.
+  useEffect(() => {
+    if (justIssued && me?.state === 'issued') statusHeading.current?.focus();
+  }, [justIssued, me]);
+  useEffect(() => {
+    if (error) messages.current?.focus();
+  }, [error]);
+
+  const date = (iso: string) =>
+    new Intl.DateTimeFormat(number, {
+      dateStyle: 'long',
+      timeZone: 'UTC',
+    }).format(new Date(iso));
+
+  if (!me) return <Banner tone="warning">{t.error}</Banner>;
+
+  const unofficial = <p className="hint certificate-note">{t.unofficial}</p>;
+
+  if (me.state === 'locked') {
+    const percent =
+      me.fullTrackPercent === null
+        ? t.notAvailable
+        : new Intl.NumberFormat(number, {
+            style: 'percent',
+            maximumFractionDigits: 1,
+          }).format(me.fullTrackPercent / 100);
+    return (
+      <Card className="certificate-card" aria-labelledby={`${id}-locked`}>
+        <h2 id={`${id}-locked`} className="certificate-heading">
+          <AppIcon name="lock" size={22} />
+          {t.lockedTitle}
+        </h2>
+        <p>
+          {t.lockedPercent}: <strong>{percent}</strong>
+        </p>
+        <p>{t.coreOnly}</p>
+        <a href="/progress" className="certificate-link">
+          {t.progressLink}
+        </a>
+        {unofficial}
+      </Card>
+    );
+  }
+
+  if (me.state === 'eligible') {
+    const nameId = `${id}-name`;
+    const describedBy = [
+      `${id}-name-hint`,
+      `${id}-name-final`,
+      ...(nameError ? [`${id}-name-error`] : []),
+    ].join(' ');
+    const review = () => {
+      const parsed = printedNameSchema.safeParse(name);
+      setNameError(!parsed.success);
+      setError(null);
+      if (parsed.success) setConfirmName(parsed.data);
+    };
+    const confirm = () =>
+      start(async () => {
+        const printed = confirmName;
+        if (printed === null) return;
+        const result = await actions.issue(printed);
+        setConfirmName(null);
+        if (result) {
+          setError(errorKeyOf(result));
+          return;
+        }
+        setJustIssued(true);
+        router.refresh();
+      });
+    return (
+      <>
+        <div className="certificate-messages" ref={messages} tabIndex={-1}>
+          {error && <Banner tone="danger">{t.errors[error]}</Banner>}
+        </div>
+        <Card className="certificate-card" aria-labelledby={`${id}-eligible`}>
+          <h2 id={`${id}-eligible`} className="certificate-heading">
+            <AppIcon name="check" size={22} />
+            {t.eligibleTitle}
+          </h2>
+          <p>{t.eligibleBody}</p>
+          <form
+            className="certificate-form"
+            noValidate
+            onSubmit={(event) => {
+              event.preventDefault();
+              review();
+            }}
+          >
+            <div className="field">
+              <label htmlFor={nameId}>{t.nameLabel}</label>
+              <input
+                id={nameId}
+                name="printedName"
+                type="text"
+                dir="auto"
+                autoComplete="name"
+                maxLength={printedNameMax}
+                value={name}
+                onChange={(event) => {
+                  setName(event.target.value);
+                  if (nameError) setNameError(false);
+                }}
+                aria-invalid={nameError || undefined}
+                aria-describedby={describedBy}
+              />
+              <p className="hint" id={`${id}-name-hint`}>
+                {t.nameHint}
+              </p>
+              <p className="hint" id={`${id}-name-final`}>
+                {t.nameFinal}
+              </p>
+              {nameError && (
+                <p
+                  className="certificate-error"
+                  id={`${id}-name-error`}
+                  role="alert"
+                >
+                  {t.nameInvalid}
+                </p>
+              )}
+            </div>
+            <Button type="submit" disabled={pending}>
+              {t.issue}
+            </Button>
+          </form>
+          {unofficial}
+        </Card>
+        <ModalDialog
+          open={confirmName !== null}
+          onClose={() => {
+            if (!pending) setConfirmName(null);
+          }}
+          title={t.confirmTitle}
+          closeLabel={t.close}
+          className="certificate-modal"
+        >
+          {confirmName !== null && (
+            <>
+              <p>{t.confirmName}:</p>
+              <p className="certificate-confirm-name">
+                <bdi dir="auto">{confirmName}</bdi>
+              </p>
+              <p>{t.nameFinal}</p>
+              {unofficial}
+              <div className="certificate-dialog-actions">
+                <Button
+                  variant="text"
+                  onClick={() => setConfirmName(null)}
+                  disabled={pending}
+                  data-autofocus
+                >
+                  {t.back}
+                </Button>
+                <Button
+                  onClick={confirm}
+                  disabled={pending}
+                  aria-busy={pending || undefined}
+                >
+                  {t.confirm}
+                </Button>
+              </div>
+            </>
+          )}
+        </ModalDialog>
+      </>
+    );
+  }
+
+  const { certificate } = me;
+  const active = certificate.status === 'active';
+  const display = formatVerificationCode(certificate.verificationCode);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(display);
+      setCopyState('copied');
+    } catch {
+      setCopyState('failed');
+    }
+  };
+  return (
+    <Card className="certificate-card" aria-labelledby={`${id}-issued`}>
+      <h2
+        id={`${id}-issued`}
+        className="certificate-heading"
+        ref={statusHeading}
+        tabIndex={-1}
+      >
+        {t.issuedTitle}
+      </h2>
+      <p className="certificate-status">
+        <span className="certificate-status-label">{t.status}:</span>{' '}
+        <StatusBadge tone={active ? 'success' : 'danger'}>
+          <AppIcon name={active ? 'check' : 'warn'} size={16} />
+          {active ? t.valid : t.revoked}
+        </StatusBadge>
+      </p>
+      {!active && certificate.revokedAt && (
+        <p>{withDate(t.revokedOn, date(certificate.revokedAt))}</p>
+      )}
+      <dl className="certificate-facts">
+        <div>
+          <dt>{t.name}</dt>
+          <dd>
+            <bdi dir="auto">{certificate.printedName}</bdi>
+          </dd>
+        </div>
+        <div>
+          <dt>{t.issuedOn}</dt>
+          <dd>{date(certificate.issuedAt)}</dd>
+        </div>
+        <div>
+          <dt>{t.codeLabel}</dt>
+          <dd className="certificate-code-row">
+            <bdi dir="ltr" className="mono">
+              {display}
+            </bdi>
+            <Button variant="text" aria-label={t.copyLabel} onClick={copy}>
+              {t.copy}
+            </Button>
+          </dd>
+        </div>
+      </dl>
+      <p className="hint" aria-live="polite">
+        {copyState === 'copied'
+          ? t.copied
+          : copyState === 'failed'
+            ? t.copyFailed
+            : ''}
+      </p>
+      <a
+        href={`/certificates/verify/${certificate.verificationCode}`}
+        className="certificate-link"
+      >
+        {t.openVerify}
+      </a>
+      {unofficial}
+      <p className="hint">{t.deletion}</p>
+    </Card>
+  );
+}
