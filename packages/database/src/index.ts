@@ -371,7 +371,6 @@ export {
 export {
   awardXp,
   createXpStore,
-  reverseXp,
   type XpAwardResult,
   type XpReversalResult,
   type XpStore,

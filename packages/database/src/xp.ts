@@ -45,7 +45,10 @@ export async function awardXp(
 export type XpReversalResult = 'reversed' | 'already_reversed' | 'not_found';
 
 // Reverses a ledger row through xp_private.reverse (migration 0021) with a
-// compensating row; never a delete. Runs as the API role.
+// compensating row; never a delete. Runs as the API role. Internal to this
+// package: reverse verified evidence through
+// ChallengeStore.reverseVerifiedEvent, which also takes back the challenge
+// awards that depended on it (#130). A direct call skips that reconcile.
 export async function reverseXp(
   db: Database | UserTransaction,
   userId: string,

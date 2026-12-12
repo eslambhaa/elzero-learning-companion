@@ -5,7 +5,7 @@ import type { ChallengeSeed } from '@elzero/shared';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import type { SQL } from 'drizzle-orm';
 import { createChallengeStore } from './challenges.js';
-import { createXpStore } from './xp.js';
+import { createXpStore, reverseXp } from './xp.js';
 import { createTestDatabase } from './testing.js';
 
 // B028 AC3-AC5. Expected store contract, for the implementer:
@@ -953,6 +953,8 @@ test('#130 AC13: reverseVerifiedEvent rejects bad input and non-evidence rows wi
     ['bad ledger id', u, 'nope', 'r', reviewer],
     ['bad reviewer id', u, p1, 'r', 'nope'],
     ['empty reason', u, p1, '', reviewer],
+    ['whitespace reason', u, p1, ' \t\n ', reviewer],
+    ['NUL in reason', u, p1, 'grading\u0000mistake', reviewer],
     ['long reason', u, p1, 'x'.repeat(1001), reviewer],
     ['challenge award', u, award.id, 'r', reviewer],
     ['reversal row', u, reversal.id, 'r', reviewer],
@@ -968,6 +970,48 @@ test('#130 AC13: reverseVerifiedEvent rejects bad input and non-evidence rows wi
   // 1000 characters is still a valid reason.
   const ok = await reverseEvent(u, p1, 'y'.repeat(1000), reviewer);
   assert.equal(ok.reversal, 'reversed');
+});
+
+test("#130 AC13: reverseVerifiedEvent returns not_found for an unknown id or another learner's row, writing nothing", async () => {
+  const a = await user();
+  const b = await user();
+  const reviewer = await user();
+  await row(a, 'assignment_pass', '2026-12-06T10:00:00Z');
+  await row(a, 'assignment_pass', '2026-12-07T10:00:00Z');
+  await run(a);
+  const bPass = await row(b, 'assignment_pass', '2026-12-06T10:00:00Z');
+  await row(b, 'assignment_pass', '2026-12-07T10:00:00Z');
+  await run(b);
+  const aRows = await ledger(a);
+  const bRows = await ledger(b);
+  for (const id of [randomUUID(), bPass]) {
+    const result = await reverseEvent(a, id, 'grading mistake', reviewer);
+    assert.deepEqual(result, { reversal: 'not_found', challenges: [] }, id);
+    assert.deepEqual(await ledger(a), aRows, id);
+    assert.deepEqual(await ledger(b), bRows, id);
+  }
+});
+
+test('#130 AC13: repair path: evidence reversed directly, then reverseVerifiedEvent still takes back the challenge award', async () => {
+  const u = await user();
+  const reviewer = await user();
+  const p1 = await row(u, 'assignment_pass', '2026-12-06T10:00:00Z');
+  await row(u, 'assignment_pass', '2026-12-07T10:00:00Z');
+  await run(u);
+  const award = (await challengeAwards(u))[0]!;
+  // Reversed through the xp module alone: no reconcile, the award stays live.
+  await asApi(() => reverseXp(database.db, u, p1, 'grading mistake', reviewer));
+  assert.equal((await challengeReversals(u)).length, 0);
+  const result = await reverseEvent(u, p1, 'grading mistake', reviewer);
+  assert.equal(result.reversal, 'already_reversed');
+  assert.equal(entry(result.challenges, wkSource).outcome, 'reversed');
+  const rows = await ledger(u);
+  assert.equal(rows.filter((r) => r.reverses_id === p1).length, 1);
+  const challenge = rows.filter((r) => r.reverses_id === award.id);
+  assert.equal(challenge.length, 1);
+  assert.equal(challenge[0]!.reason, reasonFor(p1));
+  assert.equal(challenge[0]!.reviewer_id, reviewer);
+  assert.equal(await balance(u), 20);
 });
 
 test('#130 AC14: both methods are read committed and lock on the lowercased learner id first', async () => {

@@ -30,8 +30,8 @@ export type ChallengeAward = ChallengeStatus & {
 };
 
 // One challenge award looked at after its evidence was reversed (#130).
-// periodStart, progress and target are null when the award could not be
-// read (skipped).
+// progress and target are null for a skipped award; periodStart is null
+// when the award's source does not parse.
 export type ChallengeReconciliation = {
   key: string;
   periodStart: string | null;
@@ -280,7 +280,7 @@ export function createChallengeStore(
         ),
       )
       .orderBy(asc(xpLedger.createdAt), asc(xpLedger.id));
-    const read = awards.flatMap((award, order) => {
+    const parsedAwards = awards.flatMap((award, order) => {
       // Keys hold no ':', so at most one key matches.
       const key = keys.find((k) => award.sourceId.startsWith(`${k}:`));
       if (!key) return [];
@@ -295,7 +295,7 @@ export function createChallengeStore(
     });
     const reversedIds = new Set<string>();
     const challenges: ChallengeReconciliation[] = [];
-    for (const award of read) {
+    for (const award of parsedAwards) {
       const { key, parsed, sourceId } = award;
       const skipped: ChallengeReconciliation = {
         key,
@@ -321,7 +321,7 @@ export function createChallengeStore(
       }
       // The windows this award was evaluated against: earlier live awards
       // of the key that overlap it. Later awards never claimed its evidence.
-      const claimed = read.flatMap((other) =>
+      const claimed = parsedAwards.flatMap((other) =>
         other.key === key &&
         other.order < award.order &&
         !reversedIds.has(other.id) &&
@@ -334,7 +334,7 @@ export function createChallengeStore(
       let outcome: ChallengeReconciliation['outcome'] = 'kept';
       if (progress < seed.target) {
         await tx.execute(sql`set local role none`);
-        await reverseXp(
+        const taken = await reverseXp(
           tx,
           userId,
           award.id,
@@ -342,6 +342,11 @@ export function createChallengeStore(
           reviewerId,
         );
         await asLearner();
+        // The award was just read as live under the challenge locks, so
+        // not_found cannot happen. already_reversed means another path,
+        // outside these locks, reversed it first: still no longer live.
+        if (taken === 'not_found')
+          throw new Error('Challenge award to reverse was not found.');
         reversedIds.add(award.id);
         outcome = 'reversed';
       }
@@ -451,8 +456,9 @@ export function createChallengeStore(
       if (!uuid.test(reviewerId)) throw new Error('Invalid reviewer id.');
       if (
         typeof reason !== 'string' ||
-        reason.length < 1 ||
-        reason.length > 1000
+        reason.trim().length < 1 ||
+        reason.length > 1000 ||
+        reason.includes('\u0000')
       )
         throw new Error('Invalid reversal reason.');
       const userId = learnerId.toLowerCase();
