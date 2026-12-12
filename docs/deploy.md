@@ -66,7 +66,7 @@ Keep every password and key in a password manager. Never paste them into the rep
 
 ## Step 2: Apply the migrations from your Mac
 
-Migrations `0000` to `0022` are plain SQL files in `packages/database/migrations`. Drizzle's migrator applies them in order and records each one in the database, so running the command again applies only new files.
+Every file in `packages/database/migrations` is a plain SQL migration. Drizzle's migrator applies them in order and records each one in the database, so running the command again applies only new files.
 
 From the repository root on your Mac:
 
@@ -79,7 +79,8 @@ MIGRATION_DATABASE_URL='postgresql://postgres.<project-ref>:<database password>@
 ```
 
 - Use the **session pooler** (port `5432`). It works over IPv4 on every plan. The direct host `db.<project-ref>.supabase.co` is IPv6 by default.
-- If the password has characters such as `@`, `:`, `/`, `?` or `#`, URL-encode them, or the URL will not parse.
+- If the password has characters such as `@`, `:`, `/`, `?`, `#` or `%`, URL-encode them, or the URL will not parse. The command then stops with a short message and never prints the URL.
+- `sslmode=require` encrypts the connection but does not check the server's certificate. Optional, for stronger protection: download the project's CA certificate from Supabase (Database settings, SSL configuration), and use `sslmode=verify-full` with `NODE_EXTRA_CA_CERTS=<path to the certificate>` in front of the command.
 - Success prints `Migrations applied.`
 - Type the command in your own terminal only. Do not save it in a file in the repository. To keep it out of your shell history, put the value in a local file outside the repo and `source` it, or type a space before the command if your shell ignores such lines.
 
@@ -97,11 +98,14 @@ What the migrations create: all tables with forced row level security (RLS), the
 
    Save it in your password manager as the `elzero_api` password.
 
-2. In Supabase, open the **SQL editor** and run (with your password in place of the placeholder):
+2. Set it from your Mac with `psql` (on macOS, `brew install libpq` provides it), with `MIGRATION_DATABASE_URL` set to the owner URL as in Step 2:
 
-   ```sql
-   alter role elzero_api with login password '<elzero_api password>';
+   ```sh
+   psql "$MIGRATION_DATABASE_URL" -c '\password elzero_api'
+   psql "$MIGRATION_DATABASE_URL" -c 'alter role elzero_api login'
    ```
+
+   `\password` asks for the password twice and sends the database only a hash of it, so the password itself does not reach the SQL history or the database logs. Avoid typing `alter role ... password '...'` in the Supabase SQL editor: the editor can keep the query in its history or snippets. If you have no other choice, close that query tab afterwards and never save it as a snippet.
 
 3. Build the API's database URL. Through the shared pooler, a custom role signs in as `<role>.<project-ref>`:
 
@@ -109,7 +113,7 @@ What the migrations create: all tables with forced row level security (RLS), the
    postgresql://elzero_api.<project-ref>:<elzero_api password>@aws-<n>-<region>.pooler.supabase.com:5432/postgres?sslmode=require
    ```
 
-   Use the **session** pooler (port `5432`), not the transaction pooler (port `6543`). The API's database client uses prepared statements and session settings (`SET LOCAL ROLE`), which the transaction pooler does not support. This URL is the API's `DATABASE_URL`. It is a secret.
+   Use the **session** pooler (port `5432`), not the transaction pooler (port `6543`). The API's database client (postgres.js) uses prepared statements by default, and the transaction pooler does not support them. This URL is the API's `DATABASE_URL`. It is a secret.
 
 ## Step 4: Set up sign-in (Supabase Auth)
 
@@ -120,7 +124,9 @@ These are the [authentication setup](environments.md#authentication-setup) steps
 3. **GitHub.** In GitHub, **Settings → Developer settings → OAuth Apps → New OAuth App**. Set the callback URL to `https://<project-ref>.supabase.co/auth/v1/callback`. In Supabase, turn on **GitHub** and paste its client ID and client secret.
 4. **URLs.** In Supabase, **Authentication → URL Configuration**:
    - **Site URL**: your Vercel production URL, for example `https://<vercel-project>.vercel.app` (fill it in after Step 6).
-   - **Redirect URLs**: add `https://<vercel-project>.vercel.app/auth/callback` (exact path for the main site), and `https://*-<vercel-team-or-account-slug>.vercel.app/**` so pull request previews can sign in. This wildcard follows Supabase's guidance for Vercel previews; it trusts every deployment under that Vercel team or account.
+   - **Redirect URLs**: add only `https://<vercel-project>.vercel.app/auth/callback`, the exact production callback. Do not add a wildcard.
+
+   **Preview sign-in is off for now.** Pull request previews have their own URLs, which are not registered, so sign-in does not work there; test sign-in on the main staging URL. A wildcard such as `https://*-<slug>.vercel.app/**` would also match `vercel.app` sites that other people can create, so an attacker could receive a learner's sign-in code and take over their staging session. Turning preview sign-in on is an owner security decision; ask the team first.
 
 The provider client secrets stay in Supabase. They never go in this repository, on Render or on Vercel.
 
@@ -184,7 +190,7 @@ When it is live, open `https://<render-service>.onrender.com/health`. It should 
 
    `NEXT_PUBLIC_` values are built into the page, so after changing one, redeploy. Never put a secret in a `NEXT_PUBLIC_` variable.
 
-4. Deploy. Then go back to Step 4.4 and fill in the Site URL and redirect URLs with the real Vercel URL.
+4. Deploy. Then go back to Step 4.4 and fill in the Site URL and the redirect URL with the real Vercel URL.
 5. Optional: under **Settings → Deployment Protection**, check who can open preview and production URLs, and limit them while the site is private.
 
 ## Step 7: Check that it works
@@ -203,19 +209,20 @@ VERIFY_DATABASE_URL='<the same owner URL as MIGRATION_DATABASE_URL in Step 2>' \
 - It builds the expected state in memory from the migrations in your checkout, the same way the tests do, and compares the staging database with it. No network access is needed apart from the database.
 - It prints `PASS`, `FAIL` or `NOTE` for each check. The exit code is `0` when nothing failed, `1` when a check failed or the database could not be read, and `2` when `VERIFY_DATABASE_URL` is missing.
 
-| Check                       | What `PASS` means                                                                                                                                                                                                                       |
-| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Migrations                  | Staging has applied exactly the migration files in your checkout, in order, with the same contents.                                                                                                                                     |
-| Forced RLS                  | Every table in `public` and in the private schemas has row level security enabled and forced. The `content_admin` tables are the only ones the migrations leave without RLS; they pass only while no client role has any grant on them. |
-| Client grants               | `PUBLIC`, `anon`, `authenticated` and `service_role` have exactly the schema, table, column, sequence and function grants the migrations create, nothing more.                                                                          |
-| `service_role`              | `service_role` has no grant on any app schema, table, column, sequence or function. This project never uses the secret key.                                                                                                             |
-| Private schemas             | `anon`, `authenticated` and `service_role` have no `USAGE` on any private schema, so the Data API cannot reach them even if one were exposed.                                                                                           |
-| `elzero_api` role           | `elzero_api` is not a superuser, has `noinherit` and no `bypassrls`, belongs only to `authenticated`, and can log in (Step 3).                                                                                                          |
-| `elzero_api` EXECUTE grants | `elzero_api` can execute exactly the functions the migrations grant it, no more and no fewer.                                                                                                                                           |
-| `elzero_api` other grants   | `elzero_api`'s schema, table, column and sequence grants match the migrations.                                                                                                                                                          |
-| Broad roles                 | None of the client roles or `elzero_api` is a superuser, the table owner or a member of `pg_read_all_data` or `pg_write_all_data`.                                                                                                      |
-| Data API exposed schemas    | No private schema is in the exposed list. If the list is not stored in the database (hosted Supabase may keep it in its platform settings), the check prints a `NOTE` and you confirm it in the dashboard (Step 1.5).                   |
-| JWT signing key             | Always a `NOTE`: SQL cannot see it. Confirm the asymmetric key in the dashboard (Step 4.1).                                                                                                                                             |
+| Check                       | What `PASS` means                                                                                                                                                                                                                                                                                                       |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Migrations                  | Staging has applied exactly the migration files in your checkout, in order, with the same contents.                                                                                                                                                                                                                     |
+| Forced RLS                  | Every table the migrations create with forced row level security has it enabled and forced, in `public` and in the private schemas. Only tables the migrations themselves leave without it (the `content_admin` tables) may lack it, and only while no client role has any grant on them. Any other table needs it too. |
+| Owners                      | Every app schema, table, view, sequence and function has the owner the migrations give it, and none is owned by `anon`, `authenticated`, `service_role` or `elzero_api`.                                                                                                                                                |
+| Client grants               | `PUBLIC`, `anon`, `authenticated` and `service_role` have exactly the schema, table, column, sequence and function grants the migrations create, nothing more.                                                                                                                                                          |
+| `service_role`              | `service_role` has no grant on any app schema, table, column, sequence or function. This project never uses the secret key.                                                                                                                                                                                             |
+| Private schemas             | `anon`, `authenticated` and `service_role` have no `USAGE` on any private schema, so the Data API cannot reach them even if one were exposed.                                                                                                                                                                           |
+| `elzero_api` role           | `elzero_api` is not a superuser, has `noinherit` and no `bypassrls`, belongs only to `authenticated`, and can log in (Step 3).                                                                                                                                                                                          |
+| `elzero_api` EXECUTE grants | `elzero_api` can execute exactly the functions the migrations grant it, no more and no fewer.                                                                                                                                                                                                                           |
+| `elzero_api` other grants   | `elzero_api`'s schema, table, column and sequence grants match the migrations.                                                                                                                                                                                                                                          |
+| Broad roles                 | None of the client roles or `elzero_api` is a superuser or a member of the table owner, `pg_read_all_data` or `pg_write_all_data`.                                                                                                                                                                                      |
+| Data API exposed schemas    | No private schema is in the exposed list. If the list is not stored in the database (hosted Supabase may keep it in its platform settings), the check prints a `NOTE` and you confirm it in the dashboard (Step 1.5).                                                                                                   |
+| JWT signing key             | Always a `NOTE`: SQL cannot see it. Confirm the asymmetric key in the dashboard (Step 4.1).                                                                                                                                                                                                                             |
 
 If it fails:
 
@@ -239,7 +246,7 @@ Run this check again after every migration you apply (Step 2, Future migrations)
 
 1. `https://<render-service>.onrender.com/health` returns `{"status":"ok"}`.
 2. Open the Vercel URL. The welcome page loads.
-3. On `/login`, sign in with Google, then sign out and sign in with GitHub. Each should land on `/onboarding` the first time, then `/dashboard`.
+3. On `/login` of the main staging URL (not a preview), sign in with Google, then sign out and sign in with GitHub. Each should land on `/onboarding` the first time, then `/dashboard`.
 4. Finish onboarding, reload, and check the settings stayed.
 5. The roadmap is empty until content is published (Step 8). This is expected.
 
@@ -274,7 +281,7 @@ Reviewer rights for manual review (`set_reviewer`) and rubric approval are also 
 - **Not covered:** the pull request's API code and its migrations. The preview talks to the API built from `main` and to the database as it is now. A pull request that changes the API or adds a migration shows its new screens only after it is merged, deployed and (for migrations) applied. Until then, its preview may show error states for the new parts.
 - **Do not** apply an unmerged migration to the staging database to make a preview work. Migrations change shared data and need review first.
 - Full-stack previews (a copy of the API and a separate database per pull request) would need paid features (Render preview environments on a Pro workspace, and Supabase branching), so they are not part of this setup.
-- Previews sign in against the same staging Supabase project, through the wildcard redirect URL from Step 4.
+- Previews cannot sign in for now: only the exact production callback is registered (Step 4.4). Test sign-in on the main staging URL after the merge.
 
 ## Environment variable reference
 

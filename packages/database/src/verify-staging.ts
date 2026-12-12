@@ -125,6 +125,30 @@ const grantsSql = `
   from objects o cross join lateral aclexplode(o.acl) x
   where x.grantee <> o.owner`;
 
+// The owner of every app schema and of the tables, views, sequences and
+// functions in them. An owner can drop RLS, change policies or drop the object.
+const ownersSql = `
+  with app as (
+    select oid, nspname from pg_namespace
+    where nspname = any(string_to_array($1, ','))
+  )
+  select 'schema' as kind, a.nspname::text as object,
+         pg_get_userbyid(n.nspowner) as owner
+  from pg_namespace n join app a on a.oid = n.oid
+  union all
+  select case c.relkind when 'S' then 'sequence' when 'v' then 'view'
+              when 'm' then 'materialized view' else 'table' end,
+         a.nspname || '.' || c.relname, pg_get_userbyid(c.relowner)
+  from pg_class c join app a on a.oid = c.relnamespace
+  where c.relkind in ('r', 'p', 'v', 'm', 'S', 'f')
+  union all
+  select 'function',
+         a.nspname || '.' || p.proname || '('
+           || pg_get_function_identity_arguments(p.oid) || ')',
+         pg_get_userbyid(p.proowner)
+  from pg_proc p join app a on a.oid = p.pronamespace
+  order by 1, 2`;
+
 const roleSql = `
   select rolsuper as super, rolinherit as inherit, rolcreaterole as createrole,
          rolcreatedb as createdb, rolreplication as replication,
@@ -183,10 +207,17 @@ export interface Grant {
   key: string;
 }
 
+export interface Owner {
+  kind: string;
+  object: string;
+  owner: string;
+}
+
 export interface Snapshot {
   migrations: string[] | null;
   tables: { name: string; rls: boolean; forced: boolean }[];
   grants: Grant[];
+  owners: Owner[];
   api: { attributes: Row | null; memberOf: string[] };
   broadMemberships: string[];
   dataApiUsage: string[];
@@ -244,6 +275,12 @@ export async function takeSnapshot(
     )
     .sort((a, b) => a.key.localeCompare(b.key));
 
+  const owners = (await query(ownersSql, [schemas])).map((row) => ({
+    kind: String(row.kind),
+    object: String(row.object),
+    owner: String(row.owner),
+  }));
+
   const [attributes] = await query(roleSql, [apiRole]);
   const memberOf = (await query(membershipSql, [apiRole])).map((row) =>
     String(row.role),
@@ -276,6 +313,7 @@ export async function takeSnapshot(
     migrations,
     tables,
     grants,
+    owners,
     api: { attributes: attributes ?? null, memberOf },
     broadMemberships,
     dataApiUsage,
@@ -343,15 +381,19 @@ function checkMigrations(actual: Snapshot, expected: Snapshot): CheckResult {
 }
 
 function checkForcedRls(actual: Snapshot, expected: Snapshot): CheckResult {
-  const name = 'Forced RLS on every app table';
+  const name = 'Forced RLS wherever the migrations force it';
   const failures: string[] = [];
+  const reference = new Map(
+    expected.tables.map((table) => [table.name, table]),
+  );
   const present = new Set(actual.tables.map((table) => table.name));
   for (const table of expected.tables) {
     if (!present.has(table.name)) failures.push(`${table.name} is missing`);
   }
-  // A table without RLS is only acceptable in a private schema, where no
-  // client role holds any privilege on it (the migrations keep the
-  // content_admin tables this way and reach them through functions).
+  // Only a table the migrations themselves leave without forced RLS (the
+  // content_admin tables, reached through functions) may lack it, and only
+  // while no client role holds any privilege on it. Every other table,
+  // including one the migrations do not create, needs RLS enabled and forced.
   const clientGrantTargets = new Set(
     actual.grants
       .filter((grant) => clientRoles.includes(grant.grantee))
@@ -360,24 +402,61 @@ function checkForcedRls(actual: Snapshot, expected: Snapshot): CheckResult {
   const exempt: string[] = [];
   for (const table of actual.tables) {
     if (table.rls && table.forced) continue;
+    const want = reference.get(table.name);
+    const referenceExempt = want !== undefined && !(want.rls && want.forced);
     const clientReach = [...clientGrantTargets].some(
       (object) => object === table.name || object.startsWith(`${table.name}.`),
     );
-    if (table.name.startsWith('public.') || clientReach) {
-      failures.push(
-        `${table.name}: RLS ${table.rls ? 'enabled' : 'disabled'}, ${table.forced ? 'forced' : 'not forced'}`,
-      );
-    } else {
+    if (referenceExempt && !clientReach) {
       exempt.push(table.name);
+      continue;
     }
+    const state = `RLS ${table.rls ? 'enabled' : 'disabled'}, ${table.forced ? 'forced' : 'not forced'}`;
+    failures.push(
+      want === undefined
+        ? `${table.name}: ${state} (not created by the migrations)`
+        : referenceExempt
+          ? `${table.name}: ${state}, and a client role has a grant on it`
+          : `${table.name}: ${state}`,
+    );
   }
   return result(name, failures, [
     `${actual.tables.length - exempt.length} tables have RLS enabled and forced`,
     ...(exempt.length
       ? [
-          `without RLS but private, with no client grants (as the migrations create them): ${exempt.join(', ')}`,
+          `without forced RLS, as the migrations create them, with no client grants: ${exempt.join(', ')}`,
         ]
       : []),
+  ]);
+}
+
+// Every app schema, table, view, sequence and function must have the owner
+// the migrations give it. A client role or elzero_api must own nothing.
+function checkOwners(actual: Snapshot, expected: Snapshot): CheckResult {
+  const name = 'Owners of app schemas, tables, sequences and functions';
+  const reference = new Map(
+    expected.owners.map((entry) => [`${entry.kind} ${entry.object}`, entry]),
+  );
+  const forbidden = new Set([...dataApiRoles, apiRole]);
+  const failures: string[] = [];
+  for (const entry of actual.owners) {
+    const key = `${entry.kind} ${entry.object}`;
+    const want = reference.get(key);
+    if (forbidden.has(entry.owner)) {
+      failures.push(`${key} is owned by ${entry.owner}, a client or API role`);
+    } else if (
+      want &&
+      want.owner !== entry.owner &&
+      // The public schema itself belongs to Supabase, not to the migrations.
+      key !== 'schema public'
+    ) {
+      failures.push(
+        `${key} is owned by ${entry.owner}, expected ${want.owner}`,
+      );
+    }
+  }
+  return result(name, failures, [
+    `${actual.owners.length} objects checked: owners match the migrations and no client or API role owns any`,
   ]);
 }
 
@@ -541,6 +620,7 @@ export function compareSnapshots(
   return [
     checkMigrations(actual, expected.reference),
     checkForcedRls(actual, expected.reference),
+    checkOwners(actual, expected.reference),
     checkClientGrants(actual, expected),
     checkServiceRole(actual),
     checkPrivateSchemas(actual),
