@@ -42,6 +42,26 @@ export async function awardXp(
   return row.result;
 }
 
+export type XpReversalResult = 'reversed' | 'already_reversed' | 'not_found';
+
+// Reverses a ledger row through xp_private.reverse (migration 0021) with a
+// compensating row; never a delete. Runs as the API role.
+export async function reverseXp(
+  db: Database | UserTransaction,
+  userId: string,
+  ledgerId: string,
+  reason: string,
+  reviewerId: string,
+): Promise<XpReversalResult> {
+  const [row] = await db
+    .select({ result: sql<XpReversalResult>`result` })
+    .from(
+      sql`xp_private.reverse(${userId}::uuid, ${ledgerId}::uuid, ${reason}, ${reviewerId}::uuid) as result`,
+    );
+  if (!row) throw new Error('XP reversal was not recorded.');
+  return row.result;
+}
+
 export function createXpStore(db: Database) {
   return {
     award: (

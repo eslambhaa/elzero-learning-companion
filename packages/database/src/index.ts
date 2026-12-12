@@ -371,7 +371,9 @@ export {
 export {
   awardXp,
   createXpStore,
+  reverseXp,
   type XpAwardResult,
+  type XpReversalResult,
   type XpStore,
 } from './xp.js';
 export {
@@ -383,5 +385,8 @@ export {
 export {
   createChallengeStore,
   type ChallengeAward,
+  type ChallengeReconcileResult,
+  type ChallengeReconciliation,
+  type ChallengeReversalResult,
   type ChallengeStore,
 } from './challenges.js';

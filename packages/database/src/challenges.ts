@@ -1,4 +1,4 @@
-import { and, eq, gte, inArray, lt, not, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, gte, inArray, lt, not, sql } from 'drizzle-orm';
 import {
   challengeAwardSource,
   challengeEventKinds,
@@ -16,7 +16,12 @@ import {
   type UserTransaction,
 } from './index.js';
 import { xpLedger } from './schema.js';
-import { awardXp, type XpAwardResult } from './xp.js';
+import {
+  awardXp,
+  reverseXp,
+  type XpAwardResult,
+  type XpReversalResult,
+} from './xp.js';
 
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 
@@ -24,14 +29,75 @@ export type ChallengeAward = ChallengeStatus & {
   award: XpAwardResult | 'none';
 };
 
+// One challenge award looked at after its evidence was reversed (#130).
+// periodStart, progress and target are null when the award could not be
+// read (skipped).
+export type ChallengeReconciliation = {
+  key: string;
+  periodStart: string | null;
+  sourceId: string;
+  progress: number | null;
+  target: number | null;
+  outcome: 'kept' | 'reversed' | 'skipped';
+};
+export type ChallengeReconcileResult = {
+  result: 'reconciled' | 'not_found' | 'not_evidence' | 'not_reversed';
+  challenges: ChallengeReconciliation[];
+};
+export type ChallengeReversalResult = {
+  reversal: XpReversalResult;
+  challenges: ChallengeReconciliation[];
+};
+
 type Evaluation = {
   status: ChallengeStatus;
   // Source id for an award of this period.
   source: string;
-  // An award already exists for this key and local period start, in any
-  // time zone or version.
+  // A live (never reversed) award exists for this key and local period
+  // start, in any time zone or version.
   awarded: boolean;
 };
+
+type Window = { startMs: number; endMs: number };
+
+const live = sql`not exists (select 1 from public.xp_ledger r where r.reverses_id = ${xpLedger.id})`;
+const keyPrefix = (key: string) =>
+  sql`left(${xpLedger.sourceId}, ${key.length + 1}) = ${`${key}:`}`;
+const inWindow = (window: Window) =>
+  and(
+    gte(xpLedger.createdAt, new Date(window.startMs)),
+    lt(xpLedger.createdAt, new Date(window.endMs)),
+  )!;
+const overlaps = (a: Window, b: Window) =>
+  a.startMs < b.endMs && b.startMs < a.endMs;
+
+// Distinct verified events created in window, never reversed and not inside
+// a claimed window (one already used by an overlapping award of the same
+// challenge). One event awarded under two reward versions counts once. Runs
+// as the learner (RLS).
+async function countVerified(
+  tx: UserTransaction,
+  userId: string,
+  window: Window,
+  claimed: Window[],
+) {
+  const [row] = await tx
+    .select({
+      count: sql<string>`count(distinct ${xpLedger.eventKind} || ':' || ${xpLedger.sourceId})`,
+    })
+    .from(xpLedger)
+    .where(
+      and(
+        eq(xpLedger.userId, userId),
+        eq(xpLedger.entryKind, 'award'),
+        inArray(xpLedger.eventKind, [...challengeEventKinds]),
+        inWindow(window),
+        live,
+        ...claimed.map((other) => not(inWindow(other))),
+      ),
+    );
+  return Number(row?.count ?? 0);
+}
 
 // Verified challenges (B028): progress is computed from the learner's own
 // xp_ledger rows under RLS; nothing new is stored.
@@ -39,10 +105,22 @@ type Evaluation = {
 // Accepted once: the period follows the learner's current time zone, so the
 // same instant can sit in two overlapping periods of different zones. Each
 // award's source id holds its UTC window, and a verified event inside the
-// window of an earlier award of the same challenge never counts toward
-// another period. A local period start is awarded at most once, whatever the
-// zone or seed version. evaluateAndAward holds an advisory lock per
+// window of an earlier live award of the same challenge never counts toward
+// another period. A local period start has at most one live award, whatever
+// the zone or seed version. evaluateAndAward holds an advisory lock per
 // (learner, challenge) and reads and awards in one transaction.
+//
+// #130: when verified evidence is reversed, the challenge awards whose window
+// held it are recounted and, below target, reversed with a ledger reversal
+// (never a delete). A reversed award claims nothing, and the period can be
+// awarded again under `<source>#<attempt>`.
+//
+// Accepted limitation (#130): the recount orders awards by (created_at, id).
+// created_at is the transaction start, so two evaluateAndAward runs that
+// start together in different zones with overlapping windows could be
+// ordered differently from their lock order, and the recount could then
+// exclude the wrong earlier window. That needs concurrent awards across
+// zones, which nothing triggers today.
 export function createChallengeStore(
   db: Database,
   seeds: readonly ChallengeSeed[] = challengeSeeds,
@@ -66,58 +144,36 @@ export function createChallengeStore(
       if (!seed) continue;
       // Earlier awards of this challenge, reversed or not.
       const earlier = await tx
-        .select({ sourceId: xpLedger.sourceId })
-        .from(xpLedger)
-        .where(
-          and(
-            eq(xpLedger.userId, userId),
-            eq(xpLedger.entryKind, 'award'),
-            eq(xpLedger.eventKind, 'challenge_verified'),
-            sql`left(${xpLedger.sourceId}, ${key.length + 1}) = ${`${key}:`}`,
-          ),
-        );
-      let awarded = false;
-      const claimed: SQL[] = [];
-      for (const { sourceId } of earlier) {
-        const parsed = parseChallengeAwardSource(key, sourceId);
-        if (!parsed) continue;
-        if (parsed.periodStart === period.start) {
-          awarded = true;
-          continue;
-        }
-        const window = parsed.window;
-        if (
-          window &&
-          window.startMs < period.endMs &&
-          period.startMs < window.endMs
-        )
-          claimed.push(
-            and(
-              gte(xpLedger.createdAt, new Date(window.startMs)),
-              lt(xpLedger.createdAt, new Date(window.endMs)),
-            )!,
-          );
-      }
-      // Distinct verified events created in the period, never reversed and
-      // not already used by an overlapping award of this challenge. One event
-      // awarded under two reward versions counts once.
-      const [row] = await tx
         .select({
-          count: sql<string>`count(distinct ${xpLedger.eventKind} || ':' || ${xpLedger.sourceId})`,
+          sourceId: xpLedger.sourceId,
+          live: sql<boolean>`${live}`,
         })
         .from(xpLedger)
         .where(
           and(
             eq(xpLedger.userId, userId),
             eq(xpLedger.entryKind, 'award'),
-            inArray(xpLedger.eventKind, [...challengeEventKinds]),
-            gte(xpLedger.createdAt, new Date(period.startMs)),
-            lt(xpLedger.createdAt, new Date(period.endMs)),
-            sql`not exists (select 1 from public.xp_ledger r where r.reverses_id = ${xpLedger.id})`,
-            ...claimed.map((window) => not(window)),
+            eq(xpLedger.eventKind, 'challenge_verified'),
+            keyPrefix(key),
           ),
         );
-      const progress = Number(row?.count ?? 0);
+      let awarded = false;
+      // Awards of this period start so far, all reversed unless awarded.
+      let attempts = 0;
+      const claimed: Window[] = [];
+      for (const { sourceId, live: isLive } of earlier) {
+        const parsed = parseChallengeAwardSource(key, sourceId);
+        if (!parsed) continue;
+        if (parsed.periodStart === period.start) {
+          attempts++;
+          if (isLive) awarded = true;
+          continue;
+        }
+        // A reversed award claims nothing.
+        if (isLive && parsed.window && overlaps(parsed.window, period))
+          claimed.push(parsed.window);
+      }
+      const progress = await countVerified(tx, userId, period, claimed);
       result.push({
         status: {
           key,
@@ -130,11 +186,175 @@ export function createChallengeStore(
           target: seed.target,
           completed: progress >= seed.target,
         },
-        source: challengeAwardSource(key, period),
+        // Under the (learner, key) lock the count is stable, so the id is
+        // new.
+        source: challengeAwardSource(key, period, attempts + 1),
         awarded,
       });
     }
     return result;
+  }
+
+  // One read-committed transaction that takes every (learner, challenge)
+  // lock, in sorted key order, before any read, then runs fn as the learner
+  // under RLS (each statement sees rows committed before the locks). fn
+  // switches to the API role (set local role none) for xp_private calls.
+  function locked<T>(
+    userId: string,
+    fn: (tx: UserTransaction, asLearner: () => Promise<void>) => Promise<T>,
+  ): Promise<T> {
+    const claims = JSON.stringify({ sub: userId, role: 'authenticated' });
+    return db.transaction(
+      async (tx) => {
+        for (const key of keys)
+          await tx.execute(
+            sql`select pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(${`challenge_award:${userId}:${key}`}, 0))`,
+          );
+        const asLearner = async () => {
+          await tx.execute(sql`set local role authenticated`);
+          await tx.execute(
+            sql`select set_config('request.jwt.claims', ${claims}, true)`,
+          );
+        };
+        await asLearner();
+        return fn(tx, asLearner);
+      },
+      { isolationLevel: 'read committed' },
+    );
+  }
+
+  // The learner's evidence row, as the learner.
+  async function evidenceRow(
+    tx: UserTransaction,
+    userId: string,
+    ledgerId: string,
+  ) {
+    const [row] = await tx
+      .select({
+        id: xpLedger.id,
+        entryKind: xpLedger.entryKind,
+        eventKind: xpLedger.eventKind,
+        createdAt: xpLedger.createdAt,
+      })
+      .from(xpLedger)
+      .where(and(eq(xpLedger.id, ledgerId), eq(xpLedger.userId, userId)));
+    if (!row) return null;
+    const evidence =
+      row.entryKind === 'award' &&
+      (challengeEventKinds as readonly string[]).includes(row.eventKind);
+    return { ...row, evidence };
+  }
+
+  // Recounts the live challenge awards whose UTC window holds the reversed
+  // evidence and reverses each one that falls below its target. Starts and
+  // ends as the learner, inside locked().
+  async function reconcile(
+    tx: UserTransaction,
+    asLearner: () => Promise<void>,
+    userId: string,
+    evidence: { id: string; createdAt: Date },
+  ): Promise<ChallengeReconcileResult> {
+    const [reversal] = await tx
+      .select({ reviewerId: xpLedger.reviewerId })
+      .from(xpLedger)
+      .where(
+        and(eq(xpLedger.userId, userId), eq(xpLedger.reversesId, evidence.id)),
+      );
+    if (!reversal?.reviewerId)
+      return { result: 'not_reversed', challenges: [] };
+    const reviewerId = reversal.reviewerId;
+    const at = evidence.createdAt.getTime();
+    const awards = await tx
+      .select({
+        id: xpLedger.id,
+        sourceId: xpLedger.sourceId,
+        version: xpLedger.awardVersion,
+      })
+      .from(xpLedger)
+      .where(
+        and(
+          eq(xpLedger.userId, userId),
+          eq(xpLedger.entryKind, 'award'),
+          eq(xpLedger.eventKind, 'challenge_verified'),
+          live,
+        ),
+      )
+      .orderBy(asc(xpLedger.createdAt), asc(xpLedger.id));
+    const read = awards.flatMap((award, order) => {
+      // Keys hold no ':', so at most one key matches.
+      const key = keys.find((k) => award.sourceId.startsWith(`${k}:`));
+      if (!key) return [];
+      return [
+        {
+          ...award,
+          order,
+          key,
+          parsed: parseChallengeAwardSource(key, award.sourceId),
+        },
+      ];
+    });
+    const reversedIds = new Set<string>();
+    const challenges: ChallengeReconciliation[] = [];
+    for (const award of read) {
+      const { key, parsed, sourceId } = award;
+      const skipped: ChallengeReconciliation = {
+        key,
+        periodStart: parsed?.periodStart ?? null,
+        sourceId,
+        progress: null,
+        target: null,
+        outcome: 'skipped',
+      };
+      const window = parsed?.window;
+      if (!parsed || !window) {
+        challenges.push(skipped);
+        continue;
+      }
+      if (at < window.startMs || at >= window.endMs) continue;
+      const seed = seeds.find(
+        (candidate) =>
+          candidate.key === key && candidate.version === award.version,
+      );
+      if (!seed) {
+        challenges.push(skipped);
+        continue;
+      }
+      // The windows this award was evaluated against: earlier live awards
+      // of the key that overlap it. Later awards never claimed its evidence.
+      const claimed = read.flatMap((other) =>
+        other.key === key &&
+        other.order < award.order &&
+        !reversedIds.has(other.id) &&
+        other.parsed?.window &&
+        overlaps(other.parsed.window, window)
+          ? [other.parsed.window]
+          : [],
+      );
+      const progress = await countVerified(tx, userId, window, claimed);
+      let outcome: ChallengeReconciliation['outcome'] = 'kept';
+      if (progress < seed.target) {
+        await tx.execute(sql`set local role none`);
+        await reverseXp(
+          tx,
+          userId,
+          award.id,
+          `challenge evidence reversed: ${evidence.id}`,
+          reviewerId,
+        );
+        await asLearner();
+        reversedIds.add(award.id);
+        outcome = 'reversed';
+      }
+      challenges.push({
+        key,
+        periodStart: parsed.periodStart,
+        sourceId,
+        progress,
+        target: seed.target,
+        outcome,
+      });
+    }
+    return { result: 'reconciled', challenges };
   }
 
   // Read only: the caller's active challenges with their period and progress.
@@ -169,40 +389,87 @@ export function createChallengeStore(
     ): Promise<ChallengeAward[]> {
       if (!uuid.test(learnerId)) throw new Error('Invalid learner id.');
       const userId = learnerId.toLowerCase();
-      const claims = JSON.stringify({ sub: userId, role: 'authenticated' });
-      return db.transaction(
-        async (tx) => {
-          for (const key of keys)
-            await tx.execute(
-              sql`select pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(${`challenge_award:${userId}:${key}`}, 0))`,
-            );
-          await tx.execute(sql`set local role authenticated`);
-          await tx.execute(
-            sql`select set_config('request.jwt.claims', ${claims}, true)`,
-          );
-          const evaluations = await evaluate(tx, userId, timeZone, now);
-          await tx.execute(sql`set local role none`);
-          const result: ChallengeAward[] = [];
-          for (const { status, source, awarded } of evaluations)
-            result.push({
-              ...status,
-              award: awarded
-                ? 'duplicate'
-                : status.completed
-                  ? await awardXp(
-                      tx,
-                      userId,
-                      'challenge_verified',
-                      source,
-                      status.version,
-                      status.xp,
-                    )
-                  : 'none',
-            });
-          return result;
-        },
-        { isolationLevel: 'read committed' },
-      );
+      return locked(userId, async (tx) => {
+        const evaluations = await evaluate(tx, userId, timeZone, now);
+        await tx.execute(sql`set local role none`);
+        const result: ChallengeAward[] = [];
+        for (const { status, source, awarded } of evaluations)
+          result.push({
+            ...status,
+            award: awarded
+              ? 'duplicate'
+              : status.completed
+                ? await awardXp(
+                    tx,
+                    userId,
+                    'challenge_verified',
+                    source,
+                    status.version,
+                    status.xp,
+                  )
+                : 'none',
+          });
+        return result;
+      });
+    },
+    // After a verified event (evidence) was reversed: takes back, with a
+    // ledger reversal, each live challenge award whose window held it and
+    // whose recount is now below target. The challenge reversal reuses the
+    // evidence reversal's reviewer. Same locks and isolation as
+    // evaluateAndAward; idempotent. Not wired yet.
+    reconcileAfterReversal(
+      learnerId: string,
+      evidenceLedgerId: string,
+    ): Promise<ChallengeReconcileResult> {
+      if (!uuid.test(learnerId)) throw new Error('Invalid learner id.');
+      if (!uuid.test(evidenceLedgerId)) throw new Error('Invalid ledger id.');
+      const userId = learnerId.toLowerCase();
+      const ledgerId = evidenceLedgerId.toLowerCase();
+      return locked(userId, async (tx, asLearner) => {
+        const evidence = await evidenceRow(tx, userId, ledgerId);
+        if (!evidence) return { result: 'not_found', challenges: [] };
+        if (!evidence.evidence)
+          return { result: 'not_evidence', challenges: [] };
+        return reconcile(tx, asLearner, userId, evidence);
+      });
+    },
+    // Reverses a verified event (evidence) through xp_private.reverse and
+    // reconciles its challenge awards in the same transaction, also when it
+    // was already reversed (repair path). Throws, writing nothing, for
+    // invalid input or a row that is not evidence. Lock order: challenge
+    // locks, then xp_private.reverse's per-original lock, which
+    // evaluateAndAward never takes. Authorizing the reviewer is the
+    // caller's job; nothing calls this yet.
+    reverseVerifiedEvent(
+      learnerId: string,
+      ledgerId: string,
+      reason: string,
+      reviewerId: string,
+    ): Promise<ChallengeReversalResult> {
+      if (!uuid.test(learnerId)) throw new Error('Invalid learner id.');
+      if (!uuid.test(ledgerId)) throw new Error('Invalid ledger id.');
+      if (!uuid.test(reviewerId)) throw new Error('Invalid reviewer id.');
+      if (
+        typeof reason !== 'string' ||
+        reason.length < 1 ||
+        reason.length > 1000
+      )
+        throw new Error('Invalid reversal reason.');
+      const userId = learnerId.toLowerCase();
+      const id = ledgerId.toLowerCase();
+      const reviewer = reviewerId.toLowerCase();
+      return locked(userId, async (tx, asLearner) => {
+        const evidence = await evidenceRow(tx, userId, id);
+        if (!evidence) return { reversal: 'not_found', challenges: [] };
+        if (!evidence.evidence)
+          throw new Error('Only verified evidence can be reversed here.');
+        await tx.execute(sql`set local role none`);
+        const reversal = await reverseXp(tx, userId, id, reason, reviewer);
+        await asLearner();
+        if (reversal === 'not_found') return { reversal, challenges: [] };
+        const { challenges } = await reconcile(tx, asLearner, userId, evidence);
+        return { reversal, challenges };
+      });
     },
   };
 }
