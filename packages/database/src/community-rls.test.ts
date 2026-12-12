@@ -145,12 +145,24 @@ test('user A cannot read or write user B consent or alias', async () => {
 });
 
 test('community_private functions are executable by elzero_api only', async () => {
+  const { userA } = database;
   for (const role of ['anon', 'authenticated', 'service_role'])
     await asRole(role, async () => {
       await assert.rejects(q('select community_private.leaderboard(10, 0)'));
+      await assert.rejects(
+        q('select * from community_private.leaderboard_for($1, 10, 0)', [
+          userA,
+        ]),
+      );
     });
+  // 0023: the API reads the leaderboard through leaderboard_for (filtered
+  // for the caller); the unfiltered leaderboard is executable by nobody.
   await api(async () => {
-    await q('select * from community_private.leaderboard(10, 0)');
+    await assert.rejects(q('select community_private.leaderboard(10, 0)'));
+    // It runs for any caller, member or not, like the 0022 leaderboard.
+    await q('select * from community_private.leaderboard_for($1, 10, 0)', [
+      userA,
+    ]);
   });
 });
 
@@ -176,7 +188,11 @@ test('leaderboard orders by pct desc then earliest consent, no user_id, withdraw
   );
   const rows = await api(
     async () =>
-      (await q('select * from community_private.leaderboard(10, 0)')).rows,
+      (
+        await q('select * from community_private.leaderboard_for($1, 10, 0)', [
+          userB,
+        ])
+      ).rows,
   );
   assert.equal(rows.length, 2);
   assert.deepEqual(Object.keys(rows[0]).sort(), [
@@ -191,7 +207,11 @@ test('leaderboard orders by pct desc then earliest consent, no user_id, withdraw
   await api(() => q('select community_private.withdraw($1)', [userA]));
   const after = await api(
     async () =>
-      (await q('select * from community_private.leaderboard(10, 0)')).rows,
+      (
+        await q('select * from community_private.leaderboard_for($1, 10, 0)', [
+          userB,
+        ])
+      ).rows,
   );
   assert.deepEqual(
     after.map((r) => r.alias),

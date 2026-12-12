@@ -6,6 +6,10 @@ export const SUBMISSIONS_PER_WINDOW = 10;
 export const PLACEMENT_WRITES_PER_WINDOW = 10;
 export const STUDY_SESSION_WRITES_PER_WINDOW = 30;
 export const MANUAL_REVIEW_WRITES_PER_WINDOW = 30;
+// Friends, blocks and reports (#34): every community write, and exact alias
+// searches (a guard against alias enumeration).
+export const COMMUNITY_WRITES_PER_WINDOW = 30;
+export const COMMUNITY_SEARCHES_PER_WINDOW = 20;
 export const WRITE_WINDOW_MS = 60_000;
 export const WRITE_MAX_IDENTITIES = 10_000;
 

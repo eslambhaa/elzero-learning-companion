@@ -31,6 +31,12 @@ import {
   leaderboardResponseSchema,
   type CommunityStatus,
   type LeaderboardResponse,
+  friendRequestCreatedSchema,
+  friendsResponseSchema,
+  memberSearchResponseSchema,
+  type FriendsResponse,
+  type MemberSearchResponse,
+  type ReportReason,
 } from '@elzero/shared';
 import {
   errorKindForStatus,
@@ -489,7 +495,14 @@ export type CommunityError =
   | 'alias_taken'
   | 'below_threshold'
   | 'already_joined'
-  | 'not_joined';
+  | 'not_joined'
+  | 'member_not_found'
+  | 'invalid_target'
+  | 'already_friends'
+  | 'incoming_request_exists'
+  | 'request_limit'
+  | 'request_not_found'
+  | 'rate_limited';
 export type CommunityResult<T> =
   { ok: true; data: T } | { ok: false; error: CommunityError };
 const communityCodes: CommunityError[] = [
@@ -498,6 +511,13 @@ const communityCodes: CommunityError[] = [
   'below_threshold',
   'already_joined',
   'not_joined',
+  'member_not_found',
+  'invalid_target',
+  'already_friends',
+  'incoming_request_exists',
+  'request_limit',
+  'request_not_found',
+  'rate_limited',
 ];
 
 async function communityRequest<T>(
@@ -559,3 +579,56 @@ export const changeCommunityAlias = (alias: string) =>
   communityRequest('/v1/community/alias', { method: 'PUT', body: { alias } });
 export const withdrawCommunity = () =>
   communityRequest('/v1/community', { method: 'DELETE' });
+
+// Friends, blocks and reports (#34, 34a): one function per route. Aliases and
+// request ids are path-encoded; the API decides who the learner is.
+const aliasPath = (alias: string) => encodeURIComponent(alias);
+export const getFriends = () =>
+  communityRequest<FriendsResponse>(
+    '/v1/community/friends',
+    { method: 'GET' },
+    friendsResponseSchema,
+  );
+export const findCommunityMember = (alias: string) =>
+  communityRequest<MemberSearchResponse>(
+    `/v1/community/members?alias=${encodeURIComponent(alias)}`,
+    { method: 'GET' },
+    memberSearchResponseSchema,
+  );
+export const sendFriendRequest = (alias: string) =>
+  communityRequest(
+    '/v1/community/friend-requests',
+    { method: 'POST', body: { alias } },
+    friendRequestCreatedSchema,
+  );
+export const answerFriendRequest = (id: string, accept: boolean) =>
+  communityRequest(
+    `/v1/community/friend-requests/${encodeURIComponent(id)}/${accept ? 'accept' : 'decline'}`,
+    { method: 'POST' },
+  );
+export const cancelFriendRequest = (id: string) =>
+  communityRequest(`/v1/community/friend-requests/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
+export const removeFriend = (alias: string) =>
+  communityRequest(`/v1/community/friends/${aliasPath(alias)}`, {
+    method: 'DELETE',
+  });
+export const blockMember = (alias: string) =>
+  communityRequest('/v1/community/blocks', {
+    method: 'POST',
+    body: { alias },
+  });
+export const unblockMember = (alias: string) =>
+  communityRequest(`/v1/community/blocks/${aliasPath(alias)}`, {
+    method: 'DELETE',
+  });
+export const reportMember = (
+  alias: string,
+  reason: ReportReason,
+  details?: string,
+) =>
+  communityRequest('/v1/community/reports', {
+    method: 'POST',
+    body: { alias, reason, ...(details && { details }) },
+  });

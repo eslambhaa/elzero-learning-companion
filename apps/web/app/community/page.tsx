@@ -1,9 +1,23 @@
 import { Banner } from '@elzero/ui';
-import { getCommunity, getLeaderboard } from '../api-client';
+import { getCommunity, getFriends, getLeaderboard } from '../api-client';
 import { PageContent, pageMetadata } from '../page-content';
 import { getPreferences } from '../server-preferences';
 import { getSignedIn } from '../supabase-server';
-import { aliasAction, joinAction, withdrawAction } from './actions';
+import {
+  acceptRequestAction,
+  aliasAction,
+  blockAction,
+  cancelRequestAction,
+  declineRequestAction,
+  findMemberAction,
+  joinAction,
+  loadFriendsAction,
+  removeFriendAction,
+  reportAction,
+  requestFriendAction,
+  unblockAction,
+  withdrawAction,
+} from './actions';
 import { communityText } from './community-text';
 import { CommunityView } from './community-view';
 
@@ -25,7 +39,12 @@ export default async function Community() {
     // A member always keeps the withdraw control.
     if (!status.data.invitation_eligible && !status.data.joined)
       return <p className="hint">{t.locked}</p>;
-    const board = await getLeaderboard();
+    // Members also get their friends; a failed fetch shows only inside the
+    // Friends card. The leaderboard is filtered for the caller by the API.
+    const [board, friends] = await Promise.all([
+      getLeaderboard(),
+      status.data.joined ? getFriends() : Promise.resolve(null),
+    ]);
     return (
       <CommunityView
         locale={locale}
@@ -35,7 +54,18 @@ export default async function Community() {
           join: joinAction,
           alias: aliasAction,
           withdraw: withdrawAction,
+          findMember: findMemberAction,
+          loadFriends: loadFriendsAction,
+          requestFriend: requestFriendAction,
+          acceptRequest: acceptRequestAction,
+          declineRequest: declineRequestAction,
+          cancelRequest: cancelRequestAction,
+          removeFriend: removeFriendAction,
+          block: blockAction,
+          unblock: unblockAction,
+          report: reportAction,
         }}
+        friends={friends?.ok && friends.data ? friends.data : null}
       />
     );
   };

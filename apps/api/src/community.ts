@@ -1,15 +1,27 @@
 import type { CommunityStore } from '@elzero/database';
 import {
+  aliasSchema,
   checkAlias,
   communityAliasSchema,
   communityConfig,
   communityJoinSchema,
+  communityReportSchema,
   communityStatusSchema,
+  communityTargetSchema,
+  friendRequestCreatedSchema,
+  friendsResponseSchema,
   leaderboardQuerySchema,
   leaderboardResponseSchema,
+  memberSearchQuerySchema,
+  memberSearchResponseSchema,
   problemDetailsSchema,
 } from '@elzero/shared';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import {
+  COMMUNITY_SEARCHES_PER_WINDOW,
+  COMMUNITY_WRITES_PER_WINDOW,
+  createWriteLimit,
+} from './write-limit.js';
 
 const errors = {
   unauthenticated: [401, 'Sign in to continue.'],
@@ -19,6 +31,13 @@ const errors = {
   not_joined: [404, 'Join the community first.'],
   already_joined: [409, 'You already joined the community.'],
   alias_taken: [409, 'This alias is taken.'],
+  invalid_target: [400, 'You cannot do this to yourself.'],
+  member_not_found: [404, 'No member with this exact pseudonym.'],
+  already_friends: [409, 'You are already friends.'],
+  incoming_request_exists: [409, 'This member already sent you a request.'],
+  request_limit: [409, 'You have too many pending requests.'],
+  request_not_found: [404, 'This request was not found.'],
+  rate_limited: [429, 'Please try again later.'],
   internal_error: [500, 'Something went wrong.'],
   service_unavailable: [503, 'The community is not configured.'],
 } as const;
@@ -42,6 +61,7 @@ function reject(
 }
 
 const eligible = (pct: number) => pct >= communityConfig.joinThresholdPct;
+const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 
 // Community gate and opt-in pseudonym leaderboard (B033). The learner is the
 // verified caller; eligibility comes from the server Full Track % only, and
@@ -67,7 +87,8 @@ export function registerCommunity(
       try {
         return await handler(userId, request, reply, store);
       } catch (error) {
-        if (hasCode(error)) return reject(request, reply, error.code);
+        const code = codeOf(error);
+        if (code) return reject(request, reply, code);
         request.log.error({ category: 'community_failed' }, 'community failed');
         return reject(request, reply, 'internal_error');
       }
@@ -138,19 +159,208 @@ export function registerCommunity(
       if (!eligible((await store.status(userId)).fullTrackPct))
         return reject(request, reply, 'below_threshold');
       return leaderboardResponseSchema.parse({
-        rows: await store.leaderboard(query.data.limit, query.data.offset),
+        rows: await store.leaderboard(
+          userId,
+          query.data.limit,
+          query.data.offset,
+        ),
       });
+    }),
+  );
+
+  // Friends, blocks and reports (#34, 34a). Every route answers a hidden
+  // member (withdrawn, blocked either way) exactly like an unknown alias.
+  // Limits run before any store call; ids in paths are request ids only.
+  const writeLimit = createWriteLimit({
+    maxPerWindow: COMMUNITY_WRITES_PER_WINDOW,
+  });
+  const searchLimit = createWriteLimit({
+    maxPerWindow: COMMUNITY_SEARCHES_PER_WINDOW,
+  });
+  const limited = (
+    limit: ReturnType<typeof createWriteLimit>,
+    userId: string,
+    request: FastifyRequest,
+    reply: FastifyReply,
+  ) => {
+    const result = limit.check(userId);
+    if ('ok' in result) return false;
+    reply.header('Retry-After', String(result.retryAfterSeconds));
+    reject(request, reply, 'rate_limited');
+    return true;
+  };
+  const write = (
+    handler: (
+      userId: string,
+      request: FastifyRequest,
+      reply: FastifyReply,
+      store: CommunityStore,
+    ) => Promise<unknown>,
+  ) =>
+    guarded(async (userId, request, reply, store) =>
+      limited(writeLimit, userId, request, reply)
+        ? reply
+        : handler(userId, request, reply, store),
+    );
+  const param = (request: FastifyRequest, name: string) =>
+    String((request.params as Record<string, unknown>)[name] ?? '');
+
+  v1.get(
+    '/community/members',
+    guarded(async (userId, request, reply, store) => {
+      if (limited(searchLimit, userId, request, reply)) return reply;
+      const query = memberSearchQuerySchema.safeParse(request.query);
+      if (!query.success) return reject(request, reply, 'invalid_request');
+      const member = await store.findMember(userId, query.data.alias);
+      if (!member) return reject(request, reply, 'member_not_found');
+      return memberSearchResponseSchema.parse({
+        alias: member.alias,
+        full_track_pct: member.full_track_pct,
+        relation: member.relation,
+        ...(member.request_id && { request_id: member.request_id }),
+      });
+    }),
+  );
+
+  v1.get(
+    '/community/friends',
+    guarded(async (userId, _request, _reply, store) => {
+      const rows = await store.relations(userId);
+      const pct = (value: number | null) => value ?? 0;
+      return friendsResponseSchema.parse({
+        friends: rows
+          .filter((row) => row.kind === 'friend')
+          .map((row) => ({
+            alias: row.alias,
+            full_track_pct: pct(row.full_track_pct),
+            since: row.at.toISOString(),
+          })),
+        ...Object.fromEntries(
+          (['incoming', 'outgoing'] as const).map((kind) => [
+            kind,
+            rows
+              .filter((row) => row.kind === kind)
+              .map((row) => ({
+                request_id: row.request_id,
+                alias: row.alias,
+                full_track_pct: pct(row.full_track_pct),
+                sent_at: row.at.toISOString(),
+              })),
+          ]),
+        ),
+        blocked: rows
+          .filter((row) => row.kind === 'blocked')
+          .map((row) => ({
+            alias: row.alias,
+            blocked_at: row.at.toISOString(),
+          })),
+      });
+    }),
+  );
+
+  v1.post(
+    '/community/friend-requests',
+    write(async (userId, request, reply, store) => {
+      const body = communityTargetSchema.safeParse(request.body);
+      if (!body.success) return reject(request, reply, 'invalid_request');
+      const id = await store.requestFriend(userId, body.data.alias);
+      return reply
+        .code(201)
+        .send(friendRequestCreatedSchema.parse({ request_id: id }));
+    }),
+  );
+
+  for (const [action, accept] of [
+    ['accept', true],
+    ['decline', false],
+  ] as const)
+    v1.post(
+      `/community/friend-requests/:id/${action}`,
+      write(async (userId, request, reply, store) => {
+        const id = param(request, 'id');
+        if (!uuid.test(id)) return reject(request, reply, 'request_not_found');
+        await store.respondFriend(userId, id, accept);
+        return reply.code(204).send();
+      }),
+    );
+
+  v1.delete(
+    '/community/friend-requests/:id',
+    write(async (userId, request, reply, store) => {
+      const id = param(request, 'id');
+      if (!uuid.test(id)) return reject(request, reply, 'request_not_found');
+      await store.cancelFriendRequest(userId, id);
+      return reply.code(204).send();
+    }),
+  );
+
+  // Always 204 for a well-formed alias, so it reveals nothing.
+  v1.delete(
+    '/community/friends/:alias',
+    write(async (userId, request, reply, store) => {
+      const alias = aliasSchema.safeParse(param(request, 'alias'));
+      if (!alias.success) return reject(request, reply, 'invalid_request');
+      await store.removeFriend(userId, alias.data);
+      return reply.code(204).send();
+    }),
+  );
+
+  v1.post(
+    '/community/blocks',
+    write(async (userId, request, reply, store) => {
+      const body = communityTargetSchema.safeParse(request.body);
+      if (!body.success) return reject(request, reply, 'invalid_request');
+      await store.block(userId, body.data.alias);
+      return reply.code(204).send();
+    }),
+  );
+
+  v1.delete(
+    '/community/blocks/:alias',
+    write(async (userId, request, reply, store) => {
+      const alias = aliasSchema.safeParse(param(request, 'alias'));
+      if (!alias.success) return reject(request, reply, 'invalid_request');
+      await store.unblock(userId, alias.data);
+      return reply.code(204).send();
+    }),
+  );
+
+  // Stored for moderators (34c); nothing happens automatically and the
+  // reported member is never told who reported them.
+  v1.post(
+    '/community/reports',
+    write(async (userId, request, reply, store) => {
+      const body = communityReportSchema.safeParse(request.body);
+      if (!body.success) return reject(request, reply, 'invalid_request');
+      await store.report(
+        userId,
+        body.data.alias,
+        body.data.reason,
+        body.data.details ?? null,
+      );
+      return reply.code(202).send();
     }),
   );
 }
 
-// A store failure with a known code (CommunityError); anything else is a 500.
-function hasCode(error: unknown): error is { code: Code } {
+// A store failure with a known code (CommunityError) maps to its API code;
+// anything else is a 500.
+const storeCodes: Record<string, Code> = {
+  below_threshold: 'below_threshold',
+  already_joined: 'already_joined',
+  alias_taken: 'alias_taken',
+  not_joined: 'not_joined',
+  invalid: 'invalid_request',
+  self: 'invalid_target',
+  member_not_found: 'member_not_found',
+  already_friends: 'already_friends',
+  incoming_request_exists: 'incoming_request_exists',
+  request_limit: 'request_limit',
+  request_not_found: 'request_not_found',
+};
+function codeOf(error: unknown): Code | null {
   const code = (error as { code?: unknown } | null)?.code;
-  return (
-    typeof code === 'string' &&
-    ['below_threshold', 'already_joined', 'alias_taken', 'not_joined'].includes(
-      code,
-    )
-  );
+  return typeof code === 'string' && Object.hasOwn(storeCodes, code)
+    ? storeCodes[code]
+    : null;
 }

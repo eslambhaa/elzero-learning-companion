@@ -85,7 +85,7 @@ test('join at 50% writes consent and alias; below is refused', async () => {
     joined: true,
     alias: 'owl_high',
   });
-  assert.deepEqual(await store.leaderboard(10, 0), [
+  assert.deepEqual(await store.leaderboard(userB, 10, 0), [
     { rank: 1, alias: 'owl_high', full_track_pct: 50 },
   ]);
   await assert.rejects(store.join(userB, 'owl_high'), {
@@ -123,7 +123,7 @@ test('withdraw hides, keeps progress and alias; re-join restores; set_alias', as
   const store = createCommunityStore(database.db);
   const { userA, userB } = database;
   await store.withdraw(userB);
-  assert.deepEqual(await store.leaderboard(10, 0), []);
+  assert.deepEqual(await store.leaderboard(userB, 10, 0), []);
   assert.equal((await store.status(userB)).fullTrackPct, 50);
   assert.equal((await store.status(userB)).alias, 'owl_high');
   await assert.rejects(store.join(userA, 'owl_high'), { code: 'alias_taken' });
@@ -141,7 +141,7 @@ test('withdraw hides, keeps progress and alias; re-join restores; set_alias', as
   await assert.rejects(store.setAlias(userA, 'owl_other'), {
     code: 'not_joined',
   });
-  assert.deepEqual(await store.leaderboard(10, 0), [
+  assert.deepEqual(await store.leaderboard(userB, 10, 0), [
     { rank: 1, alias: 'owl_new', full_track_pct: 50 },
   ]);
 });
