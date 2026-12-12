@@ -9,6 +9,8 @@ import {
   readCheckMessage,
   settleAction,
 } from './check-runner.js';
+import * as runner from './check-runner.js';
+import { readFileSync, readdirSync } from 'node:fs';
 
 const nonce = 'a1b2c3d4e5f6a7b8c9d0';
 
@@ -106,4 +108,124 @@ test('round 3: a rejected action settles to the offline result', async () => {
     await settleAction(() => Promise.resolve({ ok: true }), offline),
     { ok: true },
   );
+});
+
+// #35 (35a): the live preview shares the check document's builder but runs
+// no script. A namespace import keeps the tests above running until
+// previewDocument exists.
+
+const preview = (html: string, css: string): string =>
+  (
+    runner as unknown as {
+      previewDocument: (html: string, css: string) => string;
+    }
+  ).previewDocument(html, css);
+
+test('35a AC9: the preview document allows no script and no network', () => {
+  const doc = preview('<h1>Hi</h1>', 'h1{color:red}');
+  assert.match(doc, /default-src 'none'/);
+  assert.equal(/script-src ([^;"]*)/.exec(doc)?.[1]?.trim(), "'none'");
+  assert.ok(!/<script/i.test(doc));
+  assert.ok(!doc.includes('nonce'));
+  assert.ok(doc.includes('<h1>Hi</h1>'));
+  assert.ok(doc.includes('h1{color:red}'));
+  assert.ok(
+    doc.indexOf('Content-Security-Policy') >= 0 &&
+      doc.indexOf('Content-Security-Policy') < doc.indexOf('<h1>Hi</h1>'),
+  );
+});
+
+test('35a AC9: the preview keeps the check CSP apart from script-src', () => {
+  const csp = (doc: string) =>
+    /content="([^"]*)"/
+      .exec(doc)?.[1]
+      .split(';')
+      .map((d) => d.trim()) ?? [];
+  const check = csp(checkDocument('', '', nonce)).filter(
+    (d) => !d.startsWith('script-src'),
+  );
+  const own = csp(preview('', ''));
+  assert.deepEqual(
+    own.filter((d) => !d.startsWith('script-src')),
+    check,
+  );
+  assert.ok(own.includes("script-src 'none'"));
+});
+
+test('35a AC10: the preview escapes the same hostile inputs', () => {
+  const doc = preview(
+    '<meta http-equiv="refresh" content="0;url=https://example.test">',
+    'a{}</style><script>alert(1)</script>',
+  );
+  assert.ok(!/<meta http-equiv="refresh"/i.test(doc));
+  assert.ok(!doc.includes('</style><script>'));
+  for (const tag of [
+    '<meta http-equiv="refresh" content="0;url=https://example.test">',
+    '<META http-equiv="&#114;efresh" content="0;url=https://example.test">',
+    '<meta content="a>b" http-equiv=refresh>',
+    '<meta/http-equiv=refresh>',
+  ])
+    assert.equal(
+      (preview(tag, '').match(/<meta/gi) ?? []).length,
+      1, // only the CSP meta
+      tag,
+    );
+  const nested = preview(
+    '<iframe srcdoc="&lt;meta http-equiv=refresh&gt;"></iframe><OBJECT data=x></OBJECT><embed/src=x><frame>',
+    '',
+  );
+  assert.ok(!/<(iframe|object|embed|frame)\b/i.test(nested));
+});
+
+// Source facts: no DOM harness in the repo (see milestones.test.ts).
+const appDir = new URL('./', import.meta.url);
+const sourceFiles = (dir: URL): URL[] =>
+  readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
+    entry.isDirectory()
+      ? sourceFiles(new URL(`${entry.name}/`, dir))
+      : /\.(ts|tsx)$/.test(entry.name) && !/\.test\.ts$/.test(entry.name)
+        ? [new URL(entry.name, dir)]
+        : [],
+  );
+const withoutComments = (text: string) =>
+  text.replace(/\{?\/\*[\s\S]*?\*\/\}?/g, '').replace(/^\s*\/\/.*$/gm, '');
+
+test('35a AC11: the sandbox stays exactly allow-scripts', () => {
+  assert.equal(checkSandbox, 'allow-scripts');
+  const files = sourceFiles(appDir);
+  assert.ok(files.length > 10);
+  for (const file of files) {
+    const code = withoutComments(readFileSync(file, 'utf8'));
+    for (const grant of [
+      'allow-same-origin',
+      'allow-top-navigation',
+      'allow-popups',
+      'allow-forms',
+      'allow-modals',
+    ])
+      assert.ok(!code.includes(grant), `${file.pathname}: ${grant}`);
+    for (const value of code.match(/sandbox=\S*/g) ?? [])
+      assert.ok(
+        value.startsWith('sandbox={checkSandbox}'),
+        `${file.pathname}: ${value}`,
+      );
+  }
+});
+
+test('35a AC11: one preview iframe, sandboxed, no referrer, visible', () => {
+  const tsx = readFileSync(
+    new URL('./assignments/[id]/check-runner.tsx', import.meta.url),
+    'utf8',
+  );
+  const frames = tsx.split('<iframe').length - 1;
+  assert.equal(frames, 1, 'exactly one <iframe');
+  const at = tsx.indexOf('<iframe');
+  const tag = tsx.slice(at, tsx.indexOf('/>', at));
+  assert.match(tag, /sandbox=\{checkSandbox\}/);
+  assert.match(tag, /referrerPolicy="no-referrer"/);
+  assert.match(tag, /srcDoc=\{/);
+  assert.match(tag, /title=\{/);
+  assert.ok(!/\shidden\b/.test(tag), 'the preview frame is not hidden');
+  assert.match(tsx, /previewDocument\(/);
+  assert.match(tsx, /checkDocument\(html, css, newNonce\(\)\)/);
 });
