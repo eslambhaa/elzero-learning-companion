@@ -43,6 +43,15 @@ import {
   type CertificateIssueResponse,
   type CertificateMeResponse,
   type CertificateVerifyResponse,
+  adminMeResponseSchema,
+  auditFeedResponseSchema,
+  roleChangeResponseSchema,
+  roleHoldersResponseSchema,
+  type AdminMeResponse,
+  type AuditFeedResponse,
+  type RoleChangeBody,
+  type RoleChangeResponse,
+  type RoleHoldersResponse,
 } from '@elzero/shared';
 import {
   errorKindForStatus,
@@ -299,6 +308,90 @@ export const transitionContentDraft = (
     `/${id}/${action}`,
     contentAdminEventSchema.parse,
     payload,
+  );
+
+// Admin roles and audit trail (#37, 37a). The API decides the caller from
+// the session token and checks every rule again; a failure maps to a fixed
+// key of the roles copy. The 401 and 403 statuses follow adminErrors.
+export type AdminRoleError =
+  | 'unauthenticated'
+  | 'forbidden'
+  | 'self_change'
+  | 'user_not_found'
+  | 'invalid_request'
+  | 'role_not_grantable'
+  | 'rate_limited'
+  | 'unavailable';
+export type AdminRoleResult<T> =
+  { ok: true; data: T } | { ok: false; error: AdminRoleError };
+const adminRoleCodes: AdminRoleError[] = [
+  'self_change',
+  'user_not_found',
+  'invalid_request',
+  'role_not_grantable',
+  'rate_limited',
+];
+
+async function adminRolesRequest<T>(
+  path: string,
+  schema: { safeParse(value: unknown): { success: boolean; data?: T } },
+  body?: object,
+): Promise<AdminRoleResult<T>> {
+  const base = process.env.NEXT_PUBLIC_API_URL;
+  if (!base) return { ok: false, error: 'unavailable' };
+  const token = await sessionToken();
+  if (!token) return { ok: false, error: 'unauthenticated' };
+  try {
+    const response = await fetch(new URL(path, base), {
+      method: body ? 'POST' : 'GET',
+      headers: {
+        authorization: `Bearer ${token}`,
+        ...(body && { 'content-type': 'application/json' }),
+      },
+      ...(body && { body: JSON.stringify(body) }),
+      cache: 'no-store',
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (!response.ok) {
+      const status = adminErrors[response.status];
+      if (status === 'unauthenticated' || status === 'denied')
+        return {
+          ok: false,
+          error: status === 'denied' ? 'forbidden' : 'unauthenticated',
+        };
+      const code = problemDetailsSchema.safeParse(
+        await response.json().catch(() => null),
+      ).data?.code;
+      const known = adminRoleCodes.find((c) => c === code);
+      return { ok: false, error: known ?? 'unavailable' };
+    }
+    const result = schema.safeParse(await response.json().catch(() => null));
+    return result.success && result.data !== undefined
+      ? { ok: true, data: result.data }
+      : { ok: false, error: 'unavailable' };
+  } catch {
+    return { ok: false, error: 'unavailable' };
+  }
+}
+export const getAdminMe = () =>
+  adminRolesRequest<AdminMeResponse>('/v1/admin/me', adminMeResponseSchema);
+export const getRoleHolders = () =>
+  adminRolesRequest<RoleHoldersResponse>(
+    '/v1/admin/roles',
+    roleHoldersResponseSchema,
+  );
+export const changeRole = (change: RoleChangeBody) =>
+  adminRolesRequest<RoleChangeResponse>(
+    '/v1/admin/role-changes',
+    roleChangeResponseSchema,
+    change,
+  );
+export const getAuditFeed = (cursor: string | null) =>
+  adminRolesRequest<AuditFeedResponse>(
+    cursor
+      ? `/v1/admin/audit?cursor=${encodeURIComponent(cursor)}`
+      : '/v1/admin/audit',
+    auditFeedResponseSchema,
   );
 
 type HistoryResult<T> =

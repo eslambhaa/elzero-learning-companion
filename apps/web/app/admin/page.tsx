@@ -4,6 +4,7 @@ import {
   type ContentAdminDetail,
 } from '@elzero/shared';
 import {
+  getAdminMe,
   getContentAdmin,
   getContentDraft,
   type AdminError,
@@ -11,6 +12,7 @@ import {
 import type { Locale } from '../preferences';
 import { getPreferences } from '../server-preferences';
 import { AdminActionForm } from './action-form';
+import { AdminNav } from './admin-nav';
 import { changeDraft } from './actions';
 import { ImportForm } from './import-form';
 import { adminCopy } from './copy';
@@ -238,10 +240,11 @@ export default async function Admin({
 }: {
   searchParams: Promise<{ draft?: string | string[] }>;
 }) {
-  const [{ locale }, { draft }, result] = await Promise.all([
+  const [{ locale }, { draft }, result, me] = await Promise.all([
     getPreferences(),
     searchParams,
     getContentAdmin(),
+    getAdminMe(),
   ]);
   const t = adminCopy[locale];
   const selected = contentAdminTargetSchema.safeParse({ id: draft });
@@ -253,7 +256,7 @@ export default async function Admin({
     <div className="admin-page">
       <header>
         <h1>{t.title}</h1>
-        {result.ok && (
+        {result.ok && !me.ok && (
           <p>
             {Object.entries(result.data.roles)
               .filter(([, granted]) => granted)
@@ -262,6 +265,9 @@ export default async function Admin({
           </p>
         )}
       </header>
+      {me.ok && (
+        <AdminNav locale={locale} roles={me.data.roles} current="content" />
+      )}
       {!result.ok ? (
         <ErrorMessage error={result.error} t={t} />
       ) : (
