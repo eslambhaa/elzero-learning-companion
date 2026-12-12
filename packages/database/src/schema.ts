@@ -544,3 +544,33 @@ export const publicAliases = pgTable(
     uniqueIndex('public_aliases_alias_lower').on(sql`lower(${table.alias})`),
   ],
 );
+
+// Unofficial Full Track certificate (#36, 36a). Checks, RLS, the immutability
+// trigger and the issue/verify functions live in migration 0024; the API
+// writes only through certificates_private.
+export const certificates = pgTable(
+  'certificates',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => authUsers.id, { onDelete: 'cascade' }),
+    contentVersionId: uuid('content_version_id')
+      .notNull()
+      .references(() => contentVersions.id),
+    verificationCode: text('verification_code').notNull(),
+    printedName: text('printed_name').notNull(),
+    status: text('status', { enum: ['active', 'revoked'] })
+      .notNull()
+      .default('active'),
+    issuedAt: timestamp('issued_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    revokedAt: timestamp('revoked_at', { withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex('certificates_one_per_user').on(table.userId),
+    uniqueIndex('certificates_verification_code').on(table.verificationCode),
+    index('certificates_content_version').on(table.contentVersionId),
+  ],
+);

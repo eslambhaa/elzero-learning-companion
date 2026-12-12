@@ -197,3 +197,4 @@ export * from './streak.js';
 export * from './rewards.js';
 export * from './community.js';
 export * from './challenges.js';
+export * from './certificates.js';
