@@ -7,7 +7,7 @@ test('rewards-config v1 has the approved XP values and 0 for challenge', () => {
   assert.equal(rewardsConfig.xp.assignment_pass, 20);
   assert.equal(rewardsConfig.xp.project_accepted, 60);
   assert.equal(rewardsConfig.xp.placement_pass, 30);
-  assert.equal(rewardsConfig.xp.challenge, 0);
+  assert.equal(rewardsConfig.xp.challenge_verified, 0);
   assert.deepEqual(
     [...rewardsConfig.levels],
     [0, 50, 120, 220, 350, 520, 740, 1000],

@@ -380,3 +380,8 @@ export {
   type CommunityFailure,
   type CommunityStore,
 } from './community.js';
+export {
+  createChallengeStore,
+  type ChallengeAward,
+  type ChallengeStore,
+} from './challenges.js';
