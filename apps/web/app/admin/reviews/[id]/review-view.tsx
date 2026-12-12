@@ -37,7 +37,9 @@ const feedbackMax = 10000;
 type Scores = Record<string, string>;
 type FieldErrors = { scores: Record<string, boolean>; feedback: boolean };
 type Message =
-  { tone: 'status'; text: string } | { tone: 'error'; text: string } | null;
+  | { tone: 'status'; text: string }
+  | { tone: 'error'; text: string; error?: ReviewError }
+  | null;
 
 const scoreText = (review: ManualReviewReviewerView, key: string) => {
   const value = review.scores?.[key];
@@ -101,19 +103,30 @@ export function ReviewWorkView({
     feedback: false,
   });
   const [message, setMessage] = useState<Message>(
-    error ? { tone: 'error', text: t.errors[error] } : null,
+    error ? { tone: 'error', text: t.errors[error], error } : null,
   );
   const [confirming, setConfirming] = useState(false);
+  const [dialogError, setDialogError] = useState<ReviewError | null>(null);
+  // Bumped on every outcome; focus follows once the dialog has closed.
+  const [outcomes, setOutcomes] = useState(0);
+  const [dialogErrors, setDialogErrors] = useState(0);
   const formRef = useRef<HTMLFormElement>(null);
   const statusRef = useRef<HTMLParagraphElement>(null);
-  // After Finalize the form and its button are gone, so focus moves to the
-  // result line, which is then read.
+  const alertRef = useRef<HTMLParagraphElement>(null);
+  const dialogErrorRef = useRef<HTMLParagraphElement>(null);
+  // Save and Finalize are disabled while they run, and after Finalize the
+  // form is gone, so focus moves to the result (the error, or the status
+  // line), which is then read. This runs after the dialog returned focus to
+  // its opener; Back and Esc leave focus with the opener.
   const focusStatus = useRef(false);
   useEffect(() => {
-    if (!focusStatus.current) return;
+    if (confirming || !focusStatus.current) return;
     focusStatus.current = false;
-    statusRef.current?.focus();
-  }, [review]);
+    (alertRef.current ?? statusRef.current)?.focus();
+  }, [outcomes, confirming]);
+  useEffect(() => {
+    if (dialogErrors > 0) dialogErrorRef.current?.focus();
+  }, [dialogErrors]);
 
   // A refresh after a conflict brings the stored review; the form keeps
   // what the reviewer typed.
@@ -162,7 +175,8 @@ export function ReviewWorkView({
   const dirty =
     feedback !== (review.feedback ?? '') ||
     rubric.some((c) => (scores[c.key] ?? '') !== scoreText(review, c.key));
-  const canFinalize = review.state === 'audit' && !dirty && !busy;
+  const unsaved = review.state !== 'audit' || dirty;
+  const canFinalize = !unsaved && !busy;
   const passLine =
     work.passThreshold === 70
       ? r.pass70
@@ -173,14 +187,25 @@ export function ReviewWorkView({
   const range = (c: ReviewRubricCriterion) =>
     `(${numbers.format(0)}–${numbers.format(c.maxPoints)})`;
 
+  // Focus moves to the result once the dialog, if open, has closed.
+  function settle() {
+    focusStatus.current = true;
+    setOutcomes((n) => n + 1);
+  }
+
   function fail(result: { ok: false; error: ReviewError }) {
     // Every value the reviewer typed is kept.
+    settle();
     if (result.error === 'review_conflict') {
       setMessage({ tone: 'error', text: r.changed });
       router.refresh();
       return;
     }
-    setMessage({ tone: 'error', text: t.errors[result.error] });
+    setMessage({
+      tone: 'error',
+      text: t.errors[result.error],
+      error: result.error,
+    });
   }
 
   function save(event: FormEvent<HTMLFormElement>) {
@@ -218,7 +243,14 @@ export function ReviewWorkView({
     startTransition(async () => {
       const result = await actions.saveScores(reviewId, body.data);
       if (!result.ok) return fail(result);
+      settle();
       setReview(result.review);
+      // The form shows the saved values as stored (05 is 5), so Finalize
+      // is not held back by a spelling of the same number.
+      const saved = result.review;
+      setScores(
+        Object.fromEntries(rubric.map((c) => [c.key, scoreText(saved, c.key)])),
+      );
       setMessage({ tone: 'status', text: r.saved });
     });
   }
@@ -226,15 +258,41 @@ export function ReviewWorkView({
   function finalize() {
     if (!review || !canFinalize) return;
     const reviewId = review.id;
+    setDialogError(null);
     startTransition(async () => {
       const result = await actions.finalize(reviewId);
+      if (!result.ok && result.error !== 'review_conflict') {
+        // Keep the dialog; the error is read and focused inside it.
+        setDialogError(result.error);
+        setDialogErrors((n) => n + 1);
+        return;
+      }
       setConfirming(false);
       if (!result.ok) return fail(result);
-      focusStatus.current = true;
+      settle();
       setReview(result.review);
       setMessage({ tone: 'status', text: r.finalized });
     });
   }
+
+  const closeDialog = () => {
+    if (busy) return;
+    setConfirming(false);
+    setDialogError(null);
+  };
+
+  // An ended session offers the way back to this review.
+  const signIn = (key: ReviewError | null | undefined) =>
+    key === 'unauthenticated' && (
+      <>
+        {' '}
+        <Link
+          href={`/login?next=${encodeURIComponent(`/admin/reviews/${review.id}`)}`}
+        >
+          {t.signIn}
+        </Link>
+      </>
+    );
 
   const header = (
     <section className="admin-card" aria-labelledby={`${id}-title`}>
@@ -323,18 +381,35 @@ export function ReviewWorkView({
     </section>
   );
 
+  // The status line is always rendered with a fixed role, so each new text
+  // is announced; an error is its own alert, rendered with its text.
   const status = (
-    <p
-      ref={statusRef}
-      tabIndex={-1}
-      className={
-        message?.tone === 'error' ? 'admin-result alert' : 'admin-result'
-      }
-      role={message?.tone === 'error' ? 'alert' : 'status'}
-      aria-live={message?.tone === 'error' ? undefined : 'polite'}
-    >
-      {busy && !confirming ? r.saving : (message?.text ?? '')}
-    </p>
+    <>
+      <p
+        ref={statusRef}
+        tabIndex={-1}
+        className="admin-result"
+        role="status"
+        aria-live="polite"
+      >
+        {message?.tone === 'status'
+          ? message.text
+          : busy && !confirming && !message
+            ? r.saving
+            : ''}
+      </p>
+      {message?.tone === 'error' && (
+        <p
+          ref={alertRef}
+          tabIndex={-1}
+          className="admin-result alert"
+          role="alert"
+        >
+          {message.text}
+          {signIn(message.error)}
+        </p>
+      )}
+    </>
   );
 
   if (finalized)
@@ -392,7 +467,7 @@ export function ReviewWorkView({
             )}
             <div>
               <dt>{r.feedbackLabel}</dt>
-              <dd>
+              <dd className="admin-feedback-text">
                 <bdi dir="auto">{review.feedback ?? ''}</bdi>
               </dd>
             </div>
@@ -499,13 +574,13 @@ export function ReviewWorkView({
             <Button
               variant="outlined"
               disabled={!canFinalize}
-              aria-describedby={canFinalize ? undefined : finalizeHintId}
+              aria-describedby={unsaved ? finalizeHintId : undefined}
               onClick={() => setConfirming(true)}
             >
               {r.finalize}
             </Button>
           </div>
-          {!canFinalize && (
+          {unsaved && (
             <p className="hint" id={finalizeHintId}>
               {r.finalizeHint}
             </p>
@@ -518,9 +593,7 @@ export function ReviewWorkView({
 
       <ModalDialog
         open={confirming}
-        onClose={() => {
-          if (!busy) setConfirming(false);
-        }}
+        onClose={closeDialog}
         title={r.confirmTitle}
         closeLabel={r.cancel}
         describedBy={`${id}-final-warning`}
@@ -541,16 +614,31 @@ export function ReviewWorkView({
           </div>
         </dl>
         <p id={`${id}-final-warning`}>{r.final}</p>
+        {dialogError && (
+          <p
+            ref={dialogErrorRef}
+            className="alert admin-dialog-error"
+            role="alert"
+            tabIndex={-1}
+          >
+            {t.errors[dialogError]}
+            {signIn(dialogError)}
+          </p>
+        )}
         <div className="admin-dialog-actions">
           <Button
             variant="text"
-            onClick={() => setConfirming(false)}
+            onClick={closeDialog}
             disabled={busy}
             data-autofocus
           >
             {r.cancel}
           </Button>
-          <Button onClick={finalize} disabled={busy}>
+          <Button
+            onClick={finalize}
+            disabled={busy}
+            aria-busy={busy || undefined}
+          >
             {busy ? r.finalizing : r.confirm}
           </Button>
         </div>

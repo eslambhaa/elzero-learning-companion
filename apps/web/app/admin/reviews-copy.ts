@@ -29,8 +29,8 @@ export const adminReviewsCopy = {
       appeal: 'Appeal',
     },
     states: {
-      review_needed: 'Waiting',
-      audit: 'In progress',
+      review_needed: 'Not scored yet',
+      audit: 'Scored, not final',
     },
     errors: {
       review_conflict:
@@ -67,6 +67,7 @@ export const adminReviewsCopy = {
       noReviews: 'No reviews are waiting.',
       noChecks: 'No checks are waiting for a reviewer.',
       pending: 'Working…',
+      notReady: 'This review cannot start yet: no rubric is approved.',
     },
     review: {
       title: 'Review',
@@ -151,11 +152,11 @@ export const adminReviewsCopy = {
     types: {
       project_submission: 'مشروع',
       check_failed: 'فحص متوقف',
-      appeal: 'طعن',
+      appeal: 'تظلّم',
     },
     states: {
-      review_needed: 'في الانتظار',
-      audit: 'قيد المراجعة',
+      review_needed: 'لم تُقيَّم بعد',
+      audit: 'مُقيَّمة، غير نهائية',
     },
     errors: {
       review_conflict: 'أخذ مراجع آخر هذه المراجعة. حُدّثت القائمة.',
@@ -191,6 +192,7 @@ export const adminReviewsCopy = {
       noReviews: 'لا توجد مراجعات في الانتظار.',
       noChecks: 'لا توجد فحوصات تنتظر مراجعًا.',
       pending: 'جارٍ التنفيذ…',
+      notReady: 'لا يمكن بدء هذه المراجعة الآن: لا توجد معايير تقييم معتمدة.',
     },
     review: {
       title: 'المراجعة',
@@ -208,7 +210,7 @@ export const adminReviewsCopy = {
       checkNone: 'لم تُحفظ نتائج للفحص.',
       passed: 'ناجح',
       failed: 'لم ينجح',
-      appeal: 'طعن: قيّمه تقييمًا مستقلًا',
+      appeal: 'تظلّم: قيّمه تقييمًا مستقلًا',
       appealHint: 'قيّمه من التسليم وحده. المراجعة الأولى غير معروضة.',
       states: {
         review_needed: 'تتولاها أنت، لم تُقيَّم بعد',

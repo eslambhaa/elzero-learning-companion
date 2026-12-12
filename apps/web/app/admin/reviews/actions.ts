@@ -13,7 +13,10 @@ import type { QueueActionResult } from './queue-view';
 
 // The grading queue actions (#37, 37b). The API decides the reviewer from
 // the session token and the database checks the permission, the claim and
-// the state again; these only forward what the reviewer asked for.
+// the state again; these only forward what the reviewer asked for. Claim,
+// start and save revalidate nothing: both pages are dynamic and fetch with
+// no-store, the view navigates or keeps the returned review itself, and a
+// conflict calls router.refresh().
 const isId = (value: unknown): value is string =>
   typeof value === 'string' && value.length <= 64;
 
@@ -23,7 +26,6 @@ export async function claimReviewAction(
   if (!isId(reviewId)) return { ok: false, error: 'review_not_found' };
   const result = await claimReview(reviewId);
   if (!result.ok) return { ok: false, error: result.error };
-  revalidatePath('/admin/reviews');
   return { ok: true, reviewId: result.data.id };
 }
 
@@ -33,7 +35,6 @@ export async function startCheckReviewAction(
   if (!isId(jobId)) return { ok: false, error: 'review_not_found' };
   const result = await startCheckReview(jobId);
   if (!result.ok) return { ok: false, error: result.error };
-  revalidatePath('/admin/reviews');
   return { ok: true, reviewId: result.data.id };
 }
 
@@ -46,7 +47,6 @@ export async function saveReviewScoresAction(
   if (!parsed.success) return { ok: false, error: 'invalid_request' };
   const result = await saveReviewScores(reviewId, parsed.data);
   if (!result.ok) return { ok: false, error: result.error };
-  revalidatePath(`/admin/reviews/${result.data.id}`);
   return { ok: true, review: result.data };
 }
 

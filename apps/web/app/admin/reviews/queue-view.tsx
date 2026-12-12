@@ -9,7 +9,7 @@ import type {
 import { Button } from '@elzero/ui';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useId, useState, useTransition } from 'react';
+import { useEffect, useId, useRef, useState, useTransition } from 'react';
 import type { ReviewError } from '../../api-client';
 import type { Locale } from '../../preferences';
 import { adminReviewsCopy, type ReviewsCopy } from '../reviews-copy';
@@ -99,6 +99,14 @@ export function ReviewQueueView({
   const router = useRouter();
   const [busy, startTransition] = useTransition();
   const [message, setMessage] = useState('');
+  const [error, setError] = useState<ReviewError | null>(null);
+  // Bumped on every failed action: the pressed button was disabled (and its
+  // row may be gone after a refresh), so focus moves to the result.
+  const [failures, setFailures] = useState(0);
+  const resultRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (failures > 0) resultRef.current?.focus();
+  }, [failures]);
   const { times, numbers } = formatters(locale);
   const nowTime = new Date(now).getTime();
 
@@ -111,13 +119,21 @@ export function ReviewQueueView({
 
   function run(action: () => Promise<QueueActionResult>) {
     setMessage('');
+    setError(null);
     startTransition(async () => {
       const result = await action();
       if (result.ok) {
         router.push(`/admin/reviews/${result.reviewId}`);
         return;
       }
-      setMessage(t.errors[result.error]);
+      // Here invalid_request means no approved rubric, not a scoring error.
+      setMessage(
+        result.error === 'invalid_request'
+          ? q.notReady
+          : t.errors[result.error],
+      );
+      setError(result.error);
+      setFailures((n) => n + 1);
       // Someone else took it, or it is gone: show the list as it is now.
       if (
         result.error === 'review_conflict' ||
@@ -182,11 +198,19 @@ export function ReviewQueueView({
   return (
     <>
       <p
+        ref={resultRef}
+        tabIndex={-1}
         className={message ? 'admin-result alert' : 'admin-result'}
         role="status"
         aria-live="polite"
       >
         {busy ? q.pending : message}
+        {!busy && error === 'unauthenticated' && (
+          <>
+            {' '}
+            <Link href="/login?next=%2Fadmin%2Freviews">{t.signIn}</Link>
+          </>
+        )}
       </p>
 
       <section className="admin-card" aria-labelledby={`${id}-reviews`}>
@@ -229,13 +253,17 @@ export function ReviewQueueView({
                         {t.states[review.state]}
                       </td>
                       <td data-label={q.dueColumn}>
-                        <Time value={review.dueAt} t={t} times={times} />
-                        {overdue && (
-                          <>
-                            {' '}
-                            <span className="admin-overdue">{q.overdue}</span>
-                          </>
-                        )}
+                        {/* One grid item at narrow widths, so the label
+                            stays beside the date. */}
+                        <span>
+                          <Time value={review.dueAt} t={t} times={times} />
+                          {overdue && (
+                            <>
+                              {' '}
+                              <span className="admin-overdue">{q.overdue}</span>
+                            </>
+                          )}
+                        </span>
                       </td>
                       <td data-label={q.actionColumn}>
                         {reviewAction(review, nameId)}

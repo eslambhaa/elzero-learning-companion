@@ -1544,6 +1544,11 @@ html[data-reduced-motion='true'] *::after {
   font: inherit;
   padding-inline: 0.5rem;
 }
+/* The finalized feedback keeps the reviewer's line breaks. */
+.admin-feedback-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .admin-total {
   font-size: 1.125rem;
   font-weight: 700;
@@ -1556,8 +1561,7 @@ html[data-reduced-motion='true'] *::after {
 }
 .admin-link-button:focus-visible,
 .admin-card a:focus-visible,
-.admin-score-form input:focus-visible,
-.admin-result:focus-visible {
+.admin-score-form input:focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 3px;
 }

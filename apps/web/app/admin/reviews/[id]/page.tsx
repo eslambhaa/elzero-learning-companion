@@ -6,6 +6,11 @@ import { finalizeReviewAction, saveReviewScoresAction } from '../actions';
 import { ReviewsRefusal } from '../refusal';
 import { ReviewWorkView } from './review-view';
 
+// Sign-in returns to this review; an id that is not a UUID returns to the
+// queue.
+const reviewPath =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export async function generateMetadata() {
   const { locale } = await getPreferences();
   return { title: adminReviewsCopy[locale].review.title };
@@ -45,7 +50,7 @@ export default async function AdminReview({
                 ? 'unauthenticated'
                 : 'unavailable'
           }
-          next="/admin/reviews"
+          next={reviewPath.test(id) ? `/admin/reviews/${id}` : '/admin/reviews'}
         />
       ) : (
         <ReviewWorkView

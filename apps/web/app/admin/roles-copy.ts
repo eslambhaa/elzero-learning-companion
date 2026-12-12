@@ -140,8 +140,8 @@ export const adminRolesCopy = {
       'review.claimed': 'تولّي مراجعة',
       'review.scored': 'تقييم مراجعة',
       'review.finalized': 'اعتماد مراجعة نهائيًا',
-      'review.appeal_opened': 'فتح طعن',
-      'review.appeal_assigned': 'تولّي طعن',
+      'review.appeal_opened': 'فتح تظلّم',
+      'review.appeal_assigned': 'تولّي تظلّم',
     },
     results: {
       granted: 'مُنح الدور.',

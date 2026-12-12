@@ -986,3 +986,122 @@ test('AC17: the audit view shows review events in Arabic', async () => {
   assert.equal(page.includes('No account recorded'), false);
   assert.ok(shortId(html, reviewA));
 });
+
+// --- Round 2: focus, live regions and small fixes (Karim, 37b round 2) -------------------
+
+test('AC16: after Save and after Finalize focus moves to the result; a failed Finalize keeps the dialog with a focused error', () => {
+  const src = source('./admin/reviews/[id]/review-view.tsx');
+  // Every outcome bumps a counter; focus follows once the dialog has closed,
+  // so a disabled Save or Finalize never leaves focus on <body>.
+  assert.match(src, /setOutcomes\(\(n\) => n \+ 1\)/);
+  assert.match(src, /\}, \[outcomes, confirming\]\);/);
+  assert.match(
+    src,
+    /\(alertRef\.current \?\? statusRef\.current\)\?\.focus\(\)/,
+  );
+  // Save sets the focus flag on success and on failure.
+  const save = src.slice(
+    src.indexOf('function save('),
+    src.indexOf('function finalize('),
+  );
+  assert.match(save, /settle\(\)/, 'a saved result moves focus');
+  assert.match(save, /return fail\(result\)/, 'a failed save moves focus');
+  assert.match(
+    src.slice(src.indexOf('function fail('), src.indexOf('function save(')),
+    /settle\(\)/,
+  );
+  // A failed Finalize other than a conflict stays in the dialog, in a
+  // focused alert.
+  const finalize = src.slice(
+    src.indexOf('function finalize('),
+    src.indexOf('const closeDialog'),
+  );
+  assert.match(finalize, /result\.error !== 'review_conflict'/);
+  assert.match(finalize, /setDialogError\(result\.error\)/);
+  assert.ok(
+    finalize.indexOf('setDialogErrors') <
+      finalize.indexOf('setConfirming(false)'),
+    'the dialog stays open on an error',
+  );
+  assert.match(src, /dialogErrorRef\.current\?\.focus\(\)/);
+  assert.match(
+    src,
+    /ref=\{dialogErrorRef\}\s+className="alert admin-dialog-error"\s+role="alert"\s+tabIndex=\{-1\}/,
+  );
+});
+
+test('AC16: the review status line keeps one role; an error is its own alert', async () => {
+  const src = source('./admin/reviews/[id]/review-view.tsx');
+  assert.doesNotMatch(src, /role=\{[^}]*\?/, 'no role switched by a condition');
+  assert.doesNotMatch(src, /aria-live=\{[^}]*\?/, 'no aria-live switched');
+  const saved = await workView(scoredWork());
+  assert.match(
+    saved,
+    /<p[^>]*tabindex="-1"[^>]*class="admin-result"[^>]*role="status"[^>]*aria-live="polite"/,
+  );
+  const failed = await workView(scoredWork(), 'en', 'rate_limited');
+  assert.match(failed, /role="status"/);
+  assert.match(failed, /<p[^>]*class="admin-result alert"[^>]*role="alert"/);
+});
+
+test('AC16: an ended session offers Sign in back to this review', async () => {
+  const html = await workView(scoredWork(), 'en', 'unauthenticated');
+  assert.ok(
+    html.includes(
+      `href="/login?next=${encodeURIComponent(`/admin/reviews/${reviewA}`)}"`,
+    ),
+    'a sign-in link back to the review',
+  );
+  const page = source('./admin/reviews/[id]/page.tsx');
+  assert.match(
+    page,
+    /`\/admin\/reviews\/\$\{id\}`/,
+    'sign-in from the refusal returns to the review',
+  );
+});
+
+test('AC16: the queue moves focus to its result after a failed Claim or Start review, and names a missing rubric', async () => {
+  const src = source('./admin/reviews/queue-view.tsx');
+  assert.match(src, /resultRef\.current\?\.focus\(\)/);
+  assert.match(src, /ref=\{resultRef\}\s+tabIndex=\{-1\}/);
+  assert.match(src, /setFailures\(\(n\) => n \+ 1\)/);
+  assert.match(src, /'invalid_request'\s*\?\s*q\.notReady/);
+  const t = await copy();
+  for (const locale of ['en', 'ar'] as const)
+    assert.ok(at(t[locale], 'queue.notReady'), `${locale} queue.notReady`);
+});
+
+test('AC15: queue status says whether a review is scored, and the Overdue label stays with its date', async () => {
+  const t = await copy();
+  assert.equal(at(t.en, 'states.review_needed'), 'Not scored yet');
+  assert.equal(at(t.en, 'states.audit'), 'Scored, not final');
+  const html = await queueView(fullQueue());
+  const status = html.match(/<td data-label="Status">([^<]*)<\/td>/g) ?? [];
+  assert.ok(status.length > 0);
+  for (const cell of status)
+    assert.match(cell, />(Not scored yet|Scored, not final)</, cell);
+  const due = html.match(/<td data-label="Due">([\s\S]*?)<\/td>/g) ?? [];
+  assert.ok(due.length > 0);
+  for (const cell of due)
+    assert.match(
+      cell,
+      /^<td data-label="Due"><span><time/,
+      'one child in the cell',
+    );
+});
+
+test('AC15: the finalized feedback keeps its line breaks', async () => {
+  const html = await workView(finalizedWork());
+  assert.match(html, /<dd class="admin-feedback-text"><bdi dir="auto">/);
+  assert.match(
+    source('./styles.css'),
+    /\.admin-feedback-text \{\s*white-space: pre-wrap;/,
+  );
+});
+
+test('AC17: the Arabic copy calls an appeal «تظلّم»', async () => {
+  const t = await copy();
+  assert.ok(t.ar.types.appeal.includes('تظلّم'));
+  assert.ok(valuesOf(t.ar).every((v) => !v.includes('طعن')));
+  assert.ok(valuesOf((await rolesCopy()).ar).every((v) => !v.includes('طعن')));
+});
