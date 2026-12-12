@@ -2,13 +2,15 @@
 
 This guide puts the app online as one **staging** environment, so the owner can see each update after it is merged. It follows the boundaries in the [environment guide](environments.md) and the [architecture notes](architecture.md). Nothing in this guide has been deployed yet. Every step that needs an account, a sign-in, a password or a key is an owner step.
 
+**Free tiers only.** Every part runs on its provider's free plan: Vercel Hobby for the web app, a Render free web service for the API and the Supabase free plan for the database and Auth. Moving any part to a paid plan is an owner decision and is not part of this guide.
+
 > Putting the site on a public URL is a release decision. The [content README](../content/README.md) and the environment guide say that a public release needs the owner's rights review, and the site must not look like an official Elzero Web School product. Treat the staging URL as private until the owner decides.
 
 ## What goes where
 
 | Part               | Host                                               | Why                                                                                                                                                                                                                                                                                                                                                                 |
 | ------------------ | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Web (`apps/web`)   | Vercel                                             | Next.js App Router runs on Vercel with no extra config. Each pull request gets its own preview URL once the GitHub repo is connected.                                                                                                                                                                                                                               |
+| Web (`apps/web`)   | Vercel (Hobby)                                     | Next.js App Router runs on Vercel with no extra config. Each pull request gets its own preview URL once the GitHub repo is connected.                                                                                                                                                                                                                               |
 | API (`apps/api`)   | Render, one Node web service                       | The architecture notes and the environment guide already place the API on Render. The API is a long-running Fastify server: it keeps one database pool, and its rate limits live in process memory, so they work best in one always-running process rather than in short-lived serverless functions. Moving it to Vercel functions would be an architecture change. |
 | Database and Auth  | Supabase, one project                              | PostgreSQL with the repo's migrations, and Supabase Auth for Google and GitHub sign-in.                                                                                                                                                                                                                                                                             |
 | Grading worker     | Nothing to deploy                                  | No worker exists. HTML/CSS checks run in the learner's browser (ADR-T03), and the worker decision (ADR-T01, [grading-worker.md](grading-worker.md)) is still open.                                                                                                                                                                                                  |
@@ -22,10 +24,12 @@ Later, before a public launch, repeat the same steps for a separate **production
 
 These come from the providers' own docs, read on 2026-12-12. Check them again before relying on them.
 
-- **Render free web service**: it stops after 15 minutes with no requests and takes about a minute to start again. A workspace gets 750 free instance hours a month. Render says not to use free instances for production. The web app waits at most 3 seconds for the API (10 seconds for one admin call), so the first page after a quiet period can show a "could not load" message until the API is awake; reload after a minute. A paid always-on instance avoids this.
+- **Render free web service**: it stops after 15 minutes with no requests and takes about a minute to start again. A workspace gets 750 free instance hours a month. Render says not to use free instances for production. See the known limitation below.
 - **Render preview environments** (a copy of the API per pull request) need a paid Pro workspace, so this guide does not use them.
 - **Supabase free plan**: 2 active projects, 500 MB of database storage each, and a free project is paused after a week with too little database activity.
-- **Vercel**: the owner already uses Vercel for a personal site; check that the plan fits this project before connecting it.
+- **Vercel Hobby**: free, for personal and non-commercial use. A private staging site fits that; check the terms again before any commercial use. The owner already uses Vercel for a personal site.
+
+**Known staging limitation: the API's cold start.** The web app waits at most 3 seconds for the API (`timeoutMs` in `apps/web/app/api-client.ts`; 10 seconds for one admin call). A sleeping Render free service takes about a minute to start, so the first page after 15 quiet minutes can show a "could not load" or "settings cannot be loaded" message. Wait a minute and reload. This is expected on staging and is not a bug to fix in the app; it stays until the owner decides otherwise.
 
 ## Before you start
 
@@ -46,7 +50,19 @@ Keep every password and key in a password manager. Never paste them into the rep
    - the **project URL**, `https://<project-ref>.supabase.co`;
    - the **Session pooler** connection details: host `aws-<n>-<region>.pooler.supabase.com`, port `5432`, user `postgres.<project-ref>`.
 4. Open **Project Settings → API Keys** and note the **publishable key** (or the legacy anon key). It is safe for the browser. Do not copy the secret (service-role) key anywhere; this project never uses it.
-5. Open **Integrations → Data API → Settings** (or the Data API settings page) and check that the exposed schemas are only `public` and `graphql_public`. The migrations create private schemas that must stay unexposed.
+5. Open **Integrations → Data API → Settings** (or the Data API settings page) and check that the exposed schemas are only `public` and `graphql_public`. The migrations create private schemas (for example `grading_private` and `content_admin`) that must stay unexposed. Keep this list as it is after each migration. The check in Step 7 also confirms that the API roles cannot use any private schema.
+6. Before Step 2, turn off Supabase's automatic grants on new objects in `public`. Supabase may give every new table, sequence and function in `public` to `anon`, `authenticated` and `service_role` ([Supabase API security](https://supabase.com/docs/guides/api/securing-your-api)). Some migrations do not revoke all of these, so without this step `service_role` keeps access to some tables and the check in Step 7 fails. In the **SQL editor**, run:
+
+   ```sql
+   alter default privileges for role postgres in schema public
+     revoke all on tables from anon, authenticated, service_role;
+   alter default privileges for role postgres in schema public
+     revoke all on sequences from anon, authenticated, service_role;
+   alter default privileges for role postgres in schema public
+     revoke all on functions from anon, authenticated, service_role;
+   ```
+
+   This changes only objects created later. The migrations grant everything the app needs explicitly. If the Data API settings show **Automatically expose new tables**, turn it off as well.
 
 ## Step 2: Apply the migrations from your Mac
 
@@ -69,7 +85,7 @@ MIGRATION_DATABASE_URL='postgresql://postgres.<project-ref>:<database password>@
 
 What the migrations create: all tables with forced row level security (RLS), the private schemas and their `security definer` functions, and the `elzero_api` role that the API logs in as. `elzero_api` cannot log in until Step 3. Seeded config rows (scoring config, rubric v1, rewards) come from the migrations themselves. There is no separate seed for staging: `pnpm local:seed` is for the local Supabase stack only and must not be pointed at staging.
 
-**Future migrations.** When a merged pull request adds a migration (a new `00NN_*.sql` file), run the same command again from an up-to-date `main`. Migrations are additive, so do it right after the merge. Until you do, only the new feature's routes fail; older routes keep working. Before applying, read the matching section of the [environment guide](environments.md#database-setup); some migrations list extra checks for staging. Never apply a migration from a branch that is not merged.
+**Future migrations.** When a merged pull request adds a migration (a new `00NN_*.sql` file), run the same command again from an up-to-date `main`, then the database check in Step 7. Migrations are additive, so do it right after the merge. Until you do, only the new feature's routes fail; older routes keep working. Before applying, read the matching section of the [environment guide](environments.md#database-setup); some migrations list extra checks for staging. Never apply a migration from a branch that is not merged.
 
 ## Step 3: Let the API role log in
 
@@ -121,7 +137,7 @@ Create a **Web Service** from the GitHub repository with these settings:
 | Start command     | `node apps/api/dist/index.js`                                                                         |
 | Health check path | `/health`                                                                                             |
 | Region            | the same as or near the Supabase project                                                              |
-| Instance type     | Free to start (see the limits above)                                                                  |
+| Instance type     | Free (see the limits above)                                                                           |
 | Auto-deploy       | On commit                                                                                             |
 | Build filters     | optional: ignored paths `apps/web/**`, `packages/ui/**`, `docs/**`, `prototype/**`                    |
 
@@ -133,6 +149,7 @@ Environment variables on the service:
 | `SUPABASE_URL` | `https://<project-ref>.supabase.co`             | no     |
 | `DATABASE_URL` | the `elzero_api` session pooler URL from Step 3 | yes    |
 
+- Names only, for the staging service: `HOST`, `SUPABASE_URL`, `DATABASE_URL`, and `NODE_VERSION` only if needed. Render supplies `PORT`. No value belongs in the repository.
 - Do not set `PORT`; Render sets it and the API reads it.
 - The Node version comes from `engines.node` in the root `package.json` (`>=24 <25`). Set `NODE_VERSION=24` only if a build picks another version.
 - Do not set `NODE_ENV=production` for the build; the build needs the TypeScript and Turborepo dev dependencies.
@@ -171,6 +188,54 @@ When it is live, open `https://<render-service>.onrender.com/health`. It should 
 5. Optional: under **Settings → Deployment Protection**, check who can open preview and production URLs, and limit them while the site is private.
 
 ## Step 7: Check that it works
+
+### Check the database (read-only)
+
+From the repository root on your Mac, on the same up-to-date `main` you used in Step 2, run:
+
+```sh
+VERIFY_DATABASE_URL='<the same owner URL as MIGRATION_DATABASE_URL in Step 2>' \
+  pnpm --filter @elzero/database verify:staging
+```
+
+- It needs the owner connection, because only the owner can read the migration records. Treat the value as in Step 2: type it in your own terminal and never save it in the repository.
+- It never writes. It opens one read-only transaction and only runs `SELECT` on PostgreSQL's catalogs and on the migration records.
+- It builds the expected state in memory from the migrations in your checkout, the same way the tests do, and compares the staging database with it. No network access is needed apart from the database.
+- It prints `PASS`, `FAIL` or `NOTE` for each check. The exit code is `0` when nothing failed, `1` when a check failed or the database could not be read, and `2` when `VERIFY_DATABASE_URL` is missing.
+
+| Check                       | What `PASS` means                                                                                                                                                                                                                       |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Migrations                  | Staging has applied exactly the migration files in your checkout, in order, with the same contents.                                                                                                                                     |
+| Forced RLS                  | Every table in `public` and in the private schemas has row level security enabled and forced. The `content_admin` tables are the only ones the migrations leave without RLS; they pass only while no client role has any grant on them. |
+| Client grants               | `PUBLIC`, `anon`, `authenticated` and `service_role` have exactly the schema, table, column, sequence and function grants the migrations create, nothing more.                                                                          |
+| `service_role`              | `service_role` has no grant on any app schema, table, column, sequence or function. This project never uses the secret key.                                                                                                             |
+| Private schemas             | `anon`, `authenticated` and `service_role` have no `USAGE` on any private schema, so the Data API cannot reach them even if one were exposed.                                                                                           |
+| `elzero_api` role           | `elzero_api` is not a superuser, has `noinherit` and no `bypassrls`, belongs only to `authenticated`, and can log in (Step 3).                                                                                                          |
+| `elzero_api` EXECUTE grants | `elzero_api` can execute exactly the functions the migrations grant it, no more and no fewer.                                                                                                                                           |
+| `elzero_api` other grants   | `elzero_api`'s schema, table, column and sequence grants match the migrations.                                                                                                                                                          |
+| Broad roles                 | None of the client roles or `elzero_api` is a superuser, the table owner or a member of `pg_read_all_data` or `pg_write_all_data`.                                                                                                      |
+| Data API exposed schemas    | No private schema is in the exposed list. If the list is not stored in the database (hosted Supabase may keep it in its platform settings), the check prints a `NOTE` and you confirm it in the dashboard (Step 1.5).                   |
+| JWT signing key             | Always a `NOTE`: SQL cannot see it. Confirm the asymmetric key in the dashboard (Step 4.1).                                                                                                                                             |
+
+If it fails:
+
+- **`elzero_api ... cannot log in yet`**: do Step 3.
+- **Migrations not applied, or applied migrations not in this checkout**: update `main` and run Step 2, or check whether someone applied an unmerged migration.
+- **Unexpected grants to `service_role`, or to `anon` and `authenticated` on a sequence in `public`**: Step 1.6 was skipped before the migrations ran. Do Step 1.6 now, then remove the grants Supabase added, in the SQL editor:
+
+  ```sql
+  revoke all on all tables in schema public from service_role;
+  revoke all on all sequences in schema public from anon, authenticated, service_role;
+  revoke all on all functions in schema public from service_role;
+  ```
+
+  The migrations grant none of these, so the app keeps working. Run the check again.
+
+- **Any other `FAIL`**: stop and ask the team before changing anything; it means staging differs from the reviewed migrations.
+
+Run this check again after every migration you apply (Step 2, Future migrations).
+
+### Check the running site
 
 1. `https://<render-service>.onrender.com/health` returns `{"status":"ok"}`.
 2. Open the Vercel URL. The welcome page loads.
@@ -224,6 +289,7 @@ Reviewer rights for manual review (`set_reviewer`) and rubric approval are also 
 | API (Render)           | `PORT`                                 | no     | Set by Render; do not set it yourself                                                  |
 | API (Render, optional) | `NODE_VERSION`                         | no     | `24`, only if the build picks another Node version                                     |
 | Owner's Mac only       | `MIGRATION_DATABASE_URL`               | yes    | Session pooler URL for `postgres.<project-ref>` with the database password from Step 1 |
+| Owner's Mac only       | `VERIFY_DATABASE_URL`                  | yes    | The same owner URL, used only by the read-only check in Step 7                         |
 | Supabase dashboard     | Google client ID and secret            | yes    | Google Cloud OAuth client; stays in Supabase                                           |
 | Supabase dashboard     | GitHub client ID and secret            | yes    | GitHub OAuth app; stays in Supabase                                                    |
 
