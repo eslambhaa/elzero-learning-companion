@@ -398,3 +398,15 @@ export {
   type CertificateStore,
   type CertificateVerification,
 } from './certificates.js';
+export {
+  AdminRoleError,
+  createAdminRoleStore,
+  type AdminAuditEvent,
+  type AdminAuditFeed,
+  type AdminRoleChange,
+  type AdminRoleChangeResult,
+  type AdminRoleFailure,
+  type AdminRoleHolder,
+  type AdminRoleStore,
+  type AdminRoles,
+} from './admin-roles.js';
