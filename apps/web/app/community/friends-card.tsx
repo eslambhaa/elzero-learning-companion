@@ -1,13 +1,12 @@
 'use client';
 import {
   useId,
-  useRef,
   useState,
   useTransition,
   type MouseEvent,
   type ReactNode,
 } from 'react';
-import { Banner, Button, Card } from '@elzero/ui';
+import { Banner, Button, Card, ModalDialog } from '@elzero/ui';
 import type {
   FriendsResponse,
   MemberSearchResponse,
@@ -22,6 +21,7 @@ export type FriendsActions = {
   findMember: (
     alias: unknown,
   ) => Promise<{ member: MemberSearchResponse | null } | { error: string }>;
+  loadFriends: () => Promise<FriendsResponse | null>;
   requestFriend: (alias: unknown) => Promise<string | null>;
   acceptRequest: (id: unknown) => Promise<string | null>;
   declineRequest: (id: unknown) => Promise<string | null>;
@@ -44,7 +44,8 @@ export type FriendNotice =
   | 'blocked'
   | 'unblocked'
   | 'reported';
-// error: a communityText.errors key; notice: null clears the messages.
+// error: a communityText.errors key; notice: null clears the messages;
+// refresh: reload the whole page (the leaderboard too).
 export type FriendOutcome = (
   error: string | null,
   notice: FriendNotice | null,
@@ -59,30 +60,29 @@ const reasons = [
   'other',
 ] as const satisfies readonly ReportReason[];
 const detailsMax = 500;
+// The remaining count is announced only near the limit, not on every key.
+const announceBelow = 20;
 
-// A modal <dialog>: the browser traps focus and closes it on Escape (the
-// cancel event); on close, focus returns to the button that opened it.
-function useDialog() {
-  const ref = useRef<HTMLDialogElement>(null);
-  const trigger = useRef<HTMLElement | null>(null);
-  const [alias, setAlias] = useState<string | null>(null);
-  return {
-    ref,
-    alias,
-    open(target: string, from: HTMLElement) {
-      trigger.current = from;
-      setAlias(target);
-      ref.current?.showModal();
-    },
-    close() {
-      ref.current?.close();
-    },
-    onClose() {
-      setAlias(null);
-      trigger.current?.focus();
-    },
-  };
-}
+// What a successful action changes: the whole page (a block hides members
+// from the leaderboard), only the friends lists, or nothing on screen.
+type Scope = 'page' | 'friends' | 'none';
+type Dialog = { kind: 'block' | 'remove' | 'report'; alias: string };
+
+// The search result's relation as the fresh lists show it.
+const relationIn = (
+  alias: string,
+  lists: FriendsResponse,
+): Pick<MemberSearchResponse, 'relation' | 'request_id'> => {
+  const outgoing = lists.outgoing.find((r) => r.alias === alias);
+  if (outgoing)
+    return { relation: 'outgoing', request_id: outgoing.request_id };
+  const incoming = lists.incoming.find((r) => r.alias === alias);
+  if (incoming)
+    return { relation: 'incoming', request_id: incoming.request_id };
+  if (lists.friends.some((f) => f.alias === alias))
+    return { relation: 'friend', request_id: undefined };
+  return { relation: 'none', request_id: undefined };
+};
 
 export function FriendsCard({
   locale,
@@ -95,17 +95,25 @@ export function FriendsCard({
   actions: FriendsActions;
   onOutcome: FriendOutcome;
 }) {
-  const t = communityText[locale].friends;
+  const text = communityText[locale];
+  const t = text.friends;
   const id = useId();
   const [busy, start] = useTransition();
+  // The lists from the page, replaced by a fresh read after a request,
+  // answer or cancel, and by the page's own after a full refresh.
+  const [lists, setLists] = useState(friends);
+  const [given, setGiven] = useState(friends);
+  if (friends !== given) {
+    setGiven(friends);
+    setLists(friends);
+  }
   const [query, setQuery] = useState('');
   const [searched, setSearched] = useState<string | null>(null);
   const [result, setResult] = useState<MemberSearchResponse | null>(null);
+  const [dialog, setDialog] = useState<Dialog | null>(null);
   const [reason, setReason] = useState<ReportReason | null>(null);
   const [details, setDetails] = useState('');
-  const blockDialog = useDialog();
-  const removeDialog = useDialog();
-  const reportDialog = useDialog();
+  const [reportError, setReportError] = useState<string | null>(null);
   const numbers = locale === 'ar' ? 'ar-EG' : 'en';
   const pct = new Intl.NumberFormat(numbers, {
     style: 'percent',
@@ -113,30 +121,85 @@ export function FriendsCard({
   });
   const count = new Intl.NumberFormat(numbers);
 
-  const lookUp = async (alias: string) => {
-    const outcome = await actions.findMember(alias);
-    if (!outcome || 'error' in outcome) {
-      setResult(null);
-      setSearched(null);
-      onOutcome(outcome?.error ?? 'failed', null, false);
-      return;
-    }
-    setSearched(alias);
-    setResult(outcome.member);
+  const clearSearch = () => {
+    setSearched(null);
+    setResult(null);
   };
-  const search = (alias: string) =>
+  const search = (alias: string) => {
+    onOutcome(null, null, false);
     start(async () => {
-      onOutcome(null, null, false);
-      await lookUp(alias.trim());
+      const outcome = await actions.findMember(alias);
+      if (!outcome || 'error' in outcome) {
+        clearSearch();
+        onOutcome(outcome?.error ?? 'failed', null, false);
+        return;
+      }
+      setSearched(alias);
+      setResult(outcome.member);
     });
-  // Runs one action; on success the lists refresh and an open search result
-  // is looked up again so its buttons match the new relation.
-  const act = (task: () => Promise<string | null>, done: FriendNotice) =>
+  };
+  // Runs one action. The previous outcome is cleared first, outside the
+  // transition, so a repeated outcome (two accepts in a row) still moves
+  // focus to the message and is announced. The open search result is updated
+  // from what the action did, without searching again.
+  const act = (
+    task: () => Promise<string | null>,
+    done: FriendNotice,
+    scope: Scope,
+    alias: string,
+  ) => {
+    onOutcome(null, null, false);
     start(async () => {
       const error = await task();
-      onOutcome(error, error ? null : done, !error);
-      if (!error && searched) await lookUp(searched);
+      if (error) {
+        onOutcome(error, null, false);
+        return;
+      }
+      const fresh = scope === 'friends' ? await actions.loadFriends() : null;
+      if (fresh) setLists(fresh);
+      if (alias === searched) {
+        // Blocked or unblocked: search again to see them, if visible.
+        if (done === 'blocked' || done === 'unblocked') clearSearch();
+        else if (done === 'removed')
+          setResult(
+            (r) => r && { ...r, relation: 'none', request_id: undefined },
+          );
+        else if (scope === 'friends') {
+          if (fresh)
+            setResult((r) => r && { ...r, ...relationIn(alias, fresh) });
+          else clearSearch();
+        }
+      }
+      // A failed fresh read falls back to reloading the page.
+      onOutcome(
+        null,
+        done,
+        scope === 'page' || (scope === 'friends' && !fresh),
+      );
     });
+  };
+  const closeDialog = () => {
+    // A report keeps its dialog until the server answers.
+    if (!busy) setDialog(null);
+  };
+  const sendReport = (alias: string, chosen: ReportReason) => {
+    if (busy) return;
+    setReportError(null);
+    onOutcome(null, null, false);
+    start(async () => {
+      const error = await actions.report(alias, chosen, details);
+      if (error) {
+        setReportError(error);
+        return;
+      }
+      setDialog(null);
+      onOutcome(null, 'reported', false);
+    });
+  };
+  const left = detailsMax - details.length;
+  // Dialog titles hold the alias, isolated so it reads LTR in Arabic.
+  const titled = (title: string, alias: string) =>
+    `${title} \u2068${alias}\u2069`;
 
   const button = (
     label: string,
@@ -155,15 +218,14 @@ export function FriendsCard({
     </Button>
   );
   const blockButton = (alias: string) =>
-    button(t.block, alias, (event) =>
-      blockDialog.open(alias, event.currentTarget),
-    );
+    button(t.block, alias, () => setDialog({ kind: 'block', alias }));
   const reportButton = (alias: string) =>
-    button(t.report, alias, (event) => {
-      // A fresh report form each time.
+    button(t.report, alias, () => {
+      // A fresh report form each time it opens.
       setReason(null);
       setDetails('');
-      reportDialog.open(alias, event.currentTarget);
+      setReportError(null);
+      setDialog({ kind: 'report', alias });
     });
   const row = (
     alias: string,
@@ -183,26 +245,41 @@ export function FriendsCard({
       <span className="friends-actions">{controls}</span>
     </li>
   );
-  const requestControls = (alias: string, requestId: string) => (
+  const answerButtons = (alias: string, requestId: string) => (
     <>
       {button(
         t.accept,
         alias,
-        () => act(() => actions.acceptRequest(requestId), 'accepted'),
+        () =>
+          act(
+            () => actions.acceptRequest(requestId),
+            'accepted',
+            'friends',
+            alias,
+          ),
         'filled',
       )}
       {button(t.decline, alias, () =>
-        act(() => actions.declineRequest(requestId), 'declined'),
+        act(
+          () => actions.declineRequest(requestId),
+          'declined',
+          'friends',
+          alias,
+        ),
       )}
-      {blockButton(alias)}
-      {reportButton(alias)}
     </>
   );
   const cancelButton = (alias: string, requestId: string) =>
     button(
       t.cancel,
       alias,
-      () => act(() => actions.cancelRequest(requestId), 'requestCancelled'),
+      () =>
+        act(
+          () => actions.cancelRequest(requestId),
+          'requestCancelled',
+          'friends',
+          alias,
+        ),
       'outlined',
     );
 
@@ -214,7 +291,13 @@ export function FriendsCard({
           button(
             t.addFriend,
             alias,
-            () => act(() => actions.requestFriend(alias), 'requestSent'),
+            () =>
+              act(
+                () => actions.requestFriend(alias),
+                'requestSent',
+                'friends',
+                alias,
+              ),
             'filled',
           )}
         {relation === 'outgoing' && requestId && (
@@ -223,19 +306,9 @@ export function FriendsCard({
             {cancelButton(alias, requestId)}
           </>
         )}
-        {relation === 'incoming' && requestId && (
-          <>
-            {button(
-              t.accept,
-              alias,
-              () => act(() => actions.acceptRequest(requestId), 'accepted'),
-              'filled',
-            )}
-            {button(t.decline, alias, () =>
-              act(() => actions.declineRequest(requestId), 'declined'),
-            )}
-          </>
-        )}
+        {relation === 'incoming' &&
+          requestId &&
+          answerButtons(alias, requestId)}
         {relation === 'friend' && (
           <span className="friends-badge">{t.isFriend}</span>
         )}
@@ -245,34 +318,38 @@ export function FriendsCard({
     );
   };
 
-  const lists = friends && (
+  const sections = lists && (
     <>
       <section className="friends-section" aria-labelledby={`${id}-requests`}>
         <h3 id={`${id}-requests`}>{t.requestsTitle}</h3>
-        {friends.incoming.length === 0 && friends.outgoing.length === 0 ? (
+        {lists.incoming.length === 0 && lists.outgoing.length === 0 ? (
           <p className="hint">{t.noRequests}</p>
         ) : (
           <>
-            {friends.incoming.length > 0 && (
+            {lists.incoming.length > 0 && (
               <>
                 <h4 className="friends-subhead">{t.received}</h4>
                 <ul className="friends-list">
-                  {friends.incoming.map((request) =>
+                  {lists.incoming.map((request) =>
                     row(
                       request.alias,
                       request.full_track_pct,
-                      requestControls(request.alias, request.request_id),
+                      <>
+                        {answerButtons(request.alias, request.request_id)}
+                        {blockButton(request.alias)}
+                        {reportButton(request.alias)}
+                      </>,
                       request.request_id,
                     ),
                   )}
                 </ul>
               </>
             )}
-            {friends.outgoing.length > 0 && (
+            {lists.outgoing.length > 0 && (
               <>
                 <h4 className="friends-subhead">{t.sent}</h4>
                 <ul className="friends-list">
-                  {friends.outgoing.map((request) =>
+                  {lists.outgoing.map((request) =>
                     row(
                       request.alias,
                       request.full_track_pct,
@@ -288,17 +365,17 @@ export function FriendsCard({
       </section>
       <section className="friends-section" aria-labelledby={`${id}-friends`}>
         <h3 id={`${id}-friends`}>{t.friendsTitle}</h3>
-        {friends.friends.length === 0 ? (
+        {lists.friends.length === 0 ? (
           <p className="hint">{t.noFriends}</p>
         ) : (
           <ul className="friends-list">
-            {friends.friends.map((friend) =>
+            {lists.friends.map((friend) =>
               row(
                 friend.alias,
                 friend.full_track_pct,
                 <>
-                  {button(t.remove, friend.alias, (event) =>
-                    removeDialog.open(friend.alias, event.currentTarget),
+                  {button(t.remove, friend.alias, () =>
+                    setDialog({ kind: 'remove', alias: friend.alias }),
                   )}
                   {blockButton(friend.alias)}
                   {reportButton(friend.alias)}
@@ -310,13 +387,13 @@ export function FriendsCard({
       </section>
       <details className="friends-blocked">
         <summary>
-          {t.blockedTitle} ({count.format(friends.blocked.length)})
+          {t.blockedTitle} ({count.format(lists.blocked.length)})
         </summary>
-        {friends.blocked.length === 0 ? (
+        {lists.blocked.length === 0 ? (
           <p className="hint">{t.noBlocked}</p>
         ) : (
           <ul className="friends-list">
-            {friends.blocked.map((blocked) =>
+            {lists.blocked.map((blocked) =>
               row(
                 blocked.alias,
                 null,
@@ -325,7 +402,12 @@ export function FriendsCard({
                     t.unblock,
                     blocked.alias,
                     () =>
-                      act(() => actions.unblock(blocked.alias), 'unblocked'),
+                      act(
+                        () => actions.unblock(blocked.alias),
+                        'unblocked',
+                        'page',
+                        blocked.alias,
+                      ),
                     'outlined',
                   )}
                   {reportButton(blocked.alias)}
@@ -338,6 +420,122 @@ export function FriendsCard({
     </>
   );
 
+  // One modal at a time, on the shared ModalDialog (a native dialog element: focus
+  // stays inside, Esc closes it, focus returns to the opener).
+  const confirm = (
+    body: string,
+    label: string,
+    onConfirm: () => void,
+    className?: string,
+  ) => (
+    <>
+      <p>{body}</p>
+      <div className="friends-dialog-actions">
+        <Button variant="text" onClick={closeDialog}>
+          {t.cancel}
+        </Button>
+        <Button className={className} onClick={onConfirm}>
+          {label}
+        </Button>
+      </div>
+    </>
+  );
+  const dialogTitle = !dialog
+    ? t.title
+    : titled(
+        dialog.kind === 'block'
+          ? t.blockTitle
+          : dialog.kind === 'remove'
+            ? t.removeTitle
+            : t.reportTitle,
+        dialog.alias,
+      );
+  const dialogBody = (open: Dialog) => {
+    const { alias } = open;
+    if (open.kind === 'block')
+      return confirm(
+        t.blockBody,
+        t.block,
+        () => {
+          setDialog(null);
+          act(() => actions.block(alias), 'blocked', 'page', alias);
+        },
+        // Filled --danger with --surface text: --surface stands in for M3
+        // on-error, as no on-error variable exists.
+        'friends-danger',
+      );
+    if (open.kind === 'remove')
+      return confirm(t.removeBody, t.remove, () => {
+        setDialog(null);
+        act(() => actions.removeFriend(alias), 'removed', 'page', alias);
+      });
+    return (
+      <form
+        className="friends-report"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (reason) sendReport(alias, reason);
+        }}
+      >
+        {reportError && (
+          <Banner tone="danger">
+            {text.errors[reportError] ?? text.errors.failed}
+          </Banner>
+        )}
+        <fieldset className="friends-reasons">
+          <legend>{t.reasonLegend}</legend>
+          {reasons.map((value) => (
+            <label key={value} className="friends-reason">
+              <input
+                type="radio"
+                name={`${id}-reason`}
+                value={value}
+                checked={reason === value}
+                onChange={() => setReason(value)}
+                required
+              />
+              {t.reasons[value]}
+            </label>
+          ))}
+        </fieldset>
+        <div className="field">
+          <label htmlFor={`${id}-details`}>{t.detailsLabel}</label>
+          <textarea
+            id={`${id}-details`}
+            rows={3}
+            maxLength={detailsMax}
+            value={details}
+            onChange={(event) => setDetails(event.target.value)}
+            aria-describedby={`${id}-details-count ${id}-report-note`}
+          />
+          <p className="hint" id={`${id}-details-count`}>
+            {t.charactersLeft} {count.format(left)}
+          </p>
+          <p className="ui-visually-hidden" aria-live="polite">
+            {left <= announceBelow
+              ? `${t.charactersLeft} ${count.format(left)}`
+              : ''}
+          </p>
+        </div>
+        <p className="hint" id={`${id}-report-note`}>
+          {t.reportNote}
+        </p>
+        <div className="friends-dialog-actions">
+          <Button variant="text" onClick={closeDialog}>
+            {t.cancel}
+          </Button>
+          <Button
+            type="submit"
+            disabled={!reason}
+            aria-busy={busy || undefined}
+          >
+            {t.submit}
+          </Button>
+        </div>
+      </form>
+    );
+  };
+
   return (
     <Card className="habits-card friends-card" aria-labelledby={`${id}-title`}>
       <h2 id={`${id}-title`}>{t.title}</h2>
@@ -348,7 +546,7 @@ export function FriendsCard({
           role="search"
           onSubmit={(event) => {
             event.preventDefault();
-            if (query.trim()) search(query);
+            if (query.trim()) search(query.trim());
           }}
         >
           <div className="field">
@@ -376,150 +574,28 @@ export function FriendsCard({
             {t.search}
           </Button>
         </form>
-        <div role="status" aria-label={t.result}>
-          {searched &&
-            (result ? (
-              <ul className="friends-list">
-                {row(
-                  result.alias,
-                  result.full_track_pct,
-                  resultControls(result),
-                )}
-              </ul>
-            ) : (
-              <p className="hint">{t.notFound}</p>
-            ))}
-        </div>
+        {/* Only this short text is live; the result row and its buttons
+            are outside it. */}
+        <p role="status" className={result ? 'ui-visually-hidden' : 'hint'}>
+          {searched ? (result ? t.found : t.notFound) : ''}
+        </p>
+        {searched && result && (
+          <ul className="friends-list" aria-label={t.result}>
+            {row(result.alias, result.full_track_pct, resultControls(result))}
+          </ul>
+        )}
       </section>
-      {friends ? lists : <Banner tone="warning">{t.loadError}</Banner>}
+      {lists ? sections : <Banner tone="warning">{t.loadError}</Banner>}
 
-      <dialog
-        ref={blockDialog.ref}
-        className="friends-dialog"
-        aria-labelledby={`${id}-block-title`}
-        aria-describedby={`${id}-block-body`}
-        onClose={blockDialog.onClose}
+      <ModalDialog
+        open={dialog !== null}
+        onClose={closeDialog}
+        title={dialogTitle}
+        closeLabel={t.close}
+        className="friends-modal"
       >
-        <h3 id={`${id}-block-title`}>
-          {t.blockTitle}{' '}
-          {blockDialog.alias && <bdi dir="ltr">{blockDialog.alias}</bdi>}
-        </h3>
-        <p id={`${id}-block-body`}>{t.blockBody}</p>
-        <div className="friends-dialog-actions">
-          <Button variant="text" onClick={blockDialog.close}>
-            {t.cancel}
-          </Button>
-          <Button
-            className="friends-danger"
-            disabled={busy}
-            aria-busy={busy || undefined}
-            onClick={() => {
-              const alias = blockDialog.alias;
-              blockDialog.close();
-              if (alias) act(() => actions.block(alias), 'blocked');
-            }}
-          >
-            {t.block}
-          </Button>
-        </div>
-      </dialog>
-
-      <dialog
-        ref={removeDialog.ref}
-        className="friends-dialog"
-        aria-labelledby={`${id}-remove-title`}
-        aria-describedby={`${id}-remove-body`}
-        onClose={removeDialog.onClose}
-      >
-        <h3 id={`${id}-remove-title`}>
-          {t.removeTitle}{' '}
-          {removeDialog.alias && <bdi dir="ltr">{removeDialog.alias}</bdi>}
-        </h3>
-        <p id={`${id}-remove-body`}>{t.removeBody}</p>
-        <div className="friends-dialog-actions">
-          <Button variant="text" onClick={removeDialog.close}>
-            {t.cancel}
-          </Button>
-          <Button
-            disabled={busy}
-            aria-busy={busy || undefined}
-            onClick={() => {
-              const alias = removeDialog.alias;
-              removeDialog.close();
-              if (alias) act(() => actions.removeFriend(alias), 'removed');
-            }}
-          >
-            {t.remove}
-          </Button>
-        </div>
-      </dialog>
-
-      <dialog
-        ref={reportDialog.ref}
-        className="friends-dialog"
-        aria-labelledby={`${id}-report-title`}
-        onClose={reportDialog.onClose}
-      >
-        <form
-          className="friends-report"
-          onSubmit={(event) => {
-            event.preventDefault();
-            const alias = reportDialog.alias;
-            if (!alias || !reason) return;
-            const note = details;
-            reportDialog.close();
-            act(() => actions.report(alias, reason, note), 'reported');
-          }}
-        >
-          <h3 id={`${id}-report-title`}>
-            {t.reportTitle}{' '}
-            {reportDialog.alias && <bdi dir="ltr">{reportDialog.alias}</bdi>}
-          </h3>
-          <fieldset className="friends-reasons">
-            <legend>{t.reasonLegend}</legend>
-            {reasons.map((value) => (
-              <label key={value} className="friends-reason">
-                <input
-                  type="radio"
-                  name={`${id}-reason`}
-                  value={value}
-                  checked={reason === value}
-                  onChange={() => setReason(value)}
-                  required
-                />
-                {t.reasons[value]}
-              </label>
-            ))}
-          </fieldset>
-          <div className="field">
-            <label htmlFor={`${id}-details`}>{t.detailsLabel}</label>
-            <textarea
-              id={`${id}-details`}
-              rows={3}
-              maxLength={500}
-              value={details}
-              onChange={(event) => setDetails(event.target.value)}
-              aria-describedby={`${id}-details-count`}
-            />
-            <p className="hint" id={`${id}-details-count`} aria-live="polite">
-              {count.format(detailsMax - details.length)} {t.characters}
-            </p>
-          </div>
-          <p className="hint">{t.reportNote}</p>
-          <div className="friends-dialog-actions">
-            <Button variant="text" onClick={reportDialog.close}>
-              {t.cancel}
-            </Button>
-            <Button
-              type="submit"
-              disabled={busy || !reason}
-              aria-busy={busy || undefined}
-            >
-              {t.submit}
-            </Button>
-          </div>
-        </form>
-      </dialog>
+        {dialog && dialogBody(dialog)}
+      </ModalDialog>
     </Card>
   );
 }

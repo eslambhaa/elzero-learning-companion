@@ -3062,8 +3062,7 @@ html[data-focus-mode][dir='rtl'] .academy-canvas-frame {
 .friends-blocked[open] summary {
   margin-block-end: 0.5rem;
 }
-.friends-card textarea,
-.friends-dialog textarea {
+.friends-modal textarea {
   inline-size: 100%;
   min-block-size: 5rem;
   padding: 0.5rem 0.75rem;
@@ -3075,38 +3074,23 @@ html[data-focus-mode][dir='rtl'] .academy-canvas-frame {
   resize: vertical;
 }
 .friends-card summary:focus-visible,
-.friends-dialog textarea:focus-visible,
-.friends-dialog input:focus-visible {
+.friends-modal textarea:focus-visible,
+.friends-modal input:focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 3px;
 }
-.friends-dialog {
+.friends-modal {
   inline-size: min(100% - 2rem, 32rem);
-  max-block-size: calc(100% - 2rem);
-  padding: 1.5rem;
-  border: 1px solid var(--border);
-  border-radius: 28px;
-  background: var(--surface-container-high);
-  color: var(--text);
 }
-.friends-dialog::backdrop {
-  background: rgb(0 0 0 / 0.4);
-}
-.friends-dialog h3 {
-  margin-block: 0 0.75rem;
-  font-size: 1.125rem;
+.friends-modal h2 {
   overflow-wrap: anywhere;
 }
-.friends-dialog p {
-  margin-block: 0 0.75rem;
+.friends-modal p {
+  margin: 0;
 }
 .friends-report {
   display: grid;
   gap: 0.75rem;
-}
-.friends-report h3,
-.friends-report p {
-  margin: 0;
 }
 .friends-reasons {
   display: grid;
@@ -3128,6 +3112,7 @@ html[data-focus-mode][dir='rtl'] .academy-canvas-frame {
   justify-content: flex-end;
   gap: 0.5rem;
 }
+/* --surface stands in for M3 on-error, which has no variable here. */
 .friends-danger.ui-button {
   background: var(--danger);
   color: var(--surface);

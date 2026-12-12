@@ -507,6 +507,10 @@ test('AC12: a report is 202 with no body and is stored trimmed; bad input is 400
     { alias: 'api_delta', reason: 'spam', details: '   ' },
     { alias: 'api_delta', reason: 'spam', details: 'bell\u0007here' },
     { alias: 'api_delta', reason: 'spam', details: 'tab\there' },
+    { alias: 'api_delta', reason: 'spam', details: 'c1\u0085here' },
+    { alias: 'api_delta', reason: 'spam', details: 'bidi\u202ehere' },
+    { alias: 'api_delta', reason: 'spam', details: 'isolate\u2066here' },
+    { alias: 'api_delta', reason: 'spam', details: 'zero\u200bwidth' },
     { reason: 'spam' },
   ])
     problem(await report(bad), 400, 'invalid_request');

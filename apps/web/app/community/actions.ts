@@ -2,6 +2,7 @@
 import {
   aliasSchema,
   reportReasons,
+  type FriendsResponse,
   type MemberSearchResponse,
   type ReportReason,
 } from '@elzero/shared';
@@ -11,6 +12,7 @@ import {
   cancelFriendRequest,
   changeCommunityAlias,
   findCommunityMember,
+  getFriends,
   joinCommunity,
   removeFriend,
   reportMember,
@@ -55,6 +57,12 @@ export async function findMemberAction(
   if (result.error === 'member_not_found') return { member: null };
   return { error: result.error };
 }
+// A fresh read of the lists after a request, answer or cancel; null when it
+// fails (the view then reloads the page).
+export async function loadFriendsAction(): Promise<FriendsResponse | null> {
+  const result = await getFriends();
+  return result.ok && result.data ? result.data : null;
+}
 export async function requestFriendAction(alias: unknown) {
   const target = aliasOf(alias);
   if (!target) return 'member_not_found';
@@ -98,7 +106,16 @@ export async function reportAction(
   const target = aliasOf(alias);
   if (!target) return 'member_not_found';
   if (!reportReasons.includes(reason as ReportReason)) return 'failed';
-  const note = typeof details === 'string' ? details.trim() : '';
+  // Pasted text often holds tabs and invisible characters, which the API
+  // refuses: a tab becomes a space, and other control characters (except
+  // line breaks) and format characters (bidi, zero-width) are dropped.
+  const note =
+    typeof details === 'string'
+      ? details
+          .replace(/\t/g, ' ')
+          .replace(/(?![\n\r])[\p{Cc}\p{Cf}]/gu, '')
+          .trim()
+      : '';
   return errorOf(
     await reportMember(target, reason as ReportReason, note || undefined),
   );

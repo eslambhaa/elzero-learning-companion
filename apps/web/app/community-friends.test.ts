@@ -181,6 +181,8 @@ test('AC18: non-members do not see the Friends card', async () => {
   const html = await render(undefined, { joined: false });
   for (const text of ['Find a member', 'No pending requests.', 'Blocked'])
     assert.equal(html.includes(text), false, text);
+  // An invited learner who has not joined still sees the leaderboard (B033).
+  assert.ok(html.includes('top_one'), 'leaderboard for an invited learner');
   // Same props as a member: the card shows.
   assert.ok((await render(empty)).includes('Find a member'));
 });
@@ -254,18 +256,21 @@ test('AC18: new error keys exist in both languages; Arabic has every English key
 
 // --- AC19: dialogs (source facts; live keyboard check by Hana) ---------------
 
-test('AC19: block and report use modal <dialog>s with Esc, focus return and labelled controls', () => {
+test('AC19: block, remove and report use the shared ModalDialog with labelled controls', () => {
   const src = communitySources();
-  assert.ok((src.match(/<dialog/g) ?? []).length >= 2, 'two dialogs');
-  assert.match(src, /showModal\(\)/);
-  assert.match(src, /\.focus\(\)/, 'focus returns to the trigger');
-  assert.match(src, /onCancel|'Escape'|"Escape"|\bcancel\b/);
-  assert.match(src, /aria-labelledby/);
+  // ModalDialog is a native modal <dialog>: Esc closes it (onCancel) and
+  // focus returns to the opener; the live keyboard check is Hana's.
+  assert.match(src, /import \{[^}]*\bModalDialog\b[^}]*\} from '@elzero\/ui'/);
+  assert.match(src, /<ModalDialog[\s\S]*?closeLabel=\{t\.close\}/);
+  for (const title of ['t.blockTitle', 't.removeTitle', 't.reportTitle'])
+    assert.ok(src.includes(title), title);
+  assert.doesNotMatch(src, /<dialog|showModal\(\)/, 'no bespoke dialog');
   assert.match(src, /<fieldset/);
   assert.match(src, /<legend/);
   assert.equal((src.match(/type="radio"/g) ?? []).length >= 1, true);
   assert.match(src, /<textarea/);
-  assert.match(src, /maxLength=\{500\}/);
+  assert.match(src, /maxLength=\{detailsMax\}/);
+  assert.match(src, /const detailsMax = 500;/);
   assert.match(src, /aria-busy/);
   assert.match(src, /danger/);
   for (const reason of [
@@ -276,6 +281,24 @@ test('AC19: block and report use modal <dialog>s with Esc, focus return and labe
     'other',
   ])
     assert.ok(src.includes(`'${reason}'`), reason);
+});
+
+test('AC19: every friend action clears the last outcome before it runs', () => {
+  // So two equal outcomes in a row (two accepts) still move focus to the
+  // message and are announced.
+  const card = source('./community/friends-card.tsx');
+  const act = card.slice(card.indexOf('const act = ('));
+  assert.match(
+    act.slice(0, act.indexOf('start(')),
+    /onOutcome\(null, null, false\);\s*$/,
+  );
+});
+
+test('AC19: the search live region holds text only, not the result row', async () => {
+  const card = source('./community/friends-card.tsx');
+  const live = card.match(/<p role="status"[^>]*>([\s\S]*?)<\/p>/);
+  assert.ok(live, 'status paragraph');
+  assert.doesNotMatch(live[1], /<ul|row\(|button/);
 });
 
 // --- Wiring ----------------------------------------------------------------

@@ -123,15 +123,7 @@ test('withdraw hides, keeps progress and alias; re-join restores; set_alias', as
   const store = createCommunityStore(database.db);
   const { userA, userB } = database;
   await store.withdraw(userB);
-  // Hidden at once: nobody is ranked, and the withdrawn learner can no longer
-  // read the (caller-filtered) leaderboard either.
-  assert.deepEqual(
-    (await q('select alias from community_private.leaderboard(10, 0)')).rows,
-    [],
-  );
-  await assert.rejects(store.leaderboard(userB, 10, 0), {
-    code: 'not_joined',
-  });
+  assert.deepEqual(await store.leaderboard(userB, 10, 0), []);
   assert.equal((await store.status(userB)).fullTrackPct, 50);
   assert.equal((await store.status(userB)).alias, 'owl_high');
   await assert.rejects(store.join(userA, 'owl_high'), { code: 'alias_taken' });

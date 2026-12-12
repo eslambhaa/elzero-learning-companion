@@ -24,11 +24,11 @@ create unique index friend_requests_pending_pair on public.friend_requests
   (least(requester_id, addressee_id), greatest(requester_id, addressee_id))
   where state = 'pending';
 --> statement-breakpoint
-create index friend_requests_addressee_pending on public.friend_requests (addressee_id)
-  where state = 'pending';
+-- Not partial: they serve the pending lookups and the foreign-key cascades
+-- when an account is deleted (declined and cancelled rows are kept).
+create index friend_requests_addressee on public.friend_requests (addressee_id, state);
 --> statement-breakpoint
-create index friend_requests_requester_pending on public.friend_requests (requester_id)
-  where state = 'pending';
+create index friend_requests_requester on public.friend_requests (requester_id, state);
 --> statement-breakpoint
 create table public.friendships (
   user_low uuid not null references auth.users (id) on delete cascade,
@@ -40,6 +40,9 @@ create table public.friendships (
 );
 --> statement-breakpoint
 create index friendships_user_high on public.friendships (user_high);
+--> statement-breakpoint
+create index friendships_request on public.friendships (request_id)
+  where request_id is not null;
 --> statement-breakpoint
 create table public.member_blocks (
   blocker_id uuid not null references auth.users (id) on delete cascade,
@@ -61,7 +64,13 @@ create table public.reports (
   reported_alias text not null, -- alias at report time (aliases can change)
   reason text not null
     check (reason in ('harassment', 'spam', 'inappropriate', 'impersonation', 'other')),
-  details text null check (details is null or char_length(details) between 1 and 500),
+  -- Optional free text, 1 to 500 characters, not only whitespace, and no
+  -- control or format characters (C0 except line feed, C1, bidi controls,
+  -- zero-width and other invisible format characters).
+  details text null check (details is null or (
+    char_length(details) between 1 and 500
+    and details ~ '\S'
+    and details !~ '[\x01-\x09\x0b-\x1f\x7f-\x9f\u00ad\u0600-\u0605\u061c\u06dd\u070f\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\ufeff\ufff9-\ufffb]')),
   state text not null default 'open' check (state in ('open', 'actioned', 'dismissed')),
   created_at timestamptz not null default now(),
   resolved_at timestamptz null,
@@ -78,6 +87,11 @@ create unique index reports_open_member on public.reports (reporter_id, reported
 create index reports_queue on public.reports (state, created_at);
 --> statement-breakpoint
 create index reports_reported on public.reports (reported_user_id);
+--> statement-breakpoint
+create index reports_reporter on public.reports (reporter_id);
+--> statement-breakpoint
+create index reports_resolved_by on public.reports (resolved_by)
+  where resolved_by is not null;
 --> statement-breakpoint
 alter table public.friend_requests enable row level security;
 --> statement-breakpoint
@@ -222,6 +236,11 @@ begin
   if owner_id = actor then raise exception 'community_self'; end if;
   target := community_private.visible_member(actor, target_alias);
   if target is null then raise exception 'community_member_not_found'; end if;
+  -- The requester's own lock first, so parallel requests to different
+  -- members cannot pass the 50 limit together; then the pair. No other
+  -- function takes the requester lock, so the order cannot deadlock.
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(
+    'community_private.requester:' || actor::text, 0));
   perform community_private.lock_pair(actor, target);
   if community_private.blocked_between(actor, target) then
     raise exception 'community_member_not_found';
@@ -243,9 +262,13 @@ begin
     end if;
     return existing;
   end if;
+  -- Count only the requests relations() shows, so the learner can always
+  -- cancel enough of them to get under the limit.
   if (
     select count(*) from public.friend_requests r
     where r.requester_id = actor and r.state = 'pending'
+      and community_private.is_member(r.addressee_id)
+      and not community_private.blocked_between(actor, r.addressee_id)
   ) >= 50 then
     raise exception 'community_request_limit';
   end if;
@@ -365,6 +388,14 @@ begin
   target := community_private.visible_member(actor, target_alias);
   if target is null then raise exception 'community_member_not_found'; end if;
   perform community_private.lock_pair(actor, target);
+  -- Re-checked under the lock: if the target blocked the actor meanwhile,
+  -- answer as for any member the actor cannot see.
+  if exists (
+    select 1 from public.member_blocks m
+    where m.blocker_id = target and m.blocked_id = actor
+  ) then
+    raise exception 'community_member_not_found';
+  end if;
   insert into public.member_blocks (blocker_id, blocked_id)
     values (actor, target) on conflict do nothing;
   update public.friend_requests r set state = 'cancelled', responded_at = now()
@@ -414,8 +445,10 @@ begin
     or lower(target_alias) !~ '^[a-z][a-z0-9_]{2,19}$'
     or report_member.reason is null
     or report_member.reason not in ('harassment', 'spam', 'inappropriate', 'impersonation', 'other')
-    or (report_member.details is not null
-      and char_length(report_member.details) not between 1 and 500) then
+    or (report_member.details is not null and (
+      char_length(report_member.details) not between 1 and 500
+      or report_member.details !~ '\S'
+      or report_member.details ~ '[\x01-\x09\x0b-\x1f\x7f-\x9f\u00ad\u0600-\u0605\u061c\u06dd\u070f\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\ufeff\ufff9-\ufffb]')) then
     raise exception 'community_invalid';
   end if;
   if not community_private.is_member(actor) then
@@ -494,9 +527,12 @@ begin
 end
 $$;
 --> statement-breakpoint
--- The 0022 leaderboard for one actor: ranks are computed over all active
--- members, then members blocked either way with the actor are removed, then
--- limit/offset apply. Returns rank, alias and percent; never a user id.
+-- The 0022 leaderboard as one caller sees it: members blocked either way
+-- with the caller are left out before ranking, so the ranks stay dense and
+-- a blocked learner sees no gap. Open to any caller, like the 0022
+-- leaderboard (the API keeps the eligibility gate); for a learner with no
+-- blocks it is the 0022 leaderboard. Returns rank, alias and percent; never
+-- a user id.
 create function community_private.leaderboard_for(actor uuid, page_size integer, page_offset integer)
 returns table (rank integer, alias text, full_track_pct float8)
 language plpgsql stable security definer set search_path = '' as $$
@@ -506,22 +542,24 @@ begin
     or page_offset is null or page_offset < 0 then
     raise exception 'community_invalid';
   end if;
-  if not community_private.is_member(actor) then
-    raise exception 'community_not_joined';
-  end if;
   return query
+    with hidden as (
+      select m.blocked_id as user_id from public.member_blocks m where m.blocker_id = actor
+      union
+      select m.blocker_id from public.member_blocks m where m.blocked_id = actor
+    )
     select r.rank, r.alias, r.pct from (
       select (row_number() over (order by m.pct desc, m.consented_at, m.id))::integer as rank,
-        m.user_id, m.alias, round(m.pct::numeric, 1)::float8 as pct
+        m.alias, round(m.pct::numeric, 1)::float8 as pct
       from (
-        select c.id, c.user_id, c.consented_at, a.alias,
+        select c.id, c.consented_at, a.alias,
           coalesce(community_private.full_track_pct(c.user_id), 0) as pct
         from public.community_consent c
         join public.public_aliases a on a.user_id = c.user_id
         where c.withdrawn_at is null
+          and not exists (select 1 from hidden h where h.user_id = c.user_id)
       ) m
     ) r
-    where not community_private.blocked_between(actor, r.user_id)
     order by r.rank limit page_size offset page_offset;
 end
 $$;

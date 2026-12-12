@@ -175,9 +175,7 @@ export function CommunityView({
         <Card className="habits-card" aria-labelledby={`${id}-board`}>
           <h2 id={`${id}-board`}>{t.board}</h2>
           {!rows ? (
-            <p className="hint">
-              {status.joined ? t.boardError : t.boardMembersOnly}
-            </p>
+            <p className="hint">{t.boardError}</p>
           ) : rows.length === 0 ? (
             <p className="hint">{t.empty}</p>
           ) : (

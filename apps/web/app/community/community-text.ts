@@ -29,7 +29,6 @@ export const communityText = {
     pct: 'Full Track %',
     empty: 'Nobody has joined yet.',
     boardError: 'The leaderboard could not be loaded.',
-    boardMembersOnly: 'Join the community to see the leaderboard.',
     friends: {
       title: 'Friends',
       findTitle: 'Find a member',
@@ -37,6 +36,7 @@ export const communityText = {
       searchHint: 'Enter the exact pseudonym. Partial names are not searched.',
       search: 'Search',
       notFound: 'No member with this exact pseudonym.',
+      found: 'Member found.',
       result: 'Search result',
       requestsTitle: 'Requests',
       received: 'Received',
@@ -75,7 +75,7 @@ export const communityText = {
         other: 'Something else',
       },
       detailsLabel: 'Details (optional)',
-      characters: 'characters left',
+      charactersLeft: 'Characters left:',
       reportNote:
         'Moderators review every report. The member is not told who reported them, and nothing happens automatically.',
       submit: 'Send report',
@@ -145,7 +145,6 @@ export const communityText = {
     pct: 'نسبة المسار الكامل',
     empty: 'لم ينضم أحد بعد.',
     boardError: 'تعذّر تحميل لوحة الصدارة.',
-    boardMembersOnly: 'انضم إلى المجتمع لرؤية لوحة الصدارة.',
     friends: {
       title: 'الأصدقاء',
       findTitle: 'ابحث عن عضو',
@@ -153,6 +152,7 @@ export const communityText = {
       searchHint: 'اكتب الاسم المستعار كاملًا كما هو. لا يُبحث بجزء من الاسم.',
       search: 'بحث',
       notFound: 'لا يوجد عضو بهذا الاسم المستعار تحديدًا.',
+      found: 'تم العثور على العضو.',
       result: 'نتيجة البحث',
       requestsTitle: 'الطلبات',
       received: 'الواردة',
@@ -183,13 +183,13 @@ export const communityText = {
       reasonLegend: 'السبب',
       reasons: {
         harassment: 'مضايقة',
-        spam: 'رسائل مزعجة',
+        spam: 'محتوى مزعج (سبام)',
         inappropriate: 'محتوى غير لائق',
         impersonation: 'انتحال شخصية',
         other: 'سبب آخر',
       },
       detailsLabel: 'تفاصيل (اختياري)',
-      characters: 'حرفًا متبقيًا',
+      charactersLeft: 'الأحرف المتبقية:',
       reportNote:
         'يراجع المشرفون كل بلاغ. لا يُخبَر العضو بمن أبلغ عنه، ولا يُتخذ أي إجراء تلقائيًا.',
       submit: 'إرسال البلاغ',

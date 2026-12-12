@@ -159,11 +159,10 @@ test('community_private functions are executable by elzero_api only', async () =
   // for the caller); the unfiltered leaderboard is executable by nobody.
   await api(async () => {
     await assert.rejects(q('select community_private.leaderboard(10, 0)'));
-    // It runs (and refuses a caller who is not a member).
-    await assert.rejects(
-      q('select * from community_private.leaderboard_for($1, 10, 0)', [userA]),
-      { message: 'community_not_joined' },
-    );
+    // It runs for any caller, member or not, like the 0022 leaderboard.
+    await q('select * from community_private.leaderboard_for($1, 10, 0)', [
+      userA,
+    ]);
   });
 });
 

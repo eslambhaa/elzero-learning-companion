@@ -175,7 +175,7 @@ const complete = (user: string, count: number) =>
 
 // --- AC4: actor must be an active member -------------------------------
 
-test('AC4: a non-member or withdrawn actor gets community_not_joined from every function', async () => {
+test('AC4: a non-member or withdrawn actor gets community_not_joined from every function but leaderboard_for', async () => {
   const target = await member('ac4_target');
   const outsider = randomUUID();
   await q('insert into auth.users (id) values ($1)', [outsider]);
@@ -197,7 +197,8 @@ test('AC4: a non-member or withdrawn actor gets community_not_joined from every 
     await fails(unblock(actor, 'ac4_target'), 'not_joined');
     await fails(report(actor, 'ac4_target'), 'not_joined');
     await fails(relations(actor), 'not_joined');
-    await fails(board(actor), 'not_joined');
+    // The leaderboard stays open to non-members, as under B033.
+    assert.ok((await board(actor)).some((r) => r.alias === 'ac4_target'));
   }
   assert.ok(target);
 });
@@ -299,7 +300,10 @@ test('AC6: A->B is one pending request, outgoing for A and incoming for B; repea
   assert.equal((await pending(a, b)).length, 1);
 });
 
-test('AC6: two opposite requests at once leave exactly one pending row', async () => {
+// One PGlite connection runs these one after the other, so this checks the
+// outcome of opposite requests, not the pair lock under real concurrency
+// (that is part of the live check).
+test('AC6: two opposite requests sent together leave exactly one pending row', async () => {
   const c = await member('ac6_c');
   const d = await member('ac6_d');
   const results = await Promise.allSettled([
@@ -315,9 +319,10 @@ test('AC6: two opposite requests at once leave exactly one pending row', async (
   assert.equal((await pending(c, d)).length, 1);
 });
 
-test('AC6: the 51st pending outgoing request is community_request_limit', async () => {
+test('AC6: the 51st pending outgoing request is community_request_limit; requests to withdrawn members do not count', async () => {
   const actor = await member('ac6_many');
-  for (let n = 0; n < 51; n++) await member(`ac6_t${n}`);
+  const targets: string[] = [];
+  for (let n = 0; n < 51; n++) targets.push(await member(`ac6_t${n}`));
   for (let n = 0; n < 50; n++) await request(actor, `ac6_t${n}`);
   await fails(request(actor, 'ac6_t50'), 'request_limit');
   // An existing pending request is still returned, not refused.
@@ -330,7 +335,10 @@ test('AC6: the 51st pending outgoing request is community_request_limit', async 
       )
     ).rows[0].n,
     50,
-  );
+  ); // A pending request to a member who withdrew is hidden from relations, so
+  // it does not count toward the limit either.
+  await withdraw(targets[1]);
+  assert.ok(await request(actor, 'ac6_t50'));
 });
 
 test('AC6: requests to self, unknown or withdrawn members are refused', async () => {
@@ -493,7 +501,7 @@ test('AC9: block self, unknown or withdrawn is refused', async () => {
   await fails(block(a, 'ac9_gone'), 'member_not_found');
 });
 
-test('AC9: leaderboard_for omits blocked members both ways; others keep global ranks', async () => {
+test('AC9: leaderboard_for omits blocked members both ways with dense ranks; others are unaffected', async () => {
   const fresh = await createTestDatabase();
   try {
     const a = await member('lb_a', fresh, '2026-01-01T00:00:00Z');
@@ -511,13 +519,14 @@ test('AC9: leaderboard_for omits blocked members both ways; others keep global r
       [a, 'lb_b'],
       fresh,
     );
+    // Ranked after the filter, so the blocked side sees no gap.
     assert.deepEqual(await view(a), [
       [1, 'lb_a'],
-      [3, 'lb_c'],
+      [2, 'lb_c'],
     ]);
     assert.deepEqual(await view(b), [
-      [2, 'lb_b'],
-      [3, 'lb_c'],
+      [1, 'lb_b'],
+      [2, 'lb_c'],
     ]);
     assert.deepEqual(await view(c), [
       [1, 'lb_a'],
@@ -527,7 +536,7 @@ test('AC9: leaderboard_for omits blocked members both ways; others keep global r
     // limit/offset apply after the filter
     assert.deepEqual(
       (await board(a, fresh, 1, 1)).map((r) => [r.rank, r.alias]),
-      [[3, 'lb_c']],
+      [[2, 'lb_c']],
     );
   } finally {
     await fresh.close();
@@ -610,12 +619,37 @@ test('AC12: a member blocked by the reporter can be reported; self, unknown, wit
   assert.equal((await reportsAbout(w)).length, 0);
 });
 
-test('AC12: a bad reason or details over 500 characters is refused and stores nothing', async () => {
+test('AC12: a bad reason or bad details are refused and store nothing', async () => {
   const a = await member('ac12_f');
   const b = await member('ac12_g');
   await assert.rejects(report(a, 'ac12_g', 'bogus'));
-  await assert.rejects(report(a, 'ac12_g', 'spam', 'x'.repeat(501)));
+  for (const details of [
+    'x'.repeat(501),
+    '',
+    ' \n\t ',
+    'bell\u0007here',
+    'tab\there',
+    'c1\u0085here',
+    'bidi\u202ehere',
+    'isolate\u2067here',
+    'zero\u200bwidth',
+    'bom\ufeffhere',
+  ])
+    await fails(report(a, 'ac12_g', 'spam', details), 'invalid');
   assert.equal((await reportsAbout(b)).length, 0);
+  // The table refuses them too, not only the function.
+  for (const details of ['  ', 'bell\u0007here', 'bidi\u202ehere'])
+    await assert.rejects(
+      q(
+        `insert into public.reports (reporter_id, reported_user_id, reported_alias, reason, details)
+          values ($1, $2, 'ac12_g', 'spam', $3)`,
+        [a, b, details],
+      ),
+      { code: '23514' },
+    );
+  await report(a, 'ac12_g', 'spam', 'سطر أول\nline two');
+  assert.equal((await reportsAbout(b)).length, 1);
+  await q('delete from public.reports where reported_user_id = $1', [b]);
   await report(a, 'ac12_g', 'spam', 'x'.repeat(500));
   assert.equal((await reportsAbout(b)).length, 1);
 });
@@ -873,7 +907,7 @@ test('store: leaderboard(userId, limit, offset) is filtered for the caller', asy
     await store.block(a, 'sl_b');
     assert.deepEqual(await store.leaderboard(a, 10, 0), [
       { rank: 1, alias: 'sl_a', full_track_pct: 0 },
-      { rank: 3, alias: 'sl_c', full_track_pct: 0 },
+      { rank: 2, alias: 'sl_c', full_track_pct: 0 },
     ]);
     assert.equal((await store.leaderboard(c, 10, 0)).length, 3);
   } finally {
