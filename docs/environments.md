@@ -242,7 +242,7 @@ Install [Gitleaks v8.30.1](https://github.com/gitleaks/gitleaks/releases/tag/v8.
 
 Apply `0007_content_admin` using the existing owner migration connection. Keep `content_admin` outside the Supabase Data API's exposed schemas. The migration starts with no grants and checks no external sources. The existing API connection as `elzero_api` needs no new environment variable. Keep that credential available only to Fastify and rotate it if exposed.
 
-Until a general roles interface exists, Eslam manages grants using the dedicated database owner connection. Use the verified UUID from Supabase Auth's Users view and confirm the account before granting. Use a parameterized command or replace the inert sample UUID in the SQL editor. Apply each role separately.
+Admins now manage `editor` and `publisher` grants from `/admin/roles` (see the [admin roles migration](#admin-roles-migration)). The owner SQL below still works and remains the fallback. Use the verified UUID from Supabase Auth's Users view and confirm the account before granting. Use a parameterized command or replace the inert sample UUID in the SQL editor. Apply each role separately.
 
 ```sql
 select content_admin.set_grant('00000000-0000-0000-0000-000000000000', 'editor', true);
@@ -315,3 +315,39 @@ update public.certificates
 ```
 
 To reverse, first disable the three `/v1/certificates` routes and the `/certificate` and `/certificates/verify` pages. Then, as the owner, back up `public.certificates` (dropping it deletes every certificate and its code stops verifying), run `drop schema certificates_private cascade; drop table public.certificates; drop function public.certificates_guard();` and remove journal entry idx 24 before any reapplication. Verify with `to_regclass('public.certificates')` and `to_regnamespace('certificates_private')` returning null.
+
+### Admin roles migration
+
+Migration `0025_admin_roles` adds the unexposed `admin_private` schema with `role_grants` (`admin` and `moderator`) and the append-only `audit_events`, both with forced RLS, an owner policy and every privilege revoked from `public`, `anon`, `authenticated`, `service_role` and `elzero_api`. Four `security definer` functions, `my_roles(uuid)`, `role_holders(uuid)`, `set_role(uuid, uuid, text, boolean, text)` and `audit_feed(uuid, timestamptz, integer, bigint, integer)`, are executable only by `elzero_api`. `operator_set_role(uuid, text, boolean, text)`, the helpers `roles_of`, `hold_admin`, `valid_reason` and `apply_role`, and the trigger function `reject_mutation` are executable by no client role. It changes no 0007 or 0017 grant and adds no environment variable. It is security-sensitive and goes to the owner for review before merge; apply it to staging after 0024. Keep `admin_private` out of the Supabase Data API's exposed schemas.
+
+After approval, apply the additive migration to an isolated staging database using the owner migration command. Then grant the first admin from the owner connection. Copy the account's UUID from Supabase Auth's Users view, confirm it is the right account, and replace the inert sample UUID:
+
+```sql
+select admin_private.operator_set_role('00000000-0000-0000-0000-000000000000', 'admin', true, 'Initial admin');
+```
+
+`true` means the role was granted and an audit event was written; `false` means the account already held it. Revoke it the same way with `false` as the third argument. `admin` can only be granted or revoked like this. An admin manages `editor`, `publisher`, `reviewer` and `moderator` for other accounts from `/admin/roles`, and the history of every change, including the older content and reviewer logs, is on `/admin/audit`.
+
+Verify RLS enabled and forced on both tables (`select relname, relrowsecurity, relforcerowsecurity from pg_class where oid in ('admin_private.role_grants'::regclass, 'admin_private.audit_events'::regclass)`), that `has_table_privilege` is false for every client role and privilege on both tables, and that `has_schema_privilege(role, 'admin_private', 'USAGE')` is true only for `elzero_api`. Check the functions with one loop over the client roles:
+
+```sql
+select r.role, f.fn, has_function_privilege(r.role, f.fn, 'EXECUTE') as can_execute
+from (values ('anon'), ('authenticated'), ('service_role'), ('elzero_api')) as r(role)
+cross join (values
+  ('admin_private.my_roles(uuid)'),
+  ('admin_private.role_holders(uuid)'),
+  ('admin_private.set_role(uuid, uuid, text, boolean, text)'),
+  ('admin_private.audit_feed(uuid, timestamptz, integer, bigint, integer)'),
+  ('admin_private.operator_set_role(uuid, text, boolean, text)'),
+  ('admin_private.roles_of(uuid)'),
+  ('admin_private.hold_admin(uuid)'),
+  ('admin_private.valid_reason(text)'),
+  ('admin_private.apply_role(uuid, text, boolean)'),
+  ('admin_private.reject_mutation()')
+) as f(fn)
+order by 1, 2;
+```
+
+Only the first four functions may show `true`, and only for `elzero_api`. With the first admin and a second staging test account, grant and revoke `moderator` from `/admin/roles` and confirm both changes appear on `/admin/audit` with their reason, that the admin cannot change their own roles, and that the second account gets the forbidden message on both pages. `pnpm test:local-rls` checks on the local stack that two concurrent grants on two API-role connections give one change and one audit row.
+
+To reverse, first disable the four `/v1/admin` routes (`me`, `roles`, `role-changes`, `audit`) and the two pages, then as the owner revoke execute on the four functions and usage on `admin_private` from `elzero_api`. Back up `admin_private.audit_events` with approved access controls: it is the only record of changes made from the app. Then run `drop schema admin_private cascade;` and remove journal entry idx 25 before any reapplication. `editor`, `publisher` and `reviewer` grants made from the app stay in `content_admin.grants` and `manual_review_private.reviewers`; `admin` and `moderator` grants are dropped with the schema.
