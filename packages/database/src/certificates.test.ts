@@ -395,8 +395,8 @@ test('AC12: invalid actor, code or name raises certificates_invalid', async () =
     [codeC, ' Eslam'],
     [codeC, 'Eslam  Bahaa'],
     [codeC, 'Eslam\nBahaa'],
-    [codeC, '‮Eslam'],
-    [codeC, 'Es​lam'],
+    [codeC, '\u202eEslam'],
+    [codeC, 'Es\u200blam'],
     [codeC, 'x'.repeat(81)],
   ] as const)
     await assert.rejects(

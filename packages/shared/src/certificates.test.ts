@@ -133,11 +133,11 @@ test('AC12: printedNameSchema rejects bad lengths, digits, symbols, emoji and in
     'Eslam/Bahaa',
     'Eslam: Bahaa',
     'Eslam 😀',
-    '‮Eslam',
-    'Es​lam',
-    'Es‍lam',
-    'Eslam⁦x',
-    'Es­lam',
+    '\u202eEslam',
+    'Es\u200blam',
+    'Es\u200dlam',
+    'Eslam\u2066x',
+    'Es\u00adlam',
     'Eslam\u0007',
     'Eslam\u0000',
     '-Eslam',
@@ -149,6 +149,26 @@ test('AC12: printedNameSchema rejects bad lengths, digits, symbols, emoji and in
     'Eslam_Bahaa',
   ])
     assert.equal(names.safeParse(bad).success, false, JSON.stringify(bad));
+});
+
+test('AC12: printedNameSchema rejects invisible letters, enclosing marks and stacked marks', () => {
+  const names = schema('printedNameSchema');
+  for (const bad of [
+    '\u3164\u3164',
+    'Es\u115flam',
+    'Es\u1160lam',
+    'Es\u034flam',
+    'Eslam\u20dd',
+    'Eslam\u20e3',
+    `Ex${'\u0301'.repeat(3)}slam`,
+    `E${'\u0301'.repeat(70)}slam`,
+  ])
+    assert.equal(names.safeParse(bad).success, false, JSON.stringify(bad));
+  // Two marks on one letter (shadda with a vowel) still pass.
+  assert.equal(
+    names.safeParse('\u0645\u064f\u062d\u064e\u0645\u0651\u064e\u062f').success,
+    true,
+  );
 });
 
 test('AC12: certificateIssueSchema is strict with one printedName', () => {

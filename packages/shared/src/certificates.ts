@@ -12,7 +12,6 @@ export const CERTIFICATE_UNOFFICIAL_EN =
 // characters with no padding. The alphabet has no i, l, o or u. The same
 // pattern is checked in migration 0024; keep both equal.
 export const verificationCodeAlphabet = '0123456789abcdefghjkmnpqrstvwxyz';
-export const VERIFICATION_CODE_LENGTH = 32;
 export const verificationCodePattern = /^[0-9a-hjkmnp-tv-z]{32}$/;
 const MAX_CODE_INPUT = 64;
 
@@ -38,6 +37,9 @@ export function formatVerificationCode(code: string): string {
 export const PRINTED_NAME_MIN = 2;
 export const PRINTED_NAME_MAX = 80;
 const namePattern = /^[\p{L}\p{M}][\p{L}\p{M} .'’-]*$/u;
+const invisibleOrEnclosing = /\p{Default_Ignorable_Code_Point}|\p{Me}/u;
+// Arabic needs at most two marks on one letter (shadda with a vowel).
+const stackedMarks = /\p{M}{3}/u;
 
 // The name printed on the certificate, typed by the learner. NFC, one space
 // between words, trimmed, 2-80 code points, letters (any script) with
@@ -53,6 +55,11 @@ export const printedNameSchema = z
       const length = [...value].length;
       if (length < PRINTED_NAME_MIN || length > PRINTED_NAME_MAX) return false;
       if (!namePattern.test(value)) return false;
+      // Invisible letters (Hangul fillers, the combining grapheme joiner),
+      // enclosing marks and long runs of stacked marks print as a blank or
+      // overflow the layout.
+      if (invisibleOrEnclosing.test(value) || stackedMarks.test(value))
+        return false;
       return (value.match(/\p{L}/gu) ?? []).length >= 2;
     }, 'Invalid printed name'),
   );

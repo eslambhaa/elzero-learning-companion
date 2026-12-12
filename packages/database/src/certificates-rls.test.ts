@@ -442,12 +442,12 @@ test('AC12: the name check rejects bad lengths, untrimmed values, double spaces 
     'Eslam\nBahaa',
     'Eslam\tBahaa',
     'Eslam\u0007',
-    '‮Eslam',
-    'Es​lam',
-    'Es‍lam',
-    'Es­lam',
-    'Eslam⁦x',
-    'Eslam﻿',
+    '\u202eEslam',
+    'Es\u200blam',
+    'Es\u200dlam',
+    'Es\u00adlam',
+    'Eslam\u2066x',
+    'Eslam\ufeff',
   ])
     await assert.rejects(insert(userA, codeA, bad), JSON.stringify(bad));
   assert.equal((await q('select 1 from public.certificates')).rows.length, 0);

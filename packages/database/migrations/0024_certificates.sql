@@ -27,7 +27,7 @@ create table public.certificates (
     char_length(printed_name) between 2 and 80
     and printed_name = btrim(printed_name)
     and printed_name !~ '\s\s'
-    and printed_name !~ '[\x01-\x1f\x7f-\x9f­؀-؅؜۝܏࢐-࢑࣢᠎​-‏‪-‮⁠-⁤⁦-⁯﻿￹-￻\U000110bd\U000110cd\U00013430-\U0001343f\U0001bca0-\U0001bca3\U0001d173-\U0001d17a\U000e0001\U000e0020-\U000e007f]'),
+    and printed_name !~ '[\x01-\x1f\x7f-\x9f\u00ad\u0600-\u0605\u061c\u06dd\u070f\u0890-\u0891\u08e2\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\ufeff\ufff9-\ufffb\U000110bd\U000110cd\U00013430-\U0001343f\U0001bca0-\U0001bca3\U0001d173-\U0001d17a\U000e0001\U000e0020-\U000e007f]'),
   status text not null default 'active' check (status in ('active', 'revoked')),
   issued_at timestamptz not null default now(),
   revoked_at timestamptz null,
@@ -114,7 +114,7 @@ begin
     or char_length(name) not between 2 and 80
     or name <> pg_catalog.btrim(name)
     or name ~ '\s\s'
-    or name ~ '[\x01-\x1f\x7f-\x9f­؀-؅؜۝܏࢐-࢑࣢᠎​-‏‪-‮⁠-⁤⁦-⁯﻿￹-￻\U000110bd\U000110cd\U00013430-\U0001343f\U0001bca0-\U0001bca3\U0001d173-\U0001d17a\U000e0001\U000e0020-\U000e007f]' then
+    or name ~ '[\x01-\x1f\x7f-\x9f\u00ad\u0600-\u0605\u061c\u06dd\u070f\u0890-\u0891\u08e2\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\ufeff\ufff9-\ufffb\U000110bd\U000110cd\U00013430-\U0001343f\U0001bca0-\U0001bca3\U0001d173-\U0001d17a\U000e0001\U000e0020-\U000e007f]' then
     raise exception 'certificates_invalid';
   end if;
   perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(
@@ -124,6 +124,8 @@ begin
     if structure is null then
       raise exception 'certificates_not_eligible';
     end if;
+    -- full_track_pct reads the version structure again; kept so the Full
+    -- Track formula lives in one helper (0022).
     if coalesce(community_private.full_track_pct(actor), 0) < 100 then
       raise exception 'certificates_not_eligible';
     end if;
