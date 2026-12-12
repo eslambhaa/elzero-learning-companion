@@ -92,7 +92,8 @@ const queueOf = (value: StoredQueue): GradingQueueResponse => ({
 });
 
 const workOf = (value: StoredWork): ReviewerWork => ({
-  review: reviewer(value.review),
+  // reviewer_review leaves original_review_id out (question 5).
+  review: { ...reviewer(value.review), originalReviewId: null },
   assignment: {
     ...assignment(value.assignment),
     githubUrl: value.assignment.githubUrl,
@@ -118,20 +119,24 @@ const workOf = (value: StoredWork): ReviewerWork => ({
 
 export function createReviewQueueStore(db: Database): ReviewQueueStore {
   // Runs one private function; malformed ids are not_found without a query.
+  // Each call is one statement; only the write runs in an explicit
+  // transaction, so a read is one round trip.
   async function run<S, T>(
     ids: unknown[],
     call: ReturnType<typeof sql>,
     view: (value: S) => T,
+    write = false,
   ): Promise<ManualReviewResult<T>> {
     if (!ids.every((id) => typeof id === 'string' && uuid.test(id)))
       return { outcome: 'not_found' };
+    const once = async (q: Pick<Database, 'select'>) => {
+      const [row] = await q
+        .select({ result: sql<S>`result` })
+        .from(sql`${call} as result`);
+      return row?.result;
+    };
     try {
-      const value = await db.transaction(async (tx) => {
-        const [row] = await tx
-          .select({ result: sql<S>`result` })
-          .from(sql`${call} as result`);
-        return row?.result;
-      });
+      const value = write ? await db.transaction(once) : await once(db);
       if (!value) throw new Error('Review queue returned no value.');
       return { outcome: 'ok', review: view(value) };
     } catch (error) {
@@ -152,6 +157,7 @@ export function createReviewQueueStore(db: Database): ReviewQueueStore {
         [actor, jobId],
         sql`manual_review_private.start_check_review(${actor}::uuid, ${jobId}::uuid)`,
         reviewer,
+        true,
       ),
     reviewerView: (actor, reviewId) =>
       run(

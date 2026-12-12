@@ -50,8 +50,10 @@ $$;
 -- The reviewer's queue, at most max_rows (1 to 100, default 100) of each
 -- list. reviews: waiting and in-progress reviews by due_at, without the
 -- reviews the caller could not claim (their own submissions, and appeals of
--- reviews they reviewed). checks: the latest needs_review job of each
--- submission that has no check_failed review yet and is not the caller's,
+-- reviews they reviewed). An audit review whose reviewer account was
+-- deleted cannot be claimed (claim_review refuses it), so it reads as
+-- 'other', not 'none'. checks: the submissions whose latest job (any state)
+-- is needs_review, with no check_failed review yet and not the caller's,
 -- longest waiting first. The two "More" flags say whether rows were left out.
 create function manual_review_private.review_queue(actor uuid, max_rows integer)
 returns jsonb language plpgsql stable security definer set search_path = '' as $$
@@ -66,8 +68,9 @@ begin
   select coalesce(pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
         'id', l.id, 'reason', l.reason, 'state', l.state, 'dueAt', l.due_at,
         'createdAt', l.created_at,
-        'claim', case when l.reviewer_id is null then 'none'
-          when l.reviewer_id = actor then 'self' else 'other' end,
+        'claim', case when l.reviewer_id = actor then 'self'
+          when l.reviewer_id is null and l.state = 'review_needed' then 'none'
+          else 'other' end,
         'assignment', manual_review_private.assignment_of(l.submission_id))
         order by l.n) filter (where l.n <= wanted), '[]'::jsonb),
       pg_catalog.count(*) > wanted
@@ -100,6 +103,9 @@ begin
            order by k.submission_id, k.updated_at desc, k.id desc
         ) j
        where j.user_id <> actor
+         and not exists (select 1 from public.assignment_check_jobs n
+           where n.submission_id = j.submission_id
+             and (n.updated_at, n.id) > (j.updated_at, j.id))
          and not exists (select 1 from public.manual_reviews r
            where r.submission_id = j.submission_id and r.reason = 'check_failed')
        order by j.updated_at, j.id
@@ -140,9 +146,9 @@ end
 $$;
 --> statement-breakpoint
 -- The working view of a review the caller holds, in any state: the 0017 row
--- without user_id, the assignment with its GitHub URL, the pinned rubric,
--- the latest pass threshold and, for a check_failed review, the latest check
--- job of the submission. Unclaimed reviews and reviews held by someone else
+-- without user_id and original_review_id (question 5), the assignment with its GitHub URL, the pinned rubric,
+-- the latest pass threshold and, for a check_failed review, the latest
+-- needs_review check job of the submission (the check that stopped). Unclaimed reviews and reviews held by someone else
 -- are refused.
 create function manual_review_private.reviewer_review(actor uuid, review uuid)
 returns jsonb language plpgsql stable security definer set search_path = '' as $$
@@ -162,7 +168,7 @@ begin
   end if;
   if saved.reason = 'check_failed' then
     select * into latest from public.assignment_check_jobs j
-      where j.submission_id = saved.submission_id
+      where j.submission_id = saved.submission_id and j.state = 'needs_review'
       order by j.updated_at desc, j.id desc limit 1;
     if found then
       check_data := pg_catalog.jsonb_build_object('attemptCount', latest.attempt_count,
@@ -170,7 +176,7 @@ begin
     end if;
   end if;
   return pg_catalog.jsonb_build_object(
-    'review', pg_catalog.to_jsonb(saved) - 'user_id',
+    'review', pg_catalog.to_jsonb(saved) - 'user_id' - 'original_review_id',
     'assignment', manual_review_private.assignment_of(saved.submission_id)
       || (select pg_catalog.jsonb_build_object('githubUrl', s.github_url,
             'submittedAt', s.created_at)
@@ -192,9 +198,12 @@ drop function admin_private.audit_feed(uuid, timestamptz, integer, bigint, integ
 -- admin_private.audit_events (src 3), content_admin.audit (src 2) and the
 -- reviewer log (src 1), ordered by (occurred_at, src, id) descending and
 -- paged by a cursor on that key. The operator's login name is reduced to
--- by_operator. A review event names the review and its actor (null for an
--- opened review and after an account deletion), never the learner, scores,
--- feedback, total or verdict.
+-- by_operator. A review event names the review and, for a reviewer action
+-- (claimed, scored, finalized, appeal_assigned), its reviewer. The actor is
+-- null for every other review event (created, appeal_opened: 0017
+-- appeal_review writes the learner there), for any row whose actor owns the
+-- review, and after an account deletion. The learner, scores, feedback, total
+-- and verdict never appear.
 create function admin_private.audit_feed(
   actor uuid, before_at timestamptz, before_src integer, before_id bigint,
   page_size integer)
@@ -215,7 +224,11 @@ begin
       f.target_user_id, f.role, f.content_version_id, f.reason, f.review_id
     from (
       select 4 as src, m.id, m.at as occurred_at, 'review.' || m.action as action,
-        m.actor as actor_id, false as by_operator, null::uuid as target_user_id,
+        case when m.action in ('claimed', 'scored', 'finalized', 'appeal_assigned')
+            and not exists (select 1 from public.manual_reviews r
+              where r.id = m.review_id and r.user_id = m.actor)
+          then m.actor end as actor_id,
+        false as by_operator, null::uuid as target_user_id,
         null::text as role, null::uuid as content_version_id, null::text as reason,
         m.review_id
       from public.manual_review_audit m

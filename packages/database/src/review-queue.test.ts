@@ -376,6 +376,10 @@ test('AC4: needs_review jobs are listed once per submission (latest job), oldest
     const s13 = await f.submission(learner);
     const j13 = await f.job(learner, s13, { at: day(8) });
     await f.open(s13, 'project_submission');
+    // s14: an older stuck job, then a newer job that passed: hidden.
+    const s14 = await f.submission(learner);
+    await f.job(learner, s14, { at: day(4) });
+    await f.job(learner, s14, { state: 'passed', at: day(9) });
 
     const [first, second] = [j11, j12].sort(byString);
     const mine = await f.queue(me);
@@ -819,6 +823,32 @@ test('AC9: a check_failed review shows the latest job attempts and criteria; the
   assert.deepEqual(done.scores, good);
 });
 
+test('AC9: the view of a check_failed review shows the stopped job, not a newer one', async () => {
+  const me = await w.reviewer();
+  const learner = await w.user();
+  const sub = await w.submission(learner);
+  const jobId = await w.job(learner, sub, { attempts: 3, at: day(2) });
+  const review = String((await w.start(me, jobId)).id);
+  await w.job(learner, sub, { state: 'passed', attempts: 1, at: day(3) });
+  const work = await w.view(me, review);
+  assert.deepEqual(work.check, { attemptCount: 3, criteria: [] });
+});
+
+test('AC3: an in-progress review whose reviewer account was deleted reads as claimed by another reviewer', async () => {
+  await fresh(async (f) => {
+    const me = await f.reviewer();
+    const gone = await f.reviewer();
+    const learner = await f.user();
+    const review = await f.open(await f.submission(learner));
+    await f.claim(gone, review);
+    await f.score(gone, review);
+    await f.q('delete from auth.users where id = $1', [gone]);
+    const row = (await f.queue(me)).reviews.find((r) => r.id === review);
+    assert.equal(row?.state, 'audit');
+    assert.equal(row?.claim, 'other');
+  });
+});
+
 test('AC9: only the holder reads the view; others, unclaimed reviews and non-reviewers are refused', async () => {
   const me = await w.reviewer();
   const other = await w.reviewer();
@@ -858,6 +888,7 @@ test('AC9: an appeal view shows nothing of the original review (question 5)', as
   const text = JSON.stringify(work);
   assert.ok(!text.includes('Original private feedback'), 'original feedback');
   assert.ok(!text.includes(first), 'original reviewer');
+  assert.ok(!text.includes(original), 'original review id');
   assert.ok(!text.includes(learner), 'learner');
   assert.deepEqual(Object.keys(work).sort(), [
     'assignment',
@@ -1132,10 +1163,36 @@ test('AC11: audit_feed adds review.* events with review_id, keeps a null actor n
       reviewed,
       4,
     );
+    // 0017 appeal_review writes appeal_opened and the appeal's created with
+    // the learner as actor: the feed shows no actor for either, so no
+    // learner id reaches admins.
     fromReview(
       await reviewLog(appealed, 'appeal_opened', appellant, 5),
       'appeal_opened',
-      appellant,
+      null,
+      appealed,
+      5,
+    );
+    fromReview(
+      await reviewLog(appealed, 'created', appellant, 5),
+      'created',
+      null,
+      appealed,
+      5,
+    );
+    // Not a reviewer action: no actor, whoever wrote it.
+    fromReview(
+      await reviewLog(reviewed, 'created', reviewerB, 5),
+      'created',
+      null,
+      reviewed,
+      5,
+    );
+    // A reviewer action whose actor owns the review: no actor either.
+    fromReview(
+      await reviewLog(appealed, 'claimed', appellant, 5),
+      'claimed',
+      null,
       appealed,
       5,
     );
@@ -1193,6 +1250,7 @@ test('AC11: audit_feed adds review.* events with review_id, keeps a null actor n
     const text = JSON.stringify(all);
     for (const value of [
       learner,
+      appellant,
       'Secret review feedback',
       'scores',
       'feedback',
