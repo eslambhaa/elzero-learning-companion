@@ -13,6 +13,10 @@ import {
   type CryptoKey,
 } from 'jose';
 import { createApp, type AppOptions } from './app.js';
+import {
+  isCertificateVerifyPath,
+  maskCertificatePath,
+} from './certificates.js';
 import * as limits from './write-limit.js';
 
 // #36 (36a) AC4, AC7, AC8, AC10, AC11, AC13-AC15, AC17, AC18: the
@@ -953,6 +957,9 @@ test('AC15/AC18: verify URLs the route does not match give the same 404 and head
       `/v1/certificates/verify/${sample}/extra`,
       `/v1/certificates/verify/${long}`,
       `/v1/certificates/verify/${sample}%E0%A4%A`,
+      `/v1/certificates/verify;${sample}`,
+      `/v1/certificates/verify%3B${sample}`,
+      `/v1/certificates/verifyX${sample}`,
     ];
     for (const url of urls) {
       const res = await app.inject({ method: 'GET', url });
@@ -982,6 +989,41 @@ test('AC15/AC18: verify URLs the route does not match give the same 404 and head
   assert.equal(text.includes(sample), false, 'no full code in any log line');
   assert.equal(text.includes(long.slice(0, 8)), false, 'no long code');
   assert.equal(/not found/i.test(text), false, 'no route-not-found line');
+});
+
+test('AC18: a long hostile verify path answers fast with the same 404 and is not logged in full', async () => {
+  const lines: string[] = [];
+  const { app } = verifyApp(lines);
+  try {
+    const started = performance.now();
+    const res = await app.inject({
+      method: 'GET',
+      url: `/v1/certificates/verify${'/'.repeat(15000)}%0a`,
+    });
+    const elapsed = performance.now() - started;
+    problem(res, 404, 'certificate_not_found');
+    assert.ok(elapsed < 250, `answered in ${Math.round(elapsed)} ms`);
+  } finally {
+    await app.close();
+  }
+  for (const line of lines)
+    assert.ok(line.length < 2000, 'no log line carries the whole path');
+  // The helpers alone stay linear on far longer inputs of the same shape.
+  for (const tail of ['\n', '\u2028', '\r']) {
+    const hostile = `/v1/certificates/verify${'/'.repeat(200000)}${tail}`;
+    const started = performance.now();
+    assert.equal(isCertificateVerifyPath(hostile), true);
+    assert.equal(maskCertificatePath(hostile), '/v1/certificates/verify');
+    const repeated = '/v1/certificates//verify'.repeat(20000);
+    assert.equal(isCertificateVerifyPath(repeated), true);
+    assert.ok(maskCertificatePath(repeated).length < 600);
+    assert.ok(maskCertificatePath(`/x${'/'.repeat(200000)}`).length < 600);
+    assert.ok(performance.now() - started < 100, JSON.stringify(tail));
+  }
+  assert.equal(
+    maskCertificatePath(`/v1/certificates/verify;${sample}`),
+    `/v1/certificates/verify/${sample.slice(0, 4)}…`,
+  );
 });
 
 test('AC18: other unmatched and over-long paths answer in the problem shape without echoing the URL', async () => {

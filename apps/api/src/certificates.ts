@@ -45,10 +45,14 @@ export function generateVerificationCode(): string {
 }
 
 // Any path that names the verify route, in any spelling the router would
-// not match (any case, repeated or trailing slashes, percent-encoding), is
-// logged with its code cut to 4 characters. Other paths are left as they
-// are.
-const verifyPath = /^(.*?\/certificates\/+verify)(?:\/+(.*))?$/i;
+// not match (any case, repeated slashes, percent-encoding, any separator
+// after "verify"), is logged with what follows "verify" cut to 4
+// characters. Only the first 512 characters of a path are looked at or
+// logged, and the pattern has no nested repetition, so a hostile path costs
+// linear time.
+const MAX_LOGGED_PATH = 512;
+const verifyPrefix = /\/certificates\/+verify/i;
+const leadingSeparators = /^[^\p{L}\p{N}]+/u;
 function decodedPath(url: string): string {
   try {
     return decodeURIComponent(url);
@@ -57,14 +61,20 @@ function decodedPath(url: string): string {
   }
 }
 export function isCertificateVerifyPath(url: string): boolean {
-  return verifyPath.test(decodedPath(url.split('?')[0] ?? ''));
+  const path = decodedPath(url.split('?')[0] ?? '');
+  return verifyPrefix.test(path.slice(0, MAX_LOGGED_PATH));
 }
 export function maskCertificatePath(url: string): string {
-  const match = verifyPath.exec(decodedPath(url));
-  if (!match) return url;
-  const code = match[2];
-  if (code === undefined) return match[1] ?? '';
-  return `${match[1] ?? ''}/${code.slice(0, 4)}${code.length > 4 ? '…' : ''}`;
+  const head = decodedPath(url).slice(0, MAX_LOGGED_PATH);
+  const match = verifyPrefix.exec(head);
+  if (!match)
+    return url.length > MAX_LOGGED_PATH
+      ? `${url.slice(0, MAX_LOGGED_PATH)}…`
+      : url;
+  const end = match.index + match[0].length;
+  const code = head.slice(end).replace(leadingSeparators, '');
+  if (code === '') return head.slice(0, end);
+  return `${head.slice(0, end)}/${code.slice(0, 4)}${code.length > 4 ? '…' : ''}`;
 }
 
 const errors = {

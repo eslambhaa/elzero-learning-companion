@@ -38,8 +38,10 @@ export const PRINTED_NAME_MIN = 2;
 export const PRINTED_NAME_MAX = 80;
 const namePattern = /^[\p{L}\p{M}][\p{L}\p{M} .'’-]*$/u;
 const invisibleOrEnclosing = /\p{Default_Ignorable_Code_Point}|\p{Me}/u;
-// Arabic needs at most two marks on one letter (shadda with a vowel).
-const stackedMarks = /\p{M}{3}/u;
+// Real names stack up to three or four marks on one letter (Arabic shadda
+// with a vowel; Hindi nukta, vowel sign and anusvara; Hebrew shin dot,
+// dagesh and vowel); five or more is Zalgo-style text.
+const stackedMarks = /\p{M}{5}/u;
 
 // The name printed on the certificate, typed by the learner. NFC, one space
 // between words, trimmed, 2-80 code points, letters (any script) with

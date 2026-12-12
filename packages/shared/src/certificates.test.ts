@@ -160,8 +160,10 @@ test('AC12: printedNameSchema rejects invisible letters, enclosing marks and sta
     'Es\u034flam',
     'Eslam\u20dd',
     'Eslam\u20e3',
-    `Ex${'\u0301'.repeat(3)}slam`,
+    `Ex${'\u0301'.repeat(5)}slam`,
+    `Ex${'\u0301\u0308'.repeat(4)}slam`,
     `E${'\u0301'.repeat(70)}slam`,
+    `\u0936${'\u093c\u094b\u0902'.repeat(2)}\u0930\u093e`,
   ])
     assert.equal(names.safeParse(bad).success, false, JSON.stringify(bad));
   // Two marks on one letter (shadda with a vowel) still pass.
@@ -169,6 +171,14 @@ test('AC12: printedNameSchema rejects invisible letters, enclosing marks and sta
     names.safeParse('\u0645\u064f\u062d\u064e\u0645\u0651\u064e\u062f').success,
     true,
   );
+  // Real names with three marks on one letter pass: Hindi (nukta, vowel
+  // sign, anusvara) and Hebrew with niqqud (shin dot, dagesh, qamats).
+  for (const good of [
+    '\u091c\u093c\u094b\u0902 \u0938\u093f\u0902\u0939',
+    '\u05e9\u05bc\u05c1\u05b8\u05dc\u05d5\u05b9\u05dd',
+    `Ex${'\u0301'.repeat(4)}slam`,
+  ])
+    assert.equal(names.safeParse(good).success, true, JSON.stringify(good));
 });
 
 test('AC12: certificateIssueSchema is strict with one printedName', () => {
