@@ -210,6 +210,8 @@ const event = {
   role: 'moderator',
   contentVersionId: null,
   reason: 'Moderates reports',
+  // 37b: every event names its review, or null outside the review log.
+  reviewId: null,
 };
 
 test('auditEventSchema accepts the five actions with a user or operator actor', () => {

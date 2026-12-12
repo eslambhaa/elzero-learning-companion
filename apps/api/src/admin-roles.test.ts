@@ -593,6 +593,8 @@ const sampleEvent = (n: number, actor: string): Event => ({
   role: 'moderator',
   contentVersionId: null,
   reason,
+  // #37 (37b): every audit event carries reviewId (null outside reviews).
+  reviewId: null,
 });
 
 test('GET /admin/audit returns events and nextCursor; limit defaults to 50 and the cursor passes through', async () => {
