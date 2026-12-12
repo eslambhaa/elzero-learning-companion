@@ -21,6 +21,14 @@
 // check. Deleting the temporary account removes its submission, job and
 // review; reviewer grants made here are revoked (their audit rows stay).
 //
+// Admin actions (#37, 37c): two concurrent XP reversals of one award, and two
+// concurrent certificate revocations, on two real API-role connections give
+// one `reversed` (or `revoked`), one `unchanged`, one compensating ledger row
+// and one audit row each. The award and the certificate belong to a temporary
+// account; learner B is made admin for the check through the owner SQL and
+// revoked afterwards. Deleting the temporary account removes its ledger rows
+// and certificate; the audit rows stay (append-only).
+//
 // `--force-leak` adds a temporary permissive policy on public.profiles (local
 // database only) to prove the check fails; the policy is always dropped.
 import { randomBytes } from 'node:crypto';
@@ -441,6 +449,82 @@ async function checkReviewQueue(owner) {
   }
 }
 
+// admin actions (#37, 37c): admin B reverses one award and revokes one
+// certificate of a temporary account twice at the same time, on two API-role
+// connections; each pair serialises into one change and one audit row.
+async function checkAdminActions(owner) {
+  const actor = session.B.userId;
+  const [version] = await owner`select id from public.content_versions limit 1`;
+  if (!version) {
+    report(false, 'admin action concurrency: no content version');
+    return;
+  }
+  const apiPass =
+    process.env.ELZERO_API_DB_PASSWORD ||
+    readEnvFile(dbFile).ELZERO_API_DB_PASSWORD;
+  if (!apiPass) fail('no API role password. Run `pnpm local:api-role` first.');
+  const [{ r }] = await owner`select admin_private.roles_of(${actor}) as r`;
+  const madeAdmin = r.admin !== true;
+  if (madeAdmin)
+    await owner`select admin_private.operator_set_role(${actor}, 'admin', true, 'Local smoke')`;
+  const [{ id: learner }] =
+    await owner`insert into auth.users (id) values (gen_random_uuid()) returning id`;
+  const first = sqlClient(apiRoleUrl(stack.dbUrl, apiPass));
+  const second = sqlClient(apiRoleUrl(stack.dbUrl, apiPass));
+  try {
+    const [{ id: award }] =
+      await owner`insert into public.xp_ledger (user_id, entry_kind, event_kind,
+        source_id, award_version, xp)
+      values (${learner}, 'award', 'assignment_pass', 'local-smoke', 1, 20)
+      returning id`;
+    await owner`insert into public.certificates (user_id, content_version_id,
+        verification_code, printed_name)
+      values (${learner}, ${version.id}, ${freshCode()}, 'Local Smoke')`;
+    const reverse = (sql) =>
+      sql`select outcome from admin_private.reverse_xp(${actor}, ${learner},
+        ${award}, 'Local smoke concurrency')`;
+    const [[one], [two]] = await Promise.all([reverse(first), reverse(second)]);
+    report(
+      [one.outcome, two.outcome].sort().join() === 'reversed,unchanged',
+      `concurrent XP reversals: ${one.outcome}, ${two.outcome}`,
+    );
+    const [{ n: rows }] = await owner`select count(*)::int as n
+      from public.xp_ledger where reverses_id = ${award}`;
+    report(rows === 1, `concurrent XP reversals: ${rows} reversal row(s)`);
+    const [{ n: reversals }] = await owner`select count(*)::int as n
+      from admin_private.audit_events
+      where target_user_id = ${learner} and action = 'xp.reverse'`;
+    report(
+      reversals === 1,
+      `concurrent XP reversals: ${reversals} audit row(s)`,
+    );
+    const revoke = (sql) =>
+      sql`select outcome from admin_private.revoke_certificate(${actor},
+        ${learner}, 'Local smoke concurrency')`;
+    const [[three], [four]] = await Promise.all([
+      revoke(first),
+      revoke(second),
+    ]);
+    report(
+      [three.outcome, four.outcome].sort().join() === 'revoked,unchanged',
+      `concurrent certificate revocations: ${three.outcome}, ${four.outcome}`,
+    );
+    const [{ n: revocations }] = await owner`select count(*)::int as n
+      from admin_private.audit_events
+      where target_user_id = ${learner} and action = 'certificate.revoke'`;
+    report(
+      revocations === 1,
+      `concurrent certificate revocations: ${revocations} audit row(s)`,
+    );
+  } finally {
+    await owner`delete from auth.users where id = ${learner}`;
+    if (madeAdmin)
+      await owner`select admin_private.operator_set_role(${actor}, 'admin', false, 'Local smoke cleanup')`;
+    await first.end();
+    await second.end();
+  }
+}
+
 const policy = 'zz_local_smoke_force_leak';
 const owner = sqlClient(stack.dbUrl);
 try {
@@ -457,6 +541,7 @@ try {
   await checkCertificates(owner);
   await checkAdminRoles(owner);
   await checkReviewQueue(owner);
+  await checkAdminActions(owner);
 } finally {
   if (forceLeak) {
     await owner.unsafe(`drop policy if exists ${policy} on public.profiles`);

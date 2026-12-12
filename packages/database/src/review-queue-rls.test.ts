@@ -125,28 +125,38 @@ const clientTablePrivileges = async () =>
 let before0026: Awaited<ReturnType<typeof catalog>>;
 let tablePrivilegesBefore: string[] = [];
 
+// A copy of the migrations folder whose journal stops at `last`.
+async function journalUpTo(last: number) {
+  const folder = await mkdtemp(join(tmpdir(), 'elzero-review-queue-'));
+  await cp(migrationsFolder, folder, { recursive: true });
+  const path = join(folder, 'meta', '_journal.json');
+  const journal = JSON.parse(await readFile(path, 'utf8'));
+  journal.entries = journal.entries.filter(
+    (entry: { idx: number }) => entry.idx <= last,
+  );
+  await writeFile(path, JSON.stringify(journal));
+  return folder;
+}
+
 before(async () => {
-  const previous = await mkdtemp(join(tmpdir(), 'elzero-review-queue-'));
+  const previous = await journalUpTo(25);
+  // Up to 0026 only: 0027_admin_actions (37c) replaces audit_feed and
+  // approve_rubric again and has its own catalog test.
+  const upTo26 = await journalUpTo(26);
   try {
-    await cp(migrationsFolder, previous, { recursive: true });
-    const path = join(previous, 'meta', '_journal.json');
-    const journal = JSON.parse(await readFile(path, 'utf8'));
-    journal.entries = journal.entries.filter(
-      (entry: { idx: number }) => entry.idx < 26,
-    );
-    await writeFile(path, JSON.stringify(journal));
     database = await createTestDatabase(previous);
+    before0026 = await catalog();
+    tablePrivilegesBefore = await clientTablePrivileges();
+    await database.client.exec(`
+      alter default privileges grant all on schemas to anon, authenticated, elzero_api, service_role;
+      alter default privileges grant all on tables to public, anon, authenticated, elzero_api, service_role;
+      alter default privileges grant all on functions to anon, authenticated, elzero_api, service_role;
+    `);
+    await migrate(database.db, { migrationsFolder: upTo26 });
   } finally {
     await rm(previous, { force: true, recursive: true });
+    await rm(upTo26, { force: true, recursive: true });
   }
-  before0026 = await catalog();
-  tablePrivilegesBefore = await clientTablePrivileges();
-  await database.client.exec(`
-    alter default privileges grant all on schemas to anon, authenticated, elzero_api, service_role;
-    alter default privileges grant all on tables to public, anon, authenticated, elzero_api, service_role;
-    alter default privileges grant all on functions to anon, authenticated, elzero_api, service_role;
-  `);
-  await migrate(database.db, { migrationsFolder });
 });
 after(() => database.close());
 
