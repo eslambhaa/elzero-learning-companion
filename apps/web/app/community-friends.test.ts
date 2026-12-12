@@ -301,6 +301,31 @@ test('AC19: the search live region holds text only, not the result row', async (
   assert.doesNotMatch(live[1], /<ul|row\(|button/);
 });
 
+test('AC19: a search typed with capitals is kept under the stored alias, so actions on the result update it', async () => {
+  // The result's buttons pass result.alias (stored, lowercase) to act, which
+  // updates the row only when that equals the searched alias. A phone
+  // keyboard types "Zed" for "zed".
+  await render(full); // installs the @elzero/ui resolver first
+  const { searchedAlias } = await import('./community/friends-card');
+  const zed = { alias: 'zed', full_track_pct: 10, relation: 'none' } as const;
+  assert.equal(searchedAlias('Zed', zed), 'zed');
+  assert.equal(searchedAlias('ZED_two', null), 'zed_two');
+  const card = source('./community/friends-card.tsx');
+  assert.match(card, /setSearched\(searchedAlias\(alias, outcome\.member\)\)/);
+  assert.match(card, /if \(alias === searched\)/);
+  // The alias fields do not capitalise or autocorrect.
+  for (const html of [
+    await render(full),
+    await render(null, { joined: false }),
+  ]) {
+    const field = html.match(/<input[^>]*id="[^"]*-alias"[^>]*>/);
+    assert.ok(field, 'alias input');
+    assert.match(field[0], /autoCapitalize="none"/i);
+    assert.match(field[0], /autoCorrect="off"/i);
+    assert.match(field[0], /spellCheck="false"/i);
+  }
+});
+
 // --- Wiring ----------------------------------------------------------------
 
 test('api-client has one function per friends route; the page passes friends to the view', () => {

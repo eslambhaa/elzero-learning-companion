@@ -84,6 +84,8 @@ export function CommunityView({
         onChange={(event) => setAlias(event.target.value)}
         maxLength={20}
         autoComplete="off"
+        autoCapitalize="none"
+        autoCorrect="off"
         spellCheck={false}
         aria-invalid={aliasError || undefined}
         aria-describedby={

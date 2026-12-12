@@ -84,6 +84,14 @@ const relationIn = (
   return { relation: 'none', request_id: undefined };
 };
 
+// The alias a search is kept under: the stored alias (always lowercase),
+// which the result's buttons pass to act, not the query as typed, since the
+// server matches any case.
+export const searchedAlias = (
+  query: string,
+  member: MemberSearchResponse | null,
+) => member?.alias ?? query.toLowerCase();
+
 export function FriendsCard({
   locale,
   friends,
@@ -127,6 +135,8 @@ export function FriendsCard({
   };
   const search = (alias: string) => {
     onOutcome(null, null, false);
+    // Cleared first, so a repeated "Member found." is announced again.
+    clearSearch();
     start(async () => {
       const outcome = await actions.findMember(alias);
       if (!outcome || 'error' in outcome) {
@@ -134,7 +144,7 @@ export function FriendsCard({
         onOutcome(outcome?.error ?? 'failed', null, false);
         return;
       }
-      setSearched(alias);
+      setSearched(searchedAlias(alias, outcome.member));
       setResult(outcome.member);
     });
   };
@@ -431,7 +441,8 @@ export function FriendsCard({
     <>
       <p>{body}</p>
       <div className="friends-dialog-actions">
-        <Button variant="text" onClick={closeDialog}>
+        {/* Block and remove open on the safe choice. */}
+        <Button variant="text" onClick={closeDialog} data-autofocus>
           {t.cancel}
         </Button>
         <Button className={className} onClick={onConfirm}>
@@ -558,6 +569,8 @@ export function FriendsCard({
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               autoComplete="off"
+              autoCapitalize="none"
+              autoCorrect="off"
               spellCheck={false}
               aria-describedby={`${id}-alias-hint`}
             />

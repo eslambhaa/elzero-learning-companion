@@ -65,12 +65,13 @@ create table public.reports (
   reason text not null
     check (reason in ('harassment', 'spam', 'inappropriate', 'impersonation', 'other')),
   -- Optional free text, 1 to 500 characters, not only whitespace, and no
-  -- control or format characters (C0 except line feed, C1, bidi controls,
-  -- zero-width and other invisible format characters).
+  -- control or format character: every Unicode 17 Cc and Cf code point except
+  -- line feed (C0, C1, bidi controls, zero-width, Arabic and astral format
+  -- characters, tags), the set the API's [\p{Cc}\p{Cf}] refuses.
   details text null check (details is null or (
     char_length(details) between 1 and 500
     and details ~ '\S'
-    and details !~ '[\x01-\x09\x0b-\x1f\x7f-\x9f\u00ad\u0600-\u0605\u061c\u06dd\u070f\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\ufeff\ufff9-\ufffb]')),
+    and details !~ '[\x01-\x09\x0b-\x1f\x7f-\x9f\u00ad\u0600-\u0605\u061c\u06dd\u070f\u0890-\u0891\u08e2\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\ufeff\ufff9-\ufffb\U000110bd\U000110cd\U00013430-\U0001343f\U0001bca0-\U0001bca3\U0001d173-\U0001d17a\U000e0001\U000e0020-\U000e007f]')),
   state text not null default 'open' check (state in ('open', 'actioned', 'dismissed')),
   created_at timestamptz not null default now(),
   resolved_at timestamptz null,
@@ -263,12 +264,19 @@ begin
     return existing;
   end if;
   -- Count only the requests relations() shows, so the learner can always
-  -- cancel enough of them to get under the limit.
+  -- cancel enough of them to get under the limit. A request made before its
+  -- addressee withdrew stays uncounted after they re-join, as it was while
+  -- they were away, so a re-join does not change the count.
   if (
     select count(*) from public.friend_requests r
     where r.requester_id = actor and r.state = 'pending'
       and community_private.is_member(r.addressee_id)
       and not community_private.blocked_between(actor, r.addressee_id)
+      and exists (
+        select 1 from public.community_consent c
+        where c.user_id = r.addressee_id and c.withdrawn_at is null
+          and c.consented_at <= r.created_at
+      )
   ) >= 50 then
     raise exception 'community_request_limit';
   end if;
@@ -448,7 +456,7 @@ begin
     or (report_member.details is not null and (
       char_length(report_member.details) not between 1 and 500
       or report_member.details !~ '\S'
-      or report_member.details ~ '[\x01-\x09\x0b-\x1f\x7f-\x9f\u00ad\u0600-\u0605\u061c\u06dd\u070f\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\ufeff\ufff9-\ufffb]')) then
+      or report_member.details ~ '[\x01-\x09\x0b-\x1f\x7f-\x9f\u00ad\u0600-\u0605\u061c\u06dd\u070f\u0890-\u0891\u08e2\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\ufeff\ufff9-\ufffb\U000110bd\U000110cd\U00013430-\U0001343f\U0001bca0-\U0001bca3\U0001d173-\U0001d17a\U000e0001\U000e0020-\U000e007f]')) then
     raise exception 'community_invalid';
   end if;
   if not community_private.is_member(actor) then

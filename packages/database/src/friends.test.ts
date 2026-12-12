@@ -102,6 +102,14 @@ const board = async (actor: string, d = database, size = 100, offset = 0) =>
       d,
     )
   ).rows;
+// Every page of the shared database board, which holds over 100 members.
+const onBoard = async (actor: string, alias: string) => {
+  for (let offset = 0; ; offset += 100) {
+    const rows = await board(actor, database, 100, offset);
+    if (rows.some((r) => r.alias === alias)) return true;
+    if (rows.length < 100) return false;
+  }
+};
 const pending = async (a: string, b: string) =>
   (
     await q(
@@ -322,7 +330,7 @@ test('AC6: two opposite requests sent together leave exactly one pending row', a
 test('AC6: the 51st pending outgoing request is community_request_limit; requests to withdrawn members do not count', async () => {
   const actor = await member('ac6_many');
   const targets: string[] = [];
-  for (let n = 0; n < 51; n++) targets.push(await member(`ac6_t${n}`));
+  for (let n = 0; n < 52; n++) targets.push(await member(`ac6_t${n}`));
   for (let n = 0; n < 50; n++) await request(actor, `ac6_t${n}`);
   await fails(request(actor, 'ac6_t50'), 'request_limit');
   // An existing pending request is still returned, not refused.
@@ -339,6 +347,13 @@ test('AC6: the 51st pending outgoing request is community_request_limit; request
   // it does not count toward the limit either.
   await withdraw(targets[1]);
   assert.ok(await request(actor, 'ac6_t50'));
+  // When that member re-joins, the old request is visible again but still
+  // not counted: 50 counted, so a new one is refused, and after one cancel
+  // (49 counted) it goes through.
+  await rejoin(targets[1]);
+  await fails(request(actor, 'ac6_t51'), 'request_limit');
+  await cancel(actor, await request(actor, 'ac6_t2'));
+  assert.ok(await request(actor, 'ac6_t51'));
 });
 
 test('AC6: requests to self, unknown or withdrawn members are refused', async () => {
@@ -654,6 +669,49 @@ test('AC12: a bad reason or bad details are refused and store nothing', async ()
   assert.equal((await reportsAbout(b)).length, 1);
 });
 
+test('AC12: the details check refuses every character the API refuses, astral ones included', async () => {
+  const a = await member('ac12_h');
+  const b = await member('ac12_i');
+  // The API's rule: no Cc or Cf code point except line feed. U+0000 cannot
+  // be stored in text at all.
+  const refused: number[] = [];
+  for (let c = 1; c <= 0x10ffff; c++) {
+    if (c === 0x0a || (c >= 0xd800 && c <= 0xdfff)) continue;
+    if (/[\p{Cc}\p{Cf}]/u.test(String.fromCodePoint(c))) refused.push(c);
+  }
+  assert.ok(refused.includes(0x08e2) && refused.includes(0xe007f));
+  const insert = (details: string) =>
+    q(
+      `insert into public.reports (reporter_id, reported_user_id, reported_alias, reason, details)
+        values ($1, $2, 'ac12_i', 'spam', $3)`,
+      [a, b, details],
+    );
+  for (const c of refused)
+    await assert.rejects(
+      insert(`a${String.fromCodePoint(c)}b`),
+      { code: '23514' },
+      `U+${c.toString(16)}`,
+    );
+  // report_member too, for the ones the API's \p{Cf} added over round 2.
+  for (const c of [
+    0x0890, 0x0891, 0x08e2, 0x110bd, 0x110cd, 0x13430, 0x1343f, 0x1bca0,
+    0x1d17a, 0xe0001, 0xe0020, 0xe007f,
+  ])
+    await fails(
+      report(a, 'ac12_i', 'other', `a${String.fromCodePoint(c)}b`),
+      'invalid',
+    );
+  assert.equal((await reportsAbout(b)).length, 0);
+  // Neighbours that are not format characters still pass: a combining mark,
+  // a Kaithi sign, a musical symbol, a variation selector and an emoji.
+  // (One open report per pair, so each is removed before the next.)
+  for (const c of [0x08e3, 0x110be, 0x1d17b, 0xe0100, 0x1f44d]) {
+    await insert(`a${String.fromCodePoint(c)}b`);
+    assert.equal((await reportsAbout(b)).length, 1, `U+${c.toString(16)}`);
+    await q('delete from public.reports where reported_user_id = $1', [b]);
+  }
+});
+
 test('AC13: reports cause no automatic action', async () => {
   const target = await member('ac13_target');
   const friend = await member('ac13_friend');
@@ -704,10 +762,7 @@ test('AC14: a withdrawn member disappears from search, relations and leaderboard
   assert.deepEqual(await find(a, 'ac14_b'), []);
   assert.deepEqual(kinds(await relations(a), 'ac14_b'), []);
   assert.deepEqual(kinds(await relations(c), 'ac14_b'), []);
-  assert.equal(
-    (await board(a)).some((r) => r.alias === 'ac14_b'),
-    false,
-  );
+  assert.equal(await onBoard(a, 'ac14_b'), false);
   assert.equal(await friendship(a, b), 1);
   assert.equal((await pending(b, c)).length, 1);
   await rejoin(b);
@@ -717,10 +772,7 @@ test('AC14: a withdrawn member disappears from search, relations and leaderboard
     (await relations(c)).find((r) => r.alias === 'ac14_b')?.request_id,
     id,
   );
-  assert.equal(
-    (await board(a)).some((r) => r.alias === 'ac14_b'),
-    true,
-  );
+  assert.equal(await onBoard(a, 'ac14_b'), true);
   assert.deepEqual(await find(d, 'ac14_b'), []);
   assert.deepEqual(kinds(await relations(b), 'ac14_d'), ['blocked']);
 });
