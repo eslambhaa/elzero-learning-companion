@@ -367,6 +367,19 @@ test('GET /admin/roles returns holders with ISO dates or null for the admin call
   );
 });
 
+test('GET /admin/roles asks the store once: the database decides the admin', async () => {
+  const a = randomUUID();
+  const learner = randomUUID();
+  const { app, calls } = stubApp({ roles: adminMap(a) });
+  assert.equal((await call(app, 'GET', '/admin/roles', a)).statusCode, 200);
+  problem(await call(app, 'GET', '/admin/roles', learner), 403, 'forbidden');
+  assert.deepEqual(
+    calls.map((c) => c.name),
+    ['holders', 'holders'],
+    'no separate myRoles round trip',
+  );
+});
+
 test('GET /admin/roles is 500 on a store failure', async () => {
   const a = randomUUID();
   const { app } = stubApp({
@@ -806,6 +819,23 @@ test('AC8: real store: the bootstrap admin grants editor through the API, the ed
     assert.equal(events[0].reason, 'Imports the spring snapshot');
     assert.deepEqual(events[1].actor, { kind: 'operator' });
     assert.doesNotMatch(audit.body, /postgres|operator_name|operatorName/);
+    // A cursor that passes the shape but not Postgres' ranges is a 400,
+    // never a 500 with an error log.
+    const tampered = (value: object) =>
+      Buffer.from(JSON.stringify(value)).toString('base64url');
+    for (const cursor of [
+      tampered({ at: '0000-01-01T00:00:00Z', src: 3, id: '1' }),
+      tampered({
+        at: '2026-12-12T10:00:00Z',
+        src: 3,
+        id: '9999999999999999999',
+      }),
+    ])
+      problem(
+        await call(app, 'GET', `/admin/audit?cursor=${cursor}`, admin),
+        400,
+        'invalid_request',
+      );
     problem(await call(app, 'GET', '/admin/audit', editor), 403, 'forbidden');
 
     await asOperator();

@@ -26,9 +26,11 @@ create table admin_private.role_grants (
 --> statement-breakpoint
 -- action is a closed list; 37b, 37c and 34c widen it in their own migrations.
 -- actor_id and target_user_id have no foreign key: the event outlives the
--- account. The reason is 3 to 500 characters, trimmed, not only whitespace,
--- and holds no control or format character: the reports.details class of
--- 0023 plus line feed (the API's [\p{Cc}\p{Cf}]).
+-- account. The reason is 3 to 500 characters, NFC, trimmed of Unicode
+-- whitespace (not only ASCII space), not only whitespace, and holds no
+-- control, format, line or paragraph separator character: the
+-- reports.details class of 0023 plus line feed, U+2028 and U+2029 (the API's
+-- [\p{Cc}\p{Cf}\p{Zl}\p{Zp}] after NFC and trim).
 create table admin_private.audit_events (
   id bigint generated always as identity primary key,
   occurred_at timestamptz not null default clock_timestamp(),
@@ -40,14 +42,21 @@ create table admin_private.audit_events (
     check (role in ('admin', 'editor', 'publisher', 'reviewer', 'moderator')),
   reason text null check (reason is null or (
     char_length(reason) between 3 and 500
-    and reason = btrim(reason)
-    and reason ~ '\S'
-    and reason !~ '[\x01-\x1f\x7f-\x9f\u00ad\u0600-\u0605\u061c\u06dd\u070f\u0890-\u0891\u08e2\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\ufeff\ufff9-\ufffb\U000110bd\U000110cd\U00013430-\U0001343f\U0001bca0-\U0001bca3\U0001d173-\U0001d17a\U000e0001\U000e0020-\U000e007f]')),
+    and reason is nfc normalized
+    and reason !~ '^[ \u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]|[ \u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]$'
+    and reason ~ '[^ \u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]'
+    and reason !~ '[\x01-\x1f\x7f-\x9f\u00ad\u0600-\u0605\u061c\u06dd\u070f\u0890-\u0891\u08e2\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2028\u2029\u2066-\u206f\ufeff\ufff9-\ufffb\U000110bd\U000110cd\U00013430-\U0001343f\U0001bca0-\U0001bca3\U0001d173-\U0001d17a\U000e0001\U000e0020-\U000e007f]')),
   check ((actor_id is null) <> (operator_name is null)),
   check (actor_id is null or reason is not null)
 );
 --> statement-breakpoint
 create index audit_events_feed on admin_private.audit_events (occurred_at desc, id desc);
+--> statement-breakpoint
+-- audit_feed pages the two legacy logs by the same key. Indexes only: no
+-- 0007 or 0017 grant, function or row changes.
+create index content_admin_audit_feed on content_admin.audit (occurred_at desc, id desc);
+--> statement-breakpoint
+create index reviewer_audit_feed on manual_review_private.reviewer_audit (at desc, id desc);
 --> statement-breakpoint
 create function admin_private.reject_mutation() returns trigger
 language plpgsql set search_path = '' as $$
@@ -116,14 +125,27 @@ begin
 end
 $$;
 --> statement-breakpoint
+-- The admin check of the read-only functions. A read keeps nothing valid
+-- through commit, so it takes no row lock and never waits behind a revoke.
+create function admin_private.check_admin(actor uuid) returns void
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not exists (select 1 from admin_private.role_grants g
+      where g.user_id = actor and g.role = 'admin') then
+    raise exception 'admin_forbidden';
+  end if;
+end
+$$;
+--> statement-breakpoint
 -- The audit_events reason check, for a reason that must be present.
 create function admin_private.valid_reason(reason text) returns boolean
 language sql immutable security definer set search_path = '' as $$
   select reason is not null
     and char_length(reason) between 3 and 500
-    and reason = pg_catalog.btrim(reason)
-    and reason ~ '\S'
-    and reason !~ '[\x01-\x1f\x7f-\x9f\u00ad\u0600-\u0605\u061c\u06dd\u070f\u0890-\u0891\u08e2\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\ufeff\ufff9-\ufffb\U000110bd\U000110cd\U00013430-\U0001343f\U0001bca0-\U0001bca3\U0001d173-\U0001d17a\U000e0001\U000e0020-\U000e007f]'
+    and reason is nfc normalized
+    and reason !~ '^[ \u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]|[ \u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]$'
+    and reason ~ '[^ \u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]'
+    and reason !~ '[\x01-\x1f\x7f-\x9f\u00ad\u0600-\u0605\u061c\u06dd\u070f\u0890-\u0891\u08e2\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2028\u2029\u2066-\u206f\ufeff\ufff9-\ufffb\U000110bd\U000110cd\U00013430-\U0001343f\U0001bca0-\U0001bca3\U0001d173-\U0001d17a\U000e0001\U000e0020-\U000e007f]'
 $$;
 --> statement-breakpoint
 -- Grants or revokes one role in the table that holds it, under a lock per
@@ -186,7 +208,7 @@ returns table (user_id uuid, role text, granted_at timestamptz)
 language plpgsql stable security definer set search_path = '' as $$
 #variable_conflict use_column
 begin
-  perform admin_private.hold_admin(actor);
+  perform admin_private.check_admin(actor);
   return query
     select h.user_id, h.role, h.granted_at from (
       select g.user_id, g.role, g.granted_at from admin_private.role_grants g
@@ -283,7 +305,7 @@ language plpgsql stable security definer set search_path = '' as $$
 declare
   wanted integer := greatest(1, least(100, coalesce(page_size, 50)));
 begin
-  perform admin_private.hold_admin(actor);
+  perform admin_private.check_admin(actor);
   if before_at is not null and (before_src is null or before_id is null) then
     raise exception 'admin_invalid';
   end if;

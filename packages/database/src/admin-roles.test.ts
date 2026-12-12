@@ -466,10 +466,16 @@ test('AC5: reasons under 3 or over 500 characters, blank, untrimmed or with cont
     ['tab', 'tab\there'],
     ['bell', 'abc\u0007'],
     ['C1 control', 'abc\u0085def'],
-    ['zero-width space', 'abc​def'],
-    ['right-to-left override', 'abc‮def'],
-    ['Arabic letter mark', 'abc؜def'],
-    ['byte order mark', '﻿abc'],
+    ['zero-width space', 'abc\u200bdef'],
+    ['right-to-left override', 'abc\u202edef'],
+    ['Arabic letter mark', 'abc\u061cdef'],
+    ['byte order mark', '\ufeffabc'],
+    ['no-break spaces only', '\u00a0\u00a0\u00a0'],
+    ['leading no-break space', '\u00a0abc'],
+    ['trailing em space', 'abc\u2003'],
+    ['not NFC', 'Cafe\u0301 team'],
+    ['line separator', 'abc\u2028def'],
+    ['paragraph separator', 'abc\u2029def'],
   ])
     await fails(setRole(a, target, 'moderator', true, why), 'invalid').catch(
       (error: unknown) => {
@@ -1325,6 +1331,76 @@ test('store: auditFeed returns shaped events and pages with an opaque base64url 
   }
 });
 
+test('role_holders and audit_feed check the admin without locking the admin row; set_role holds it', async () => {
+  const a = await admin();
+  const target = await user();
+  const locker = async () =>
+    String(
+      (
+        await q(
+          `select xmax::text x from ${S}.role_grants where user_id = $1 and role = 'admin'`,
+          [a],
+        )
+      ).rows[0].x,
+    );
+  assert.equal(await locker(), '0');
+  await holders(a);
+  await feed(a, null, 10);
+  assert.equal(await locker(), '0', 'reads take no row lock');
+  await fails(holders(target), 'forbidden');
+  await fails(feed(target, null, 10), 'forbidden');
+  await setRole(a, target, 'moderator', true);
+  assert.notEqual(await locker(), '0', 'set_role takes FOR SHARE');
+});
+
+test('store: the last page links to no older page, also when it is exactly full', async () => {
+  const d = await createTestDatabase();
+  try {
+    const s = store(d);
+    const a = await admin(d);
+    // The bootstrap grant plus 3 = 4 events.
+    for (let n = 0; n < 3; n++)
+      await setRole(a, await user(d), 'moderator', true, reason, d);
+    const exact = await asApi(() => s.auditFeed(a, null, 4), d);
+    assert.equal(exact.events.length, 4);
+    assert.equal(exact.nextCursor, null, 'exactly full last page');
+    const first = await asApi(() => s.auditFeed(a, null, 2), d);
+    assert.ok(first.nextCursor);
+    const second = await asApi(() => s.auditFeed(a, first.nextCursor, 2), d);
+    assert.equal(second.events.length, 2);
+    assert.equal(second.nextCursor, null, 'no empty third page');
+    // Pages of 100, the most audit_feed returns at once.
+    for (let n = 0; n < 96; n++)
+      await query(
+        d,
+        `insert into admin_private.audit_events (action, operator_name, target_user_id, role)
+          values ('role.grant', 'eslam_owner', $1, 'moderator')`,
+        [randomUUID()],
+      );
+    const hundred = await asApi(() => s.auditFeed(a, null, 100), d);
+    assert.equal(hundred.events.length, 100);
+    assert.equal(hundred.nextCursor, null, '100 events, one page');
+    await query(
+      d,
+      `insert into admin_private.audit_events (action, operator_name, target_user_id, role)
+        values ('role.grant', 'eslam_owner', $1, 'moderator')`,
+      [randomUUID()],
+    );
+    const full = await asApi(() => s.auditFeed(a, null, 100), d);
+    assert.equal(full.events.length, 100);
+    assert.ok(full.nextCursor, '101 events, a second page');
+    const rest = await asApi(() => s.auditFeed(a, full.nextCursor, 100), d);
+    assert.equal(rest.events.length, 1);
+    assert.equal(rest.nextCursor, null);
+    assert.equal(
+      new Set([...full.events, ...rest.events].map((e) => e.id)).size,
+      101,
+    );
+  } finally {
+    await d.close();
+  }
+});
+
 test('store: a malformed or tampered cursor is invalid', async () => {
   const s = store();
   const a = await admin();
@@ -1338,6 +1414,10 @@ test('store: a malformed or tampered cursor is invalid', async () => {
     encode({ at: new Date().toISOString(), src: 3, id: -1 }),
     encode({ at: new Date().toISOString(), src: 3 }),
     encode({ at: new Date().toISOString(), src: 3, id: 1, extra: true }),
+    // Valid shapes outside Postgres' ranges: no year 0000, id over bigint.
+    encode({ at: '0000-01-01T00:00:00Z', src: 3, id: 1 }),
+    encode({ at: new Date().toISOString(), src: 3, id: '9999999999999999999' }),
+    encode({ at: new Date().toISOString(), src: 3, id: '9223372036854775808' }),
   ])
     await storeFails(
       asApi(() => s.auditFeed(a, cursor, 10)),

@@ -151,6 +151,30 @@ export function createAdminRoleStore(db: Database): AdminRoleStore {
       throw new Error('Admin role call failed.');
     }
   };
+  const feedPage = (
+    actor: string,
+    after: { at: string; src: number; id: string } | null,
+    size: number,
+  ) =>
+    guard(() =>
+      db
+        .select({
+          src: sql<number>`f.src`,
+          id: sql<string>`f.id::text`,
+          occurredAt: sql<Date | string>`f.occurred_at`,
+          cursorAt: sql<string>`to_char(f.occurred_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
+          action: sql<string>`f.action`,
+          actorId: sql<string | null>`f.actor_id`,
+          byOperator: sql<boolean>`f.by_operator`,
+          targetUserId: sql<string | null>`f.target_user_id`,
+          role: sql<string | null>`f.role`,
+          contentVersionId: sql<string | null>`f.content_version_id`,
+          reason: sql<string | null>`f.reason`,
+        })
+        .from(
+          sql`admin_private.audit_feed(${actor}::uuid, ${after?.at ?? null}::timestamptz, ${after?.src ?? null}::integer, ${after?.id ?? null}::bigint, ${size}::integer) as f`,
+        ),
+    );
   return {
     async myRoles(actor) {
       checkId(actor);
@@ -210,26 +234,25 @@ export function createAdminRoleStore(db: Database): AdminRoleStore {
       checkId(actor);
       const after = cursor === null ? null : decodeCursor(cursor);
       const size = Math.max(1, Math.min(100, Math.trunc(pageSize) || 50));
-      const rows = await guard(() =>
-        db
-          .select({
-            src: sql<number>`f.src`,
-            id: sql<string>`f.id::text`,
-            occurredAt: sql<Date | string>`f.occurred_at`,
-            cursorAt: sql<string>`to_char(f.occurred_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
-            action: sql<string>`f.action`,
-            actorId: sql<string | null>`f.actor_id`,
-            byOperator: sql<boolean>`f.by_operator`,
-            targetUserId: sql<string | null>`f.target_user_id`,
-            role: sql<string | null>`f.role`,
-            contentVersionId: sql<string | null>`f.content_version_id`,
-            reason: sql<string | null>`f.reason`,
-          })
-          .from(
-            sql`admin_private.audit_feed(${actor}::uuid, ${after?.at ?? null}::timestamptz, ${after?.src ?? null}::integer, ${after?.id ?? null}::bigint, ${size}::integer) as f`,
-          ),
-      );
-      const events = rows.map((row): AdminAuditEvent => {
+      // One row more than the page shows whether an older page exists, so
+      // a last page that is exactly full links to nothing. audit_feed
+      // returns at most 100 rows: for a page of 100, one more row is asked
+      // for after the last one.
+      const limit = Math.min(size + 1, 100);
+      const rows = await feedPage(actor, after, limit);
+      let more = rows.length > size;
+      const page = rows.slice(0, size);
+      const last = page.at(-1);
+      if (limit === size && last && page.length === size)
+        more =
+          (
+            await feedPage(
+              actor,
+              { at: last.cursorAt, src: Number(last.src), id: String(last.id) },
+              1,
+            )
+          ).length > 0;
+      const events = page.map((row): AdminAuditEvent => {
         const byOperator = row.byOperator === true;
         if (!byOperator && !row.actorId)
           throw new Error('Invalid audit record.');
@@ -246,11 +269,10 @@ export function createAdminRoleStore(db: Database): AdminRoleStore {
           reason: row.reason ?? null,
         };
       });
-      const last = rows.at(-1);
       return {
         events,
         nextCursor:
-          last && rows.length === size
+          last && more
             ? encodeCursor(last.cursorAt, Number(last.src), String(last.id))
             : null,
       };

@@ -54,6 +54,7 @@ const ownerOnly = [
   'operator_set_role(uuid, text, boolean, text)',
   'roles_of(uuid)',
   'hold_admin(uuid)',
+  'check_admin(uuid)',
   'valid_reason(text)',
   'reject_mutation()',
 ];
@@ -317,14 +318,23 @@ test('AC1: audit_events reason is trimmed, 3-500 characters, not blank, without 
     ['bell', 'abc\u0007def'],
     ['delete', 'abc\u007fdef'],
     ['C1 control', 'abc\u0085def'],
-    ['zero-width space', 'abc​def'],
-    ['right-to-left override', 'abc‮def'],
-    ['Arabic letter mark', 'abc؜def'],
-    ['byte order mark', 'abc﻿def'],
-    ['soft hyphen', 'abc­def'],
+    ['zero-width space', 'abc\u200bdef'],
+    ['right-to-left override', 'abc\u202edef'],
+    ['Arabic letter mark', 'abc\u061cdef'],
+    ['byte order mark', 'abc\ufeffdef'],
+    ['soft hyphen', 'abc\u00addef'],
     ['tag character', 'abc\u{e0041}def'],
+    ['no-break spaces only', '\u00a0\u00a0\u00a0'],
+    ['leading no-break space', '\u00a0abc'],
+    ['trailing ideographic space', 'abc\u3000'],
+    ['not NFC', 'Cafe\u0301 team'],
+    ['line separator', 'abc\u2028def'],
+    ['paragraph separator', 'abc\u2029def'],
   ])
     await assert.rejects(event({ reason }), name);
+  // Inner Unicode spaces and NFC text are fine.
+  await event({ reason: 'abc\u00a0def' });
+  await event({ reason: 'Caf\u00e9 team' });
   // The same rule holds on the owner path when a reason is given.
   await assert.rejects(
     event({ actor: null, operator: 'eslam_owner', reason: 'ab' }),

@@ -76,9 +76,9 @@ type Gate = { admin: boolean; write: boolean };
 
 // Admin roles and audit trail (#37, 37a), under /v1/admin. The caller is the
 // verified token subject; no route takes a user id for the caller. Order for
-// admin routes: write limit, then the admin check (so a non-admin learns
-// nothing about the body or query), then validation, then the store, whose
-// database functions decide every rule again. Logs carry fixed categories
+// admin routes that take input: write limit, then the admin check (so a
+// non-admin learns nothing about the body or query), then validation, then
+// the store, whose database functions decide every rule again. Logs carry fixed categories
 // only, never a reason, a target id or a body.
 export function registerAdminRoles(
   v1: FastifyInstance,
@@ -194,10 +194,13 @@ export function registerAdminRoles(
         ),
       );
 
+      // No pre-check: the route takes no input, and role_holders refuses a
+      // non-admin with admin_forbidden, which maps to the same 403 body. One
+      // database round trip instead of two.
       admin.get(
         '/roles',
         route(
-          { admin: true, write: false },
+          { admin: false, write: false },
           'admin_roles_failed',
           async ({ userId, store }) =>
             roleHoldersResponseSchema.parse({

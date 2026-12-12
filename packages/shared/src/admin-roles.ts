@@ -25,8 +25,10 @@ export const adminReasonMinLength = 3;
 export const adminReasonMaxLength = 500;
 
 // A reason is shown in the audit log, so it is checked as stored: NFC,
-// trimmed, 3 to 500 code points, not only whitespace, and without control or
-// format characters (line feed included). The database applies the same rule.
+// trimmed of Unicode whitespace, 3 to 500 code points, not only whitespace,
+// and without control, format, line separator or paragraph separator
+// characters (line feed included). The database applies the same rule
+// (migration 0025, admin_private.valid_reason).
 export const adminReasonSchema = z
   .string()
   .max(4 * adminReasonMaxLength)
@@ -37,7 +39,7 @@ export const adminReasonSchema = z
       length >= adminReasonMinLength &&
       length <= adminReasonMaxLength &&
       /\S/u.test(value) &&
-      !/[\p{Cc}\p{Cf}]/u.test(value)
+      !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(value)
     );
   });
 
@@ -132,18 +134,28 @@ export const auditFeedQuerySchema = z
   })
   .passthrough();
 
+// The largest Postgres bigint, the type of every audit event id.
+const bigintMax = 9223372036854775807n;
+
 // The opaque audit cursor, decoded: the (occurred_at, src, id) key of the
-// last event of a page. The time keeps microseconds.
+// last event of a page. The time keeps microseconds. Every value that passes
+// is also a valid Postgres timestamptz and bigint, so a tampered cursor is a
+// 400 and never a database error: the year is 0001 or later (Postgres has no
+// year 0000) and the id fits a bigint.
 export const adminAuditCursorSchema = z
   .object({
     at: z
       .string()
       .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?Z$/)
+      .refine((value) => !value.startsWith('0000'))
       .refine((value) => !Number.isNaN(Date.parse(value))),
     src: z.number().int().min(1).max(3),
     id: z.union([
       z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
-      z.string().regex(/^[1-9]\d{0,18}$/),
+      z
+        .string()
+        .regex(/^[1-9]\d{0,18}$/)
+        .refine((value) => BigInt(value) <= bigintMax),
     ]),
   })
   .strict();

@@ -63,14 +63,14 @@ test('AC5: adminReasonSchema trims, NFC-normalises and accepts 3-500 code points
   assert.equal(ok('adminReasonSchema', 'x'.repeat(500)), 'x'.repeat(500));
   assert.equal(ok('adminReasonSchema', 'ترقية إلى محرر'), 'ترقية إلى محرر');
   // e + combining acute becomes one precomposed é.
-  assert.equal(ok('adminReasonSchema', 'Café team'), 'Café team');
+  assert.equal(ok('adminReasonSchema', 'Cafe\u0301 team'), 'Café team');
   // Code points, not UTF-16 units: 500 astral characters fit, 501 do not.
   ok('adminReasonSchema', '\u{1F600}'.repeat(500));
   bad('adminReasonSchema', '\u{1F600}'.repeat(501), '501 astral');
   ok('adminReasonSchema', 'a\u{1F600}b');
   bad('adminReasonSchema', '\u{1F600}\u{1F600}', 'two astral code points');
   // Counted after NFC: e + combining acute is one character.
-  bad('adminReasonSchema', 'é', 'one character after NFC');
+  bad('adminReasonSchema', 'e\u0301', 'one character after NFC');
 });
 
 test('AC5: adminReasonSchema rejects short, long, blank and non-string reasons', () => {
@@ -94,16 +94,21 @@ test('AC5: adminReasonSchema rejects control and format characters, line feed in
     ['bell', 'abc\u0007'],
     ['delete', 'abc\u007fdef'],
     ['C1 control', 'abc\u0085def'],
-    ['zero-width space', 'abc​def'],
-    ['zero-width joiner', 'abc‍def'],
-    ['right-to-left override', 'abc‮def'],
-    ['left-to-right isolate', 'abc⁦def'],
-    ['Arabic letter mark', 'abc؜def'],
-    ['byte order mark', 'abc﻿def'],
-    ['soft hyphen', 'abc­def'],
+    ['zero-width space', 'abc\u200bdef'],
+    ['zero-width joiner', 'abc\u200ddef'],
+    ['right-to-left override', 'abc\u202edef'],
+    ['left-to-right isolate', 'abc\u2066def'],
+    ['Arabic letter mark', 'abc\u061cdef'],
+    ['byte order mark', 'abc\ufeffdef'],
+    ['soft hyphen', 'abc\u00addef'],
     ['tag character', 'abc\u{e0041}def'],
+    ['line separator', 'abc\u2028def'],
+    ['paragraph separator', 'abc\u2029def'],
   ] as const)
     bad('adminReasonSchema', value, why);
+  // Unicode whitespace is trimmed and is not a reason on its own.
+  bad('adminReasonSchema', '\u00a0\u00a0\u00a0', 'no-break spaces only');
+  assert.equal(ok('adminReasonSchema', '\u00a0abc\u3000'), 'abc');
 });
 
 // --- /admin/me ---------------------------------------------------------------
@@ -267,4 +272,21 @@ test('auditFeedResponseSchema has events and a nextCursor string or null', () =>
     events: [{ ...event, extra: 1 }],
     nextCursor: null,
   });
+});
+
+test('adminAuditCursorSchema accepts only keys Postgres can compare', () => {
+  ok('adminAuditCursorSchema', { at: when, src: 3, id: 7 });
+  ok('adminAuditCursorSchema', {
+    at: '2026-12-12T10:15:30.123456Z',
+    src: 1,
+    id: '9223372036854775807',
+  });
+  ok('adminAuditCursorSchema', { at: '0001-01-01T00:00:00Z', src: 2, id: 1 });
+  bad(
+    'adminAuditCursorSchema',
+    { at: '0000-01-01T00:00:00Z', src: 3, id: 1 },
+    'year 0000',
+  );
+  for (const id of ['9223372036854775808', '9999999999999999999'])
+    bad('adminAuditCursorSchema', { at: when, src: 3, id }, `id ${id}`);
 });
