@@ -10,13 +10,18 @@ export async function generateMetadata() {
   return { title: adminRolesCopy[locale].rolesPage.title };
 }
 
-// Admins only. The API refuses everyone else with one 403; the page shows the
-// same refusal without asking for the holders.
+// Admins only. The API refuses everyone else with one 403. The holders are
+// fetched together with the roles, so a cold API costs one wait, not two;
+// for a non-admin the page ignores that 403 and shows its own refusal.
 export default async function AdminRoles() {
-  const [{ locale }, me] = await Promise.all([getPreferences(), getAdminMe()]);
+  const [{ locale }, me, result] = await Promise.all([
+    getPreferences(),
+    getAdminMe(),
+    getRoleHolders(),
+  ]);
   const t = adminRolesCopy[locale];
   const admin = me.ok && me.data.roles.admin;
-  const holders = admin ? await getRoleHolders() : null;
+  const holders = admin ? result : null;
   return (
     <div className="admin-page">
       <header>

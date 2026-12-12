@@ -54,20 +54,21 @@ export function AdminNav({
         </nav>
       )}
       {held.length > 0 && (
-        <p className="admin-badges">
-          <span className="visually-hidden">{t.nav.held}</span>
+        <ul role="list" className="admin-badges" aria-label={t.nav.held}>
           {held.map((role) => (
-            <span key={role} className="admin-badge">
+            <li key={role} className="admin-badge">
               {t.roles[role]}
-            </span>
+            </li>
           ))}
-        </p>
+        </ul>
       )}
     </div>
   );
 }
 
-// The refusal on /admin/roles and /admin/audit: sign in, or not an admin.
+// The refusal on /admin/roles and /admin/audit: sign in, not an admin, or
+// the API is unavailable (with a reload link, as on /admin). The audit page
+// names itself in the sign-in and unavailable lines.
 export function AdminRefusal({
   locale,
   error,
@@ -75,15 +76,23 @@ export function AdminRefusal({
 }: {
   locale: Locale;
   error: 'unauthenticated' | 'forbidden' | 'unavailable';
-  next: string;
+  next: '/admin/roles' | '/admin/audit';
 }) {
   const t = adminRolesCopy[locale];
+  const audit = next === '/admin/audit';
+  const text =
+    audit && error === 'unauthenticated'
+      ? t.auditPage.signInNeeded
+      : audit && error === 'unavailable'
+        ? t.auditPage.unavailable
+        : t.errors[error];
   return (
     <p className="alert" role="alert">
-      {t.errors[error]}{' '}
+      {text}{' '}
       {error === 'unauthenticated' && (
         <Link href={`/login?next=${encodeURIComponent(next)}`}>{t.signIn}</Link>
       )}
+      {error === 'unavailable' && <a href="">{t.reload}</a>}
     </p>
   );
 }

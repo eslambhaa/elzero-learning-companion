@@ -11,21 +11,25 @@ export async function generateMetadata() {
 }
 
 // Admins only. The cursor is the opaque value of "Show older"; the API
-// validates it.
+// validates it. The feed is fetched together with the roles: the API refuses
+// a non-admin with the same 403, and the page then ignores it.
 export default async function AdminAudit({
   searchParams,
 }: {
   searchParams: Promise<{ cursor?: string | string[] }>;
 }) {
-  const [{ locale }, me, params] = await Promise.all([
+  const params = await searchParams;
+  const cursor = typeof params.cursor === 'string' ? params.cursor : null;
+  const [{ locale }, me, result] = await Promise.all([
     getPreferences(),
     getAdminMe(),
-    searchParams,
+    getAuditFeed(cursor),
   ]);
   const t = adminRolesCopy[locale];
-  const cursor = typeof params.cursor === 'string' ? params.cursor : null;
   const admin = me.ok && me.data.roles.admin;
-  const feed = admin ? await getAuditFeed(cursor) : null;
+  const feed = admin ? result : null;
+  const expired =
+    cursor !== null && feed?.ok === false && feed.error === 'invalid_request';
   return (
     <div className="admin-page">
       <header>
@@ -55,8 +59,9 @@ export default async function AdminAudit({
             locale={locale}
             feed={feed?.ok ? feed.data : null}
             older={cursor !== null}
+            expired={expired}
           />
-          {!feed?.ok && cursor !== null && (
+          {!feed?.ok && cursor !== null && !expired && (
             <Link href="/admin/audit">{t.auditPage.newest}</Link>
           )}
         </>

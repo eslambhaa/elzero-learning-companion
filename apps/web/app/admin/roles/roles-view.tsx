@@ -10,7 +10,15 @@ import {
   type RoleHolder,
 } from '@elzero/shared';
 import { Button, ModalDialog } from '@elzero/ui';
-import { useId, useRef, useState, useTransition, type FormEvent } from 'react';
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useTransition,
+  type FormEvent,
+  type KeyboardEvent,
+} from 'react';
 import type { AdminRoleError } from '../../api-client';
 import type { Locale } from '../../preferences';
 import { adminRolesCopy } from '../roles-copy';
@@ -32,10 +40,64 @@ type Pending = {
 };
 type FieldErrors = { userId?: boolean; role?: boolean; reason?: boolean };
 type Message = { tone: 'success' | 'error'; text: string } | null;
+type Copy = (typeof adminRolesCopy)[Locale];
 
 const isGrantable = (role: string): role is GrantableRole =>
   (grantableRoles as readonly string[]).includes(role);
-const codePoints = (value: string) => [...value].length;
+// Counted as the schema counts: code points after NFC and trimming.
+const reasonLength = (value: string) =>
+  [...value.normalize('NFC').trim()].length;
+// maxLength counts UTF-16 units, so it allows two per code point and the
+// counter and the schema decide.
+const reasonMaxLength = 2 * adminReasonMaxLength;
+// Errors worth a second try: the dialog stays open and keeps the reason.
+const retryable = (error: AdminRoleError) =>
+  error === 'rate_limited' || error === 'unavailable';
+// Errors about the User ID field of the form.
+const userErrors: AdminRoleError[] = ['user_not_found', 'self_change'];
+// A reason is one line: Enter adds no line break.
+const oneLine = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+  if (event.key === 'Enter' && !event.nativeEvent.isComposing)
+    event.preventDefault();
+};
+
+// The characters left, as the schema counts them, with a polite
+// announcement near the limit.
+function ReasonCounter({
+  id,
+  value,
+  locale,
+}: {
+  id: string;
+  value: string;
+  locale: Locale;
+}) {
+  const p = adminRolesCopy[locale].rolesPage;
+  const count = new Intl.NumberFormat(locale === 'ar' ? 'ar-EG' : 'en');
+  const left = adminReasonMaxLength - reasonLength(value);
+  const text =
+    left >= 0
+      ? `${p.charactersLeft} ${count.format(left)}`
+      : `${p.charactersOver} ${count.format(-left)}`;
+  return (
+    <>
+      <p className="hint" id={id}>
+        {text}
+      </p>
+      <p className="visually-hidden" aria-live="polite">
+        {left <= 50 ? text : ''}
+      </p>
+    </>
+  );
+}
+
+function Unavailable({ t }: { t: Copy }) {
+  return (
+    <p className="alert" role="alert">
+      {t.errors.unavailable} <a href="">{t.reload}</a>
+    </p>
+  );
+}
 
 // /admin/roles (#37, 37a): the holders table, the change form and a modal
 // confirmation. The checks here mirror the shared contracts only to help the
@@ -60,23 +122,38 @@ export function RolesView({
   const [pending, setPending] = useState<Pending | null>(null);
   const [rowReason, setRowReason] = useState('');
   const [rowReasonInvalid, setRowReasonInvalid] = useState(false);
+  const [userError, setUserError] = useState<AdminRoleError | null>(null);
+  const [dialogError, setDialogError] = useState<AdminRoleError | null>(null);
   const [message, setMessage] = useState<Message>(null);
+  // Bumped on every outcome; focus follows once the dialog has closed.
+  const [outcomes, setOutcomes] = useState(0);
+  const [dialogErrors, setDialogErrors] = useState(0);
   const [busy, startTransition] = useTransition();
   const formRef = useRef<HTMLFormElement>(null);
+  const resultRef = useRef<HTMLParagraphElement>(null);
+  const dialogErrorRef = useRef<HTMLParagraphElement>(null);
+  const rowReasonRef = useRef<HTMLTextAreaElement>(null);
+  const focusResult = useRef(false);
+
+  // After Confirm the opener may be gone (a revoked row) or disabled (the
+  // form's button while saving), so focus goes to the result itself, which
+  // is then read. This runs after the dialog returned focus to its opener;
+  // Back and Esc leave focus with the opener.
+  useEffect(() => {
+    if (pending !== null || !focusResult.current) return;
+    focusResult.current = false;
+    resultRef.current?.focus();
+  }, [outcomes, pending]);
+  useEffect(() => {
+    if (dialogErrors > 0) dialogErrorRef.current?.focus();
+  }, [dialogErrors]);
 
   const dates = new Intl.DateTimeFormat(locale === 'ar' ? 'ar-EG' : 'en', {
     dateStyle: 'medium',
     timeZone: 'UTC',
   });
-  const count = new Intl.NumberFormat(locale === 'ar' ? 'ar-EG' : 'en');
-  const left = adminReasonMaxLength - codePoints(reason);
 
-  if (!holders)
-    return (
-      <p className="alert" role="alert">
-        {t.errors.unavailable}
-      </p>
-    );
+  if (!holders) return <Unavailable t={t} />;
 
   const describedBy = (...ids: (string | false | undefined)[]) =>
     ids.filter(Boolean).join(' ');
@@ -90,6 +167,7 @@ export function RolesView({
       enabled,
       reason,
     });
+    setUserError(null);
     if (!parsed.success) {
       const paths = new Set(parsed.error.issues.map((i) => String(i.path[0])));
       setErrors({
@@ -106,6 +184,7 @@ export function RolesView({
       return;
     }
     setErrors({});
+    setDialogError(null);
     setPending({ ...parsed.data, fromRow: false });
   }
 
@@ -114,6 +193,7 @@ export function RolesView({
     setMessage(null);
     setRowReason('');
     setRowReasonInvalid(false);
+    setDialogError(null);
     setPending({
       userId: holder.userId,
       role: holder.role,
@@ -132,17 +212,31 @@ export function RolesView({
       reason: pending.fromRow ? rowReason : pending.reason,
     });
     if (!change.success) {
-      setRowReasonInvalid(
-        pending.fromRow && !adminReasonSchema.safeParse(rowReason).success,
-      );
+      const invalid =
+        pending.fromRow && !adminReasonSchema.safeParse(rowReason).success;
+      setRowReasonInvalid(invalid);
+      if (invalid) rowReasonRef.current?.focus();
       return;
     }
     const fromForm = !pending.fromRow;
+    setDialogError(null);
     startTransition(async () => {
       const result = await actions.changeRole(change.data);
+      if (!result.ok && retryable(result.error)) {
+        // Keep the dialog and its reason; the error is read inside it.
+        setDialogError(result.error);
+        setDialogErrors((n) => n + 1);
+        return;
+      }
+      focusResult.current = true;
       setPending(null);
+      setOutcomes((n) => n + 1);
       if (!result.ok) {
         setMessage({ tone: 'error', text: t.errors[result.error] });
+        if (fromForm && userErrors.includes(result.error)) {
+          setUserError(result.error);
+          setErrors({ userId: true });
+        }
         return;
       }
       setMessage({
@@ -160,6 +254,11 @@ export function RolesView({
 
   const reasonErrorId = `${id}-reason-error`;
   const rowReasonErrorId = `${id}-row-reason-error`;
+  const closeDialog = () => {
+    if (busy) return;
+    setPending(null);
+    setDialogError(null);
+  };
 
   return (
     <>
@@ -170,6 +269,7 @@ export function RolesView({
         ) : (
           <div className="admin-table-wrap">
             <table className="admin-table">
+              <caption className="visually-hidden">{p.holdersTitle}</caption>
               <thead>
                 <tr>
                   <th scope="col">{p.userColumn}</th>
@@ -258,7 +358,7 @@ export function RolesView({
             </p>
             {errors.userId && (
               <p className="admin-field-error" id={`${id}-user-error`}>
-                {p.userInvalid}
+                {userError ? t.errors[userError] : p.userInvalid}
               </p>
             )}
           </div>
@@ -320,10 +420,11 @@ export function RolesView({
               name="reason"
               dir="auto"
               rows={3}
-              maxLength={adminReasonMaxLength}
+              maxLength={reasonMaxLength}
               required
               value={reason}
               onChange={(event) => setReason(event.target.value)}
+              onKeyDown={oneLine}
               aria-invalid={errors.reason || undefined}
               aria-describedby={describedBy(
                 `${id}-reason-hint`,
@@ -332,14 +433,13 @@ export function RolesView({
               )}
             />
             <p className="hint" id={`${id}-reason-hint`}>
-              {p.reasonHint}
+              {p.reasonHint} {p.reasonOneLine}
             </p>
-            <p className="hint" id={`${id}-reason-count`}>
-              {p.charactersLeft} {count.format(Math.max(0, left))}
-            </p>
-            <p className="visually-hidden" aria-live="polite">
-              {left <= 50 ? `${p.charactersLeft} ${count.format(left)}` : ''}
-            </p>
+            <ReasonCounter
+              id={`${id}-reason-count`}
+              value={reason}
+              locale={locale}
+            />
             {errors.reason && (
               <p className="admin-field-error" id={reasonErrorId}>
                 {p.reasonInvalid}
@@ -350,9 +450,13 @@ export function RolesView({
             {p.review}
           </Button>
         </form>
+        {/* Always rendered, so the region is in the accessibility tree
+            before its text arrives and every result is announced. */}
         <p
+          ref={resultRef}
           role="status"
           aria-live="polite"
+          tabIndex={-1}
           className={
             message?.tone === 'error' ? 'admin-result alert' : 'admin-result'
           }
@@ -363,9 +467,7 @@ export function RolesView({
 
       <ModalDialog
         open={pending !== null}
-        onClose={() => {
-          if (!busy) setPending(null);
-        }}
+        onClose={closeDialog}
         title={p.confirmTitle}
         closeLabel={p.back}
         describedBy={`${id}-summary-intro`}
@@ -404,23 +506,31 @@ export function RolesView({
               <div className="field admin-form">
                 <label htmlFor={`${id}-row-reason`}>{p.reasonLabel}</label>
                 <textarea
+                  ref={rowReasonRef}
                   id={`${id}-row-reason`}
                   dir="auto"
                   rows={3}
-                  maxLength={adminReasonMaxLength}
+                  maxLength={reasonMaxLength}
                   required
                   value={rowReason}
                   onChange={(event) => setRowReason(event.target.value)}
+                  onKeyDown={oneLine}
                   aria-invalid={rowReasonInvalid || undefined}
                   aria-describedby={describedBy(
                     `${id}-row-reason-hint`,
+                    `${id}-row-reason-count`,
                     rowReasonInvalid && rowReasonErrorId,
                   )}
                   data-autofocus
                 />
                 <p className="hint" id={`${id}-row-reason-hint`}>
-                  {p.reasonHint}
+                  {p.reasonHint} {p.reasonOneLine}
                 </p>
+                <ReasonCounter
+                  id={`${id}-row-reason-count`}
+                  value={rowReason}
+                  locale={locale}
+                />
                 {rowReasonInvalid && (
                   <p
                     className="admin-field-error"
@@ -432,10 +542,20 @@ export function RolesView({
                 )}
               </div>
             )}
+            {dialogError && (
+              <p
+                ref={dialogErrorRef}
+                className="alert admin-dialog-error"
+                role="alert"
+                tabIndex={-1}
+              >
+                {t.errors[dialogError]}
+              </p>
+            )}
             <div className="admin-dialog-actions">
               <Button
                 variant="text"
-                onClick={() => setPending(null)}
+                onClick={closeDialog}
                 disabled={busy}
                 data-autofocus={pending.fromRow ? undefined : true}
               >

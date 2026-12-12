@@ -41,6 +41,7 @@ export const adminRolesCopy = {
       unavailable: 'Roles are unavailable right now. Try again later.',
     },
     signIn: 'Sign in',
+    reload: 'Reload the page',
     rolesPage: {
       title: 'Roles',
       intro:
@@ -64,11 +65,13 @@ export const adminRolesCopy = {
       roleInvalid: 'Choose one of the four roles.',
       changeLegend: 'Change',
       grant: 'Grant',
-      reasonLabel: 'Reason (3 to 500 characters)',
+      reasonLabel: 'Reason (required, 3 to 500 characters)',
       reasonHint: 'Visible in the audit log. Do not write personal data.',
+      reasonOneLine: 'Write it on one line.',
       reasonInvalid:
         'Write a reason of 3 to 500 characters on one line, without hidden characters.',
       charactersLeft: 'Characters remaining:',
+      charactersOver: 'Characters over the limit:',
       review: 'Review the change',
       confirmTitle: 'Confirm the role change',
       confirmIntro: 'Check the change before you confirm it.',
@@ -99,6 +102,9 @@ export const adminRolesCopy = {
       empty: 'No audit events yet.',
       older: 'Show older',
       newest: 'Back to the newest events',
+      unavailable: 'The audit log is unavailable right now. Try again later.',
+      expired: 'This page of the log is no longer valid.',
+      signInNeeded: 'Sign in to read the audit log.',
     },
   },
   ar: {
@@ -141,6 +147,7 @@ export const adminRolesCopy = {
       unavailable: 'الأدوار غير متاحة الآن. حاول لاحقًا.',
     },
     signIn: 'سجّل الدخول',
+    reload: 'أعد تحميل الصفحة',
     rolesPage: {
       title: 'الأدوار',
       intro:
@@ -164,10 +171,12 @@ export const adminRolesCopy = {
       roleInvalid: 'اختر أحد الأدوار الأربعة.',
       changeLegend: 'نوع التغيير',
       grant: 'منح',
-      reasonLabel: 'السبب (من ٣ إلى ٥٠٠ حرف)',
+      reasonLabel: 'السبب (مطلوب، من ٣ إلى ٥٠٠ حرف)',
       reasonHint: 'يظهر في سجل التدقيق. لا تكتب بيانات شخصية.',
+      reasonOneLine: 'اكتبه في سطر واحد.',
       reasonInvalid: 'اكتب سببًا من ٣ إلى ٥٠٠ حرف في سطر واحد، دون رموز مخفية.',
       charactersLeft: 'الأحرف المتبقية:',
+      charactersOver: 'الأحرف الزائدة عن الحد:',
       review: 'مراجعة التغيير',
       confirmTitle: 'تأكيد تغيير الدور',
       confirmIntro: 'راجع التغيير قبل تأكيده.',
@@ -198,6 +207,9 @@ export const adminRolesCopy = {
       empty: 'لا توجد أحداث تدقيق بعد.',
       older: 'عرض الأقدم',
       newest: 'العودة إلى أحدث الأحداث',
+      unavailable: 'سجل التدقيق غير متاح الآن. حاول لاحقًا.',
+      expired: 'لم تعد هذه الصفحة من السجل صالحة.',
+      signInNeeded: 'سجّل الدخول للاطلاع على سجل التدقيق.',
     },
   },
 } as const;

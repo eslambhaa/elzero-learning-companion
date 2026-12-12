@@ -66,6 +66,8 @@ import { createSupabaseServerClient } from './supabase-server';
 // Server-only: calls the API with the learner's Supabase access token. Every
 // failure maps to a fixed error kind; the token is never logged or returned.
 const timeoutMs = 3000;
+// Admin writes (content and roles) wait longer: see docs/deploy.md.
+const adminWriteTimeoutMs = 10000;
 
 async function sessionToken() {
   const supabase = await createSupabaseServerClient();
@@ -270,7 +272,7 @@ async function contentAdminRequest<T>(
         },
         ...(payload && { body: JSON.stringify(payload) }),
         cache: 'no-store',
-        signal: AbortSignal.timeout(10000),
+        signal: AbortSignal.timeout(adminWriteTimeoutMs),
       },
     );
     if (!response.ok) {
@@ -337,6 +339,9 @@ async function adminRolesRequest<T>(
   schema: { safeParse(value: unknown): { success: boolean; data?: T } },
   body?: object,
 ): Promise<AdminRoleResult<T>> {
+  // A change gets the 10 s of the content admin writes, so a slow or just
+  // woken API is not reported as unavailable after it committed.
+  const timeout = body ? adminWriteTimeoutMs : timeoutMs;
   const base = process.env.NEXT_PUBLIC_API_URL;
   if (!base) return { ok: false, error: 'unavailable' };
   const token = await sessionToken();
@@ -350,7 +355,7 @@ async function adminRolesRequest<T>(
       },
       ...(body && { body: JSON.stringify(body) }),
       cache: 'no-store',
-      signal: AbortSignal.timeout(timeoutMs),
+      signal: AbortSignal.timeout(timeout),
     });
     if (!response.ok) {
       const status = adminErrors[response.status];

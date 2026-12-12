@@ -1378,6 +1378,9 @@ html[data-reduced-motion='true'] *::after {
 .admin-role-form select:focus-visible,
 .admin-modal button:focus-visible,
 .admin-modal textarea:focus-visible,
+.admin-role-form textarea:focus-visible,
+.admin-result:focus-visible,
+.admin-dialog-error:focus-visible,
 .admin-pager a:focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 3px;
@@ -1387,6 +1390,8 @@ html[data-reduced-motion='true'] *::after {
   flex-wrap: wrap;
   gap: 0.375rem;
   margin: 0;
+  padding: 0;
+  list-style: none;
 }
 .admin-badge {
   padding-block: 0.125rem;
@@ -1442,8 +1447,15 @@ html[data-reduced-motion='true'] *::after {
 .admin-role-form .ui-button {
   justify-self: start;
 }
+/* Empty, the result region takes no space but stays in the accessibility
+   tree, so the next result is announced. */
 .admin-result:empty {
-  display: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.admin-dialog-error {
+  margin-block-end: 1rem;
 }
 .admin-modal .admin-facts dd {
   overflow-wrap: anywhere;

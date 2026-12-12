@@ -212,7 +212,7 @@ const valuesOf = (value: unknown): string[] =>
     : typeof value === 'string'
       ? [value]
       : [];
-const arabic = /[؀-ۿ]/;
+const arabic = /[\u0600-\u06ff]/;
 
 // --- Copy ----------------------------------------------------------------------
 
@@ -430,7 +430,9 @@ test('AC16/AC17: the change form has a labelled ltr User ID, four grantable role
   const textarea = html.match(/<textarea[^>]*>/)?.[0];
   assert.ok(textarea, 'reason textarea');
   assert.match(textarea, /required/);
-  assert.match(textarea, /maxlength="500"/i);
+  // maxLength counts UTF-16 units: two per code point, so 500 code points
+  // always fit and the counter and the schema decide.
+  assert.match(textarea, /maxlength="1000"/i);
   assert.match(textarea, /dir="auto"/);
   assert.match(textarea, /aria-describedby="[^"]+"/);
   const textareaId = textarea.match(/id="([^"]+)"/)?.[1];
@@ -607,5 +609,159 @@ test('AC15/AC18: the new admin sources never log, show emails or use hex colours
   assert.doesNotMatch(
     src,
     /\b(marginLeft|marginRight|paddingLeft|paddingRight|textAlign: ?'(left|right)'|left:|right:)/,
+  );
+});
+
+// --- Round 2: focus, live region and form details ---------------------------------------
+
+test('AC17: the result live region is always rendered and focusable, and CSS never hides it', async () => {
+  const html = await roles(holderList);
+  const region = html.match(/<p[^>]*role="status"[^>]*>/)?.[0];
+  assert.ok(region, 'role="status" region rendered with no result yet');
+  assert.match(region, /aria-live="polite"/);
+  assert.match(region, /tabindex="-1"/i);
+  const css = source('./styles.css');
+  assert.doesNotMatch(
+    css,
+    /\.admin-result:empty\s*\{[^}]*display:\s*none/,
+    'an empty region stays in the accessibility tree',
+  );
+  assert.doesNotMatch(
+    css,
+    /\.admin-result[^{]*\{[^}]*(display:\s*none|visibility:\s*hidden)/,
+  );
+});
+
+test('AC17: after Confirm focus moves to the result; retryable errors keep the dialog and its reason', () => {
+  const src = source('./admin/roles/roles-view.tsx');
+  // The result paragraph is focused once the dialog has closed.
+  assert.match(src, /ref=\{resultRef\}/);
+  assert.match(src, /resultRef\.current\?\.focus\(\)/);
+  // rate_limited and unavailable stay in the dialog, announced and focused.
+  assert.match(src, /error === 'rate_limited' \|\| error === 'unavailable'/);
+  assert.match(src, /ref=\{dialogErrorRef\}[\s\S]*?role="alert"/);
+  assert.match(src, /dialogErrorRef\.current\?\.focus\(\)/);
+  // An invalid row reason moves focus to its textarea.
+  assert.match(src, /rowReasonRef\.current\?\.focus\(\)/);
+  // user_not_found and self_change from the form mark the User ID field.
+  assert.match(src, /\['user_not_found', 'self_change'\]/);
+  assert.match(src, /userError \? t\.errors\[userError\]/);
+});
+
+test('AC16/AC17: the reason is marked required, one line, and both reason fields count like the schema', async () => {
+  const t = await copy();
+  const rolesPage = (t.en as unknown as { rolesPage: Record<string, string> })
+    .rolesPage;
+  assert.match(rolesPage.reasonLabel, /required/);
+  const ar = (t.ar as unknown as { rolesPage: Record<string, string> })
+    .rolesPage;
+  assert.ok(ar.reasonLabel.includes('مطلوب'));
+  const page = plain(await roles(holderList));
+  assert.ok(page.includes(rolesPage.reasonOneLine), 'one-line hint');
+  assert.ok(page.includes('Characters remaining: 500'));
+  const src = source('./admin/roles/roles-view.tsx');
+  assert.match(
+    src,
+    /normalize\('NFC'\)\.trim\(\)/,
+    'counted after NFC and trim',
+  );
+  assert.match(src, /event\.key === 'Enter'/, 'Enter adds no line break');
+  assert.equal(
+    (src.match(/onKeyDown=\{oneLine\}/g) ?? []).length,
+    2,
+    'both reason fields',
+  );
+  assert.equal(
+    (src.match(/<ReasonCounter/g) ?? []).length,
+    2,
+    'the row Revoke dialog has a counter too',
+  );
+});
+
+test('AC16: the holders table has an accessible name', async () => {
+  const t = await copy();
+  const html = await roles(holderList);
+  const caption = html.match(/<caption[^>]*>([^<]*)<\/caption>/)?.[1];
+  assert.equal(
+    caption,
+    (t.en as unknown as { rolesPage: { holdersTitle: string } }).rolesPage
+      .holdersTitle,
+  );
+});
+
+test('AC16: role badges are a labelled list, one item per role', async () => {
+  const html = await nav({ ...none, admin: true, editor: true }, 'roles');
+  const list = html.match(/<ul[^>]*class="admin-badges"[^>]*>([\s\S]*?)<\/ul>/);
+  assert.ok(list, 'badges list');
+  assert.match(list[0], /aria-label="Your roles"/);
+  assert.equal((list[1].match(/<li/g) ?? []).length, 2);
+});
+
+test('AC16: unavailable states offer a reload; the audit page uses its own copy and handles an expired cursor', async () => {
+  const t = (await copy()) as unknown as Record<
+    Locale,
+    {
+      reload: string;
+      errors: Record<string, string>;
+      auditPage: Record<string, string>;
+    }
+  >;
+  const rolesFailed = plain(await roles(null));
+  assert.ok(rolesFailed.includes(t.en.reload), 'roles reload link');
+  const auditFailed = await audit(null);
+  assert.ok(plain(auditFailed).includes(t.en.auditPage.unavailable));
+  assert.ok(plain(auditFailed).includes(t.en.reload));
+  assert.equal(plain(auditFailed).includes('Roles are unavailable'), false);
+  const expired = await wrap(
+    createElement(await component('./admin/audit/audit-view', 'AuditView'), {
+      locale: 'en',
+      feed: null,
+      older: true,
+      expired: true,
+    } as never),
+  );
+  assert.ok(plain(expired).includes(t.en.auditPage.expired));
+  assert.equal(linkTo(expired, '/admin/audit').length, 1, 'back to newest');
+  const refusal = await component('./admin/admin-nav', 'AdminRefusal');
+  const signIn = plain(
+    wrap(
+      createElement(refusal, {
+        locale: 'en',
+        error: 'unauthenticated',
+        next: '/admin/audit',
+      } as never),
+    ),
+  );
+  assert.ok(signIn.includes(t.en.auditPage.signInNeeded));
+  assert.equal(signIn.includes('manage roles'), false);
+  const down = wrap(
+    createElement(refusal, {
+      locale: 'ar',
+      error: 'unavailable',
+      next: '/admin/audit',
+    } as never),
+  );
+  assert.ok(plain(down).includes(t.ar.auditPage.unavailable));
+  assert.ok(plain(down).includes(t.ar.reload));
+  const page = source('./admin/audit/page.tsx');
+  assert.match(page, /error === 'invalid_request'/);
+});
+
+test('AC16: the roles and audit pages fetch their data with the roles, and a role change waits 10 s', () => {
+  for (const [path, fetcher] of [
+    ['./admin/roles/page.tsx', 'getRoleHolders()'],
+    ['./admin/audit/page.tsx', 'getAuditFeed(cursor)'],
+  ]) {
+    const page = source(path);
+    const all = page.match(/Promise\.all\(\[[\s\S]*?\]\)/)?.[0] ?? '';
+    assert.ok(all.includes('getAdminMe()'), `${path} me`);
+    assert.ok(all.includes(fetcher), `${path} data in parallel`);
+  }
+  const client = source('./api-client.ts');
+  assert.match(client, /const adminWriteTimeoutMs = 10000;/);
+  assert.match(
+    client,
+    /body \? adminWriteTimeoutMs : timeoutMs/,
+    'the role POST uses the admin write timeout',
   );
 });

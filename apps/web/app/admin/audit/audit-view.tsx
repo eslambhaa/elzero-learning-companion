@@ -11,18 +11,29 @@ export function AuditView({
   locale,
   feed,
   older = false,
+  expired = false,
 }: {
   locale: Locale;
   feed: AuditFeedResponse | null;
   // True on a page reached through "Show older".
   older?: boolean;
+  // True when the API refused the "Show older" cursor (400).
+  expired?: boolean;
 }) {
   const t = adminRolesCopy[locale];
   const a = t.auditPage;
   if (!feed)
     return (
       <p className="alert" role="alert">
-        {t.errors.unavailable}
+        {expired ? (
+          <>
+            {a.expired} <Link href="/admin/audit">{a.newest}</Link>
+          </>
+        ) : (
+          <>
+            {a.unavailable} <a href="">{t.reload}</a>
+          </>
+        )}
       </p>
     );
   const times = new Intl.DateTimeFormat(locale === 'ar' ? 'ar-EG' : 'en', {
