@@ -91,24 +91,36 @@ export const adminAuditActions = [
   'content.import',
   'content.review',
   'content.publish',
+  'review.created',
+  'review.claimed',
+  'review.scored',
+  'review.finalized',
+  'review.appeal_opened',
+  'review.appeal_assigned',
 ] as const;
 export const adminAuditActionSchema = z.enum(adminAuditActions);
 export type AdminAuditAction = z.infer<typeof adminAuditActionSchema>;
 
 export const auditEventSchema = z
   .object({
-    // `${src}-${id}`: unique across the three merged logs.
-    id: z.string().regex(/^[1-3]-\d{1,19}$/),
+    // `${src}-${id}`: unique across the four merged logs.
+    id: z.string().regex(/^[1-4]-\d{1,19}$/),
     occurredAt: z.string().datetime(),
     action: adminAuditActionSchema,
     actor: z.discriminatedUnion('kind', [
       z.object({ kind: z.literal('user'), userId: z.string().uuid() }).strict(),
       z.object({ kind: z.literal('operator') }).strict(),
+      // A review event with no actor: the review was opened by the system,
+      // or the acting account was deleted.
+      z.object({ kind: z.literal('none') }).strict(),
     ]),
     targetUserId: z.string().uuid().nullable(),
     role: adminRoleSchema.nullable(),
     contentVersionId: z.string().uuid().nullable(),
     reason: z.string().nullable(),
+    // Set for review events (source 4) only. Scores, feedback, total and
+    // verdict never appear in the feed.
+    reviewId: z.string().uuid().nullable(),
   })
   .strict();
 export type AuditEvent = z.infer<typeof auditEventSchema>;
@@ -157,7 +169,7 @@ export const adminAuditCursorSchema = z
           new Date(time).toISOString().slice(0, 10) === value.slice(0, 10)
         );
       }),
-    src: z.number().int().min(1).max(3),
+    src: z.number().int().min(1).max(4),
     id: z.union([
       z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
       z

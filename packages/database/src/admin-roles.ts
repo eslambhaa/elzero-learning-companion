@@ -21,16 +21,24 @@ export type AdminAuditAction =
   | 'role.revoke'
   | 'content.import'
   | 'content.review'
-  | 'content.publish';
+  | 'content.publish'
+  | 'review.created'
+  | 'review.claimed'
+  | 'review.scored'
+  | 'review.finalized'
+  | 'review.appeal_opened'
+  | 'review.appeal_assigned';
 export type AdminAuditEvent = {
   id: string;
   occurredAt: string;
   action: AdminAuditAction;
-  actor: { kind: 'user'; userId: string } | { kind: 'operator' };
+  actor:
+    { kind: 'user'; userId: string } | { kind: 'operator' } | { kind: 'none' };
   targetUserId: string | null;
   role: AdminRole | null;
   contentVersionId: string | null;
   reason: string | null;
+  reviewId: string | null;
 };
 export type AdminRoleHolder = {
   userId: string;
@@ -86,6 +94,12 @@ const actions: AdminAuditAction[] = [
   'content.import',
   'content.review',
   'content.publish',
+  'review.created',
+  'review.claimed',
+  'review.scored',
+  'review.finalized',
+  'review.appeal_opened',
+  'review.appeal_assigned',
 ];
 // The fixed messages raised by admin_private, by store code.
 const messages: Record<string, AdminRoleFailure> = {
@@ -170,6 +184,7 @@ export function createAdminRoleStore(db: Database): AdminRoleStore {
           role: sql<string | null>`f.role`,
           contentVersionId: sql<string | null>`f.content_version_id`,
           reason: sql<string | null>`f.reason`,
+          reviewId: sql<string | null>`f.review_id`,
         })
         .from(
           sql`admin_private.audit_feed(${actor}::uuid, ${after?.at ?? null}::timestamptz, ${after?.src ?? null}::integer, ${after?.id ?? null}::bigint, ${size}::integer) as f`,
@@ -254,19 +269,25 @@ export function createAdminRoleStore(db: Database): AdminRoleStore {
           ).length > 0;
       const events = page.map((row): AdminAuditEvent => {
         const byOperator = row.byOperator === true;
-        if (!byOperator && !row.actorId)
+        const src = Number(row.src);
+        // Only a review event (src 4) may have no actor: the review was
+        // opened by the system, or the acting account was deleted.
+        if (!byOperator && !row.actorId && src !== 4)
           throw new Error('Invalid audit record.');
         return {
-          id: `${Number(row.src)}-${String(row.id)}`,
+          id: `${src}-${String(row.id)}`,
           occurredAt: date(row.occurredAt).toISOString(),
           action: action(row.action),
           actor: byOperator
             ? { kind: 'operator' }
-            : { kind: 'user', userId: String(row.actorId) },
+            : row.actorId
+              ? { kind: 'user', userId: String(row.actorId) }
+              : { kind: 'none' },
           targetUserId: row.targetUserId ?? null,
           role: row.role === null ? null : role(row.role),
           contentVersionId: row.contentVersionId ?? null,
           reason: row.reason ?? null,
+          reviewId: row.reviewId ?? null,
         };
       });
       return {
