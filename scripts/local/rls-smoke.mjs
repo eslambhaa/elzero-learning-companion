@@ -3,10 +3,19 @@
 // neither can read the other's rows, and that the seeded rows of both exist
 // (so the check is not vacuous). Exits non-zero on any leak or missing row.
 //
+// It also checks the certificates table (#36, 36a): learners cannot write it,
+// and two concurrent issues on two real API-role connections leave one row
+// with one code. That case needs a reachable 100% Full Track on the local
+// published Front-End version; learner A's missing completions are added for
+// the check and removed afterwards, with the certificate.
+//
 // `--force-leak` adds a temporary permissive policy on public.profiles (local
 // database only) to prove the check fails; the policy is always dropped.
+import { randomBytes } from 'node:crypto';
 import {
+  apiRoleUrl,
   authFetch,
+  dbFile,
   fail,
   learners,
   localStack,
@@ -143,6 +152,155 @@ async function checkXp(owner) {
     });
 }
 
+// A fresh canonical certificate code (Crockford base32 of 20 random bytes).
+function freshCode() {
+  const alphabet = '0123456789abcdefghjkmnpqrstvwxyz';
+  let bits = 0;
+  let buffer = 0;
+  let out = '';
+  for (const byte of randomBytes(20)) {
+    buffer = (buffer << 8) | byte;
+    bits += 8;
+    while (bits >= 5) {
+      bits -= 5;
+      out += alphabet[(buffer >> bits) & 31];
+    }
+    buffer &= (1 << bits) - 1;
+  }
+  return out;
+}
+
+// certificates (#36, 36a): no learner write through PostgREST, own-row reads
+// only, and one row for two concurrent issues on two API-role connections.
+async function checkCertificates(owner) {
+  const mine = session.A.userId;
+  for (const [method, query] of [
+    ['POST', ''],
+    ['PATCH', `?user_id=eq.${mine}`],
+    ['DELETE', `?user_id=eq.${mine}`],
+  ]) {
+    const res = await authFetch(stack, `/rest/v1/certificates${query}`, {
+      method,
+      bearer: session.A.accessToken,
+      body:
+        method === 'DELETE'
+          ? undefined
+          : JSON.stringify({ user_id: mine, printed_name: 'Self Issued' }),
+    });
+    report(res.status >= 400, `A ${method} certificates: HTTP ${res.status}`);
+  }
+  for (const [me, other] of [
+    ['A', 'B'],
+    ['B', 'A'],
+  ]) {
+    const res = await authFetch(stack, '/rest/v1/certificates?select=user_id', {
+      bearer: session[me].accessToken,
+    });
+    const rows = Array.isArray(res.body) ? res.body : [];
+    const foreign = rows.filter((r) => r.user_id !== session[me].userId);
+    report(
+      res.status === 200 && foreign.length === 0,
+      `${me} -> certificates: HTTP ${res.status}, ${foreign.length} rows of ${other}`,
+    );
+  }
+
+  const [{ s: structure }] =
+    await owner`select progress_read.version_structure() as s`;
+  const stages = structure?.stages ?? [];
+  const required = stages.reduce(
+    (n, st) =>
+      n +
+      Number(st.lessons) +
+      Number(st.assignments) +
+      (st.quiz === 'available' ? 1 : 0),
+    0,
+  );
+  if (
+    !structure ||
+    required === 0 ||
+    stages.some((st) => st.quiz === 'available')
+  ) {
+    report(
+      false,
+      'certificate concurrency: no published Front-End version where 100% is reachable (import one without available quizzes)',
+    );
+    return;
+  }
+  const [held] =
+    await owner`select 1 from public.certificates where user_id = ${mine}`;
+  if (held) {
+    report(
+      false,
+      'certificate concurrency: learner A already has a certificate',
+    );
+    return;
+  }
+  const versionId = structure.versionId;
+  const apiPass =
+    process.env.ELZERO_API_DB_PASSWORD ||
+    readEnvFile(dbFile).ELZERO_API_DB_PASSWORD;
+  if (!apiPass) fail('no API role password. Run `pnpm local:api-role` first.');
+  const first = sqlClient(apiRoleUrl(stack.dbUrl, apiPass));
+  const second = sqlClient(apiRoleUrl(stack.dbUrl, apiPass));
+  let lessons = [];
+  let submissions = [];
+  try {
+    lessons = await owner`insert into public.lesson_progress (user_id,
+        content_version_id, content_item_id, stage_version_id, evidence_source,
+        verification_status)
+      select ${mine}, i.content_version_id, i.id, i.stage_version_id,
+        'self_report', 'unverified'
+      from public.content_items i
+      where i.content_version_id = ${versionId} and i.kind = 'lesson'
+        and not exists (select 1 from public.lesson_progress p
+          where p.user_id = ${mine} and p.content_item_id = i.id
+            and p.content_version_id = i.content_version_id)
+      returning content_item_id`;
+    submissions =
+      await owner`insert into public.assignment_submissions (user_id,
+        content_version_id, content_item_id, stage_version_id, status,
+        evidence_source, verification_status, github_url)
+      select ${mine}, i.content_version_id, i.id, i.stage_version_id,
+        'submitted', 'github_url', 'unverified',
+        'https://github.com/example/local-smoke'
+      from public.content_items i
+      where i.content_version_id = ${versionId} and i.kind = 'assignment'
+        and not exists (select 1 from public.assignment_submissions a
+          where a.user_id = ${mine} and a.content_item_id = i.id
+            and a.content_version_id = i.content_version_id)
+      returning id`;
+    const issue = (sql, name) =>
+      sql`select verification_code, printed_name, created
+        from certificates_private.issue(${mine}, ${freshCode()}, ${name})`;
+    const [[one], [two]] = await Promise.all([
+      issue(first, 'Smoke First'),
+      issue(second, 'Smoke Second'),
+    ]);
+    report(
+      [one.created, two.created].sort().join() === 'false,true',
+      'concurrent certificate issues: exactly one created',
+    );
+    report(
+      one.verification_code === two.verification_code &&
+        one.printed_name === two.printed_name,
+      'concurrent certificate issues: both callers get the same certificate',
+    );
+    const [{ n }] =
+      await owner`select count(*)::int as n from public.certificates where user_id = ${mine}`;
+    report(n === 1, `concurrent certificate issues: ${n} row(s) for A`);
+  } finally {
+    await owner`delete from public.certificates where user_id = ${mine}`;
+    for (const { content_item_id: item } of lessons)
+      await owner`delete from public.lesson_progress
+        where user_id = ${mine} and content_item_id = ${item}
+          and content_version_id = ${versionId}`;
+    for (const { id } of submissions)
+      await owner`delete from public.assignment_submissions where id = ${id}`;
+    await first.end();
+    await second.end();
+  }
+}
+
 const policy = 'zz_local_smoke_force_leak';
 const owner = sqlClient(stack.dbUrl);
 try {
@@ -156,6 +314,7 @@ try {
   }
   await check(owner);
   await checkXp(owner);
+  await checkCertificates(owner);
 } finally {
   if (forceLeak) {
     await owner.unsafe(`drop policy if exists ${policy} on public.profiles`);
