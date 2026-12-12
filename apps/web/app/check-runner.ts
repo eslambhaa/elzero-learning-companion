@@ -58,15 +58,20 @@ const checkerScript = `(function () {
 // Nothing else in the markup can reach the network under the CSP below.
 const blockedTag = /<(meta|iframe|frame|object|embed)(?=[\s/>]|$)/gi;
 
-// The srcdoc for one run. Only the nonce'd checker script may run; the
-// learner's own scripts and inline handlers are blocked, and every fetch,
-// image, font, frame and form target is 'none'.
-export function checkDocument(html: string, css: string, nonce: string) {
-  if (!/^[A-Za-z0-9]{16,64}$/.test(nonce)) throw new Error('Invalid nonce.');
+// One document builder for the check and the preview: the same CSP, apart
+// from script-src, and the same escaping. Every fetch, image, font, frame
+// and form target is 'none'; the learner's own scripts and inline handlers
+// never run.
+function sandboxDocument(
+  html: string,
+  css: string,
+  scriptSrc: string,
+  script: string | null,
+) {
   const policy = [
     "default-src 'none'",
     "style-src 'unsafe-inline'",
-    `script-src 'nonce-${nonce}'`,
+    `script-src ${scriptSrc}`,
     "form-action 'none'",
     "base-uri 'none'",
   ].join('; ');
@@ -74,10 +79,27 @@ export function checkDocument(html: string, css: string, nonce: string) {
   return [
     '<!doctype html>',
     `<meta http-equiv="Content-Security-Policy" content="${policy}">`,
-    `<script nonce="${nonce}">${checkerScript}</script>`,
+    ...(script === null ? [] : [script]),
     `<style>${style}</style>`,
     html.replace(blockedTag, '&lt;$1'),
   ].join('\n');
+}
+
+// The srcdoc for one run. Only the nonce'd checker script may run.
+export function checkDocument(html: string, css: string, nonce: string) {
+  if (!/^[A-Za-z0-9]{16,64}$/.test(nonce)) throw new Error('Invalid nonce.');
+  return sandboxDocument(
+    html,
+    css,
+    `'nonce-${nonce}'`,
+    `<script nonce="${nonce}">${checkerScript}</script>`,
+  );
+}
+
+// The srcdoc of the live preview (#35): no script at all, so it posts no
+// message and makes no request. It never grants XP, streak or progress.
+export function previewDocument(html: string, css: string) {
+  return sandboxDocument(html, css, "'none'", null);
 }
 
 export function newNonce() {
