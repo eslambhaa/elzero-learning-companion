@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
+import type { ChallengeSeed } from '@elzero/shared';
 import { createChallengeStore } from './challenges.js';
 import { createXpStore } from './xp.js';
 import { createTestDatabase } from './testing.js';
@@ -36,9 +37,25 @@ const seeds = [
 ] as const;
 // Wednesday 2026-12-09 noon UTC: week = Sat 12-05..Sat 12-12, month = December.
 const now = new Date('2026-12-09T12:00:00Z');
+let versionId = '';
+let stageId = '';
 
 before(async () => {
   database = await createTestDatabase();
+  const one = async (text: string, params: unknown[] = []) =>
+    (await q<{ id: string }>(text, params)).rows[0]!.id;
+  const track = await one(
+    `insert into public.tracks (key) values ('front-end') returning id`,
+  );
+  versionId = await one(
+    `insert into public.content_versions (track_id, label) values ($1, 'v') returning id`,
+    [track],
+  );
+  stageId = await one(
+    `insert into public.stage_versions (content_version_id, stage_key, position, title_en)
+     values ($1, 'base', 1, 'base') returning id`,
+    [versionId],
+  );
 });
 after(() => database.close());
 
@@ -48,11 +65,18 @@ async function user() {
   return id;
 }
 let seq = 0;
-async function row(u: string, kind: string, createdAt: string, xp = 20) {
+async function row(
+  u: string,
+  kind: string,
+  createdAt: string,
+  xp = 20,
+  source = `src-${++seq}`,
+  version = 1,
+) {
   await q(
     `insert into public.xp_ledger (user_id, entry_kind, event_kind, source_id, award_version, xp, created_at)
-     values ($1, 'award', $2, $3, 1, $4, $5)`,
-    [u, kind, `src-${++seq}`, xp, createdAt],
+     values ($1, 'award', $2, $3, $4, $5, $6)`,
+    [u, kind, source, version, xp, createdAt],
   );
 }
 async function asApi<T>(fn: () => Promise<T>) {
@@ -63,9 +87,14 @@ async function asApi<T>(fn: () => Promise<T>) {
     await database.client.exec('set session authorization postgres');
   }
 }
-const run = (u: string, tz = 'UTC', at = now) =>
+const run = (
+  u: string,
+  tz = 'UTC',
+  at = now,
+  list: readonly ChallengeSeed[] = seeds,
+) =>
   asApi(() =>
-    createChallengeStore(database.db, seeds).evaluateAndAward(u, tz, at),
+    createChallengeStore(database.db, list).evaluateAndAward(u, tz, at),
   );
 const status = (u: string, tz = 'UTC', at = now) =>
   asApi(() => createChallengeStore(database.db, seeds).statusFor(u, tz, at));
@@ -77,6 +106,8 @@ const awards = async (u: string) =>
       [u],
     )
   ).rows;
+// `<key>:<periodStart>` of an award source id (the rest is its UTC window).
+const periodOf = (source: string) => source.split(':').slice(0, 2).join(':');
 const find = <T extends { key: string }>(list: T[], key: string) => {
   const hit = list.find((c) => c.key === key);
   assert.ok(hit, key);
@@ -151,7 +182,7 @@ test('AC3: a reversed award does not count', async () => {
   assert.equal(find(await status(u), 'wk').progress, 1);
 });
 
-test('AC4: a met condition awards challenge xp once with key:periodStart and version', async () => {
+test('AC4: a met condition awards challenge xp once with key:periodStart, its UTC window and version', async () => {
   const u = await user();
   await row(u, 'assignment_pass', '2026-12-06T10:00:00Z');
   await row(u, 'assignment_pass', '2026-12-07T10:00:00Z');
@@ -159,7 +190,12 @@ test('AC4: a met condition awards challenge xp once with key:periodStart and ver
   assert.equal(find(first, 'wk').award, 'awarded');
   assert.equal(find(first, 'mo').award, 'none'); // 2 of 3
   assert.deepEqual(await awards(u), [
-    { source_id: 'wk:2026-12-05', award_version: 3, xp: 40 },
+    {
+      source_id:
+        'wk:2026-12-05:2026-12-05T00:00:00.000Z/2026-12-12T00:00:00.000Z',
+      award_version: 3,
+      xp: 40,
+    },
   ]);
   const rewards = await asApi(() => createXpStore(database.db).rewardsFor(u));
   assert.equal(rewards.balance, 40 + 40);
@@ -177,7 +213,7 @@ test('AC4: the monthly challenge awards under its own period start', async () =>
   for (const d of ['02', '03', '04'])
     await row(u, 'assignment_pass', `2026-12-${d}T10:00:00Z`);
   await run(u);
-  const sources = (await awards(u)).map((a) => a.source_id);
+  const sources = (await awards(u)).map((a) => periodOf(a.source_id));
   assert.deepEqual(sources, ['mo:2026-12-01']);
 });
 
@@ -210,9 +246,155 @@ test('AC5: a new week awards again under a new source id', async () => {
   await run(u, 'UTC', new Date('2026-12-16T12:00:00Z'));
   // The four December passes also meet the monthly target (3) once.
   assert.deepEqual(
-    (await awards(u)).map((a) => a.source_id),
+    (await awards(u)).map((a) => periodOf(a.source_id)),
     ['mo:2026-12-01', 'wk:2026-12-05', 'wk:2026-12-12'],
   );
+});
+
+test('AC5: the same passes evaluated in two zones across a week boundary award once', async () => {
+  const u = await user();
+  // Inside both Etc/GMT+12 week 12-05 [12-05T12Z, 12-12T12Z) and Kiritimati
+  // week 12-12 [12-11T10Z, 12-18T10Z).
+  await row(u, 'assignment_pass', '2026-12-11T11:00:00Z');
+  await row(u, 'assignment_pass', '2026-12-11T12:00:00Z');
+  const at = new Date('2026-12-11T11:30:00Z');
+  assert.equal(find(await run(u, 'Etc/GMT+12', at), 'wk').award, 'awarded');
+  // The Kiritimati week sees the passes as already used.
+  const kiritimati = find(await status(u, 'Pacific/Kiritimati', at), 'wk');
+  assert.equal(kiritimati.periodStart, '2026-12-12');
+  assert.equal(kiritimati.progress, 0);
+  assert.equal(
+    find(await run(u, 'Pacific/Kiritimati', at), 'wk').award,
+    'none',
+  );
+  // The other order awards once too.
+  const v = await user();
+  await row(v, 'assignment_pass', '2026-12-11T11:00:00Z');
+  await row(v, 'assignment_pass', '2026-12-11T12:00:00Z');
+  assert.equal(
+    find(await run(v, 'Pacific/Kiritimati', at), 'wk').award,
+    'awarded',
+  );
+  assert.equal(find(await run(v, 'Etc/GMT+12', at), 'wk').award, 'none');
+  for (const learner of [u, v])
+    assert.equal(
+      (await awards(learner)).filter((a) => a.source_id.startsWith('wk:'))
+        .length,
+      1,
+    );
+});
+
+test('AC5: the same passes in two zones across a month boundary award once', async () => {
+  const u = await user();
+  // November in UTC, December in Kiritimati.
+  for (const t of ['22:00', '22:30', '23:00'])
+    await row(u, 'assignment_pass', `2026-11-30T${t}:00Z`);
+  const at = new Date('2026-11-30T23:30:00Z');
+  assert.equal(find(await run(u, 'UTC', at), 'mo').award, 'awarded');
+  assert.equal(
+    find(await run(u, 'Pacific/Kiritimati', at), 'mo').award,
+    'none',
+  );
+  assert.deepEqual(
+    (await awards(u))
+      .map((a) => periodOf(a.source_id))
+      .filter((p) => p.startsWith('mo:')),
+    ['mo:2026-11-01'],
+  );
+});
+
+test('AC5: one local period is awarded once in any zone', async () => {
+  const u = await user();
+  await row(u, 'assignment_pass', '2026-12-06T10:00:00Z');
+  await row(u, 'assignment_pass', '2026-12-07T10:00:00Z');
+  assert.equal(find(await run(u, 'UTC'), 'wk').award, 'awarded');
+  // Cairo's week 12-05 has another UTC window but is the same period.
+  assert.equal(find(await run(u, 'Africa/Cairo'), 'wk').award, 'duplicate');
+  assert.equal((await awards(u)).length, 1);
+});
+
+test('AC5: after a zone change, new passes still earn the next period', async () => {
+  const u = await user();
+  await row(u, 'assignment_pass', '2026-12-06T10:00:00Z');
+  await row(u, 'assignment_pass', '2026-12-11T20:00:00Z');
+  assert.equal(find(await run(u, 'UTC'), 'wk').award, 'awarded');
+  // Kiritimati week 12-12 starts 12-11T10Z: the 12-11 pass is already used.
+  const at = new Date('2026-12-13T12:00:00Z');
+  assert.equal(
+    find(await status(u, 'Pacific/Kiritimati', at), 'wk').progress,
+    0,
+  );
+  await row(u, 'assignment_pass', '2026-12-12T10:00:00Z');
+  await row(u, 'assignment_pass', '2026-12-13T10:00:00Z');
+  assert.equal(
+    find(await run(u, 'Pacific/Kiritimati', at), 'wk').award,
+    'awarded',
+  );
+  assert.deepEqual(
+    (await awards(u))
+      .map((a) => periodOf(a.source_id))
+      .filter((p) => p.startsWith('wk:')),
+    ['wk:2026-12-05', 'wk:2026-12-12'],
+  );
+});
+
+test('AC5: a later seed version for an awarded period does not award it again', async () => {
+  const u = await user();
+  await row(u, 'assignment_pass', '2026-12-06T10:00:00Z');
+  await row(u, 'assignment_pass', '2026-12-07T10:00:00Z');
+  assert.equal(find(await run(u), 'wk').award, 'awarded');
+  const retroactive = [
+    ...seeds,
+    { ...seeds[0], version: 4, xp: 80, effectiveFrom: '2026-12-05' },
+  ] as const;
+  assert.equal(
+    find(await run(u, 'UTC', now, retroactive), 'wk').award,
+    'duplicate',
+  );
+  assert.equal((await awards(u)).length, 1);
+});
+
+test('AC3: one event awarded under two reward versions counts once', async () => {
+  const u = await user();
+  await row(u, 'assignment_pass', '2026-12-06T10:00:00Z', 20, 'same', 1);
+  await row(u, 'assignment_pass', '2026-12-07T10:00:00Z', 20, 'same', 2);
+  assert.equal(find(await status(u), 'wk').progress, 1);
+  assert.equal(find(await run(u), 'wk').award, 'none');
+});
+
+test('B028 evidence: submitted-only work yields 0 progress and no award', async () => {
+  const u = await user();
+  const item = (
+    await q<{ id: string }>(
+      `insert into public.content_items
+       (stage_version_id, content_version_id, item_key, kind, position, title_en)
+       values ($1, $2, $3, 'assignment', $4, $3) returning id`,
+      [stageId, versionId, `challenge-${++seq}`, seq],
+    )
+  ).rows[0]!.id;
+  for (let i = 0; i < 3; i++) {
+    const submission = (
+      await q<{ id: string }>(
+        `insert into public.assignment_submissions
+         (user_id, content_version_id, content_item_id, stage_version_id, status,
+          evidence_source, verification_status, github_url, created_at)
+         values ($1, $2, $3, $4, 'submitted', 'github_url', 'unverified',
+          'https://github.com/owner/repo', '2026-12-06T10:00:00Z') returning id`,
+        [u, versionId, item, stageId],
+      )
+    ).rows[0]!.id;
+    // A pending manual review, not yet finalized.
+    if (i === 0)
+      await q(
+        `select manual_review_private.open_review($1, 'project_submission')`,
+        [submission],
+      );
+  }
+  const result = await run(u);
+  assert.equal(find(result, 'wk').progress, 0);
+  assert.equal(find(result, 'wk').award, 'none');
+  assert.equal(find(result, 'mo').award, 'none');
+  assert.deepEqual(await awards(u), []);
 });
 
 test('AC6: statusFor is read-only and one learner never sees another', async () => {

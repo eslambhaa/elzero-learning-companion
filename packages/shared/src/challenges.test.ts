@@ -1,11 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  challengeAwardSource,
   challengeEventKinds,
   challengePeriod,
   challengeSeedSchema,
   challengeSeeds,
   challengeVersionFor,
+  checkChallengeSeeds,
+  parseChallengeAwardSource,
 } from './index.js';
 
 // B028 AC1-AC3 (pure parts). Expected contract, for the implementer:
@@ -176,4 +179,66 @@ test('AC3: only human-verified pass kinds count as challenge events', () => {
     'placement_pass',
     'project_accepted',
   ]);
+});
+
+test('AC1: seed lists with ambiguous versions are rejected', () => {
+  const v1 = {
+    key: 'k',
+    kind: 'weekly',
+    version: 1,
+    xp: 10,
+    target: 2,
+    effectiveFrom: '2026-01-01',
+  } as const;
+  assert.doesNotThrow(() => checkChallengeSeeds(challengeSeeds));
+  assert.doesNotThrow(() =>
+    checkChallengeSeeds([
+      v1,
+      { ...v1, version: 2, effectiveFrom: '2026-06-01' },
+    ]),
+  );
+  for (const [name, next] of [
+    [
+      'kind change',
+      { kind: 'monthly', version: 3, effectiveFrom: '2026-06-01' },
+    ],
+    ['same date', { version: 3, effectiveFrom: '2026-01-01' }],
+    ['same version', { version: 2, effectiveFrom: '2026-06-01' }],
+    ['version going down', { version: 1, effectiveFrom: '2026-06-01' }],
+  ] as const)
+    assert.throws(
+      () =>
+        checkChallengeSeeds([
+          { ...v1, version: 2 },
+          { ...v1, ...next },
+        ]),
+      Error,
+      name,
+    );
+});
+
+test('AC5: an award source holds the key, the local period start and the UTC window', () => {
+  const period = challengePeriod(
+    'weekly',
+    'Africa/Cairo',
+    at('2026-12-09T12:00:00Z'),
+  );
+  const source = challengeAwardSource('wk', period);
+  assert.equal(
+    source,
+    'wk:2026-12-05:2026-12-04T22:00:00.000Z/2026-12-11T22:00:00.000Z',
+  );
+  assert.ok(source.length <= 200);
+  assert.deepEqual(parseChallengeAwardSource('wk', source), {
+    periodStart: '2026-12-05',
+    window: { startMs: period.startMs, endMs: period.endMs },
+  });
+  assert.deepEqual(parseChallengeAwardSource('wk', 'wk:2026-12-05'), {
+    periodStart: '2026-12-05',
+    window: null,
+  });
+  assert.equal(parseChallengeAwardSource('w', source), null);
+  assert.equal(parseChallengeAwardSource('wk', 'wk:junk'), null);
+  // Keys hold no ':' so one key's prefix never matches another's ids.
+  assert.equal(parseChallengeAwardSource('wk', 'wk_x:2026-12-05'), null);
 });

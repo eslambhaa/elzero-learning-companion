@@ -26,24 +26,61 @@ export type ChallengeSeed = z.infer<typeof challengeSeedSchema>;
 export type ChallengeKind = ChallengeSeed['kind'];
 
 // Placeholder values: to calibrate before launch (PRD DEC-07).
-export const challengeSeeds: readonly ChallengeSeed[] = [
-  {
-    key: 'weekly_verified_passes',
-    kind: 'weekly',
-    version: 1,
-    xp: 25,
-    target: 2,
-    effectiveFrom: '2026-01-01',
-  },
-  {
-    key: 'monthly_verified_passes',
-    kind: 'monthly',
-    version: 1,
-    xp: 75,
-    target: 6,
-    effectiveFrom: '2026-01-01',
-  },
-].map((seed) => challengeSeedSchema.parse(seed));
+export const challengeSeeds: readonly ChallengeSeed[] = checkChallengeSeeds(
+  [
+    {
+      key: 'weekly_verified_passes',
+      kind: 'weekly',
+      version: 1,
+      xp: 25,
+      target: 2,
+      effectiveFrom: '2026-01-01',
+    },
+    {
+      key: 'monthly_verified_passes',
+      kind: 'monthly',
+      version: 1,
+      xp: 75,
+      target: 6,
+      effectiveFrom: '2026-01-01',
+    },
+  ].map((seed) => challengeSeedSchema.parse(seed)),
+);
+
+// Rejects seed lists that challengeVersionFor would read ambiguously: a key
+// changing kind across versions, two versions of a key with the same version
+// number or effectiveFrom, or a version that does not grow with effectiveFrom.
+// Returns the seeds unchanged.
+export function checkChallengeSeeds<T extends readonly ChallengeSeed[]>(
+  seeds: T,
+): T {
+  const byKey = new Map<string, ChallengeSeed[]>();
+  for (const seed of seeds) {
+    const list = byKey.get(seed.key) ?? [];
+    list.push(seed);
+    byKey.set(seed.key, list);
+  }
+  for (const [key, list] of byKey) {
+    if (new Set(list.map((seed) => seed.kind)).size > 1)
+      throw new Error(`Challenge ${key} changes kind; use a new key.`);
+    const sorted = [...list].sort((a, b) =>
+      a.effectiveFrom < b.effectiveFrom
+        ? -1
+        : a.effectiveFrom > b.effectiveFrom
+          ? 1
+          : 0,
+    );
+    for (let i = 1; i < sorted.length; i++) {
+      const before = sorted[i - 1]!;
+      const seed = sorted[i]!;
+      if (seed.effectiveFrom === before.effectiveFrom)
+        throw new Error(`Challenge ${key} has two versions on one date.`);
+      if (seed.version <= before.version)
+        throw new Error(`Challenge ${key} versions must grow with the date.`);
+    }
+  }
+  return seeds;
+}
 
 export const challengeEventKinds = [
   'assignment_pass',
@@ -98,6 +135,39 @@ export function challengeVersionFor(
     )
       found = seed;
   return found;
+}
+
+// The award's source id: the challenge key, the local period start and the
+// period's UTC window. The window lets an award in one time zone keep the
+// evidence it used from counting again in an overlapping period of another
+// zone.
+export function challengeAwardSource(
+  key: string,
+  period: { start: string; startMs: number; endMs: number },
+) {
+  const iso = (ms: number) => new Date(ms).toISOString();
+  return `${key}:${period.start}:${iso(period.startMs)}/${iso(period.endMs)}`;
+}
+
+const awardSource =
+  /^(\d{4}-\d{2}-\d{2})(?::(\d{4}-\d{2}-\d{2}T[\d:.]+Z)\/(\d{4}-\d{2}-\d{2}T[\d:.]+Z))?$/;
+
+// Reads a challenge award source id of key. window is null when the source
+// has no readable window (an id that is only `<key>:<periodStart>`).
+export function parseChallengeAwardSource(key: string, sourceId: string) {
+  const prefix = `${key}:`;
+  if (!sourceId.startsWith(prefix)) return null;
+  const match = awardSource.exec(sourceId.slice(prefix.length));
+  if (!match) return null;
+  const startMs = match[2] ? Date.parse(match[2]) : NaN;
+  const endMs = match[3] ? Date.parse(match[3]) : NaN;
+  return {
+    periodStart: match[1]!,
+    window:
+      Number.isFinite(startMs) && Number.isFinite(endMs) && startMs < endMs
+        ? { startMs, endMs }
+        : null,
+  };
 }
 
 const date = z.string().date();
