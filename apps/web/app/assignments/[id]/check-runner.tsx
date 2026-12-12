@@ -14,12 +14,28 @@ import {
   checkView,
   contentBytes,
   newNonce,
+  previewDocument,
   readCheckMessage,
   settleAction,
   type CheckResult,
   type CheckView,
 } from '../../check-runner';
+import {
+  browserStorage,
+  codeDraftKey,
+  codeEditorText,
+  createDraftWriter,
+  draftSaveDelayMs,
+  draftStatusText,
+  initialDraftStatus,
+  previewDelayMs,
+  previewState,
+  readCodeDraft,
+  writeCodeDraft,
+  type DraftStatus,
+} from '../../code-editor';
 import type { Locale } from '../../preferences';
+import { CodeEditorField } from './code-editor';
 
 // The server actions in ./actions, passed down by the page.
 export type CheckActions = {
@@ -64,7 +80,6 @@ const text = {
       failed: 'Something went wrong. Try again.',
     },
     noSubmission: 'Submit this assignment first, then open its check.',
-    frame: 'Check sandbox',
   },
   ar: {
     title: 'الفحص التلقائي',
@@ -102,7 +117,6 @@ const text = {
       failed: 'حدث خطأ ما. حاول مرة أخرى.',
     },
     noSubmission: 'سلّم هذا التكليف أولًا، ثم افتح الفحص الخاص به.',
-    frame: 'بيئة الفحص المعزولة',
   },
 };
 
@@ -120,15 +134,29 @@ const tones: Record<CheckView, 'neutral' | 'info'> = {
 export function CheckRunner({
   locale,
   submissionId,
+  assignmentKey,
+  scope,
   actions,
 }: {
   locale: Locale;
   submissionId: string | null;
+  assignmentKey: string;
+  scope: string | null;
   actions: CheckActions;
 }) {
   const t = text[locale];
+  const e = codeEditorText[locale];
+  const hintId = React.useId();
   const [html, setHtml] = React.useState('');
   const [css, setCss] = React.useState('');
+  // The preview follows the fields once typing pauses.
+  const [shown, setShown] = React.useState({ html: '', css: '' });
+  // The browser draft: per learner and assignment, on this device only.
+  const draftKey = codeDraftKey(scope, assignmentKey);
+  const [draft, setDraft] = React.useState<DraftStatus | null>(() =>
+    initialDraftStatus(scope),
+  );
+  const edited = React.useRef(false);
   const [view, setView] = React.useState<CheckView>('idle');
   const [results, setResults] = React.useState<CheckResult[] | null>(null);
   const [error, setError] = React.useState<CheckError | null>(null);
@@ -246,6 +274,67 @@ export function CheckRunner({
     setDoc(checkDocument(html, css, newNonce()));
   };
 
+  React.useEffect(() => {
+    const timer = setTimeout(() => setShown({ html, css }), previewDelayMs);
+    return () => clearTimeout(timer);
+  }, [html, css]);
+
+  React.useEffect(() => {
+    if (!draftKey || !submissionId) return;
+    const storage = browserStorage();
+    const found = storage ? readCodeDraft(storage, draftKey) : null;
+    if (!found || edited.current) return;
+    setHtml(found.html);
+    setCss(found.css);
+    setDraft('restored');
+  }, [draftKey, submissionId]);
+
+  // Writes wait for a pause in typing, but a pending write is flushed on
+  // pagehide and on unmount, so the last edits are not lost.
+  const writer = React.useMemo(
+    () =>
+      createDraftWriter(
+        (key, value) => {
+          const storage = browserStorage();
+          return storage ? writeCodeDraft(storage, key, value) : false;
+        },
+        (saved) => setDraft(saved ? 'saved' : 'unsaved'),
+        draftSaveDelayMs,
+      ),
+    [],
+  );
+
+  React.useEffect(() => {
+    if (!draftKey || !edited.current) {
+      writer.cancel();
+      return;
+    }
+    writer.schedule(draftKey, { html, css });
+  }, [html, css, draftKey, writer]);
+
+  React.useEffect(() => {
+    const onPageHide = () => writer.flush();
+    window.addEventListener('pagehide', onPageHide);
+    return () => {
+      window.removeEventListener('pagehide', onPageHide);
+      writer.flush(false);
+    };
+  }, [writer]);
+
+  const edit = (set: (value: string) => void) => (value: string) => {
+    edited.current = true;
+    set(value);
+  };
+
+  const preview = previewState(shown.html, shown.css);
+  const previewDoc = React.useMemo(
+    () => (preview === 'ready' ? previewDocument(shown.html, shown.css) : null),
+    [preview, shown],
+  );
+  // During a run the same frame shows the check document; it goes back to
+  // the preview when the run settles.
+  const frameDoc = doc ?? previewDoc;
+
   if (!submissionId)
     return (
       <Card className="check-runner">
@@ -269,27 +358,58 @@ export function CheckRunner({
       </div>
       <Banner tone="info">{t.notice}</Banner>
       <div className="check-runner-inputs">
-        <label>
-          <span>{t.html}</span>
-          <textarea
-            dir="ltr"
-            spellCheck={false}
-            value={html}
-            onChange={(e) => setHtml(e.target.value)}
-            readOnly={running}
-          />
-        </label>
-        <label>
-          <span>{t.css}</span>
-          <textarea
-            dir="ltr"
-            spellCheck={false}
-            value={css}
-            onChange={(e) => setCss(e.target.value)}
-            readOnly={running}
-          />
-        </label>
+        <CodeEditorField
+          label={t.html}
+          value={html}
+          onChange={edit(setHtml)}
+          readOnly={running}
+          describedBy={hintId}
+        />
+        <CodeEditorField
+          label={t.css}
+          value={css}
+          onChange={edit(setCss)}
+          readOnly={running}
+          describedBy={hintId}
+        />
       </div>
+      <div className="code-editor-notes">
+        <p id={hintId} className="code-editor-hint">
+          {e.tabHint}
+        </p>
+        <p
+          className="code-editor-status"
+          data-state={draft ?? undefined}
+          role="status"
+          aria-live="polite"
+        >
+          {draft ? e[draftStatusText[draft]] : null}
+        </p>
+      </div>
+      <section
+        className="code-editor-preview"
+        aria-labelledby={`${hintId}-preview`}
+      >
+        <h3 id={`${hintId}-preview`}>{e.previewTitle}</h3>
+        {frameDoc ? (
+          <iframe
+            // A run always gets a fresh browsing context, and the preview
+            // starts over after it.
+            key={doc ? 'check' : 'preview'}
+            ref={frame}
+            className="code-editor-preview-frame"
+            title={e.previewTitle}
+            sandbox={checkSandbox}
+            srcDoc={frameDoc}
+            referrerPolicy="no-referrer"
+          />
+        ) : (
+          <p className="code-editor-preview-empty">
+            {preview === 'tooLarge' ? e.previewTooLarge : e.previewEmpty}
+          </p>
+        )}
+        <p className="code-editor-preview-note">{e.previewNote}</p>
+      </section>
       <div className="check-runner-controls">
         <Button
           type="button"
@@ -321,17 +441,6 @@ export function CheckRunner({
           </section>
         )}
       </div>
-      {doc && (
-        <iframe
-          ref={frame}
-          className="check-runner-frame"
-          title={t.frame}
-          sandbox={checkSandbox}
-          srcDoc={doc}
-          referrerPolicy="no-referrer"
-          hidden
-        />
-      )}
     </Card>
   );
 }
