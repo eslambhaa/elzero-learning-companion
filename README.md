@@ -70,7 +70,7 @@ CI runs the same checks using the lockfile. `pnpm format` formats the repository
 - `content`: the reviewed Front-End roadmap inventory (`front-end-development.inventory.json`) and its README.
 - `docs`: architecture notes. The PRD, technical design, and backlog in the project root are the source of truth.
 
-See [architecture](docs/architecture.md) for the hybrid architecture and grading boundary. Tailwind/shadcn and deployment configuration are future work.
+See [architecture](docs/architecture.md) for the hybrid architecture and grading boundary. Tailwind/shadcn is future work. The [deploy guide](docs/deploy.md) explains how to host the web app on Vercel, the API on Render and the database on Supabase.
 
 Contributors and coding agents should follow the [project and contributor guide](AGENTS.md).
 

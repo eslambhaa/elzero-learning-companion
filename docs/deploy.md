@@ -1,0 +1,232 @@
+# Deploy guide: web, API and database
+
+This guide puts the app online as one **staging** environment, so the owner can see each update after it is merged. It follows the boundaries in the [environment guide](environments.md) and the [architecture notes](architecture.md). Nothing in this guide has been deployed yet. Every step that needs an account, a sign-in, a password or a key is an owner step.
+
+> Putting the site on a public URL is a release decision. The [content README](../content/README.md) and the environment guide say that a public release needs the owner's rights review, and the site must not look like an official Elzero Web School product. Treat the staging URL as private until the owner decides.
+
+## What goes where
+
+| Part               | Host                                               | Why                                                                                                                                                                                                                                                                                                                                                                 |
+| ------------------ | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Web (`apps/web`)   | Vercel                                             | Next.js App Router runs on Vercel with no extra config. Each pull request gets its own preview URL once the GitHub repo is connected.                                                                                                                                                                                                                               |
+| API (`apps/api`)   | Render, one Node web service                       | The architecture notes and the environment guide already place the API on Render. The API is a long-running Fastify server: it keeps one database pool, and its rate limits live in process memory, so they work best in one always-running process rather than in short-lived serverless functions. Moving it to Vercel functions would be an architecture change. |
+| Database and Auth  | Supabase, one project                              | PostgreSQL with the repo's migrations, and Supabase Auth for Google and GitHub sign-in.                                                                                                                                                                                                                                                                             |
+| Grading worker     | Nothing to deploy                                  | No worker exists. HTML/CSS checks run in the learner's browser (ADR-T03), and the worker decision (ADR-T01, [grading-worker.md](grading-worker.md)) is still open.                                                                                                                                                                                                  |
+| Database migration | The owner's Mac, by hand, after each merged change | CI never runs migrations, and the owner connection string must never be stored on Render or Vercel.                                                                                                                                                                                                                                                                 |
+
+The web app calls the API only from server code, so the browser never talks to the API and the API needs no CORS setting. The API checks every access token against the Supabase project's public keys (JWKS); it needs no JWT secret and no service-role key.
+
+Later, before a public launch, repeat the same steps for a separate **production** set (a second Supabase project, a second Render service and the Vercel production environment), as the environment guide describes.
+
+## Free-tier limits that matter here
+
+These come from the providers' own docs, read on 2026-12-12. Check them again before relying on them.
+
+- **Render free web service**: it stops after 15 minutes with no requests and takes about a minute to start again. A workspace gets 750 free instance hours a month. Render says not to use free instances for production. The web app waits at most 3 seconds for the API (10 seconds for one admin call), so the first page after a quiet period can show a "could not load" message until the API is awake; reload after a minute. A paid always-on instance avoids this.
+- **Render preview environments** (a copy of the API per pull request) need a paid Pro workspace, so this guide does not use them.
+- **Supabase free plan**: 2 active projects, 500 MB of database storage each, and a free project is paused after a week with too little database activity.
+- **Vercel**: the owner already uses Vercel for a personal site; check that the plan fits this project before connecting it.
+
+## Before you start
+
+You need:
+
+- The GitHub repository, with admin access, so Vercel and Render can connect to it.
+- Accounts on Vercel, Render and Supabase.
+- A Google Cloud account (for the Google sign-in client) and your GitHub account (for the GitHub OAuth app).
+- On your Mac: the repository checked out, Node.js 24 and pnpm 11.25.0, and `pnpm install --frozen-lockfile` done once.
+
+Keep every password and key in a password manager. Never paste them into the repository, an issue, a pull request or a chat.
+
+## Step 1: Create the Supabase project
+
+1. In Supabase, create a new project named for example `elzero-staging`. Pick a region close to your learners (for example Frankfurt, `eu-central-1`). Pick the same or a nearby region on Render later.
+2. Supabase asks for a **database password**. Generate a long one and save it in your password manager. This is the owner (`postgres`) password. It is used only for migrations.
+3. When the project is ready, open **Connect** and note:
+   - the **project URL**, `https://<project-ref>.supabase.co`;
+   - the **Session pooler** connection details: host `aws-<n>-<region>.pooler.supabase.com`, port `5432`, user `postgres.<project-ref>`.
+4. Open **Project Settings → API Keys** and note the **publishable key** (or the legacy anon key). It is safe for the browser. Do not copy the secret (service-role) key anywhere; this project never uses it.
+5. Open **Integrations → Data API → Settings** (or the Data API settings page) and check that the exposed schemas are only `public` and `graphql_public`. The migrations create private schemas that must stay unexposed.
+
+## Step 2: Apply the migrations from your Mac
+
+Migrations `0000` to `0022` are plain SQL files in `packages/database/migrations`. Drizzle's migrator applies them in order and records each one in the database, so running the command again applies only new files.
+
+From the repository root on your Mac:
+
+```sh
+git switch main && git pull
+pnpm install --frozen-lockfile
+pnpm build
+MIGRATION_DATABASE_URL='postgresql://postgres.<project-ref>:<database password>@aws-<n>-<region>.pooler.supabase.com:5432/postgres?sslmode=require' \
+  pnpm --filter @elzero/database db:migrate
+```
+
+- Use the **session pooler** (port `5432`). It works over IPv4 on every plan. The direct host `db.<project-ref>.supabase.co` is IPv6 by default.
+- If the password has characters such as `@`, `:`, `/`, `?` or `#`, URL-encode them, or the URL will not parse.
+- Success prints `Migrations applied.`
+- Type the command in your own terminal only. Do not save it in a file in the repository. To keep it out of your shell history, put the value in a local file outside the repo and `source` it, or type a space before the command if your shell ignores such lines.
+
+What the migrations create: all tables with forced row level security (RLS), the private schemas and their `security definer` functions, and the `elzero_api` role that the API logs in as. `elzero_api` cannot log in until Step 3. Seeded config rows (scoring config, rubric v1, rewards) come from the migrations themselves. There is no separate seed for staging: `pnpm local:seed` is for the local Supabase stack only and must not be pointed at staging.
+
+**Future migrations.** When a merged pull request adds a migration (a new `00NN_*.sql` file), run the same command again from an up-to-date `main`. Migrations are additive, so do it right after the merge. Until you do, only the new feature's routes fail; older routes keep working. Before applying, read the matching section of the [environment guide](environments.md#database-setup); some migrations list extra checks for staging. Never apply a migration from a branch that is not merged.
+
+## Step 3: Let the API role log in
+
+1. On your Mac, make a password with only letters and digits, so it needs no URL encoding:
+
+   ```sh
+   openssl rand -hex 32
+   ```
+
+   Save it in your password manager as the `elzero_api` password.
+
+2. In Supabase, open the **SQL editor** and run (with your password in place of the placeholder):
+
+   ```sql
+   alter role elzero_api with login password '<elzero_api password>';
+   ```
+
+3. Build the API's database URL. Through the shared pooler, a custom role signs in as `<role>.<project-ref>`:
+
+   ```text
+   postgresql://elzero_api.<project-ref>:<elzero_api password>@aws-<n>-<region>.pooler.supabase.com:5432/postgres?sslmode=require
+   ```
+
+   Use the **session** pooler (port `5432`), not the transaction pooler (port `6543`). The API's database client uses prepared statements and session settings (`SET LOCAL ROLE`), which the transaction pooler does not support. This URL is the API's `DATABASE_URL`. It is a secret.
+
+## Step 4: Set up sign-in (Supabase Auth)
+
+These are the [authentication setup](environments.md#authentication-setup) steps, with the hosted URLs filled in.
+
+1. **Signing key.** In Supabase, open **Project Settings → JWT Keys**. Make sure the current signing key is asymmetric (ECC P-256 / ES256, or RSA / RS256). If the project still signs with the legacy shared secret (HS256), create an asymmetric key and rotate to it. The API rejects HS256 tokens, so sign-in would fail with 401.
+2. **Google.** In Google Cloud, create an OAuth client (type: Web application). Set its authorized redirect URI to `https://<project-ref>.supabase.co/auth/v1/callback`. In Supabase, **Authentication → Sign In / Providers → Google**, turn it on and paste the client ID and client secret.
+3. **GitHub.** In GitHub, **Settings → Developer settings → OAuth Apps → New OAuth App**. Set the callback URL to `https://<project-ref>.supabase.co/auth/v1/callback`. In Supabase, turn on **GitHub** and paste its client ID and client secret.
+4. **URLs.** In Supabase, **Authentication → URL Configuration**:
+   - **Site URL**: your Vercel production URL, for example `https://<vercel-project>.vercel.app` (fill it in after Step 6).
+   - **Redirect URLs**: add `https://<vercel-project>.vercel.app/auth/callback` (exact path for the main site), and `https://*-<vercel-team-or-account-slug>.vercel.app/**` so pull request previews can sign in. This wildcard follows Supabase's guidance for Vercel previews; it trusts every deployment under that Vercel team or account.
+
+The provider client secrets stay in Supabase. They never go in this repository, on Render or on Vercel.
+
+## Step 5: Deploy the API on Render
+
+Create a **Web Service** from the GitHub repository with these settings:
+
+| Setting           | Value                                                                                                 |
+| ----------------- | ----------------------------------------------------------------------------------------------------- |
+| Branch            | `main`                                                                                                |
+| Runtime           | Node                                                                                                  |
+| Root directory    | leave empty (the repository root), because the API needs the workspace packages                       |
+| Build command     | `corepack enable && pnpm install --frozen-lockfile && pnpm exec turbo run build --filter=@elzero/api` |
+| Start command     | `node apps/api/dist/index.js`                                                                         |
+| Health check path | `/health`                                                                                             |
+| Region            | the same as or near the Supabase project                                                              |
+| Instance type     | Free to start (see the limits above)                                                                  |
+| Auto-deploy       | On commit                                                                                             |
+| Build filters     | optional: ignored paths `apps/web/**`, `packages/ui/**`, `docs/**`, `prototype/**`                    |
+
+Environment variables on the service:
+
+| Name           | Value                                           | Secret |
+| -------------- | ----------------------------------------------- | ------ |
+| `HOST`         | `0.0.0.0`                                       | no     |
+| `SUPABASE_URL` | `https://<project-ref>.supabase.co`             | no     |
+| `DATABASE_URL` | the `elzero_api` session pooler URL from Step 3 | yes    |
+
+- Do not set `PORT`; Render sets it and the API reads it.
+- The Node version comes from `engines.node` in the root `package.json` (`>=24 <25`). Set `NODE_VERSION=24` only if a build picks another version.
+- Do not set `NODE_ENV=production` for the build; the build needs the TypeScript and Turborepo dev dependencies.
+- Never set `MIGRATION_DATABASE_URL`, the database owner password or the Supabase secret key on Render.
+- The build command was checked on a Linux machine with Node 24 (`turbo run build --filter=@elzero/api`, then `node apps/api/dist/index.js` answered `/health`). It was not run on Render. If `corepack enable` fails there, use `npm install -g pnpm@11.25.0 && pnpm install --frozen-lockfile && pnpm exec turbo run build --filter=@elzero/api` instead.
+
+When it is live, open `https://<render-service>.onrender.com/health`. It should return `{"status":"ok"}`. The service log shows a warning if `SUPABASE_URL` or `DATABASE_URL` is missing.
+
+## Step 6: Deploy the web app on Vercel
+
+1. In Vercel, **Add New → Project** and import the GitHub repository.
+2. Settings:
+
+   | Setting           | Value                                                                |
+   | ----------------- | -------------------------------------------------------------------- |
+   | Root Directory    | `apps/web`                                                           |
+   | Framework preset  | Next.js (detected)                                                   |
+   | Build command     | default (Vercel runs `turbo run build` for the `apps/web` workspace) |
+   | Install command   | default (pnpm, detected from `pnpm-lock.yaml` and `packageManager`)  |
+   | Node.js version   | 24.x                                                                 |
+   | Production branch | `main`                                                               |
+
+   Keep "Include files outside the Root Directory" on, so the build can use `packages/shared` and `packages/ui`.
+
+3. Environment variables (set each for **Production** and **Preview**; both point at the staging API and Supabase project for now):
+
+   | Name                                   | Value                                   | Secret                |
+   | -------------------------------------- | --------------------------------------- | --------------------- |
+   | `NEXT_PUBLIC_SUPABASE_URL`             | `https://<project-ref>.supabase.co`     | no (browser-visible)  |
+   | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | the publishable key from Step 1         | no (browser-safe key) |
+   | `NEXT_PUBLIC_API_URL`                  | `https://<render-service>.onrender.com` | no (browser-visible)  |
+
+   `NEXT_PUBLIC_` values are built into the page, so after changing one, redeploy. Never put a secret in a `NEXT_PUBLIC_` variable.
+
+4. Deploy. Then go back to Step 4.4 and fill in the Site URL and redirect URLs with the real Vercel URL.
+5. Optional: under **Settings → Deployment Protection**, check who can open preview and production URLs, and limit them while the site is private.
+
+## Step 7: Check that it works
+
+1. `https://<render-service>.onrender.com/health` returns `{"status":"ok"}`.
+2. Open the Vercel URL. The welcome page loads.
+3. On `/login`, sign in with Google, then sign out and sign in with GitHub. Each should land on `/onboarding` the first time, then `/dashboard`.
+4. Finish onboarding, reload, and check the settings stayed.
+5. The roadmap is empty until content is published (Step 8). This is expected.
+
+If sign-in fails, check the Step 4 URLs and the signing key. If pages say settings cannot be loaded, check `NEXT_PUBLIC_API_URL`, wait a minute for a sleeping Render service, and check the Render log for the `DATABASE_URL` warning.
+
+## Step 8: Publish the roadmap content (owner decision)
+
+A new database has no published roadmap. Publishing is an owner decision and needs the rights review noted above.
+
+1. Sign in once on the site, then in Supabase open **Authentication → Users** and copy your user UUID.
+2. In the SQL editor, give yourself the editor and publisher grants, one at a time ([content administration](environments.md#content-administration-migration)):
+
+   ```sql
+   select content_admin.set_grant('<your user uuid>', 'editor', true);
+   select content_admin.set_grant('<your user uuid>', 'publisher', true);
+   ```
+
+3. Open `/admin` on the site, import the reviewed inventory from `content/`, review the comparison and publish it.
+
+Reviewer rights for manual review (`set_reviewer`) and rubric approval are also owner-only SQL steps; see the [manual review migration](environments.md#manual-review-migration).
+
+## How each update reaches the site
+
+1. A pull request is opened. Vercel builds a **preview** of the web app for it and posts the link on the pull request.
+2. The pull request is merged into `main`.
+3. Vercel deploys the web app to the production URL. Render rebuilds and restarts the API.
+4. If the pull request added a migration, the owner runs the Step 2 command from an up-to-date `main`.
+
+## What a pull request preview covers
+
+- **Covered:** the web app from the pull request's branch, with its own URL. It uses the shared staging API and the shared staging database.
+- **Not covered:** the pull request's API code and its migrations. The preview talks to the API built from `main` and to the database as it is now. A pull request that changes the API or adds a migration shows its new screens only after it is merged, deployed and (for migrations) applied. Until then, its preview may show error states for the new parts.
+- **Do not** apply an unmerged migration to the staging database to make a preview work. Migrations change shared data and need review first.
+- Full-stack previews (a copy of the API and a separate database per pull request) would need paid features (Render preview environments on a Pro workspace, and Supabase branching), so they are not part of this setup.
+- Previews sign in against the same staging Supabase project, through the wildcard redirect URL from Step 4.
+
+## Environment variable reference
+
+| Service                | Variable                               | Secret | Where the value comes from                                                             |
+| ---------------------- | -------------------------------------- | ------ | -------------------------------------------------------------------------------------- |
+| Web (Vercel)           | `NEXT_PUBLIC_SUPABASE_URL`             | no     | Supabase project URL                                                                   |
+| Web (Vercel)           | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | no     | Supabase publishable (or legacy anon) key; browser-safe by design                      |
+| Web (Vercel)           | `NEXT_PUBLIC_API_URL`                  | no     | The Render service URL                                                                 |
+| API (Render)           | `SUPABASE_URL`                         | no     | Supabase project URL (the API derives the token issuer and JWKS URL from it)           |
+| API (Render)           | `DATABASE_URL`                         | yes    | Session pooler URL for `elzero_api`, with the password the owner generated in Step 3   |
+| API (Render)           | `HOST`                                 | no     | `0.0.0.0`                                                                              |
+| API (Render)           | `PORT`                                 | no     | Set by Render; do not set it yourself                                                  |
+| API (Render, optional) | `NODE_VERSION`                         | no     | `24`, only if the build picks another Node version                                     |
+| Owner's Mac only       | `MIGRATION_DATABASE_URL`               | yes    | Session pooler URL for `postgres.<project-ref>` with the database password from Step 1 |
+| Supabase dashboard     | Google client ID and secret            | yes    | Google Cloud OAuth client; stays in Supabase                                           |
+| Supabase dashboard     | GitHub client ID and secret            | yes    | GitHub OAuth app; stays in Supabase                                                    |
+
+Not used by any hosted service: the Supabase secret (service-role) key, the legacy JWT secret, and the local-only variables (`ELZERO_API_DB_PASSWORD`, `RELEASE_FIXTURE_*`).
+
+If a secret leaks, rotate it: a new `elzero_api` password (Step 3, then update Render), a new database password in Supabase, or a new OAuth client secret.
