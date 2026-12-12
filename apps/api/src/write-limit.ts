@@ -10,6 +10,8 @@ export const MANUAL_REVIEW_WRITES_PER_WINDOW = 30;
 // searches (a guard against alias enumeration).
 export const COMMUNITY_WRITES_PER_WINDOW = 30;
 export const COMMUNITY_SEARCHES_PER_WINDOW = 20;
+// Role changes by one admin (#37, 37a); reads are not limited.
+export const ADMIN_ROLE_WRITES_PER_WINDOW = 30;
 export const WRITE_WINDOW_MS = 60_000;
 export const WRITE_MAX_IDENTITIES = 10_000;
 
