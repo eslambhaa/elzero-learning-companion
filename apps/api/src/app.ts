@@ -27,6 +27,7 @@ import type {
   ChallengeStore,
   XpStore,
   CommunityStore,
+  CertificateStore,
 } from '@elzero/database';
 import {
   assignmentResponseSchema,
@@ -73,6 +74,11 @@ import { registerStreak } from './streak.js';
 import { registerChallenges } from './challenges.js';
 import { registerRewards } from './rewards.js';
 import { registerCommunity } from './community.js';
+import {
+  maskCertificatePath,
+  registerCertificates,
+  registerCertificateVerification,
+} from './certificates.js';
 
 export type AppOptions = {
   contentAdmin?: ContentAdminStore | null;
@@ -95,6 +101,9 @@ export type AppOptions = {
   challenges?: ChallengeStore | null;
   rewards?: XpStore | null;
   community?: CommunityStore | null;
+  certificates?: CertificateStore | null;
+  // Tests inject a fixed sequence to force a code collision.
+  generateVerificationCode?: () => string;
   logStream?: FastifyLoggerOptions['stream'];
 };
 
@@ -207,6 +216,8 @@ export function createApp({
   challenges = null,
   rewards = null,
   community = null,
+  certificates = null,
+  generateVerificationCode,
   logStream,
 }: AppOptions = {}) {
   const app = Fastify({
@@ -215,7 +226,12 @@ export function createApp({
       serializers: {
         req: (request: { method?: string; url?: string }) => ({
           method: request.method,
-          url: request.url?.split('?')[0],
+          // The query is dropped and a certificate code is cut to 4
+          // characters.
+          url:
+            request.url === undefined
+              ? undefined
+              : maskCertificatePath(request.url.split('?')[0]),
         }),
       },
       ...(logStream && { stream: logStream }),
@@ -265,6 +281,12 @@ export function createApp({
       registerChallenges(v1, challenges, preferences);
       registerRewards(v1, rewards);
       registerCommunity(v1, community);
+      registerCertificates(
+        v1,
+        certificates,
+        progress,
+        generateVerificationCode,
+      );
       v1.get('/tracks/front-end/releases', async (request, reply) => {
         const query = releaseHistoryQuerySchema.safeParse(request.query);
         if (!query.success)
@@ -1195,6 +1217,12 @@ export function createApp({
         }
       });
     },
+    { prefix: '/v1' },
+  );
+  // Public certificate verification: its own plugin, so the authenticate
+  // hook above never runs for it.
+  app.register(
+    async (open) => registerCertificateVerification(open, certificates),
     { prefix: '/v1' },
   );
   return app;
