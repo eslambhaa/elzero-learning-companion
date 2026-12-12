@@ -44,14 +44,27 @@ export function generateVerificationCode(): string {
   return out;
 }
 
-// The verify path is logged with its code cut to 4 characters.
-const verifyPath = /^(\/v1\/certificates\/verify\/)([^/?]*)/;
+// Any path that names the verify route, in any spelling the router would
+// not match (any case, repeated or trailing slashes, percent-encoding), is
+// logged with its code cut to 4 characters. Other paths are left as they
+// are.
+const verifyPath = /^(.*?\/certificates\/+verify)(?:\/+(.*))?$/i;
+function decodedPath(url: string): string {
+  try {
+    return decodeURIComponent(url);
+  } catch {
+    return url;
+  }
+}
+export function isCertificateVerifyPath(url: string): boolean {
+  return verifyPath.test(decodedPath(url.split('?')[0] ?? ''));
+}
 export function maskCertificatePath(url: string): string {
-  return url.replace(
-    verifyPath,
-    (_match, prefix: string, code: string) =>
-      `${prefix}${code.slice(0, 4)}${code.length > 4 ? '…' : ''}`,
-  );
+  const match = verifyPath.exec(decodedPath(url));
+  if (!match) return url;
+  const code = match[2];
+  if (code === undefined) return match[1] ?? '';
+  return `${match[1] ?? ''}/${code.slice(0, 4)}${code.length > 4 ? '…' : ''}`;
 }
 
 const errors = {
@@ -97,9 +110,11 @@ function view(row: CertificateRecord) {
   };
 }
 
-// Full Track complete: integer counts, never a floating percent.
+// Full Track complete: integer counts, never a floating percent. The lean
+// completion read has the same formula as GET /v1/progress without its
+// per-stage access queries.
 async function fullTrackDone(progress: ProgressStore, userId: string) {
-  const { completion } = await progress.get(userId);
+  const { completion } = await progress.completion(userId);
   const full = completion.full;
   return {
     done: full.required > 0 && full.completed === full.required,
@@ -231,48 +246,65 @@ export function registerCertificates(
 // The anonymous verification route. Register it in its own /v1 plugin with
 // no authenticate hook: any Authorization header is ignored, and the answer
 // is the same for every caller. Unknown, malformed and deleted codes are one
-// identical 404.
-export function registerCertificateVerification(
-  v1: FastifyInstance,
-  store: CertificateStore | null,
-) {
+// identical 404. notFound gives that same 404 (with the same headers and
+// the same shared limit) to verify URLs the route does not match, such as a
+// trailing slash or a code longer than the router's parameter limit; the
+// app's not-found and framework-error handlers call it.
+export function createCertificateVerification(store: CertificateStore | null) {
   const verifyLimit = createWriteLimit({
     maxPerWindow: CERTIFICATE_VERIFICATIONS_PER_WINDOW,
   });
-
-  v1.get<{ Params: { code: string } }>(
-    '/certificates/verify/:code',
-    async (request, reply) => {
-      reply.header('Cache-Control', 'no-store');
-      reply.header('X-Robots-Tag', 'noindex, nofollow');
-      reply.header('Referrer-Policy', 'no-referrer');
-      const limit = verifyLimit.check(VERIFY_BUCKET);
-      if (!('ok' in limit)) {
-        reply.header('Retry-After', String(limit.retryAfterSeconds));
-        return reject(request, reply, 'rate_limited');
-      }
-      if (!store) return reject(request, reply, 'service_unavailable');
-      const code = normalizeVerificationCode(String(request.params.code ?? ''));
-      if (!code) return reject(request, reply, 'certificate_not_found');
-      try {
-        const result = await store.verify(code);
-        if (!result) return reject(request, reply, 'certificate_not_found');
-        return certificateVerifyResponseSchema.parse(
-          result.status === 'active'
-            ? {
-                status: 'active',
-                printedName: result.printedName,
-                issuedAt: result.issuedAt.toISOString(),
-              }
-            : { status: 'revoked', revokedAt: result.revokedAt.toISOString() },
-        );
-      } catch {
-        request.log.error(
-          { category: 'certificate_verify_failed' },
-          'certificate verify failed',
-        );
-        return reject(request, reply, 'internal_error');
-      }
+  // The public headers and the shared limit; a reply when over the limit.
+  const admit = (request: FastifyRequest, reply: FastifyReply) => {
+    reply.header('Cache-Control', 'no-store');
+    reply.header('X-Robots-Tag', 'noindex, nofollow');
+    reply.header('Referrer-Policy', 'no-referrer');
+    const limit = verifyLimit.check(VERIFY_BUCKET);
+    if ('ok' in limit) return null;
+    reply.header('Retry-After', String(limit.retryAfterSeconds));
+    return reject(request, reply, 'rate_limited');
+  };
+  return {
+    register(v1: FastifyInstance) {
+      v1.get<{ Params: { code: string } }>(
+        '/certificates/verify/:code',
+        async (request, reply) => {
+          const limited = admit(request, reply);
+          if (limited) return limited;
+          if (!store) return reject(request, reply, 'service_unavailable');
+          const code = normalizeVerificationCode(
+            String(request.params.code ?? ''),
+          );
+          if (!code) return reject(request, reply, 'certificate_not_found');
+          try {
+            const result = await store.verify(code);
+            if (!result) return reject(request, reply, 'certificate_not_found');
+            return certificateVerifyResponseSchema.parse(
+              result.status === 'active'
+                ? {
+                    status: 'active',
+                    printedName: result.printedName,
+                    issuedAt: result.issuedAt.toISOString(),
+                  }
+                : {
+                    status: 'revoked',
+                    revokedAt: result.revokedAt.toISOString(),
+                  },
+            );
+          } catch {
+            request.log.error(
+              { category: 'certificate_verify_failed' },
+              'certificate verify failed',
+            );
+            return reject(request, reply, 'internal_error');
+          }
+        },
+      );
     },
-  );
+    notFound(request: FastifyRequest, reply: FastifyReply) {
+      return (
+        admit(request, reply) ?? reject(request, reply, 'certificate_not_found')
+      );
+    },
+  };
 }

@@ -498,7 +498,7 @@ test('AC12: POST rejects bad JSON, unknown keys and invalid names with 400 and n
       { printedName: 'Eslam 2' },
       { printedName: 'eslam@example.test' },
       { printedName: 'Eslam 😀' },
-      { printedName: '‮Eslam Bahaa' },
+      { printedName: '\u202eEslam Bahaa' },
       { printedName: 'x'.repeat(81) },
       { printedName: 42 },
       { printedName: 'Eslam Bahaa', userId: randomUUID() },
@@ -935,6 +935,75 @@ test('AC18: logs carry the verify path masked to 4 characters and never the full
   assert.ok(text.includes('/v1/certificates/verify/0123'), 'masked path');
   for (const secret of [sample, sampleDisplay, thirdSample, 'Eslam Bahaa'])
     assert.equal(text.includes(secret), false, secret);
+});
+
+test('AC15/AC18: verify URLs the route does not match give the same 404 and headers, and no log line has the code', async () => {
+  const lines: string[] = [];
+  const { app, calls } = verifyApp(lines);
+  const long = `${sample}${'a'.repeat(118)}`;
+  try {
+    const unknown = withoutRequestId(
+      await call(app, 'GET', `/certificates/verify/${thirdSample}`, null),
+    );
+    const urls = [
+      `/v1/certificates/verify/${sample}/`,
+      `//v1/certificates/verify/${sample}`,
+      `/v1//certificates//verify/${sample}`,
+      `/v1/CERTIFICATES/Verify/${sample}`,
+      `/v1/certificates/verify/${sample}/extra`,
+      `/v1/certificates/verify/${long}`,
+      `/v1/certificates/verify/${sample}%E0%A4%A`,
+    ];
+    for (const url of urls) {
+      const res = await app.inject({ method: 'GET', url });
+      bodies.push(res.body);
+      problem(res, 404, 'certificate_not_found');
+      publicHeaders(res);
+      assert.deepEqual(withoutRequestId(res), unknown, url);
+      assert.equal(res.body.includes(sample), false, url);
+    }
+    // The router decodes an escaped path, so this one matches; its log
+    // line is still masked.
+    const escaped = await app.inject({
+      method: 'GET',
+      url: `/v1/certificates/verif%79/${sample}`,
+    });
+    assert.equal(escaped.statusCode, 200, escaped.body);
+    assert.deepEqual(
+      calls.filter((c) => c.name === 'verify').map((c) => c.args),
+      [[thirdSample], [sample]],
+      'only the matched route reaches the store',
+    );
+  } finally {
+    await app.close();
+  }
+  const text = lines.join('\n');
+  assert.ok(lines.length > 0);
+  assert.equal(text.includes(sample), false, 'no full code in any log line');
+  assert.equal(text.includes(long.slice(0, 8)), false, 'no long code');
+  assert.equal(/not found/i.test(text), false, 'no route-not-found line');
+});
+
+test('AC18: other unmatched and over-long paths answer in the problem shape without echoing the URL', async () => {
+  const lines: string[] = [];
+  const { app } = verifyApp(lines);
+  try {
+    const missing = await app.inject({
+      method: 'GET',
+      url: `/v1/nowhere/${sample}`,
+    });
+    problem(missing, 404, 'not_found');
+    assert.equal(missing.body.includes(sample), false);
+    const tooLong = await app.inject({
+      method: 'GET',
+      url: `/v1/lessons/${sample.repeat(5)}`,
+    });
+    problem(tooLong, 414, 'uri_too_long');
+    assert.equal(tooLong.body.includes(sample), false);
+  } finally {
+    await app.close();
+  }
+  assert.equal(/not found/i.test(lines.join('\n')), false);
 });
 
 test('AC18: no response or log line carries a user id, certificate id, email, provider name, XP or grade', async () => {
