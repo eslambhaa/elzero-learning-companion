@@ -1,9 +1,10 @@
 import Link from 'next/link';
 import type { AdminMeResponse } from '@elzero/shared';
 import type { Locale } from '../preferences';
+import { adminReviewsCopy } from './reviews-copy';
 import { adminRolesCopy } from './roles-copy';
 
-export type AdminSection = 'content' | 'roles' | 'audit';
+export type AdminSection = 'content' | 'roles' | 'audit' | 'reviews';
 type Roles = AdminMeResponse['roles'];
 
 const order: (keyof Roles)[] = [
@@ -15,8 +16,9 @@ const order: (keyof Roles)[] = [
 ];
 
 // Admin sub-navigation (#37, 37a): Content for editors and publishers, Roles
-// and Audit log for admins, from GET /v1/admin/me, plus a badge per held
-// role. It only hides what the API would refuse anyway.
+// and Audit log for admins, Grading queue for reviewers (37b), from
+// GET /v1/admin/me, plus a badge per held role. It only hides what the API
+// would refuse anyway.
 export function AdminNav({
   locale,
   roles,
@@ -34,6 +36,12 @@ export function AdminNav({
     tabs.push({ section: 'roles', href: '/admin/roles', label: t.nav.roles });
     tabs.push({ section: 'audit', href: '/admin/audit', label: t.nav.audit });
   }
+  if (roles.reviewer)
+    tabs.push({
+      section: 'reviews',
+      href: '/admin/reviews',
+      label: adminReviewsCopy[locale].title,
+    });
   const held = order.filter((role) => roles[role]);
   return (
     <div className="admin-subnav">

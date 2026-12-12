@@ -52,6 +52,13 @@ import {
   type RoleChangeBody,
   type RoleChangeResponse,
   type RoleHoldersResponse,
+  gradingQueueResponseSchema,
+  manualReviewReviewerSchema,
+  reviewerWorkSchema,
+  type GradingQueueResponse,
+  type ManualReviewReviewerView,
+  type ManualReviewScoresBody,
+  type ReviewerWork,
 } from '@elzero/shared';
 import {
   errorKindForStatus,
@@ -397,6 +404,124 @@ export const getAuditFeed = (cursor: string | null) =>
       ? `/v1/admin/audit?cursor=${encodeURIComponent(cursor)}`
       : '/v1/admin/audit',
     auditFeedResponseSchema,
+  );
+
+// The grading queue for reviewers (#37, 37b). The API decides the reviewer
+// from the session token and the database checks the permission, the claim
+// and the state again; a failure maps to a fixed key of the reviews copy.
+// Writes wait as long as the other admin writes.
+export type ReviewError =
+  | 'unauthenticated'
+  | 'review_forbidden'
+  | 'review_not_found'
+  | 'review_conflict'
+  | 'invalid_request'
+  | 'rate_limited'
+  | 'unavailable';
+export type ReviewResult<T> =
+  { ok: true; data: T } | { ok: false; error: ReviewError };
+const reviewCodes: ReviewError[] = [
+  'review_forbidden',
+  'review_not_found',
+  'review_conflict',
+  'invalid_request',
+  'rate_limited',
+];
+// An id goes into a path only when it looks like a UUID.
+const reviewIdPattern =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+async function reviewRequest<T>(
+  path: string,
+  schema: { safeParse(value: unknown): { success: boolean; data?: T } },
+  write?: { method: 'POST' | 'PUT'; body?: object },
+): Promise<ReviewResult<T>> {
+  const base = process.env.NEXT_PUBLIC_API_URL;
+  if (!base) return { ok: false, error: 'unavailable' };
+  const token = await sessionToken();
+  if (!token) return { ok: false, error: 'unauthenticated' };
+  try {
+    const response = await fetch(new URL(path, base), {
+      method: write?.method ?? 'GET',
+      headers: {
+        authorization: `Bearer ${token}`,
+        ...(write?.body && { 'content-type': 'application/json' }),
+      },
+      ...(write?.body && { body: JSON.stringify(write.body) }),
+      cache: 'no-store',
+      signal: AbortSignal.timeout(write ? adminWriteTimeoutMs : timeoutMs),
+    });
+    if (!response.ok) {
+      if (adminErrors[response.status] === 'unauthenticated')
+        return { ok: false, error: 'unauthenticated' };
+      const code = problemDetailsSchema.safeParse(
+        await response.json().catch(() => null),
+      ).data?.code;
+      const known = reviewCodes.find((c) => c === code);
+      return { ok: false, error: known ?? 'unavailable' };
+    }
+    const result = schema.safeParse(await response.json().catch(() => null));
+    return result.success && result.data !== undefined
+      ? { ok: true, data: result.data }
+      : { ok: false, error: 'unavailable' };
+  } catch {
+    return { ok: false, error: 'unavailable' };
+  }
+}
+const withReviewId = <T>(
+  id: string,
+  run: (id: string) => Promise<ReviewResult<T>>,
+): Promise<ReviewResult<T>> =>
+  reviewIdPattern.test(id)
+    ? run(id.toLowerCase())
+    : Promise.resolve({ ok: false, error: 'review_not_found' });
+
+export const getGradingQueue = () =>
+  reviewRequest<GradingQueueResponse>(
+    '/v1/review-queue',
+    gradingQueueResponseSchema,
+  );
+export const startCheckReview = (jobId: string) =>
+  withReviewId(jobId, (id) =>
+    reviewRequest<ManualReviewReviewerView>(
+      `/v1/review-queue/checks/${id}/start`,
+      manualReviewReviewerSchema,
+      { method: 'POST' },
+    ),
+  );
+export const getReviewerWork = (reviewId: string) =>
+  withReviewId(reviewId, (id) =>
+    reviewRequest<ReviewerWork>(
+      `/v1/review-queue/reviews/${id}`,
+      reviewerWorkSchema,
+    ),
+  );
+export const claimReview = (reviewId: string) =>
+  withReviewId(reviewId, (id) =>
+    reviewRequest<ManualReviewReviewerView>(
+      `/v1/manual-reviews/${id}/claim`,
+      manualReviewReviewerSchema,
+      { method: 'POST' },
+    ),
+  );
+export const saveReviewScores = (
+  reviewId: string,
+  body: ManualReviewScoresBody,
+) =>
+  withReviewId(reviewId, (id) =>
+    reviewRequest<ManualReviewReviewerView>(
+      `/v1/manual-reviews/${id}/scores`,
+      manualReviewReviewerSchema,
+      { method: 'PUT', body },
+    ),
+  );
+export const finalizeReview = (reviewId: string) =>
+  withReviewId(reviewId, (id) =>
+    reviewRequest<ManualReviewReviewerView>(
+      `/v1/manual-reviews/${id}/finalize`,
+      manualReviewReviewerSchema,
+      { method: 'POST' },
+    ),
   );
 
 type HistoryResult<T> =
