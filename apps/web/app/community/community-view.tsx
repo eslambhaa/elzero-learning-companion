@@ -2,28 +2,40 @@
 import { useEffect, useId, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { Banner, Button, Card } from '@elzero/ui';
-import type { CommunityStatus, LeaderboardResponse } from '@elzero/shared';
+import type {
+  CommunityStatus,
+  FriendsResponse,
+  LeaderboardResponse,
+} from '@elzero/shared';
 import type { Locale } from '../preferences';
 import { communityText } from './community-text';
+import {
+  FriendsCard,
+  type FriendNotice,
+  type FriendsActions,
+} from './friends-card';
 
 type Action = (alias?: unknown) => Promise<string | null>;
-type Notice = 'joined' | 'left' | 'aliasChanged';
+type Notice = 'joined' | 'left' | 'aliasChanged' | FriendNotice;
 export type CommunityActions = {
   join: (alias: unknown) => Promise<string | null>;
   alias: (alias: unknown) => Promise<string | null>;
   withdraw: () => Promise<string | null>;
-};
+} & FriendsActions;
 
 export function CommunityView({
   locale,
   status,
   rows,
   actions,
+  friends = null,
 }: {
   locale: Locale;
   status: CommunityStatus;
   rows: LeaderboardResponse['rows'] | null;
   actions: CommunityActions;
+  // GET /v1/community/friends for a member; null when that fetch failed.
+  friends?: FriendsResponse | null;
 }) {
   const t = communityText[locale];
   const router = useRouter();
@@ -46,6 +58,15 @@ export function CommunityView({
       setNotice(result ? null : done);
       if (!result) router.refresh();
     });
+  const friendOutcome = (
+    result: string | null,
+    done: FriendNotice | null,
+    refresh: boolean,
+  ) => {
+    setError(result);
+    setNotice(result ? null : done);
+    if (refresh) router.refresh();
+  };
   const aliasError = error === 'invalid_alias' || error === 'alias_taken';
   const number = locale === 'ar' ? 'ar-EG' : 'en';
   const rank = new Intl.NumberFormat(number);
@@ -154,7 +175,9 @@ export function CommunityView({
         <Card className="habits-card" aria-labelledby={`${id}-board`}>
           <h2 id={`${id}-board`}>{t.board}</h2>
           {!rows ? (
-            <p className="hint">{t.boardError}</p>
+            <p className="hint">
+              {status.joined ? t.boardError : t.boardMembersOnly}
+            </p>
           ) : rows.length === 0 ? (
             <p className="hint">{t.empty}</p>
           ) : (
@@ -185,6 +208,14 @@ export function CommunityView({
             </div>
           )}
         </Card>
+        {status.joined && (
+          <FriendsCard
+            locale={locale}
+            friends={friends}
+            actions={actions}
+            onOutcome={friendOutcome}
+          />
+        )}
       </div>
     </>
   );

@@ -10,7 +10,7 @@ import {
 import { createApp, type AppOptions } from './app.js';
 
 // B033 AC6. Contract: createApp({ community }) with a store of
-// { status(userId): {fullTrackPct, joined, alias?}, join, setAlias, withdraw, leaderboard(limit, offset) }.
+// { status(userId): {fullTrackPct, joined, alias?}, join, setAlias, withdraw, leaderboard(userId, limit, offset) }.
 // The route must decide eligibility from the store's server-side pct only.
 const issuer = 'https://project-ref.supabase.co/auth/v1';
 const kid = 'test-key';
@@ -42,7 +42,9 @@ before(async () => {
   privateKey = pair.privateKey;
   const jwk = { ...(await exportJWK(pair.publicKey)), kid, alg: 'ES256' };
   auth = { issuer, keys: createLocalJWKSet({ keys: [jwk] }) };
-  app = createApp({ auth, community: store } as AppOptions);
+  // A partial stub: these tests reach only the B033 routes (status, join,
+  // setAlias, withdraw, leaderboard), not the #34 friends methods.
+  app = createApp({ auth, community: store } as unknown as AppOptions);
   unconfigured = createApp({ auth, community: null } as AppOptions);
 });
 after(async () => {

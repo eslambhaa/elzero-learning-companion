@@ -2979,6 +2979,160 @@ html[data-focus-mode][dir='rtl'] .academy-canvas-frame {
   margin-block-start: 1.5rem;
 }
 
+/* Friends card (#34, 34a): M3 variables and logical properties only. */
+.friends-section {
+  display: grid;
+  gap: 0.5rem;
+  min-inline-size: 0;
+}
+.friends-search {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+}
+.friends-search .field {
+  inline-size: 100%;
+}
+.friends-subhead {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.friends-list {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.friends-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+  padding-block: 0.5rem;
+  border-block-end: 1px solid var(--border);
+}
+.friends-row:last-child {
+  border-block-end: 0;
+}
+.friends-who {
+  display: grid;
+  gap: 0.125rem;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+.friends-who bdi {
+  font-weight: 600;
+}
+.friends-pct {
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+.friends-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+}
+.friends-actions .ui-button {
+  min-height: 36px;
+  padding-inline: 0.75rem;
+}
+.friends-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding-inline: 0.75rem;
+  border: 1px solid var(--outline);
+  border-radius: 999px;
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.friends-blocked summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.friends-blocked[open] summary {
+  margin-block-end: 0.5rem;
+}
+.friends-card textarea,
+.friends-dialog textarea {
+  inline-size: 100%;
+  min-block-size: 5rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--outline);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  resize: vertical;
+}
+.friends-card summary:focus-visible,
+.friends-dialog textarea:focus-visible,
+.friends-dialog input:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+.friends-dialog {
+  inline-size: min(100% - 2rem, 32rem);
+  max-block-size: calc(100% - 2rem);
+  padding: 1.5rem;
+  border: 1px solid var(--border);
+  border-radius: 28px;
+  background: var(--surface-container-high);
+  color: var(--text);
+}
+.friends-dialog::backdrop {
+  background: rgb(0 0 0 / 0.4);
+}
+.friends-dialog h3 {
+  margin-block: 0 0.75rem;
+  font-size: 1.125rem;
+  overflow-wrap: anywhere;
+}
+.friends-dialog p {
+  margin-block: 0 0.75rem;
+}
+.friends-report {
+  display: grid;
+  gap: 0.75rem;
+}
+.friends-report h3,
+.friends-report p {
+  margin: 0;
+}
+.friends-reasons {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding-block: 0.5rem;
+  padding-inline: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.friends-reason {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.friends-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+.friends-danger.ui-button {
+  background: var(--danger);
+  color: var(--surface);
+}
+
 /* Companion mascot (F41): docked in the top bar so it never covers content. */
 .ui-mascot-filled .ui-mascot-body {
   fill: var(--accent);

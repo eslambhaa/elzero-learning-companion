@@ -88,3 +88,87 @@ export const leaderboardResponseSchema = z.object({
   rows: z.array(leaderboardRowSchema),
 });
 export type LeaderboardResponse = z.infer<typeof leaderboardResponseSchema>;
+
+// Friends, blocks and reports (#34, 34a). Only aliases, percents, timestamps
+// and friend-request ids cross the API; never a user id.
+export const communityTargetSchema = z.object({ alias: aliasSchema });
+
+export const reportReasons = [
+  'harassment',
+  'spam',
+  'inappropriate',
+  'impersonation',
+  'other',
+] as const;
+export type ReportReason = (typeof reportReasons)[number];
+
+// Trimmed, 1-500 characters; control characters other than a newline are
+// refused (a carriage return is folded into the newline first).
+export const reportDetailsSchema = z
+  .string()
+  .max(2000)
+  .transform((value) => value.replace(/\r\n?/g, '\n').trim())
+  .pipe(
+    z
+      .string()
+      .min(1)
+      .max(500)
+      // eslint-disable-next-line no-control-regex
+      .regex(/^[^\u0000-\u0009\u000b-\u001f\u007f]*$/),
+  );
+export const communityReportSchema = z.object({
+  alias: aliasSchema,
+  reason: z.enum(reportReasons),
+  details: reportDetailsSchema.optional(),
+});
+
+export const friendRelationSchema = z.enum([
+  'none',
+  'friend',
+  'outgoing',
+  'incoming',
+]);
+export const memberSearchQuerySchema = z.object({ alias: aliasSchema });
+export const memberSearchResponseSchema = z
+  .object({
+    alias: z.string(),
+    full_track_pct: z.number(),
+    relation: friendRelationSchema,
+    request_id: z.string().uuid().optional(),
+  })
+  .strict();
+export type MemberSearchResponse = z.infer<typeof memberSearchResponseSchema>;
+
+export const friendRequestCreatedSchema = z
+  .object({ request_id: z.string().uuid() })
+  .strict();
+
+const pendingRequestSchema = z
+  .object({
+    request_id: z.string().uuid(),
+    alias: z.string(),
+    full_track_pct: z.number(),
+    sent_at: z.string().datetime(),
+  })
+  .strict();
+export const friendsResponseSchema = z
+  .object({
+    friends: z.array(
+      z
+        .object({
+          alias: z.string(),
+          full_track_pct: z.number(),
+          since: z.string().datetime(),
+        })
+        .strict(),
+    ),
+    incoming: z.array(pendingRequestSchema),
+    outgoing: z.array(pendingRequestSchema),
+    blocked: z.array(
+      z
+        .object({ alias: z.string(), blocked_at: z.string().datetime() })
+        .strict(),
+    ),
+  })
+  .strict();
+export type FriendsResponse = z.infer<typeof friendsResponseSchema>;
