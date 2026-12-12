@@ -2756,7 +2756,18 @@ html[data-focus-mode][dir='rtl'] .academy-canvas-frame {
   font-size: 0.875rem;
   line-height: 1.5;
 }
+/* One ring around the whole field (gutter included), outside its rounded
+   clip. */
+.code-editor-field:focus-within {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+/* The gutter never sizes the row: its block size comes from the grid area,
+   which the textarea sets, so the textarea scrolls inside the field and the
+   gutter follows it. */
 .code-editor-gutter {
+  block-size: 0;
+  min-block-size: 100%;
   min-inline-size: 2.5rem;
   margin: 0;
   padding-block: 0.75rem 2rem;
@@ -2774,7 +2785,9 @@ html[data-focus-mode][dir='rtl'] .academy-canvas-frame {
 .code-editor-field textarea {
   inline-size: 100%;
   min-inline-size: 0;
+  block-size: 18rem;
   min-block-size: 12rem;
+  max-block-size: 70vh;
   margin: 0;
   padding: 0.75rem;
   overflow: auto;
@@ -2787,9 +2800,9 @@ html[data-focus-mode][dir='rtl'] .academy-canvas-frame {
   white-space: pre;
   resize: vertical;
 }
+/* The field's :focus-within ring above stands in for the textarea's own. */
 .code-editor-field textarea:focus-visible {
-  outline: 3px solid var(--focus);
-  outline-offset: -3px;
+  outline: none;
 }
 .code-editor-notes {
   display: grid;
@@ -2810,12 +2823,19 @@ html[data-focus-mode][dir='rtl'] .academy-canvas-frame {
   font-size: 1rem;
 }
 .code-editor-preview-frame {
+  display: block;
   inline-size: 100%;
   min-block-size: 16rem;
   border: 1px solid var(--outline);
   border-radius: 12px;
   color-scheme: light;
   background: Canvas;
+}
+/* The frame is a Tab stop; browsers draw no ring on it. :focus, not
+   :focus-visible: the iframe matches :focus while its document has focus. */
+.code-editor-preview-frame:focus {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
 }
 .code-editor-preview-empty {
   margin: 0;

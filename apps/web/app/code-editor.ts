@@ -135,6 +135,49 @@ export function codeDraftKey(scope: string | null, assignmentKey: string) {
   return `elzero-code-draft:${scope}:${assignmentKey}`;
 }
 
+// The draft status shown before any read or write. "Sign in" is shown only
+// when no one is signed in; a signed-in learner on a route whose id is not a
+// valid assignment key sees no status at all.
+export function initialDraftStatus(scope: string | null): DraftStatus | null {
+  return scope ? null : 'off';
+}
+
+// A debounced draft write that can also be flushed at once, so the last
+// edits survive pagehide, unmount and client navigation.
+export function createDraftWriter(
+  write: (key: string, draft: { html: string; css: string }) => boolean,
+  report: (saved: boolean) => void,
+  delayMs: number,
+) {
+  let pending: { key: string; draft: { html: string; css: string } } | null =
+    null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const stop = () => {
+    if (timer !== undefined) clearTimeout(timer);
+    timer = undefined;
+  };
+  const flush = (notify = true) => {
+    stop();
+    const next = pending;
+    pending = null;
+    if (!next) return;
+    const saved = write(next.key, next.draft);
+    if (notify) report(saved);
+  };
+  return {
+    schedule(key: string, draft: { html: string; css: string }) {
+      stop();
+      pending = { key, draft };
+      timer = setTimeout(() => flush(), delayMs);
+    },
+    cancel() {
+      stop();
+      pending = null;
+    },
+    flush,
+  };
+}
+
 // Anything that is not a well-formed draft is ignored.
 export function parseCodeDraft(raw: string | null): CodeDraft | null {
   if (!raw) return null;
@@ -200,7 +243,7 @@ export const codeEditorText = {
     previewTitle: 'Live preview',
     previewNote: 'Preview shows your HTML and CSS only. Scripts do not run.',
     previewEmpty: 'Your preview appears here as you type.',
-    previewTooLarge: 'Too large to preview (over 1 MB).',
+    previewTooLarge: 'Your code is over the 1 MB preview limit.',
     draftRestored: 'Draft restored from this device',
     draftSaved: 'Draft saved on this device',
     draftUnsaved: 'Could not save the draft on this device',
@@ -211,7 +254,7 @@ export const codeEditorText = {
     previewTitle: 'معاينة مباشرة',
     previewNote: 'تعرض المعاينة HTML وCSS فقط. لا تعمل السكربتات.',
     previewEmpty: 'تظهر المعاينة هنا أثناء الكتابة.',
-    previewTooLarge: 'الحجم أكبر من أن يُعاين (أكثر من 1 ميجابايت).',
+    previewTooLarge: 'حجم الكود أكبر من حد المعاينة (1 ميجابايت).',
     draftRestored: 'استُعيدت المسودة من هذا الجهاز',
     draftSaved: 'حُفظت المسودة على هذا الجهاز',
     draftUnsaved: 'تعذّر حفظ المسودة على هذا الجهاز',

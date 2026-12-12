@@ -24,8 +24,10 @@ import {
   browserStorage,
   codeDraftKey,
   codeEditorText,
+  createDraftWriter,
   draftSaveDelayMs,
   draftStatusText,
+  initialDraftStatus,
   previewDelayMs,
   previewState,
   readCodeDraft,
@@ -151,8 +153,8 @@ export function CheckRunner({
   const [shown, setShown] = React.useState({ html: '', css: '' });
   // The browser draft: per learner and assignment, on this device only.
   const draftKey = codeDraftKey(scope, assignmentKey);
-  const [draft, setDraft] = React.useState<DraftStatus | null>(
-    draftKey ? null : 'off',
+  const [draft, setDraft] = React.useState<DraftStatus | null>(() =>
+    initialDraftStatus(scope),
   );
   const edited = React.useRef(false);
   const [view, setView] = React.useState<CheckView>('idle');
@@ -287,17 +289,37 @@ export function CheckRunner({
     setDraft('restored');
   }, [draftKey, submissionId]);
 
+  // Writes wait for a pause in typing, but a pending write is flushed on
+  // pagehide and on unmount, so the last edits are not lost.
+  const writer = React.useMemo(
+    () =>
+      createDraftWriter(
+        (key, value) => {
+          const storage = browserStorage();
+          return storage ? writeCodeDraft(storage, key, value) : false;
+        },
+        (saved) => setDraft(saved ? 'saved' : 'unsaved'),
+        draftSaveDelayMs,
+      ),
+    [],
+  );
+
   React.useEffect(() => {
-    if (!draftKey || !edited.current) return;
-    const timer = setTimeout(() => {
-      const storage = browserStorage();
-      const saved = storage
-        ? writeCodeDraft(storage, draftKey, { html, css })
-        : false;
-      setDraft(saved ? 'saved' : 'unsaved');
-    }, draftSaveDelayMs);
-    return () => clearTimeout(timer);
-  }, [html, css, draftKey]);
+    if (!draftKey || !edited.current) {
+      writer.cancel();
+      return;
+    }
+    writer.schedule(draftKey, { html, css });
+  }, [html, css, draftKey, writer]);
+
+  React.useEffect(() => {
+    const onPageHide = () => writer.flush();
+    window.addEventListener('pagehide', onPageHide);
+    return () => {
+      window.removeEventListener('pagehide', onPageHide);
+      writer.flush(false);
+    };
+  }, [writer]);
 
   const edit = (set: (value: string) => void) => (value: string) => {
     edited.current = true;
@@ -371,6 +393,9 @@ export function CheckRunner({
         <h3 id={`${hintId}-preview`}>{e.previewTitle}</h3>
         {frameDoc ? (
           <iframe
+            // A run always gets a fresh browsing context, and the preview
+            // starts over after it.
+            key={doc ? 'check' : 'preview'}
             ref={frame}
             className="code-editor-preview-frame"
             title={e.previewTitle}

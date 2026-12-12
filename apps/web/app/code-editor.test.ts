@@ -1,4 +1,4 @@
-import { test } from 'node:test';
+import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { checkJobCreateSchema, gradingLimits } from '@elzero/shared';
@@ -7,8 +7,10 @@ import {
   applyOutdent,
   codeDraftKey,
   codeEditorText,
+  createDraftWriter,
   draftSaveDelayMs,
   gutterText,
+  initialDraftStatus,
   lineCount,
   nextEscaped,
   parseCodeDraft,
@@ -504,7 +506,7 @@ test('AC19: the strings cover the preview, the tab hint and four draft statuses'
     'Live preview',
     'Preview shows your HTML and CSS only. Scripts do not run.',
     'Your preview appears here as you type.',
-    'Too large to preview (over 1 MB).',
+    'Your code is over the 1 MB preview limit.',
     'Tab adds spaces. To leave the editor, press Esc, then Tab.',
     'Draft restored from this device',
     'Draft saved on this device',
@@ -565,6 +567,33 @@ test('AC20: the editor focus ring and the preview frame colours', () => {
     ),
     'focus rule uses 3px solid var(--focus)',
   );
+  // The ring goes round the whole field, outside its rounded clip.
+  assert.ok(
+    rules.some(
+      ({ selector, body }) =>
+        selector === '.code-editor-field:focus-within' &&
+        /outline\s*:\s*3px solid var\(--focus\)/.test(body) &&
+        /outline-offset\s*:\s*2px/.test(body),
+    ),
+    'field :focus-within ring',
+  );
+  // The preview frame is a Tab stop, so it shows where focus is (WCAG 2.4.7).
+  assert.ok(
+    rules.some(
+      ({ selector, body }) =>
+        selector === '.code-editor-preview-frame:focus' &&
+        /outline\s*:\s*3px solid var\(--focus\)/.test(body),
+    ),
+    'preview frame :focus ring',
+  );
+  assert.ok(
+    rules.some(
+      ({ selector, body }) =>
+        selector === '.code-editor-preview-frame' &&
+        /display\s*:\s*block/.test(body),
+    ),
+    'preview frame is a block (no baseline gap)',
+  );
   assert.ok(
     rules.some(
       ({ selector, body }) =>
@@ -574,6 +603,111 @@ test('AC20: the editor focus ring and the preview frame colours', () => {
     ),
     'preview frame sets color-scheme: light and background: Canvas',
   );
+});
+
+test('AC4: the field scrolls inside a bounded height and the gutter follows', () => {
+  const rules = editorRules();
+  const body = (selector: string) =>
+    rules
+      .filter((rule) => rule.selector === selector)
+      .map((rule) => rule.body)
+      .join(';');
+  // The gutter never sizes the grid row, so the row does not grow with the
+  // line count.
+  const gutter = body('.code-editor-gutter');
+  assert.match(gutter, /(^|[;\s])block-size\s*:\s*0\s*;/);
+  assert.match(gutter, /min-block-size\s*:\s*100%/);
+  assert.match(gutter, /overflow\s*:\s*hidden/);
+  // The textarea has a set and a maximum height, and scrolls.
+  const area = body('.code-editor-field textarea');
+  assert.match(area, /(^|[;\s])block-size\s*:\s*\d/);
+  assert.match(area, /max-block-size\s*:/);
+  assert.match(area, /overflow\s*:\s*auto/);
+  // The gutter follows the field's scroll, also after a new value.
+  const tsx = editorTsx();
+  assert.match(tsx, /onScroll=\{syncGutter\}/);
+  assert.match(tsx, /useLayoutEffect\(\(\) => syncGutter\(\), \[value/);
+});
+
+// --- Draft status and flushing ---------------------------------------------
+
+test('the sign-in status shows only when no one is signed in', () => {
+  assert.equal(initialDraftStatus(null), 'off');
+  assert.equal(initialDraftStatus(''), 'off');
+  assert.equal(initialDraftStatus('user-1'), null);
+  // A signed-in learner on a route id that is not a valid key gets no key,
+  // and no "sign in" message either.
+  assert.equal(codeDraftKey('user-1', 'not a key!'), null);
+  assert.equal(initialDraftStatus('user-1'), null);
+  assert.match(runnerTsx(), /initialDraftStatus\(scope\)/);
+});
+
+test('the draft writer waits for a pause, and a flush writes at once', () => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    const writes: [string, { html: string; css: string }][] = [];
+    const reports: boolean[] = [];
+    const writer = createDraftWriter(
+      (key, draft) => {
+        writes.push([key, draft]);
+        return true;
+      },
+      (saved) => reports.push(saved),
+      draftSaveDelayMs,
+    );
+    writer.schedule('k', { html: 'a', css: '' });
+    writer.schedule('k', { html: 'ab', css: '' });
+    mock.timers.tick(draftSaveDelayMs - 1);
+    assert.equal(writes.length, 0);
+    mock.timers.tick(1);
+    assert.deepEqual(writes, [['k', { html: 'ab', css: '' }]]);
+    assert.deepEqual(reports, [true]);
+
+    // A pending write is flushed at once (pagehide, unmount) and only once.
+    writer.schedule('k', { html: 'abc', css: 'p{}' });
+    writer.flush(false);
+    assert.deepEqual(writes.at(-1), ['k', { html: 'abc', css: 'p{}' }]);
+    assert.deepEqual(reports, [true], 'a silent flush reports nothing');
+    mock.timers.tick(draftSaveDelayMs);
+    assert.equal(writes.length, 2);
+    writer.flush();
+    assert.equal(writes.length, 2, 'nothing pending, nothing written');
+
+    // A cancelled write never happens.
+    writer.schedule('k', { html: 'x', css: '' });
+    writer.cancel();
+    mock.timers.tick(draftSaveDelayMs);
+    writer.flush();
+    assert.equal(writes.length, 2);
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test('the draft writer reports a failed write as unsaved', () => {
+  const reports: boolean[] = [];
+  const writer = createDraftWriter(
+    () => false,
+    (saved) => reports.push(saved),
+    draftSaveDelayMs,
+  );
+  writer.schedule('k', { html: 'a', css: '' });
+  writer.flush();
+  assert.deepEqual(reports, [false]);
+});
+
+test('the check runner flushes the draft on pagehide and unmount', () => {
+  const tsx = runnerTsx();
+  assert.match(tsx, /addEventListener\('pagehide'/);
+  assert.match(tsx, /removeEventListener\('pagehide'/);
+  assert.match(tsx, /writer\.flush\(false\)/);
+});
+
+test('a run and the preview get separate iframes (fresh browsing context)', () => {
+  const tsx = runnerTsx();
+  assert.equal((tsx.match(/<iframe\b/g) ?? []).length, 1);
+  assert.match(tsx, /key=\{doc \? 'check' : 'preview'\}/);
+  assert.match(tsx, /sandbox=\{checkSandbox\}/);
 });
 
 // --- AC21: timings ----------------------------------------------------------

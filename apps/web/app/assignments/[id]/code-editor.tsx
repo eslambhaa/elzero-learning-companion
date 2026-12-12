@@ -41,10 +41,14 @@ export function CodeEditorField({
     field.setSelectionRange(next.start, next.end);
   }, [value]);
 
-  const syncGutter = () => {
+  const syncGutter = React.useCallback(() => {
     if (gutter.current && area.current)
       gutter.current.scrollTop = area.current.scrollTop;
-  };
+  }, []);
+
+  // A new value (typing, Tab, a restored draft) can scroll the field
+  // without a scroll event reaching the gutter first.
+  React.useLayoutEffect(() => syncGutter(), [value, syncGutter]);
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
     const field = event.currentTarget;

@@ -6,10 +6,10 @@ import {
   checkSandbox,
   checkView,
   contentBytes,
+  previewDocument,
   readCheckMessage,
   settleAction,
 } from './check-runner.js';
-import * as runner from './check-runner.js';
 import { readFileSync, readdirSync } from 'node:fs';
 
 const nonce = 'a1b2c3d4e5f6a7b8c9d0';
@@ -111,15 +111,9 @@ test('round 3: a rejected action settles to the offline result', async () => {
 });
 
 // #35 (35a): the live preview shares the check document's builder but runs
-// no script. A namespace import keeps the tests above running until
-// previewDocument exists.
+// no script.
 
-const preview = (html: string, css: string): string =>
-  (
-    runner as unknown as {
-      previewDocument: (html: string, css: string) => string;
-    }
-  ).previewDocument(html, css);
+const preview = previewDocument;
 
 test('35a AC9: the preview document allows no script and no network', () => {
   const doc = preview('<h1>Hi</h1>', 'h1{color:red}');
