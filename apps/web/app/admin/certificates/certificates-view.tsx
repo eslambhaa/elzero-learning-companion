@@ -88,6 +88,9 @@ export function CertificatesView({
   const resultRef = useRef<HTMLParagraphElement>(null);
   const dialogErrorRef = useRef<HTMLParagraphElement>(null);
   const focusResult = useRef(false);
+  // The certificate the reason was written for: reopening it after an
+  // error keeps the reason.
+  const reasonFor = useRef<string | null>(null);
 
   useEffect(() => {
     if (confirming || !focusResult.current) return;
@@ -139,7 +142,10 @@ export function CertificatesView({
 
   function openRevoke() {
     setMessage(null);
-    setReason('');
+    if (found && reasonFor.current !== found.userId) {
+      reasonFor.current = found.userId;
+      setReason('');
+    }
     setReasonInvalid(false);
     setDialogError(null);
     setConfirming(true);
@@ -174,6 +180,7 @@ export function CertificatesView({
         if (result.error === 'certificate_not_found') setFound(null);
         return;
       }
+      reasonFor.current = null;
       setFound({
         ...certificate,
         status: 'revoked',

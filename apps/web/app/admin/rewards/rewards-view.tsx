@@ -230,6 +230,9 @@ export function RewardsView({
   const resultRef = useRef<HTMLParagraphElement>(null);
   const dialogErrorRef = useRef<HTMLParagraphElement>(null);
   const focusResult = useRef(false);
+  // The row the reason was written for: reopening the same row after an
+  // error keeps the reason.
+  const reasonFor = useRef<string | null>(null);
 
   // After Confirm the Reverse button may be gone, so focus goes to the
   // result, once the dialog has returned focus to its opener.
@@ -273,7 +276,10 @@ export function RewardsView({
 
   function openReverse(row: AdminXpRow) {
     setMessage(null);
-    setReason('');
+    if (reasonFor.current !== row.id) {
+      reasonFor.current = row.id;
+      setReason('');
+    }
     setReasonInvalid(false);
     setDialogError(null);
     setPending(row);
@@ -320,6 +326,7 @@ export function RewardsView({
           tone: 'success',
           text: `${r.results.reversed}${takenBack}`,
         });
+        reasonFor.current = null;
       }
       if (reloadAfter.includes(result.ok ? 'ok' : result.error)) {
         const fresh = await actions.lookup(learner);
