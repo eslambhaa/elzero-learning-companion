@@ -140,19 +140,20 @@ const privateCalls = async () =>
 
 // --- AC1: migration and journal --------------------------------------------------
 
-test('AC1: journal has 0028_notifications once, last, after every earlier entry and after 0027', () => {
+test('AC1: journal has 0028_notifications once, after every earlier entry and after 0027, followed only by 0029', () => {
   const entries = journal();
   const mine = entries.filter((e) => e.tag === tag);
   assert.equal(mine.length, 1, 'one 0028_notifications entry');
   const entry = mine[0];
   assert.ok(existsSync(`${migrationsFolder}/${tag}.sql`), 'SQL file');
-  assert.equal(
-    entry.idx,
-    Math.max(...entries.map((e) => e.idx)),
-    '0028 is the last entry',
+  // Only 0029_analytics (39a) may follow 0028.
+  const later = entries.filter((e) => e.idx > entry.idx);
+  assert.ok(
+    later.every((e) => e.idx === entry.idx + 1 && e.tag === '0029_analytics'),
+    'only 0029_analytics comes after 0028',
   );
   assert.ok(entry.idx > 26, 'idx after 0026');
-  const others = entries.filter((e) => e !== entry);
+  const others = entries.filter((e) => e !== entry && !later.includes(e));
   assert.ok(
     others.every((e) => Number(e.tag.slice(0, 4)) < 28),
     'no other entry numbered 0028 or later',
