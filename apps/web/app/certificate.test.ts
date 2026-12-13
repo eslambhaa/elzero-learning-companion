@@ -336,7 +336,9 @@ test('AC19: issued shows name, long date, display code, copy, verify link and th
   assert.ok(page.includes(unofficialEn));
   assert.ok(page.includes(deletionEn));
   assert.doesNotMatch(page, /\bRevoked\b/);
-  assert.doesNotMatch(page, /\bPDF\b|Download|Share/i, 'no 36b/36c controls');
+  // #127 (36b) adds Download PDF; the 36c share control is still absent.
+  assert.ok(page.includes('Download PDF'), 'Download PDF present');
+  assert.doesNotMatch(page, /\bShare\b/i, 'no 36c share control');
   assert.doesNotMatch(html, /<input[^>]*autocomplete="name"/i, 'no form');
 });
 
@@ -361,7 +363,12 @@ test('AC24: Arabic renders Arabic text, the Arabic sentence, ar-EG digits and is
   const html = await render(issued(), 'ar');
   const page = plain(html);
   assert.ok(page.includes(unofficialAr));
-  assert.equal(page.includes(unofficialEn), false);
+  // #127 (36b): the certificate document always holds both sentences (spec
+  // §3); outside it the Arabic page shows only the Arabic one.
+  const outsideDocument = plain(
+    html.replace(/<article[^>]*certificate-document[\s\S]*?<\/article>/, ''),
+  );
+  assert.equal(outsideDocument.includes(unofficialEn), false);
   assert.equal(page.includes('Open public verification page'), false);
   assert.ok(page.includes(longDate(issuedAt, 'ar-EG')), 'ar-EG date');
   assert.ok(

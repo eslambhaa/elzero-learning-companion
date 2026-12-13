@@ -6,7 +6,9 @@ import {
 // Shared by the server pages and the client views, so it is not a client
 // module. The certificate is issued by Elzero Learning Companion, never by
 // Elzero Web School; every surface shows the unofficial sentence.
-// "{date}" is replaced with the formatted date.
+// "{date}" is replaced with the formatted date, and "{url}" (#127) with the
+// verify address through templateParts, so the address can sit in its own
+// <bdi> element.
 export const certificateText = {
   en: {
     signIn: 'Sign in to see your certificate.',
@@ -51,6 +53,18 @@ export const certificateText = {
     copyFailed: 'Copying failed. Select the code and copy it yourself.',
     openVerify: 'Open public verification page',
     fromProgress: 'Your Full Track certificate',
+    documentTitle: 'Full Track Completion Certificate',
+    documentPresented: 'This certificate is presented to',
+    documentReason:
+      'for completing every required lesson, assignment and quiz of the Front-End Full Track (Core and Extra) on Elzero Learning Companion.',
+    documentVerifyAt: 'Check this certificate at {url}',
+    downloadTitle: 'Download',
+    download: 'Download PDF',
+    downloadHint:
+      'Opens your browser\'s print window. Choose "Save as PDF" as the destination.',
+    downloadUnsupported:
+      'This browser cannot open the print window. Use its menu to print the page or save it as PDF.',
+    downloadRevoked: 'A revoked certificate cannot be downloaded.',
     errors: {
       not_eligible:
         'The certificate is available only at 100% of the Full Track.',
@@ -127,6 +141,18 @@ export const certificateText = {
     copyFailed: 'تعذّر النسخ. حدّد الرقم وانسخه بنفسك.',
     openVerify: 'افتح صفحة التحقق العامة',
     fromProgress: 'شهادة المسار الكامل',
+    documentTitle: 'شهادة إتمام المسار الكامل',
+    documentPresented: 'تُمنح هذه الشهادة إلى',
+    documentReason:
+      'لإتمام جميع الدروس والتكليفات والاختبارات المطلوبة في المسار الكامل لتطوير الواجهات الأمامية (الأساسي والإضافي) على Elzero Learning Companion.',
+    documentVerifyAt: 'تحقق من هذه الشهادة على {url}',
+    downloadTitle: 'التنزيل',
+    download: 'تنزيل الشهادة PDF',
+    downloadHint:
+      'يفتح نافذة الطباعة في متصفحك. اختر «حفظ بتنسيق PDF» (Save as PDF) وجهةً للطباعة.',
+    downloadUnsupported:
+      'لا يستطيع هذا المتصفح فتح نافذة الطباعة. استخدم قائمة المتصفح لطباعة الصفحة أو حفظها بتنسيق PDF.',
+    downloadRevoked: 'لا يمكن تنزيل شهادة ملغاة.',
     errors: {
       not_eligible: 'الشهادة متاحة فقط عند إتمام المسار الكامل بنسبة ١٠٠٪.',
       invalid_request: 'لا يمكن طباعة هذا الاسم. راجعه وحاول مرة أخرى.',
@@ -167,3 +193,15 @@ export type CertificateErrorKey = keyof CertificateText['errors'];
 
 export const withDate = (template: string, date: string) =>
   template.replace('{date}', date);
+
+// The text before and after `placeholder`, for a template whose value is
+// rendered as its own element. A template without it keeps all its text.
+export const templateParts = (
+  template: string,
+  placeholder: string,
+): [string, string] => {
+  const at = template.indexOf(placeholder);
+  return at < 0
+    ? [template, '']
+    : [template.slice(0, at), template.slice(at + placeholder.length)];
+};
