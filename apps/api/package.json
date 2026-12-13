@@ -9,7 +9,7 @@
     "build": "tsc -p tsconfig.build.json",
     "lint": "eslint src",
     "typecheck": "tsc --noEmit",
-    "test": "node --import tsx --test src/*.test.ts"
+    "test": "node --no-wasm-code-gc --import tsx --test src/*.test.ts"
   },
   "dependencies": {
     "@elzero/database": "workspace:*",

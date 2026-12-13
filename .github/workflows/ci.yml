@@ -19,7 +19,7 @@ jobs:
       - run: pnpm format:check
       - run: pnpm lint
       - run: pnpm typecheck
-      - run: pnpm test --concurrency=1
+      - run: pnpm test
       - run: pnpm build
   secret-scan:
     name: ${{ github.event_name == 'pull_request' && 'Secret scan (pull request)' || 'Secret scan (push)' }}
