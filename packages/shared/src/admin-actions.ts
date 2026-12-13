@@ -69,7 +69,8 @@ export const adminXpResponseSchema = z
     balance: z.number().int(),
     level: z.number().int().positive(),
     nextLevelAt: z.number().int().positive().nullable(),
-    rows: z.array(adminXpRowSchema),
+    // The database returns at most the newest 100 rows.
+    rows: z.array(adminXpRowSchema).max(100),
     // True when older rows than the newest 100 exist.
     more: z.boolean(),
   })

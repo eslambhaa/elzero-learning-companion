@@ -31,6 +31,9 @@ const auth = authConfigFromSupabaseUrl(process.env.SUPABASE_URL);
 const database = process.env.DATABASE_URL
   ? createDatabase(process.env.DATABASE_URL)
   : null;
+// One challenge store, shared by the challenges routes and the admin XP
+// reversal, so both always use the same seeds and options.
+const challengeStore = database && createChallengeStore(database.db);
 const app = createApp({
   auth,
   contentAdmin: database && createContentAdminStore(database.db),
@@ -49,14 +52,15 @@ const app = createApp({
   manualReviews: database && createManualReviewStore(database.db),
   habits: database && createHabitsStore(database.db),
   streak: database && createStreakStore(database.db),
-  challenges: database && createChallengeStore(database.db),
+  challenges: challengeStore,
   rewards: database && createXpStore(database.db),
   community: database && createCommunityStore(database.db),
   certificates: database && createCertificateStore(database.db),
   adminRoles: database && createAdminRoleStore(database.db),
   adminActions:
     database &&
-    createAdminActionStore(database.db, createChallengeStore(database.db)),
+    challengeStore &&
+    createAdminActionStore(database.db, challengeStore),
   gradingQueue: database && createReviewQueueStore(database.db),
 });
 if (!auth) {

@@ -20,11 +20,15 @@
 -- admin_private.audit_events (0025) gets four nullable columns, nullable
 -- target_user_id and role, a widened action check, a role check that allows
 -- null and a per-action shape check; manual_review_private.approve_rubric
--- (0017) and admin_private.audit_feed (0026) are dropped and recreated. No
--- other 0017, 0021, 0024, 0025 or 0026 table, function, trigger, policy or
--- grant changes. Lock order everywhere: the caller's admin grant (FOR SHARE,
--- hold_admin), then the object (the per-original advisory lock of
--- xp_private.reverse, or the certificate row FOR UPDATE). Only elzero_api
+-- (0017) and admin_private.audit_feed (0026) are dropped and recreated;
+-- audit_events gains one partial index, audit_events_rubric_approve, for the
+-- approval lookup of rubric_versions. No other 0017, 0021, 0024, 0025 or
+-- 0026 table, function, trigger, policy, index or grant changes. Lock order
+-- everywhere: the caller's admin grant (FOR SHARE, hold_admin), then the
+-- object (the per-original advisory lock of xp_private.reverse, or the
+-- certificate row FOR UPDATE). In the API, reverseAsAdmin takes the
+-- learner's challenge advisory locks (sorted) before reverse_xp, so its
+-- order is challenge locks, admin grant, per-original lock. Only elzero_api
 -- executes the five admin functions and audit_feed; operator_revoke_certificate
 -- and approve_rubric are executable by no client role.
 alter table admin_private.audit_events
@@ -59,6 +63,12 @@ alter table admin_private.audit_events
       and rubric_version > 0 and target_user_id is null and role is null
       and xp_ledger_id is null and xp_delta is null and certificate_id is null
   end, false));
+--> statement-breakpoint
+-- rubric_versions reads the newest rubric.approve row of each version. Without
+-- this index a version with no approval row (v1, forever) walks the whole
+-- audit table; with it the lookup is one index probe.
+create index audit_events_rubric_approve on admin_private.audit_events
+  (rubric_version, occurred_at desc, id desc) where action = 'rubric.approve';
 --> statement-breakpoint
 -- A learner's XP for an admin: the balance over every row and at most
 -- max_rows (1 to 100, default 100) rows newest first, with "more" when rows

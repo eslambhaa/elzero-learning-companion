@@ -67,8 +67,10 @@ const appendOnly = /admin_audit_append_only/;
 // Definitions and privileges of every existing function 0027 must leave
 // alone, and every table property it must not change, as text. Only
 // approve_rubric (0017) and audit_feed (0026) are replaced; audit_events
-// only gains columns and checks (its grants, RLS, triggers, policies and
-// indexes stay).
+// only gains columns, checks and the one partial index
+// audit_events_rubric_approve (its grants, RLS, triggers, policies and
+// existing indexes stay).
+const newIndex = 'admin_private.audit_events_rubric_approve';
 async function catalog() {
   const functions = (
     await q(
@@ -414,7 +416,24 @@ test('AC1: no 0017, 0021, 0024, 0025 or 0026 function, table, check, trigger, po
     now.functions.filter((entry) => known.has(sig(entry))),
     before0027.functions,
   );
-  assert.deepEqual(now.tables, before0027.tables);
+  assert.deepEqual(
+    now.tables.filter((entry) => !entry.startsWith(`${newIndex} `)),
+    before0027.tables,
+  );
+});
+
+test('AC1: rubric approvals have their own partial index on audit_events', async () => {
+  assert.ok(await applied(), '0027 was applied');
+  const { rows } = await q(
+    `select pg_get_indexdef(indexrelid) d from pg_index
+      where indexrelid = to_regclass($1)
+        and indrelid = 'admin_private.audit_events'::regclass`,
+    [newIndex],
+  );
+  assert.equal(rows.length, 1, newIndex);
+  const def = String(rows[0].d);
+  assert.match(def, /\(rubric_version, occurred_at DESC, id DESC\)/);
+  assert.match(def, /WHERE \(action = 'rubric\.approve'::text\)/);
 });
 
 // --- AC2: privileges ---------------------------------------------------------------
