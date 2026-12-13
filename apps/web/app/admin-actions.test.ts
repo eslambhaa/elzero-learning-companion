@@ -480,6 +480,7 @@ test('AC20: the sub-navigation shows Rewards, Certificates and Rubrics to admins
       '/admin/rewards',
       '/admin/certificates',
       '/admin/rubrics',
+      '/admin/analytics',
     ],
   );
   assert.equal(linkTo(admin, '/admin/rewards')[0].text, t.en.nav.rewards);

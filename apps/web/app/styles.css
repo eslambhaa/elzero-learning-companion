@@ -1588,6 +1588,62 @@ html[data-reduced-motion='true'] *::after {
   background: var(--danger);
   color: var(--surface);
 }
+/* Product analytics (#39, part 39b): plain tables, existing variables and
+   logical properties only. */
+.analytics-weeks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.75rem;
+}
+.analytics-weeks .field {
+  flex: 1 1 14rem;
+  max-inline-size: 22rem;
+}
+.analytics-weeks select,
+.analytics-weeks .ui-button {
+  min-block-size: 2.75rem;
+}
+.analytics-weeks select {
+  inline-size: 100%;
+  padding-inline: 0.5rem;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 0.3rem;
+  font: inherit;
+}
+.analytics-weeks select:focus-visible,
+.analytics-weeks .ui-button:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+.analytics-legend {
+  display: grid;
+  gap: 0.5rem;
+  margin-block: 0.5rem 0;
+}
+.analytics-legend dt {
+  font-weight: 600;
+}
+.analytics-legend dd {
+  margin-inline-start: 0;
+  color: var(--muted);
+}
+.analytics-table tbody th[scope='row'] {
+  color: var(--text);
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+/* A retention cell: the count, then its rate on its own line. */
+.analytics-pair {
+  display: grid;
+}
+/* The rate under its count reads as secondary. */
+.analytics-pair > :last-child {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
 /* Narrow screens: each row is a card with its column labels. */
 @media (max-width: 719px) {
   .admin-table tfoot th {
@@ -1631,6 +1687,19 @@ html[data-reduced-motion='true'] *::after {
   }
   .admin-table tfoot td::before {
     content: none;
+  }
+  /* A row header is the card's first line, full width and unlabelled. */
+  .admin-table tbody th[scope='row'] {
+    display: block;
+    padding-inline: 0;
+    border: 0;
+  }
+  /* The analytics total has five columns, so its cells keep their labels. */
+  .analytics-table tfoot td {
+    display: grid;
+  }
+  .analytics-table tfoot td::before {
+    content: attr(data-label);
   }
 }
 @media (min-width: 720px) {

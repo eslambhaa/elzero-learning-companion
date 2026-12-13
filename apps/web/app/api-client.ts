@@ -78,6 +78,8 @@ import {
   type NotificationPreferencesPatch,
   type NotificationPreferencesResponse,
   type NotificationsResponse,
+  analyticsResponseSchema,
+  type AnalyticsResponse,
 } from '@elzero/shared';
 import {
   errorKindForStatus,
@@ -532,6 +534,64 @@ export const getRubricVersions = () =>
     '/v1/admin/rubrics',
     rubricVersionsResponseSchema,
   );
+
+// Product analytics for admins (#39, part 39b). One read computes three
+// aggregates, so it waits as long as the admin writes. A 401 or 403 is a
+// refusal; the problem codes below keep their meaning; anything else,
+// including a body that fails the schema, is unavailable. The token and the
+// body never reach a log or an error.
+export type AnalyticsError =
+  | 'unauthenticated'
+  | 'forbidden'
+  | 'invalid_request'
+  | 'rate_limited'
+  | 'analytics_unavailable'
+  | 'unavailable';
+export type AnalyticsResult =
+  { ok: true; data: AnalyticsResponse } | { ok: false; error: AnalyticsError };
+const analyticsCodes: AnalyticsError[] = [
+  'invalid_request',
+  'rate_limited',
+  'analytics_unavailable',
+];
+
+export async function getAdminAnalytics(
+  weeks: number | null,
+): Promise<AnalyticsResult> {
+  const base = process.env.NEXT_PUBLIC_API_URL;
+  if (!base) return { ok: false, error: 'unavailable' };
+  const token = await sessionToken();
+  if (!token) return { ok: false, error: 'unauthenticated' };
+  const path =
+    weeks === null
+      ? '/v1/admin/analytics'
+      : `/v1/admin/analytics?weeks=${encodeURIComponent(String(weeks))}`;
+  try {
+    const response = await fetch(new URL(path, base), {
+      method: 'GET',
+      headers: { authorization: `Bearer ${token}` },
+      cache: 'no-store',
+      signal: AbortSignal.timeout(adminWriteTimeoutMs),
+    });
+    if (response.status === 401) return { ok: false, error: 'unauthenticated' };
+    if (response.status === 403) return { ok: false, error: 'forbidden' };
+    if (!response.ok) {
+      const code = problemDetailsSchema.safeParse(
+        await response.json().catch(() => null),
+      ).data?.code;
+      const known = analyticsCodes.find((c) => c === code);
+      return { ok: false, error: known ?? 'unavailable' };
+    }
+    const result = analyticsResponseSchema.safeParse(
+      await response.json().catch(() => null),
+    );
+    return result.success
+      ? { ok: true, data: result.data }
+      : { ok: false, error: 'unavailable' };
+  } catch {
+    return { ok: false, error: 'unavailable' };
+  }
+}
 
 // The grading queue for reviewers (#37, 37b). The API decides the reviewer
 // from the session token and the database checks the permission, the claim

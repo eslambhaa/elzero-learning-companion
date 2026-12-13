@@ -92,6 +92,7 @@ export const analyticsEventSchema = {
     'analytics_private.check_args',
     'analytics_private.cell',
     'analytics_private.rate',
+    'analytics_private.shown_total',
   ],
 } as const satisfies {
   version: number;
