@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import inventory from '../../../content/front-end-development.inventory.json';
 import {
+  lessonGroup,
   stageDetail,
   stageSummaries,
   stageSummary,
@@ -177,4 +178,89 @@ test('Jest source is the Elzero course page, not its playlist', () => {
     stageDetail('jest')?.sourceUrl,
     'https://elzero.org/courses/jest',
   );
+});
+
+// #81a AC 23-24: lessonGroup(stageKey, number) finds the StageGroup whose
+// range holds the lesson's 1-based rank in its course.
+
+test('#81 lessonGroup finds the HTML group at both ends of its range', () => {
+  const groups = stageDetail('html')!.groups;
+  for (const n of [1, 3, 5])
+    assert.deepEqual(lessonGroup('html', n), groups[0]);
+  assert.deepEqual(lessonGroup('html', 6), groups[1]);
+  assert.deepEqual(lessonGroup('html', 37), groups[6]);
+  assert.equal(lessonGroup('html', 1)!.key, 'html.assignments-01-05');
+});
+
+test('#81 lessonGroup handles 3-digit JavaScript lessons', () => {
+  const group = lessonGroup('javascript', 88);
+  assert.ok(group);
+  assert.equal(group.key, 'javascript.assignments-086-101');
+  assert.equal(group.firstLesson, 86);
+  assert.equal(group.lastLesson, 101);
+  assert.equal(group.titleEn, 'Document Object Model');
+  assert.equal(group.lessonKey, 'javascript.lesson-086');
+  assert.equal(group.assignmentCount, 11);
+  assert.match(group.assignmentsUrl ?? '', /^https:\/\/elzero\.org\/courses\//);
+  assert.equal(
+    lessonGroup('javascript', 188)!.key,
+    'javascript.assignments-179-188',
+  );
+  assert.equal(
+    lessonGroup('javascript', 100)!.key,
+    'javascript.assignments-086-101',
+  );
+});
+
+test('#81 lessonGroup returns the uncovered React row with no assignments', () => {
+  for (const n of [11, 15, 20])
+    assert.deepEqual(lessonGroup('reactjs', n), {
+      key: 'reactjs.lessons-11-20',
+      firstLesson: 11,
+      lastLesson: 20,
+      titleEn: null,
+      titleAr: null,
+      lessonCount: 10,
+      assignmentCount: 0,
+      lessonKey: 'reactjs.lesson-11',
+      assignmentsUrl: null,
+    });
+  assert.equal(lessonGroup('reactjs', 10)!.key, 'reactjs.assignments-07-10');
+});
+
+test('#81 lessonGroup is null out of range and for unknown courses', () => {
+  for (const n of [0, -1, 38, 1000, 1.5, Number.NaN, Infinity])
+    assert.equal(lessonGroup('html', n), null, `html ${n}`);
+  for (const key of ['mystery', '', '__proto__', 'constructor', 'toString'])
+    assert.equal(lessonGroup(key, 1), null, key);
+});
+
+test('#81 lessonGroup returns a copy each time', () => {
+  const first = lessonGroup('html', 1)!;
+  first.titleEn = 'changed';
+  first.lastLesson = 99;
+  assert.equal(lessonGroup('html', 1)!.titleEn, 'Elements And Comments');
+  assert.equal(lessonGroup('html', 1)!.lastLesson, 5);
+  assert.equal(
+    stageDetail('html')!.groups[0]!.titleEn,
+    'Elements And Comments',
+  );
+});
+
+test('#81 every lesson of every course falls in exactly the group stageDetail lists for it', () => {
+  for (const course of inventory.courses) {
+    const groups = stageDetail(course.courseKey)!.groups;
+    const total = lessonsOf(course.courseKey).length;
+    for (let n = 1; n <= total; n += 1) {
+      const expected = groups.find(
+        (group) => group.firstLesson <= n && n <= group.lastLesson,
+      );
+      assert.deepEqual(
+        lessonGroup(course.courseKey, n),
+        expected,
+        `${course.courseKey} ${n}`,
+      );
+    }
+    assert.equal(lessonGroup(course.courseKey, total + 1), null);
+  }
 });

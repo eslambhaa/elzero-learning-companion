@@ -429,6 +429,8 @@ test('AC27: the inventory and the catalog reach only server modules', () => {
     './roadmap/roadmap-view.tsx',
     './roadmap/[stage]/stage-view.tsx',
     './roadmap/stage-model.ts',
+    './learn/[lesson]/lesson-view.tsx',
+    './learn/[lesson]/lesson-notes.tsx',
   ];
   for (const path of clientViews)
     assert.doesNotMatch(
@@ -447,10 +449,34 @@ test('AC27: the inventory and the catalog reach only server modules', () => {
       );
     if (/from\s+'[./]*(roadmap\/)?stage-catalog'/.test(source))
       assert.ok(
-        ['./roadmap/page.tsx', './roadmap/[stage]/page.tsx'].includes(path),
+        [
+          './roadmap/page.tsx',
+          './roadmap/[stage]/page.tsx',
+          './learn/[lesson]/page.tsx',
+        ].includes(path),
         `${path} imports the stage catalog`,
       );
   }
+});
+
+test('#81 AC23: under app/learn only the lesson page reads the catalog, and nothing there reads the inventory', () => {
+  const learn = files('./learn');
+  assert.ok(learn.includes('./learn/[lesson]/lesson-view.tsx'));
+  assert.ok(learn.includes('./learn/[lesson]/page.tsx'));
+  for (const path of learn) {
+    const source = read(path);
+    assert.doesNotMatch(
+      source,
+      /['"][^'"]*(inventory|first-lesson)[^'"]*['"]|\.json['"]/,
+      path,
+    );
+    if (path !== './learn/[lesson]/page.tsx')
+      assert.doesNotMatch(source, /stage-catalog/, path);
+  }
+  assert.match(
+    read('./learn/[lesson]/page.tsx'),
+    /from\s+'\.\.\/\.\.\/roadmap\/stage-catalog'/,
+  );
 });
 
 test('round 2: new-tab links carry a hidden hint, rows name their group, and preview text is direction-isolated', () => {
