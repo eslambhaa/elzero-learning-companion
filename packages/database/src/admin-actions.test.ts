@@ -620,10 +620,12 @@ test('AC7: a reversal row and a challenge_verified award are admin_not_reversibl
 test("AC7: an admin's own XP is admin_self_change; the reason is checked first", async () => {
   const a = await admin();
   const own = await award(a);
+  // The admin's own role.grant row (the fixture) is already there.
+  const granted = (await audit(a)).length;
   await fails(reverse(a, a, own), 'self_change');
   await fails(reverse(a, a, own, 'ab'), 'invalid');
   assert.equal((await ledger(a)).length, 1);
-  assert.equal((await audit(a)).length, 0);
+  assert.equal((await audit(a)).length, granted);
 });
 
 test('AC7: an invalid reason is admin_invalid and changes nothing', async () => {
@@ -812,6 +814,8 @@ test("AC11: no certificate is admin_not_found, the admin's own is admin_self_cha
   await certificate(a);
   const learner = await user();
   await certificate(learner);
+  // The admin's own role.grant row (the fixture) is already there.
+  const granted = (await audit(a)).length;
   await fails(revoke(a, await user()), 'not_found');
   await fails(revoke(a, randomUUID()), 'not_found');
   await fails(revoke(a, a), 'self_change');
@@ -822,7 +826,10 @@ test("AC11: no certificate is admin_not_found, the admin's own is admin_self_cha
     });
   assert.equal((await certificateRow(a)).status, 'active');
   assert.equal((await certificateRow(learner)).status, 'active');
-  assert.equal((await audit(a)).length + (await audit(learner)).length, 0);
+  assert.equal(
+    (await audit(a)).length + (await audit(learner)).length,
+    granted,
+  );
 });
 
 // --- AC12: concurrent revocations ------------------------------------------------------------------
@@ -1583,10 +1590,12 @@ test('AC8: a database refusal leaves no ledger or audit row', async () => {
   const [challenge] = await challengeAwards(u);
   const own = await award(a, 'assignment_pass', 20, '2026-12-06T10:00:00Z');
   const rows = await ledger(u);
+  // The reviewer's role.grant row is written before the count.
+  const reviewer = await withRole('reviewer');
   const events = await auditCount();
   for (const [name, call] of [
     ['learner', () => revert(u, u, p1)],
-    ['reviewer', async () => revert(await withRole('reviewer'), u, p1)],
+    ['reviewer', () => revert(reviewer, u, p1)],
     ['bad reason', () => revert(a, u, p1, 'ab')],
     ['challenge award', () => revert(a, u, String(challenge.id))],
     ['unknown row', () => revert(a, u, randomUUID())],

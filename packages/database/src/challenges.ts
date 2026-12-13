@@ -48,6 +48,14 @@ export type ChallengeReversalResult = {
   reversal: XpReversalResult;
   challenges: ChallengeReconciliation[];
 };
+// An admin's reversal of one award (#37, 37c): admin_private.reverse_xp's
+// outcome and the challenge awards looked at after it.
+export type ChallengeAdminReversal = {
+  outcome: 'reversed' | 'unchanged';
+  occurredAt: Date | null;
+  xpDelta: number | null;
+  challenges: ChallengeReconciliation[];
+};
 
 type Evaluation = {
   status: ChallengeStatus;
@@ -475,6 +483,57 @@ export function createChallengeStore(
         if (reversal === 'not_found') return { reversal, challenges: [] };
         const { challenges } = await reconcile(tx, asLearner, userId, evidence);
         return { reversal, challenges };
+      });
+    },
+    // An admin reverses an award of another learner (#37, 37c):
+    // admin_private.reverse_xp decides the admin, the reason, the learner
+    // and the row again, reverses it with the fixed learner-visible reason
+    // and writes the audit row; then each challenge award whose window held
+    // the evidence is recounted, also when the award was already reversed
+    // (repair path), all in one transaction under the challenge locks. Lock
+    // order: challenge locks, the admin grant (hold_admin), then
+    // xp_private.reverse's per-original lock. A database refusal rolls back
+    // everything and rejects with its admin_* message as the cause.
+    reverseAsAdmin(
+      adminId: string,
+      learnerId: string,
+      ledgerId: string,
+      reason: string,
+    ): Promise<ChallengeAdminReversal> {
+      if (!uuid.test(adminId)) throw new Error('Invalid admin id.');
+      if (!uuid.test(learnerId)) throw new Error('Invalid learner id.');
+      if (!uuid.test(ledgerId)) throw new Error('Invalid ledger id.');
+      if (typeof reason !== 'string') throw new Error('Invalid reason.');
+      const admin = adminId.toLowerCase();
+      const userId = learnerId.toLowerCase();
+      const id = ledgerId.toLowerCase();
+      return locked(userId, async (tx, asLearner) => {
+        await tx.execute(sql`set local role none`);
+        const [row] = await tx
+          .select({
+            outcome: sql<string>`r.outcome`,
+            occurredAt: sql<Date | string | null>`r.occurred_at`,
+            xpDelta: sql<number | null>`r.xp_delta`,
+          })
+          .from(
+            sql`admin_private.reverse_xp(${admin}::uuid, ${userId}::uuid, ${id}::uuid, ${reason}::text) as r`,
+          );
+        await asLearner();
+        if (row?.outcome !== 'reversed' && row?.outcome !== 'unchanged')
+          throw new Error('XP reversal was not recorded.');
+        const evidence = await evidenceRow(tx, userId, id);
+        const challenges = evidence?.evidence
+          ? (await reconcile(tx, asLearner, userId, evidence)).challenges
+          : [];
+        return row.outcome === 'reversed'
+          ? {
+              outcome: 'reversed',
+              occurredAt:
+                row.occurredAt === null ? null : new Date(row.occurredAt),
+              xpDelta: row.xpDelta === null ? null : Number(row.xpDelta),
+              challenges,
+            }
+          : { outcome: 'unchanged', occurredAt: null, xpDelta: null, challenges };
       });
     },
   };

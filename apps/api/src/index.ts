@@ -21,6 +21,7 @@ import {
   createCommunityStore,
   createCertificateStore,
   createAdminRoleStore,
+  createAdminActionStore,
   createReviewQueueStore,
 } from '@elzero/database';
 import { createApp } from './app.js';
@@ -53,6 +54,9 @@ const app = createApp({
   community: database && createCommunityStore(database.db),
   certificates: database && createCertificateStore(database.db),
   adminRoles: database && createAdminRoleStore(database.db),
+  adminActions:
+    database &&
+    createAdminActionStore(database.db, createChallengeStore(database.db)),
   gradingQueue: database && createReviewQueueStore(database.db),
 });
 if (!auth) {
@@ -64,7 +68,7 @@ if (database) {
   app.addHook('onClose', () => database.close());
 } else {
   app.log.warn(
-    'DATABASE_URL is missing; GET /v1/me, GET/PATCH /v1/me/preferences, GET /v1/lessons/:id, GET/PUT /v1/lessons/:id/notes, PUT /v1/lessons/:id/progress, GET /v1/progress, GET /v1/assignments/:id, POST /v1/submissions, GET /v1/submissions/:id, /v1/placement/*, /v1/study-sessions/*, /v1/check-jobs/*, /v1/manual-reviews/*, /v1/habits/*, GET /v1/streak, GET /v1/challenges, GET /v1/rewards, /v1/community/*, /v1/certificates/* and /v1/admin/{me,roles,role-changes,audit} will return 503.',
+    'DATABASE_URL is missing; GET /v1/me, GET/PATCH /v1/me/preferences, GET /v1/lessons/:id, GET/PUT /v1/lessons/:id/notes, PUT /v1/lessons/:id/progress, GET /v1/progress, GET /v1/assignments/:id, POST /v1/submissions, GET /v1/submissions/:id, /v1/placement/*, /v1/study-sessions/*, /v1/check-jobs/*, /v1/manual-reviews/*, /v1/habits/*, GET /v1/streak, GET /v1/challenges, GET /v1/rewards, /v1/community/*, /v1/certificates/* and /v1/admin/{me,roles,role-changes,audit,rewards-config,xp,xp-reversals,certificates,certificate-revocations,rubrics} will return 503.',
   );
 }
 const port = Number(process.env.PORT ?? 3001);

@@ -12,6 +12,9 @@ export const COMMUNITY_WRITES_PER_WINDOW = 30;
 export const COMMUNITY_SEARCHES_PER_WINDOW = 20;
 // Role changes by one admin (#37, 37a); reads are not limited.
 export const ADMIN_ROLE_WRITES_PER_WINDOW = 30;
+// XP reversals and certificate revocations by one admin, one shared limit
+// apart from role changes (#37, 37c); reads are not limited.
+export const ADMIN_ACTION_WRITES_PER_WINDOW = 30;
 export const WRITE_WINDOW_MS = 60_000;
 export const WRITE_MAX_IDENTITIES = 10_000;
 

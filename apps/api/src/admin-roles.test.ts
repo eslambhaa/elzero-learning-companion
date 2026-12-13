@@ -595,6 +595,10 @@ const sampleEvent = (n: number, actor: string): Event => ({
   reason,
   // #37 (37b): every audit event carries reviewId (null outside reviews).
   reviewId: null,
+  // #37 (37c): and the reversal and rubric fields.
+  xpLedgerId: null,
+  xpDelta: null,
+  rubricVersion: null,
 });
 
 test('GET /admin/audit returns events and nextCursor; limit defaults to 50 and the cursor passes through', async () => {

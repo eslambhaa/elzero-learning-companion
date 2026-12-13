@@ -29,6 +29,7 @@ import type {
   CommunityStore,
   CertificateStore,
   AdminRoleStore,
+  AdminActionStore,
   ReviewQueueStore,
 } from '@elzero/database';
 import {
@@ -60,6 +61,7 @@ import {
 } from '@elzero/shared';
 import { registerContentAdmin } from './content-admin.js';
 import { registerAdminRoles } from './admin-roles.js';
+import { registerAdminActions } from './admin-actions.js';
 import { authenticate, type AuthConfig } from './auth.js';
 import { createComparisonLimit } from './comparison-limit.js';
 import {
@@ -108,6 +110,7 @@ export type AppOptions = {
   community?: CommunityStore | null;
   certificates?: CertificateStore | null;
   adminRoles?: AdminRoleStore | null;
+  adminActions?: AdminActionStore | null;
   gradingQueue?: ReviewQueueStore | null;
   // Tests inject a fixed sequence to force a code collision.
   generateVerificationCode?: () => string;
@@ -225,6 +228,7 @@ export function createApp({
   community = null,
   certificates = null,
   adminRoles = null,
+  adminActions = null,
   gradingQueue = null,
   generateVerificationCode,
   logStream,
@@ -323,6 +327,7 @@ export function createApp({
       v1.addHook('onRequest', authenticate(auth));
       registerContentAdmin(v1, contentAdmin);
       registerAdminRoles(v1, adminRoles);
+      registerAdminActions(v1, adminRoles, adminActions);
       registerStudySessions(v1, studySessions, preferences);
       registerGradingJobs(v1, gradingJobs, (request, reply) =>
         admitWrite(submissionLimit, request, reply),

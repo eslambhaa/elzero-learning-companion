@@ -212,6 +212,10 @@ const event = {
   reason: 'Moderates reports',
   // 37b: every event names its review, or null outside the review log.
   reviewId: null,
+  // 37c: the reversal and rubric fields, null outside those actions.
+  xpLedgerId: null,
+  xpDelta: null,
+  rubricVersion: null,
 };
 
 test('auditEventSchema accepts the five actions with a user or operator actor', () => {

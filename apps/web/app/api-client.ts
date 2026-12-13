@@ -52,6 +52,20 @@ import {
   type RoleChangeBody,
   type RoleChangeResponse,
   type RoleHoldersResponse,
+  adminCertificateResponseSchema,
+  adminXpResponseSchema,
+  certificateRevocationResponseSchema,
+  rewardsConfigViewSchema,
+  rubricVersionsResponseSchema,
+  xpReversalResponseSchema,
+  type AdminCertificateResponse,
+  type AdminXpResponse,
+  type CertificateRevocationBody,
+  type CertificateRevocationResponse,
+  type RewardsConfigView,
+  type RubricVersionsResponse,
+  type XpReversalBody,
+  type XpReversalResponse,
   gradingQueueResponseSchema,
   manualReviewReviewerSchema,
   reviewerWorkSchema,
@@ -404,6 +418,114 @@ export const getAuditFeed = (cursor: string | null) =>
       ? `/v1/admin/audit?cursor=${encodeURIComponent(cursor)}`
       : '/v1/admin/audit',
     auditFeedResponseSchema,
+  );
+
+// Admin actions (#37, 37c): rewards, XP reversals, certificates and
+// rubrics. The API decides the admin from the session token and the
+// database checks every rule again; a failure maps to a fixed key of the
+// actions copy. The 401 and 403 statuses follow adminErrors. Writes wait as
+// long as the other admin writes.
+export type AdminActionError =
+  | 'unauthenticated'
+  | 'forbidden'
+  | 'self_change'
+  | 'user_not_found'
+  | 'ledger_entry_not_found'
+  | 'certificate_not_found'
+  | 'not_reversible'
+  | 'invalid_request'
+  | 'rate_limited'
+  | 'unavailable';
+export type AdminActionResult<T> =
+  { ok: true; data: T } | { ok: false; error: AdminActionError };
+const adminActionCodes: AdminActionError[] = [
+  'self_change',
+  'user_not_found',
+  'ledger_entry_not_found',
+  'certificate_not_found',
+  'not_reversible',
+  'invalid_request',
+  'rate_limited',
+];
+
+async function adminActionsRequest<T>(
+  path: string,
+  schema: { safeParse(value: unknown): { success: boolean; data?: T } },
+  body?: object,
+): Promise<AdminActionResult<T>> {
+  const base = process.env.NEXT_PUBLIC_API_URL;
+  if (!base) return { ok: false, error: 'unavailable' };
+  const token = await sessionToken();
+  if (!token) return { ok: false, error: 'unauthenticated' };
+  try {
+    const response = await fetch(new URL(path, base), {
+      method: body ? 'POST' : 'GET',
+      headers: {
+        authorization: `Bearer ${token}`,
+        ...(body && { 'content-type': 'application/json' }),
+      },
+      ...(body && { body: JSON.stringify(body) }),
+      cache: 'no-store',
+      signal: AbortSignal.timeout(body ? adminWriteTimeoutMs : timeoutMs),
+    });
+    if (!response.ok) {
+      const status = adminErrors[response.status];
+      if (status === 'unauthenticated' || status === 'denied')
+        return {
+          ok: false,
+          error: status === 'denied' ? 'forbidden' : 'unauthenticated',
+        };
+      const code = problemDetailsSchema.safeParse(
+        await response.json().catch(() => null),
+      ).data?.code;
+      const known = adminActionCodes.find((c) => c === code);
+      return { ok: false, error: known ?? 'unavailable' };
+    }
+    const result = schema.safeParse(await response.json().catch(() => null));
+    return result.success && result.data !== undefined
+      ? { ok: true, data: result.data }
+      : { ok: false, error: 'unavailable' };
+  } catch {
+    return { ok: false, error: 'unavailable' };
+  }
+}
+export const getRewardsConfig = () =>
+  adminActionsRequest<RewardsConfigView>(
+    '/v1/admin/rewards-config',
+    rewardsConfigViewSchema,
+  );
+// The learner id goes in the query of the server-side call only, never in
+// a page URL.
+export const getLearnerXp = (userId: string) =>
+  adminActionsRequest<AdminXpResponse>(
+    `/v1/admin/xp?userId=${encodeURIComponent(userId)}`,
+    adminXpResponseSchema,
+  );
+export const reverseXp = (body: XpReversalBody) =>
+  adminActionsRequest<XpReversalResponse>(
+    '/v1/admin/xp-reversals',
+    xpReversalResponseSchema,
+    body,
+  );
+export const getCertificateForAdmin = (
+  lookup: { userId: string } | { code: string },
+) =>
+  adminActionsRequest<AdminCertificateResponse>(
+    'userId' in lookup
+      ? `/v1/admin/certificates?userId=${encodeURIComponent(lookup.userId)}`
+      : `/v1/admin/certificates?code=${encodeURIComponent(lookup.code)}`,
+    adminCertificateResponseSchema,
+  );
+export const revokeCertificate = (body: CertificateRevocationBody) =>
+  adminActionsRequest<CertificateRevocationResponse>(
+    '/v1/admin/certificate-revocations',
+    certificateRevocationResponseSchema,
+    body,
+  );
+export const getRubricVersions = () =>
+  adminActionsRequest<RubricVersionsResponse>(
+    '/v1/admin/rubrics',
+    rubricVersionsResponseSchema,
   );
 
 // The grading queue for reviewers (#37, 37b). The API decides the reviewer

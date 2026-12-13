@@ -14,7 +14,11 @@ export type AdminRoleFailure =
   | 'forbidden'
   | 'self_change'
   | 'target_not_found'
-  | 'not_grantable';
+  | 'not_grantable'
+  // 37c: the row or certificate to act on does not exist, or the row is
+  // not an award an admin may reverse.
+  | 'not_found'
+  | 'not_reversible';
 export type AdminRoles = Record<AdminRole, boolean>;
 export type AdminAuditAction =
   | 'role.grant'
@@ -27,7 +31,10 @@ export type AdminAuditAction =
   | 'review.scored'
   | 'review.finalized'
   | 'review.appeal_opened'
-  | 'review.appeal_assigned';
+  | 'review.appeal_assigned'
+  | 'xp.reverse'
+  | 'certificate.revoke'
+  | 'rubric.approve';
 export type AdminAuditEvent = {
   id: string;
   occurredAt: string;
@@ -39,6 +46,9 @@ export type AdminAuditEvent = {
   contentVersionId: string | null;
   reason: string | null;
   reviewId: string | null;
+  xpLedgerId: string | null;
+  xpDelta: number | null;
+  rubricVersion: number | null;
 };
 export type AdminRoleHolder = {
   userId: string;
@@ -100,6 +110,9 @@ const actions: AdminAuditAction[] = [
   'review.finalized',
   'review.appeal_opened',
   'review.appeal_assigned',
+  'xp.reverse',
+  'certificate.revoke',
+  'rubric.approve',
 ];
 // The fixed messages raised by admin_private, by store code.
 const messages: Record<string, AdminRoleFailure> = {
@@ -108,16 +121,19 @@ const messages: Record<string, AdminRoleFailure> = {
   admin_self_change: 'self_change',
   admin_target_not_found: 'target_not_found',
   admin_role_not_grantable: 'not_grantable',
+  admin_not_found: 'not_found',
+  admin_not_reversible: 'not_reversible',
 };
 
-function failureOf(error: unknown): AdminRoleFailure | null {
+// Shared with the admin action store (#37, 37c).
+export function failureOf(error: unknown): AdminRoleFailure | null {
   for (let e: unknown = error; e instanceof Error; e = e.cause) {
     if (Object.hasOwn(messages, e.message)) return messages[e.message];
   }
   return null;
 }
 
-function checkId(id: string) {
+export function checkId(id: string) {
   if (typeof id !== 'string' || !uuid.test(id))
     throw new Error('Invalid user id.');
 }
@@ -185,6 +201,9 @@ export function createAdminRoleStore(db: Database): AdminRoleStore {
           contentVersionId: sql<string | null>`f.content_version_id`,
           reason: sql<string | null>`f.reason`,
           reviewId: sql<string | null>`f.review_id`,
+          xpLedgerId: sql<string | null>`f.xp_ledger_id`,
+          xpDelta: sql<number | null>`f.xp_delta`,
+          rubricVersion: sql<number | null>`f.rubric_version`,
         })
         .from(
           sql`admin_private.audit_feed(${actor}::uuid, ${after?.at ?? null}::timestamptz, ${after?.src ?? null}::integer, ${after?.id ?? null}::bigint, ${size}::integer) as f`,
@@ -288,6 +307,10 @@ export function createAdminRoleStore(db: Database): AdminRoleStore {
           contentVersionId: row.contentVersionId ?? null,
           reason: row.reason ?? null,
           reviewId: row.reviewId ?? null,
+          xpLedgerId: row.xpLedgerId ?? null,
+          xpDelta: row.xpDelta === null ? null : Number(row.xpDelta),
+          rubricVersion:
+            row.rubricVersion === null ? null : Number(row.rubricVersion),
         };
       });
       return {
