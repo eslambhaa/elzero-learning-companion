@@ -5,7 +5,10 @@ import type { Locale } from '../preferences';
 import { adminActionsCopy } from './actions-copy';
 
 export type ActionsPath =
-  '/admin/rewards' | '/admin/certificates' | '/admin/rubrics';
+  | '/admin/rewards'
+  | '/admin/certificates'
+  | '/admin/rubrics'
+  | '/admin/analytics';
 type Refusal = 'unauthenticated' | 'forbidden' | 'unavailable';
 
 // The refusal of an admin action page, from GET /v1/admin/me: not signed
@@ -19,8 +22,8 @@ export function refusalOf(
     : 'unavailable';
 }
 
-// The refusal on /admin/rewards, /admin/certificates and /admin/rubrics,
-// with a sign-in link back to the page or a reload link.
+// The refusal on /admin/rewards, /admin/certificates, /admin/rubrics and
+// /admin/analytics, with a sign-in link back to the page or a reload link.
 export function ActionsRefusal({
   locale,
   error,

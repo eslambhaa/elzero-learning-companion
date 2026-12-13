@@ -2,6 +2,11 @@ import { randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { sql } from 'drizzle-orm';
+import { normalizeGithubRepositoryUrl } from '@elzero/shared';
+import {
+  acceptedGithubRepositoryUrls,
+  rejectedGithubRepositoryUrls,
+} from '@elzero/shared/testing';
 import { createAssignmentStore } from './index.js';
 import { createTestDatabase } from './testing.js';
 
@@ -286,6 +291,75 @@ test('the store rejects an invalid learner, key or URL', async () => {
     );
   }
   assert.equal(await count('public.assignment_submissions', user), 0);
+});
+
+// The store uses normalizeGithubRepositoryUrl from @elzero/shared; these run
+// the shared accept/reject cases through the store and the github_url check.
+test('the store follows the shared GitHub URL rule', async () => {
+  const user = await newUser();
+  for (const [input, output] of acceptedGithubRepositoryUrls) {
+    const result = await submit(user, 'base.task', input);
+    assert.ok(result.outcome === 'ok', input);
+    assert.equal(result.submission.githubUrl, output, input);
+  }
+  for (const input of rejectedGithubRepositoryUrls) {
+    await assert.rejects(
+      submit(user, 'base.task', input),
+      /Invalid GitHub URL/,
+      JSON.stringify(input),
+    );
+  }
+});
+
+// The check constraint is a looser backstop than the shared rule: it must
+// accept every normalized link, and it lets through only the dot-segment
+// links listed here, which the store never writes because it normalizes first.
+test('the github_url check accepts every link the shared rule produces', async () => {
+  const { client } = database;
+  await client.exec(
+    `create temp table github_url_probe
+      (like public.assignment_submissions including defaults including constraints)`,
+  );
+  const allowed = async (value: string) => {
+    try {
+      await client.query(
+        `insert into github_url_probe (user_id, content_version_id, content_item_id,
+          stage_version_id, status, evidence_source, verification_status, github_url)
+          values (gen_random_uuid(), gen_random_uuid(), gen_random_uuid(),
+            gen_random_uuid(), 'submitted', 'github_url', 'unverified', $1)`,
+        [value],
+      );
+      return true;
+    } catch (error) {
+      assert.equal((error as { code?: string }).code, '23514', value);
+      return false;
+    }
+  };
+  try {
+    for (const [input, output] of acceptedGithubRepositoryUrls) {
+      assert.equal(normalizeGithubRepositoryUrl(input), output, input);
+      assert.equal(await allowed(output), true, output);
+    }
+    const looser: string[] = [];
+    // PostgreSQL text cannot hold a NUL character at all.
+    for (const input of rejectedGithubRepositoryUrls.filter(
+      (value) => !value.includes('\u0000'),
+    )) {
+      assert.equal(normalizeGithubRepositoryUrl(input), null, input);
+      if (await allowed(input)) looser.push(input);
+    }
+    assert.deepEqual(looser, [
+      'https://github.com/owner/.',
+      'https://github.com/owner/..',
+      'https://github.com/owner/../other',
+      'https://github.com/owner/repo/./x',
+      'https://github.com/owner/repo/../x',
+      'https://github.com/owner/repo/%2e%2e/x',
+      'https://github.com/owner/repo/%2E',
+    ]);
+  } finally {
+    await client.exec('drop table github_url_probe');
+  }
 });
 
 test('reading an assignment refuses only a locked stage', async () => {

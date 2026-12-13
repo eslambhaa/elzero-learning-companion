@@ -476,4 +476,6 @@ where n.nspname = 'analytics_private';
 
 Only `elzero_api` may show `true`, and only for the first three functions; the last query must return 0. Signed in as an admin, `GET /v1/admin/analytics` returns the figures; as anyone else it returns `403 forbidden`.
 
+Then check the admin page: as an admin, open `/admin/analytics` in Arabic and English, in light and dark, and at 320px wide; the three tables read without horizontal scrolling and the weeks selector changes the figures. As a signed-in non-admin, the page shows "Only admins can use this page." and no figure.
+
 To reverse it, first remove `GET /v1/admin/analytics` (deploy the previous API), then from the owner connection run `drop schema analytics_private cascade;` and remove journal entry 29 (`0029_analytics`). No learner data is lost: the schema holds only functions.
