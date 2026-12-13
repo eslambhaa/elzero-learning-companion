@@ -348,7 +348,11 @@ test('item 5: the server render shows the plain zone name, so hydration matches'
       /<option[^>]*value="Africa\/Cairo"[^>]*>([^<]*)<\/option>/,
     );
     assert.ok(option, `${locale}: a Cairo option`);
-    assert.equal(option[1], 'Africa/Cairo', `${locale}: no offset before mount`);
+    assert.equal(
+      option[1],
+      'Africa/Cairo',
+      `${locale}: no offset before mount`,
+    );
     assert.doesNotMatch(html, /UTC[+-]/, `${locale}: no offset in SSR markup`);
   }
 });
