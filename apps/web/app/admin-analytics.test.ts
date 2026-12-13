@@ -1216,7 +1216,7 @@ test('AC13: the total row reads "Total of shown weeks", shows activation.total, 
   assert.equal(foot[0][0].text, 'Total of shown weeks');
   assert.deepEqual(texts(foot[0].filter((c) => c.tag === 'td')), [
     n(57),
-    label.en.hidden,
+    n(16),
     n(8),
     pct(0.4),
     label.en.hidden,
@@ -1231,7 +1231,7 @@ test('AC13: the total row reads "Total of shown weeks", shows activation.total, 
     part(tableIn(sectionNamed(ar, arText.activation)), 'tfoot'),
   );
   assert.equal(arFoot[0][0].text, arText.total);
-  assert.equal(arFoot[0][2].text, label.ar.hidden);
+  assert.equal(arFoot[0][5].text, label.ar.hidden);
 });
 
 test('AC13: a pending total reads Pending for the count and the rate; the page never sums cohorts', async () => {
