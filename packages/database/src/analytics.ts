@@ -11,7 +11,8 @@ import type { Database } from './index.js';
 // migration 0029 decide the admin again, enforce the minimum cell size and
 // the staff exclusion, and return aggregates only. The store calls them in
 // one read-only, repeatable-read transaction with the server's time and the
-// analyticsConfig values, so a read writes nothing and sees one snapshot.
+// analyticsConfig values, so a read writes nothing and sees one snapshot,
+// under a statement timeout of 15 seconds.
 // Known refusals become an AnalyticsError with a fixed code; anything else
 // is one generic error, so no id, SQL or value reaches a log.
 
@@ -96,6 +97,9 @@ export function createAnalyticsStore(db: Database): AnalyticsStore {
       try {
         rows = await db.transaction(
           async (tx) => {
+            // A bound on one read, so a slow aggregate cannot hold a pooled
+            // connection; a timeout is the same generic failure as any other.
+            await tx.execute(sql`set local statement_timeout = '15s'`);
             const [row] = await tx
               .select({
                 activation: sql<unknown>`analytics_private.activation(${a}::uuid, ${at}::timestamptz, ${weeks}::integer, ${minCell}::integer)`,

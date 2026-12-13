@@ -414,6 +414,10 @@ test('AC6: activation counts a first learning action within 7 days of signup, pe
   );
 });
 
+// Round 2 (team lead, matching the owner's approved Q2 definition):
+// onboarding is reported beside the funnel, not required for it, so the
+// chain that never increases is signed up >= any learning action >=
+// activated, and signed up >= onboarding completed.
 test('AC6: funnel steps never increase down the funnel', async () => {
   const w = await world();
   const v1 = await w.seed('v1', [['html', [['h.l1', 'lesson']]]]);
@@ -422,7 +426,7 @@ test('AC6: funnel steps never increase down the funnel', async () => {
     await w.lesson(u, v1, 'h.l1', at(W1, 1));
   const W2 = '2026-05-11T10:00:00.000Z';
   await w.group(5, W2, { onboarding: at(W2, 0, 1) });
-  // Learning actions without completing onboarding.
+  // Learning actions without completing onboarding still activate.
   for (const u of await w.group(10, W2))
     await w.lesson(u, v1, 'h.l1', at(W2, 1));
   const report = await w.read(await w.admin());
@@ -432,19 +436,21 @@ test('AC6: funnel steps never increase down the funnel', async () => {
   ];
   assert.ok(report.activation.cohorts.length >= 2, 'cohorts reported');
   for (const funnel of funnels) {
-    const steps = funnelOf(funnel).filter(
+    const [signedUp, onboarded, acted, activated] = funnelOf(funnel);
+    const chain = [signedUp, acted, activated].filter(
       (step): step is number => typeof step === 'number',
     );
-    for (let i = 1; i < steps.length; i++)
+    for (let i = 1; i < chain.length; i++)
       assert.ok(
-        steps[i] <= steps[i - 1],
+        chain[i] <= chain[i - 1],
         `steps never increase: ${JSON.stringify(funnelOf(funnel))}`,
       );
+    if (typeof signedUp === 'number' && typeof onboarded === 'number')
+      assert.ok(onboarded <= signedUp, 'onboarding <= signed up');
   }
-  assert.equal(v(activationCohort(report, '2026-05-11').signedUp), 15);
-  assert.equal(
-    v(activationCohort(report, '2026-05-11').onboardingCompleted),
-    5,
+  assert.deepEqual(
+    funnelOf(activationCohort(report, '2026-05-11')),
+    [15, 5, 10, 10],
   );
 });
 
@@ -769,6 +775,179 @@ test('AC9: counts of 1 to 4 and every cell of a cohort or stage under 5 are supp
     assert.ok(!/"value":[1-4]$/.test(entry), `${entry} is not shown`);
 });
 
+// --- Round 2: secondary suppression ---------------------------------------------
+// A hidden cell must not be recoverable from shown ones: the activation
+// total adds up only shown cohort cells, and the three parts of a stage
+// (which add up to reached) are suppressed together.
+
+const shownSum = (cells: (Cell | null)[]) =>
+  cells
+    .map(v)
+    .filter((n): n is number => typeof n === 'number')
+    .reduce((a, b) => a + b, 0);
+
+test('AC9 (round 2): the activation total holds nothing beyond the shown cohort cells, whatever `weeks` is', async () => {
+  const w = await world();
+  const v1 = await w.seed('v1', [['html', [['h.l1', 'lesson']]]]);
+  // The oldest of 9 weeks: a cohort of 4, every cell suppressed.
+  const A = '2026-04-06T10:00:00.000Z';
+  for (const u of await w.group(4, A, { onboarding: at(A, 0, 1) }))
+    await w.lesson(u, v1, 'h.l1', at(A, 1));
+  // 20 members, 3 of them act: acted and activated are suppressed.
+  const B = '2026-04-13T10:00:00.000Z';
+  const b = await w.group(20, B, { onboarding: at(B, 0, 1) });
+  for (const u of b.slice(0, 3)) await w.lesson(u, v1, 'h.l1', at(B, 1));
+  // 10 members, 6 onboarded and activated.
+  const C = '2026-04-20T10:00:00.000Z';
+  for (const u of await w.group(6, C, { onboarding: at(C, 0, 1) }))
+    await w.lesson(u, v1, 'h.l1', at(C, 2));
+  await w.group(4, C);
+  // Pending: 7 members act at once, but not every 168 hours have passed.
+  const D = '2026-06-01T10:00:00.000Z';
+  for (const u of await w.group(5, D)) await w.lesson(u, v1, 'h.l1', at(D, 1));
+  for (const u of await w.group(2, '2026-06-06T10:00:00.000Z'))
+    await w.lesson(u, v1, 'h.l1', '2026-06-07T10:00:00.000Z');
+
+  const actor = await w.admin();
+  const nine = await w.read(actor, 9);
+  assert.deepEqual(funnelOf(activationCohort(nine, '2026-04-06')), [
+    'suppressed',
+    'suppressed',
+    'suppressed',
+    'suppressed',
+  ]);
+  assert.deepEqual(funnelOf(activationCohort(nine, '2026-04-13')), [
+    20,
+    20,
+    'suppressed',
+    'suppressed',
+  ]);
+  assert.deepEqual(
+    funnelOf(activationCohort(nine, '2026-04-20')),
+    [10, 6, 6, 6],
+  );
+  assert.deepEqual(funnelOf(activationCohort(nine, '2026-06-01')), [
+    7,
+    0,
+    7,
+    'pending',
+  ]);
+  const { total, cohorts } = nine.activation;
+  for (const step of [
+    'signedUp',
+    'onboardingCompleted',
+    'anyLearningAction',
+    'activated',
+  ] as const)
+    assert.equal(
+      v(total[step]),
+      shownSum(cohorts.map((c) => c[step])),
+      `total ${step} is the sum of shown cohort cells`,
+    );
+  assert.deepEqual(funnelOf(total), [37, 26, 13, 6]);
+  // Only cohorts whose 168 hours have passed and whose activated is shown.
+  near(total.activationRate, 0.6, 'total rate over closed, shown cohorts');
+  // A wider window that only adds a suppressed cohort changes no total.
+  const eight = await w.read(actor, 8);
+  assert.ok(
+    !eight.activation.cohorts.some((c) => c.weekStart === '2026-04-06'),
+    'the cohort of 4 is outside 8 weeks',
+  );
+  assert.deepEqual(eight.activation.total, nine.activation.total);
+});
+
+test('AC9 (round 2): a total with nothing shown behind it is suppressed or pending, not 0', async () => {
+  const w = await world();
+  const v1 = await w.seed('v1', [['html', [['h.l1', 'lesson']]]]);
+  const A = '2026-04-06T10:00:00.000Z';
+  for (const u of await w.group(3, A, { onboarding: at(A, 0, 1) }))
+    await w.lesson(u, v1, 'h.l1', at(A, 1));
+  const report = await w.read(await w.admin());
+  assert.deepEqual(funnelOf(report.activation.total), [
+    'suppressed',
+    'suppressed',
+    'suppressed',
+    'suppressed',
+  ]);
+  assert.equal(report.activation.total.activationRate, null);
+
+  const p = await world();
+  const v2 = await p.seed('v1', [['html', [['h.l1', 'lesson']]]]);
+  const D = '2026-06-06T10:00:00.000Z';
+  for (const u of await p.group(5, D)) await p.lesson(u, v2, 'h.l1', at(D, 1));
+  const pending = await p.read(await p.admin());
+  assert.deepEqual(funnelOf(pending.activation.total), [5, 0, 5, 'pending']);
+  assert.equal(pending.activation.total.activationRate, null);
+});
+
+test('AC9 (round 2): one suppressed part of a stage suppresses finished, inProgress and dropped together', async () => {
+  const w = await world();
+  const v1 = await w.seed('v1', [
+    [
+      'alpha',
+      [
+        ['a.l1', 'lesson'],
+        ['a.l2', 'lesson'],
+      ],
+    ],
+    [
+      'beta',
+      [
+        ['b.l1', 'lesson'],
+        ['b.l2', 'lesson'],
+      ],
+    ],
+    [
+      'gamma',
+      [
+        ['g.l1', 'lesson'],
+        ['g.l2', 'lesson'],
+      ],
+    ],
+  ]);
+  const signup = '2026-03-02T10:00:00.000Z';
+  // alpha: reached 20, finished 0, inProgress 17, dropped 3.
+  for (const u of await w.group(3, signup))
+    await w.lesson(u, v1, 'a.l1', at(AS_OF, -15));
+  for (const u of await w.group(17, signup))
+    await w.lesson(u, v1, 'a.l1', at(AS_OF, -3));
+  // beta: reached 20, finished 2, inProgress 18, dropped 0.
+  for (const u of await w.group(2, signup)) {
+    await w.lesson(u, v1, 'b.l1', at(AS_OF, -4));
+    await w.lesson(u, v1, 'b.l2', at(AS_OF, -3));
+  }
+  for (const u of await w.group(18, signup))
+    await w.lesson(u, v1, 'b.l1', at(AS_OF, -3));
+  // gamma: nothing from 1 to 4, so every cell shows.
+  for (const u of await w.group(5, signup)) {
+    await w.lesson(u, v1, 'g.l1', at(AS_OF, -4));
+    await w.lesson(u, v1, 'g.l2', at(AS_OF, -3));
+  }
+  for (const u of await w.group(5, signup))
+    await w.lesson(u, v1, 'g.l1', at(AS_OF, -3));
+
+  const report = await w.read(await w.admin());
+  for (const key of ['alpha', 'beta']) {
+    assert.deepEqual(
+      stageCells(stageOf(report, key)),
+      {
+        reached: 20,
+        finished: 'suppressed',
+        inProgress: 'suppressed',
+        dropped: 'suppressed',
+      },
+      `${key}: no part can be worked out from reached and the others`,
+    );
+    assert.equal(stageOf(report, key).dropoutRate, null, `${key} rate`);
+  }
+  assert.deepEqual(stageCells(stageOf(report, 'gamma')), {
+    reached: 10,
+    finished: 5,
+    inProgress: 5,
+    dropped: 0,
+  });
+});
+
 // --- AC10: staff exclusion -------------------------------------------------------
 
 test('AC10: admins, moderators, editors, publishers and reviewers change no count', async () => {
@@ -948,5 +1127,15 @@ test('AC13: a read writes nothing and runs in one read-only repeatable read tran
       /\b(insert|update|delete|truncate|create)\b/i.test(text),
     ),
     'no write statement sent',
+  );
+});
+
+test('round 2: a read runs under a statement timeout set inside its transaction', async () => {
+  const w = await world();
+  const actor = await w.admin();
+  const { seen } = await recordSql(w.fixture, () => w.read(actor));
+  assert.ok(
+    seen.some((text) => /\bset local statement_timeout\b/i.test(text)),
+    'set local statement_timeout sent',
   );
 });

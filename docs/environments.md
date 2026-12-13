@@ -449,7 +449,7 @@ To reverse it, first remove the five notification routes (deploy the previous AP
 
 ### Analytics migration
 
-Migration `0029_analytics` must follow `0028_notifications`; if main moves, renumber it. It adds the schema `analytics_private` with no relation in it: the functions `activation(uuid, timestamptz, integer, integer)`, `retention(uuid, timestamptz, integer, integer)` and `stage_funnel(uuid, timestamptz, integer, integer)`, executable only by `elzero_api`, and the helpers `staff()`, `learners()`, `activity(timestamptz)`, `check_args(timestamptz, integer, integer, integer, integer)`, `cell(bigint, bigint, integer)` and `rate(bigint, bigint, integer)`, executable by no client role. All are `security definer` with `search_path = ''` and `stable` or `immutable`; they read every learner's rows across RLS by design and return aggregates only. The migration creates no table, view or materialised view and changes no existing table, policy or grant. It adds no environment variable, secret or outside provider, and `analytics_private` must stay out of the Data API's exposed schemas (leave the Supabase API settings as they are). It is security-sensitive (definer functions that read across learners, and privacy definitions) and goes to the owner for review before merge; apply it to staging after 0028 with `pnpm local:migrate` locally or the usual owner connection.
+Migration `0029_analytics` must follow `0028_notifications`; if main moves, renumber it. It adds the schema `analytics_private` with no relation in it: the functions `activation(uuid, timestamptz, integer, integer)`, `retention(uuid, timestamptz, integer, integer)` and `stage_funnel(uuid, timestamptz, integer, integer)`, executable only by `elzero_api`, and the helpers `staff()`, `learners()`, `activity(timestamptz, timestamptz)`, `check_args(timestamptz, integer, integer, integer, integer)`, `cell(bigint, bigint, integer)`, `rate(bigint, bigint, integer)` and `shown_total(bigint, boolean)`, executable by no client role. All are `security definer` with `search_path = ''` and `stable` or `immutable`; they read every learner's rows across RLS by design and return aggregates only. The migration creates no table, view or materialised view and changes no existing table, policy or grant. It adds no environment variable, secret or outside provider, and `analytics_private` must stay out of the Data API's exposed schemas (leave the Supabase API settings as they are). It is security-sensitive (definer functions that read across learners, and privacy definitions) and goes to the owner for review before merge; apply it to staging after 0028 with `pnpm local:migrate` locally or the usual owner connection.
 
 Check the schema and the functions:
 
@@ -464,7 +464,7 @@ cross join (values
   ('analytics_private.activation(uuid, timestamptz, integer, integer)'),
   ('analytics_private.retention(uuid, timestamptz, integer, integer)'),
   ('analytics_private.stage_funnel(uuid, timestamptz, integer, integer)'),
-  ('analytics_private.activity(timestamptz)'),
+  ('analytics_private.activity(timestamptz, timestamptz)'),
   ('analytics_private.learners()')
 ) as f(fn)
 order by 1, 2;
