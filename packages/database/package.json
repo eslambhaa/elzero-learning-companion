@@ -17,7 +17,7 @@
     "build": "tsc -p tsconfig.build.json",
     "lint": "eslint src",
     "typecheck": "tsc --noEmit",
-    "test": "node --import tsx --test src/*.test.ts",
+    "test": "node --no-wasm-code-gc --import tsx --test src/*.test.ts",
     "db:migrate": "tsx src/migrate.ts",
     "verify:staging": "tsx src/verify-staging-cli.ts"
   },
