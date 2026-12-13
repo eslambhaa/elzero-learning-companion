@@ -17,6 +17,9 @@ export const ADMIN_ROLE_WRITES_PER_WINDOW = 30;
 export const ADMIN_ACTION_WRITES_PER_WINDOW = 30;
 // Notification switch changes and read-state changes (#38, 38a), each.
 export const NOTIFICATION_WRITES_PER_WINDOW = 30;
+// Analytics reads by one admin (#39, 39a): each read scans every learner's
+// records, so reads are limited too.
+export const ANALYTICS_READS_PER_WINDOW = 10;
 export const WRITE_WINDOW_MS = 60_000;
 export const WRITE_MAX_IDENTITIES = 10_000;
 

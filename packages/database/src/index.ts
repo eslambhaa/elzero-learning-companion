@@ -432,3 +432,10 @@ export {
   type NotificationStore,
   type NotificationStoreItem,
 } from './notifications.js';
+export {
+  AnalyticsError,
+  createAnalyticsStore,
+  type AnalyticsFailure,
+  type AnalyticsReport,
+  type AnalyticsStore,
+} from './analytics.js';
