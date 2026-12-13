@@ -421,8 +421,9 @@ export function useLessonNote({
 }
 export type LessonNoteState = ReturnType<typeof useLessonNote>;
 
-function StatusIcon({ name }: { name: NoteStatus | 'retry' }) {
+function StatusIcon({ name }: { name: NoteStatus | 'retry' | 'note' }) {
   const paths = {
+    note: 'M7 3h7l5 5v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM14 3v5h5M9 13h6M9 17h4',
     saved: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8.5 12.5l2.5 2.5 4.5-5',
     unsaved: 'M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4zM13.5 6.5l4 4',
     saving:
@@ -511,7 +512,8 @@ function ConflictView({ note, t }: { note: LessonNoteState; t: Text }) {
   );
 }
 
-// The private notes card. It never shows an editor over a server state it
+// The private notes card: a head row with the sync status chip, then the
+// editor. It never shows an editor over a server state it
 // could not load.
 export function LessonNotes({ note }: { note: LessonNoteState }) {
   const { t } = note;
@@ -521,7 +523,14 @@ export function LessonNotes({ note }: { note: LessonNoteState }) {
     !note.loadError && (status === 'failed' || status === 'offline');
   return (
     <section className="lesson-notes" aria-labelledby={`${id}-title`}>
-      <h2 id={`${id}-title`}>{t.title}</h2>
+      <div className="lesson-notes-head">
+        <StatusIcon name="note" />
+        <h2 id={`${id}-title`}>{t.title}</h2>
+        <p className="lesson-notes-status" role="status" data-status={status}>
+          <StatusIcon name={status} />
+          <span>{note.loadError ? t.loadFailed : t.status[status]}</span>
+        </p>
+      </div>
       <p className="lesson-notes-hint">{t.hint}</p>
       {note.loadError ? (
         <div className="lesson-notes-load">
@@ -564,18 +573,14 @@ export function LessonNotes({ note }: { note: LessonNoteState }) {
           />
         </>
       )}
-      <div className="lesson-notes-footer">
-        <p className="lesson-notes-status" role="status" data-status={status}>
-          <StatusIcon name={status} />
-          <span>{note.loadError ? t.loadFailed : t.status[status]}</span>
-        </p>
-        {canRetry && (
+      {canRetry && (
+        <div className="lesson-notes-footer">
           <button className="lesson-button" type="button" onClick={note.retry}>
             <StatusIcon name="retry" />
             {t.retry}
           </button>
-        )}
-      </div>
+        </div>
+      )}
     </section>
   );
 }

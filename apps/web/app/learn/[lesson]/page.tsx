@@ -1,4 +1,5 @@
 import { getLesson, getLessonNote } from '../../api-client';
+import { lessonGroup } from '../../roadmap/stage-catalog';
 import { getPreferences } from '../../server-preferences';
 import { getSignedInUserId } from '../../supabase-server';
 import { reloadNote, saveNote } from './actions';
@@ -22,6 +23,11 @@ export default async function Lesson({
     getLessonNote(key),
     getSignedInUserId(),
   ]);
+  // The group comes from the server-only catalog as a plain object, so the
+  // client bundle never holds the course data behind it.
+  const group = result.ok
+    ? lessonGroup(result.data.course.key, result.data.lesson.number)
+    : null;
   // The key remounts the view, so Focus Mode ends when the lesson changes.
   // The scope keeps each learner's local note drafts apart.
   return (
@@ -32,6 +38,7 @@ export default async function Lesson({
       note={note}
       scope={scope}
       actions={{ save: saveNote, reload: reloadNote }}
+      group={group}
     />
   );
 }

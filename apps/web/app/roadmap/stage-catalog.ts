@@ -112,3 +112,20 @@ export function stageDetail(stageKey: string): StageDetail | null {
   const detail = details.get(stageKey);
   return detail ? structuredClone(detail) : null;
 }
+
+/**
+ * The group whose range holds a lesson's 1-based rank in its course (#81),
+ * or null for an unknown stage or a rank outside every group.
+ */
+export function lessonGroup(
+  stageKey: string,
+  number: number,
+): StageGroup | null {
+  if (!Number.isInteger(number) || number < 1) return null;
+  const group = details
+    .get(stageKey)
+    ?.groups.find(
+      (entry) => entry.firstLesson <= number && number <= entry.lastLesson,
+    );
+  return group ? structuredClone(group) : null;
+}

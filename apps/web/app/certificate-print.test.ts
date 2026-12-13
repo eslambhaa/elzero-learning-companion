@@ -785,11 +785,13 @@ test('AC14: the #127 section uses logical properties only', () => {
 
 // Normalised `name:value` lines of a token block. #80 (AC23) adds the
 // --skill-* course colours to both blocks; their values are pinned by
-// roadmap-stage-model.test.ts, so only they are left out here and every
-// other token stays pinned by the #127 digests.
+// roadmap-stage-model.test.ts. #81 (Q3) adds --player-stage and
+// --on-player-stage; their values are pinned by lesson-workspace.test.ts.
+// Only those are left out here and every other token stays pinned by the
+// #127 digests.
 const tokens = (body: string) =>
   [...body.matchAll(/(color-scheme|--[\w-]+)\s*:\s*([^;]+);/g)]
-    .filter((m) => !/^--skill-/.test(m[1]))
+    .filter((m) => !/^--(?:skill-|player-stage$|on-player-stage$)/.test(m[1]))
     .map((m) => `${m[1]}:${m[2].trim()}`);
 const digest = (lines: string[]) =>
   createHash('sha256').update(lines.join('\n')).digest('hex');

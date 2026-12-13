@@ -11,6 +11,15 @@ import {
   watchUrl,
 } from '../../lesson-player';
 import type { Locale } from '../../preferences';
+import { countLabel } from '../../roadmap/roadmap-copy';
+import {
+  BackIcon,
+  ExternalIcon,
+  ForwardIcon,
+  InfoIcon,
+  PlayIcon,
+} from '../../roadmap/roadmap-icons';
+import type { StageGroup } from '../../roadmap/stage-model';
 import { LessonNotes, useLessonNote, type NoteActions } from './lesson-notes';
 
 const text = {
@@ -18,9 +27,15 @@ const text = {
     roadmap: 'Roadmap',
     breadcrumb: 'Breadcrumb',
     lesson: 'Lesson',
-    outline: 'Course lessons',
-    focus: 'Focus Mode',
-    exitFocus: 'Exit Focus Mode',
+    groupOutline: 'Group outline',
+    courseOutline: 'Course lessons',
+    lessons: 'Lessons',
+    position: (k: number, n: number) => `Lesson ${k} of ${n}`,
+    assignments: 'Assignments',
+    opensElzero: '(opens Elzero Web School)',
+    lessonGroups: (course: React.ReactNode) => <>{course} lesson groups</>,
+    focus: 'Focus mode',
+    exitFocus: 'Exit focus mode',
     player: 'Official YouTube player',
     playerTitle: 'Official YouTube lesson video',
     actions: 'Lesson actions',
@@ -28,11 +43,14 @@ const text = {
     next: 'Next',
     watch: 'Watch on YouTube',
     source: 'Open the lesson on elzero.org',
-    xp: 'Watching a video earns 0 XP and does not count as progress.',
+    xp: 'Watching the video earns 0 XP and does not count as progress; XP and verification come from assignments.',
     reviewLater: 'Review later',
     unavailableTitle: 'Video unavailable here',
     unavailableBody:
       'The video cannot be shown on this page right now. Use the official links to watch or read the lesson, then come back.',
+    offline:
+      'Your connection is lost. The video will return once you are back online.',
+    noLink: 'No official link is available for this lesson yet',
     external: '(opens in a new tab)',
     login: 'Sign in to view this lesson.',
     signIn: 'Sign in',
@@ -46,7 +64,13 @@ const text = {
     roadmap: 'المسار',
     breadcrumb: 'مسار التنقل',
     lesson: 'الدرس',
-    outline: 'دروس الكورس',
+    groupOutline: 'محتوى المجموعة',
+    courseOutline: 'دروس الكورس',
+    lessons: 'الدروس',
+    position: (k: number, n: number) => `الدرس ${k} من ${n}`,
+    assignments: 'تكليفات الدروس',
+    opensElzero: '(يفتح موقع أكاديمية الزيرو)',
+    lessonGroups: (course: React.ReactNode) => <>مجموعات دروس {course}</>,
     focus: 'وضع التركيز',
     exitFocus: 'إنهاء وضع التركيز',
     player: 'مشغل YouTube الرسمي',
@@ -56,11 +80,13 @@ const text = {
     next: 'التالي',
     watch: 'شاهد على YouTube',
     source: 'افتح الدرس على elzero.org',
-    xp: 'مشاهدة الفيديو لا تمنحك أي نقاط XP ولا تُحتسب كتقدّم.',
+    xp: 'مشاهدة الفيديو لا تمنحك أي نقاط XP ولا تُحتسب كتقدّم؛ النقاط والتحقق يأتيان من التكليفات.',
     reviewLater: 'مراجعة لاحقًا',
     unavailableTitle: 'الفيديو غير متاح هنا',
     unavailableBody:
       'تعذّر عرض الفيديو في هذه الصفحة الآن. استخدم الروابط الرسمية لمشاهدة الدرس أو قراءته ثم عد إلى هنا.',
+    offline: 'انقطع الاتصال بالإنترنت. سيعود الفيديو عند عودة الاتصال.',
+    noLink: 'لا يوجد رابط رسمي لهذا الدرس بعد',
     external: '(يفتح في تبويب جديد)',
     login: 'سجّل الدخول لعرض هذا الدرس.',
     signIn: 'تسجيل الدخول',
@@ -192,23 +218,24 @@ function Icon({
   name,
   filled,
 }: {
-  name: 'focus' | 'close' | 'chevron' | 'tv' | 'out' | 'bookmark';
+  name: 'focus' | 'close' | 'chevron' | 'tv' | 'bookmark' | 'code';
   filled?: boolean;
 }) {
   const paths = {
     focus:
-      'M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4',
+      'M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4M12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z',
     close: 'M6 6l12 12M18 6L6 18',
-    chevron: 'M14 6l-6 6 6 6',
+    chevron: 'M6 9l6 6 6-6',
     tv: 'M5 7h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zM9 3l3 4 3-4',
-    out: 'M14 5h5v5M19 5l-8 8M17 14v4a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h4',
     bookmark:
       'M8 4h8a2 2 0 0 1 2 2v13.2a.8.8 0 0 1-1.3.6L12 16.5l-4.7 3.3a.8.8 0 0 1-1.3-.6V6a2 2 0 0 1 2-2z',
+    code: 'M9 7l-5 5 5 5M15 7l5 5-5 5',
   };
   return (
     <svg
       className={`lesson-icon lesson-icon-${name}`}
       aria-hidden="true"
+      focusable="false"
       width="20"
       height="20"
       viewBox="0 0 24 24"
@@ -227,23 +254,23 @@ function ExternalLink({
   href,
   label,
   t,
-  primary,
+  className,
 }: {
   href: string;
   label: string;
   t: Text;
-  primary?: boolean;
+  className: string;
 }) {
   return (
     <a
-      className={`lesson-button${primary ? ' lesson-button-primary' : ''}`}
+      className={className}
       href={href}
       target="_blank"
       rel="noopener noreferrer"
     >
       {label}
       <span className="visually-hidden"> {t.external}</span>
-      <Icon name="out" />
+      <ExternalIcon />
     </a>
   );
 }
@@ -257,12 +284,18 @@ function NeighbourLink({
   label: string;
   direction: 'previous' | 'next';
 }) {
-  const content = (
-    <>
-      <Icon name="chevron" />
-      {label}
-    </>
-  );
+  const content =
+    direction === 'previous' ? (
+      <>
+        <BackIcon />
+        {label}
+      </>
+    ) : (
+      <>
+        {label}
+        <ForwardIcon />
+      </>
+    );
   const className = `lesson-button lesson-neighbour lesson-neighbour-${direction}`;
   return href ? (
     <Link className={className} href={href}>
@@ -279,18 +312,233 @@ function NeighbourLink({
   );
 }
 
+const rangeText = (a: number, b: number) => `${a}–${b}`;
+
+/** The group's title in the locale, or "Lessons a–b" when it has none. */
+function GroupName({
+  group,
+  locale,
+  t,
+}: {
+  group: StageGroup;
+  locale: Locale;
+  t: Text;
+}) {
+  const range = rangeText(group.firstLesson, group.lastLesson);
+  const title =
+    (locale === 'ar' ? (group.titleAr ?? group.titleEn) : group.titleEn) ??
+    null;
+  return title ? (
+    <>
+      <bdi>{title}</bdi> <bdi dir="ltr">{`(${range})`}</bdi>
+    </>
+  ) : (
+    <>
+      {t.lessons} <bdi dir="ltr">{range}</bdi>
+    </>
+  );
+}
+
+function Breadcrumb({
+  t,
+  course,
+  children,
+}: {
+  t: Text;
+  course?: { key: string; title: string };
+  children?: React.ReactNode;
+}) {
+  const separator = (
+    <span className="lesson-breadcrumb-separator" aria-hidden="true">
+      /
+    </span>
+  );
+  return (
+    <nav aria-label={t.breadcrumb} className="lesson-breadcrumb">
+      <ol>
+        <li>
+          <Link href="/roadmap">{t.roadmap}</Link>
+        </li>
+        {course && (
+          <li>
+            {separator}
+            <Link href={`/roadmap/${encodeURIComponent(course.key)}`}>
+              <bdi>{course.title}</bdi>
+            </Link>
+          </li>
+        )}
+        {children && (
+          <li>
+            {separator}
+            <span>{children}</span>
+          </li>
+        )}
+      </ol>
+    </nav>
+  );
+}
+
+type OutlineItem = LessonResponse['outline'][number];
+
+/**
+ * The rows the outline shows: the group's lessons when the API outline holds
+ * the whole range and the current lesson, else the whole course.
+ */
+function outlineRows(
+  outline: readonly OutlineItem[],
+  group: StageGroup | null,
+  currentKey: string,
+): { rows: readonly OutlineItem[]; grouped: boolean } {
+  if (group) {
+    const rows = outline.filter(
+      (item) =>
+        item.number >= group.firstLesson && item.number <= group.lastLesson,
+    );
+    const numbers = new Set(rows.map((item) => item.number));
+    let complete = rows.some((item) => item.key === currentKey);
+    for (let n = group.firstLesson; complete && n <= group.lastLesson; n += 1)
+      complete = numbers.has(n);
+    if (complete) return { rows, grouped: true };
+  }
+  return { rows: outline, grouped: false };
+}
+
+function Outline({
+  locale,
+  t,
+  lesson,
+  group,
+  courseTitle,
+}: {
+  locale: Locale;
+  t: Text;
+  lesson: LessonResponse;
+  group: StageGroup | null;
+  courseTitle: string;
+}) {
+  const id = React.useId();
+  const [open, setOpen] = React.useState(false);
+  const current = React.useRef<HTMLAnchorElement>(null);
+  const { rows, grouped } = outlineRows(
+    lesson.outline,
+    group,
+    lesson.lesson.key,
+  );
+  const place = rows.findIndex((item) => item.key === lesson.lesson.key) + 1;
+
+  // Bring the current row into view inside the scrolling list. It does
+  // nothing while the list is collapsed.
+  React.useEffect(() => {
+    current.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [open]);
+
+  const title =
+    grouped && group ? (
+      <>
+        {t.groupOutline}{' '}
+        <bdi dir="ltr">{`(${rangeText(group.firstLesson, group.lastLesson)})`}</bdi>
+      </>
+    ) : (
+      t.courseOutline
+    );
+  const chip = place > 0 && (
+    <span className="lesson-outline-chip">
+      <span aria-hidden="true" dir="ltr">{`${place}/${rows.length}`}</span>
+      <span className="visually-hidden">{t.position(place, rows.length)}</span>
+    </span>
+  );
+  const assignments =
+    group && group.assignmentsUrl && group.assignmentCount > 0 ? group : null;
+
+  return (
+    <nav className="lesson-outline" aria-labelledby={`${id}-title`}>
+      <div className="lesson-outline-head">
+        <button
+          className="lesson-outline-toggle"
+          type="button"
+          aria-expanded={open}
+          aria-controls={`${id}-list`}
+          onClick={() => setOpen(!open)}
+        >
+          <span className="lesson-outline-title">{title}</span>
+          {chip}
+          <Icon name="chevron" />
+        </button>
+        <h2 className="lesson-outline-heading" id={`${id}-title`}>
+          <span className="lesson-outline-title">{title}</span>
+          {chip}
+        </h2>
+      </div>
+      <ol className="lesson-outline-list" id={`${id}-list`} hidden={!open}>
+        {rows.map((item) => {
+          const isCurrent = item.key === lesson.lesson.key;
+          return (
+            <li key={item.key}>
+              <Link
+                ref={isCurrent ? current : undefined}
+                className="lesson-outline-row"
+                href={lessonHref(item.key)}
+                aria-current={isCurrent ? 'page' : undefined}
+              >
+                <span className="lesson-outline-text">
+                  <bdi className="lesson-outline-number" dir="ltr">
+                    {`#${item.number}`}
+                  </bdi>{' '}
+                  <bdi className="lesson-outline-name">
+                    {localizedTitle(item, locale)}
+                  </bdi>
+                </span>
+                {isCurrent && <PlayIcon />}
+              </Link>
+            </li>
+          );
+        })}
+      </ol>
+      <div className="lesson-outline-links">
+        {assignments && (
+          <a
+            className="lesson-outline-assignments"
+            href={assignments.assignmentsUrl!}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <Icon name="code" />
+            <span>
+              {t.assignments}{' '}
+              <bdi dir="ltr">
+                {rangeText(assignments.firstLesson, assignments.lastLesson)}
+              </bdi>{' '}
+              {`(${countLabel(locale, 'assignment', assignments.assignmentCount)})`}
+            </span>
+            <span className="visually-hidden"> {t.opensElzero}</span>
+            <ExternalIcon />
+          </a>
+        )}
+        <Link
+          className="lesson-outline-groups"
+          href={`/roadmap/${encodeURIComponent(lesson.course.key)}`}
+        >
+          {t.lessonGroups(<bdi>{courseTitle}</bdi>)}
+        </Link>
+      </div>
+    </nav>
+  );
+}
+
 function LessonWorkspace({
   locale,
   lesson,
   note: initialNote,
   scope,
   actions,
+  group,
 }: {
   locale: Locale;
   lesson: LessonResponse;
   note: NoteResult;
   scope: string | null;
   actions: NoteActions;
+  group: StageGroup | null;
 }) {
   const t = text[locale];
   const note = useLessonNote({
@@ -321,8 +569,8 @@ function LessonWorkspace({
     };
   }, []);
 
-  // Focus Mode is a document attribute that the stylesheet uses to hide the
-  // shell. It is always cleared when the page unmounts.
+  // Focus mode is a document attribute that the stylesheet uses to hide the
+  // shell and the outline. It is always cleared when the page unmounts.
   React.useEffect(() => {
     if (!focus) return;
     document.documentElement.setAttribute('data-focus-mode', '');
@@ -351,32 +599,40 @@ function LessonWorkspace({
     (reason: 'script' | 'timeout' | 'error') => setFailure(reason),
     [],
   );
+  const endFocus = () => {
+    setFocus(false);
+    toggle.current?.focus();
+  };
   const courseTitle = localizedTitle(lesson.course, locale);
   const lessonTitle = localizedTitle(lesson.lesson, locale);
   const youtubeUrl = video && watchUrl(video.playlistId, video.index);
+  const { sourceUrl } = lesson.lesson;
 
   return (
     <section className="lesson-page">
       <div className="lesson-header">
-        <div>
-          <nav aria-label={t.breadcrumb} className="lesson-breadcrumb">
-            <Link href="/roadmap">{t.roadmap}</Link>
-            <span aria-hidden="true"> / </span>
-            <span>{courseTitle}</span>
-          </nav>
+        <div className="lesson-heading">
+          <Breadcrumb
+            t={t}
+            course={{ key: lesson.course.key, title: courseTitle }}
+          >
+            {group && <GroupName group={group} locale={locale} t={t} />}
+          </Breadcrumb>
           <h1 className="lesson-title">
-            {t.lesson} {lesson.lesson.number}: {lessonTitle}
+            {t.lesson} <bdi dir="ltr">{`#${lesson.lesson.number}`}</bdi>
+            {' — '}
+            <bdi>{lessonTitle}</bdi>
           </h1>
         </div>
         <button
           ref={toggle}
-          className="lesson-button"
+          className={`lesson-button lesson-focus-toggle${focus ? ' lesson-button-primary' : ''}`}
           type="button"
           aria-pressed={focus}
-          onClick={() => setFocus(!focus)}
+          onClick={() => (focus ? endFocus() : setFocus(true))}
         >
-          <Icon name="focus" />
-          {t.focus}
+          <Icon name={focus ? 'close' : 'focus'} />
+          {focus ? t.exitFocus : t.focus}
         </button>
       </div>
       {focus && (
@@ -384,71 +640,93 @@ function LessonWorkspace({
           ref={exit}
           className="lesson-button lesson-button-primary lesson-exit-focus"
           type="button"
-          onClick={() => {
-            setFocus(false);
-            toggle.current?.focus();
-          }}
+          onClick={endFocus}
         >
           <Icon name="close" />
           {t.exitFocus}
         </button>
       )}
       <div className="lesson-grid">
-        <nav className="lesson-outline" aria-label={t.outline}>
-          <strong>{courseTitle}</strong>
-          <ol>
-            {lesson.outline.map((item) => {
-              const current = item.key === lesson.lesson.key;
-              return (
-                <li key={item.key}>
-                  <Link
-                    href={lessonHref(item.key)}
-                    aria-current={current ? 'page' : undefined}
-                    className={current ? 'is-current' : undefined}
-                  >
-                    <span className="lesson-outline-number">{item.number}</span>
-                    <span>{localizedTitle(item, locale)}</span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ol>
-        </nav>
+        <Outline
+          locale={locale}
+          t={t}
+          lesson={lesson}
+          group={group}
+          courseTitle={courseTitle}
+        />
         <div className="lesson-main">
-          {video && view === 'player' ? (
-            <div className="lesson-player" role="region" aria-label={t.player}>
-              <YouTubeEmbed
-                video={video}
-                title={t.playerTitle}
-                onFailure={onFailure}
-              />
-            </div>
-          ) : (
-            <div className="lesson-player lesson-unavailable">
-              <Icon name="tv" />
-              <h2>{t.unavailableTitle}</h2>
-              <p>{t.unavailableBody}</p>
-              <div className="lesson-links">
-                {youtubeUrl && (
-                  <ExternalLink
-                    href={youtubeUrl}
-                    label={t.watch}
-                    t={t}
-                    primary
+          <div className="lesson-player">
+            {video && view === 'player' ? (
+              <>
+                <div className="lesson-player-head">
+                  <span className="lesson-player-chip">{t.player}</span>
+                  <bdi className="lesson-player-channel">Elzero Web School</bdi>
+                </div>
+                <div
+                  className="lesson-player-frame"
+                  role="region"
+                  aria-label={t.player}
+                >
+                  <YouTubeEmbed
+                    video={video}
+                    title={t.playerTitle}
+                    onFailure={onFailure}
                   />
+                </div>
+                {(youtubeUrl || sourceUrl) && (
+                  <div className="lesson-player-foot">
+                    {youtubeUrl && (
+                      <ExternalLink
+                        className="lesson-player-link"
+                        href={youtubeUrl}
+                        label={t.watch}
+                        t={t}
+                      />
+                    )}
+                    {sourceUrl && (
+                      <ExternalLink
+                        className="lesson-player-link"
+                        href={sourceUrl}
+                        label={t.source}
+                        t={t}
+                      />
+                    )}
+                  </div>
                 )}
-                {lesson.lesson.sourceUrl && (
-                  <ExternalLink
-                    href={lesson.lesson.sourceUrl}
-                    label={t.source}
-                    t={t}
-                  />
+              </>
+            ) : (
+              <div className="lesson-unavailable">
+                <Icon name="tv" />
+                <h2>{t.unavailableTitle}</h2>
+                <p>{t.unavailableBody}</p>
+                {offline && <p>{t.offline}</p>}
+                {youtubeUrl || sourceUrl ? (
+                  <div className="lesson-unavailable-links">
+                    {youtubeUrl && (
+                      <ExternalLink
+                        className="lesson-button lesson-button-primary"
+                        href={youtubeUrl}
+                        label={t.watch}
+                        t={t}
+                      />
+                    )}
+                    {sourceUrl && (
+                      <ExternalLink
+                        className="lesson-button lesson-button-on-stage"
+                        href={sourceUrl}
+                        label={t.source}
+                        t={t}
+                      />
+                    )}
+                  </div>
+                ) : (
+                  <p className="lesson-unavailable-none">{t.noLink}</p>
                 )}
               </div>
-            </div>
-          )}
+            )}
+          </div>
           <div className="lesson-actions" role="group" aria-label={t.actions}>
-            <div className="lesson-links">
+            <div className="lesson-actions-row">
               <button
                 className="lesson-button lesson-review-later"
                 type="button"
@@ -460,32 +738,23 @@ function LessonWorkspace({
                 <Icon name="bookmark" filled={note.reviewLater} />
                 {t.reviewLater}
               </button>
-            </div>
-            <div className="lesson-links">
-              <NeighbourLink
-                direction="previous"
-                label={t.previous}
-                href={lesson.previousKey && lessonHref(lesson.previousKey)}
-              />
-              <NeighbourLink
-                direction="next"
-                label={t.next}
-                href={lesson.nextKey && lessonHref(lesson.nextKey)}
-              />
-            </div>
-            <div className="lesson-links">
-              {youtubeUrl && (
-                <ExternalLink href={youtubeUrl} label={t.watch} t={t} />
-              )}
-              {lesson.lesson.sourceUrl && (
-                <ExternalLink
-                  href={lesson.lesson.sourceUrl}
-                  label={t.source}
-                  t={t}
+              <div className="lesson-actions-nav">
+                <NeighbourLink
+                  direction="previous"
+                  label={t.previous}
+                  href={lesson.previousKey && lessonHref(lesson.previousKey)}
                 />
-              )}
+                <NeighbourLink
+                  direction="next"
+                  label={t.next}
+                  href={lesson.nextKey && lessonHref(lesson.nextKey)}
+                />
+              </div>
             </div>
-            <p className="lesson-xp">{t.xp}</p>
+            <p className="lesson-xp">
+              <InfoIcon />
+              <span>{t.xp}</span>
+            </p>
           </div>
         </div>
         <LessonNotes note={note} />
@@ -500,12 +769,14 @@ export function LessonView({
   note,
   scope,
   actions,
+  group,
 }: {
   locale: Locale;
   result: LessonResult;
   note: NoteResult;
   scope: string | null;
   actions: NoteActions;
+  group: StageGroup | null;
 }) {
   const t = text[locale];
   if (result.ok)
@@ -516,6 +787,7 @@ export function LessonView({
         note={note}
         scope={scope}
         actions={actions}
+        group={group}
       />
     );
   const message = {
@@ -526,20 +798,34 @@ export function LessonView({
     failed: t.error,
   }[result.error];
   return (
-    <section className="page-content">
-      <h1>{t.lesson}</h1>
-      <p role="status">{message}</p>
-      {result.error === 'unauthenticated' ? (
-        <p>
-          <Link href="/login">{t.signIn}</Link>
-        </p>
-      ) : (
-        (result.error === 'notFound' || result.error === 'locked') && (
-          <p>
-            <Link href="/roadmap">{t.toRoadmap}</Link>
-          </p>
-        )
-      )}
+    <section className="lesson-page">
+      <div className="lesson-header">
+        <div className="lesson-heading">
+          <Breadcrumb t={t} />
+          <h1 className="lesson-title">{t.lesson}</h1>
+        </div>
+      </div>
+      <div className="lesson-message">
+        <InfoIcon />
+        <div className="lesson-message-body">
+          <p role="status">{message}</p>
+          {result.error === 'unauthenticated' ? (
+            <p>
+              <Link className="lesson-button" href="/login">
+                {t.signIn}
+              </Link>
+            </p>
+          ) : (
+            (result.error === 'notFound' || result.error === 'locked') && (
+              <p>
+                <Link className="lesson-button" href="/roadmap">
+                  {t.toRoadmap}
+                </Link>
+              </p>
+            )
+          )}
+        </div>
+      </div>
     </section>
   );
 }
