@@ -15,12 +15,16 @@ export function Switch({
   label,
   description,
   disabled,
+  busy,
 }: {
   checked: boolean;
   onChange: (next: boolean) => void;
   label: string;
   description?: string;
   disabled?: boolean;
+  // A change is being saved: announced as busy and further presses are
+  // ignored, but the switch stays focusable (unlike disabled).
+  busy?: boolean;
 }) {
   const id = useId();
   return (
@@ -36,8 +40,12 @@ export function Switch({
         aria-checked={checked}
         aria-labelledby={`${id}-label`}
         aria-describedby={description ? `${id}-desc` : undefined}
+        aria-busy={busy || undefined}
         disabled={disabled}
-        onClick={() => onChange(!checked)}
+        onClick={() => {
+          if (busy) return;
+          onChange(!checked);
+        }}
       >
         <span className="ui-switch-thumb" aria-hidden="true" />
       </button>

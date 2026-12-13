@@ -1,7 +1,10 @@
 import {
+  getNotificationPreferences,
+  getNotifications,
   getPlan,
   getProgress,
   getReviewQueue,
+  getSavedPreferences,
   getWeeklySummary,
 } from '../api-client';
 import { ContinueBlock, ReviewBlock, WeeklyCard } from '../habits-blocks';
@@ -10,6 +13,7 @@ import { MilestoneCelebration } from '../milestone-celebration';
 import { PageContent, pageMetadata } from '../page-content';
 import { getPreferences } from '../server-preferences';
 import { getSignedIn } from '../supabase-server';
+import { NotificationsCard } from './notifications-card';
 import { ReleaseHistoryDialog } from './release-history';
 export async function generateMetadata() {
   return pageMetadata('dashboard');
@@ -22,12 +26,16 @@ export default async function Dashboard() {
     getSignedIn(),
   ]);
   if (!signedIn) return <PageContent page="dashboard" />;
-  const [plan, review, week, progress] = await Promise.all([
-    getPlan(),
-    getReviewQueue(),
-    getWeeklySummary(),
-    getProgress(),
-  ]);
+  const [plan, review, week, progress, noticePrefs, notices, saved] =
+    await Promise.all([
+      getPlan(),
+      getReviewQueue(),
+      getWeeklySummary(),
+      getProgress(),
+      getNotificationPreferences(),
+      getNotifications(),
+      getSavedPreferences(),
+    ]);
   const returning = week.ok && week.data.returning === true;
   const blocks = {
     continue: (
@@ -57,6 +65,12 @@ export default async function Dashboard() {
       />
       <div className="habits-grid">
         {dashboardBlocks({ returning }).map((block) => blocks[block])}
+        <NotificationsCard
+          locale={locale}
+          preferences={noticePrefs}
+          notifications={notices}
+          timeZone={saved.ok ? saved.data.timeZone : null}
+        />
       </div>
       <ReleaseHistoryDialog locale={locale} />
     </PageContent>

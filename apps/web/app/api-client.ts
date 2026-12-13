@@ -73,6 +73,11 @@ import {
   type ManualReviewReviewerView,
   type ManualReviewScoresBody,
   type ReviewerWork,
+  notificationPreferencesResponseSchema,
+  notificationsResponseSchema,
+  type NotificationPreferencesPatch,
+  type NotificationPreferencesResponse,
+  type NotificationsResponse,
 } from '@elzero/shared';
 import {
   errorKindForStatus,
@@ -983,6 +988,113 @@ export const reportMember = (
     method: 'POST',
     body: { alias, reason, ...(details && { details }) },
   });
+
+// In-app notifications (#38, 38b): the five 38a routes. The API decides the
+// learner from the token; the client sends only the switch that changed or
+// the notice id (path-encoded).
+export type NotificationError =
+  | 'unauthenticated'
+  | 'unavailable'
+  | 'failed'
+  | 'not_found'
+  | 'rate_limited'
+  | 'invalid_request';
+export type NotificationResult<T> =
+  { ok: true; data: T } | { ok: false; error: NotificationError };
+const notificationCodes: NotificationError[] = [
+  'not_found',
+  'rate_limited',
+  'invalid_request',
+];
+const notificationStatus: Partial<Record<number, NotificationError>> = {
+  400: 'invalid_request',
+  401: 'unauthenticated',
+  404: 'not_found',
+  429: 'rate_limited',
+  503: 'unavailable',
+};
+
+async function notificationRequest<T>(
+  path: string,
+  init: { method: 'GET' | 'POST' | 'PATCH'; body?: object },
+  schema?: { safeParse(value: unknown): { success: boolean; data?: T } },
+): Promise<NotificationResult<T | null>> {
+  const base = process.env.NEXT_PUBLIC_API_URL;
+  if (!base) return { ok: false, error: 'unavailable' };
+  const token = await sessionToken();
+  if (!token) return { ok: false, error: 'unauthenticated' };
+  try {
+    const response = await fetch(new URL(path, base), {
+      method: init.method,
+      headers: {
+        authorization: `Bearer ${token}`,
+        ...(init.body && { 'content-type': 'application/json' }),
+      },
+      ...(init.body && { body: JSON.stringify(init.body) }),
+      cache: 'no-store',
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (!response.ok) {
+      const code = problemDetailsSchema.safeParse(
+        await response.json().catch(() => null),
+      ).data?.code;
+      const known = notificationCodes.find((c) => c === code);
+      return {
+        ok: false,
+        error: known ?? notificationStatus[response.status] ?? 'failed',
+      };
+    }
+    if (!schema) return { ok: true, data: null };
+    const result = schema.safeParse(await response.json().catch(() => null));
+    return result.success && result.data !== undefined
+      ? { ok: true, data: result.data }
+      : { ok: false, error: 'failed' };
+  } catch {
+    return { ok: false, error: 'unavailable' };
+  }
+}
+// The GETs always parse a body, so their data is never null.
+const parsed = <T>(
+  result: NotificationResult<T | null>,
+): NotificationResult<T> =>
+  result.ok && result.data === null
+    ? { ok: false, error: 'failed' }
+    : (result as NotificationResult<T>);
+export const getNotificationPreferences = async () =>
+  parsed(
+    await notificationRequest<NotificationPreferencesResponse>(
+      '/v1/notification-preferences',
+      { method: 'GET' },
+      notificationPreferencesResponseSchema,
+    ),
+  );
+export const setNotificationPreference = async (
+  patch: NotificationPreferencesPatch,
+) =>
+  parsed(
+    await notificationRequest<NotificationPreferencesResponse>(
+      '/v1/notification-preferences',
+      { method: 'PATCH', body: patch },
+      notificationPreferencesResponseSchema,
+    ),
+  );
+export const getNotifications = async () =>
+  parsed(
+    await notificationRequest<NotificationsResponse>(
+      '/v1/notifications',
+      { method: 'GET' },
+      notificationsResponseSchema,
+    ),
+  );
+export const markNotificationRead = (id: string) =>
+  notificationRequest<null>(
+    `/v1/notifications/${encodeURIComponent(id)}/read`,
+    {
+      method: 'POST',
+    },
+  );
+export const markAllNotificationsRead = () =>
+  notificationRequest<null>('/v1/notifications/read-all', { method: 'POST' });
 
 // Unofficial Full Track certificate (#36, 36a). The API decides the learner,
 // the 100% check and the code; the client sends only the typed name.

@@ -3230,6 +3230,61 @@ html[data-focus-mode][dir='rtl'] .academy-canvas-frame {
   font-variant-numeric: tabular-nums;
   color: var(--text);
 }
+/* Notifications card on the Dashboard (#38, 38b). */
+.notifications-head h2 {
+  margin-inline-end: auto;
+}
+.notifications-list {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.notifications-item {
+  display: grid;
+  gap: 0.25rem;
+  min-inline-size: 0;
+  padding-block: 0.5rem;
+  border-block-end: 1px solid var(--border);
+}
+.notifications-item:last-child {
+  border-block-end: 0;
+}
+.notifications-item h4 {
+  margin: 0;
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+.notifications-item p {
+  overflow-wrap: anywhere;
+}
+.notifications-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.notifications-item .ui-button,
+.notifications-more {
+  justify-self: start;
+}
+.notifications-settings {
+  display: grid;
+  gap: 0.75rem;
+  padding-block-start: 0.75rem;
+  border-block-start: 1px solid var(--border);
+}
+.notifications-consent {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.notifications-settings .ui-switch-text {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
 .community-consent {
   display: flex;
   align-items: center;
