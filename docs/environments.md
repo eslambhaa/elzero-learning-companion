@@ -359,4 +359,28 @@ where tgrelid = 'admin_private.audit_events'::regclass
 
 With the first admin and a second staging test account, grant and revoke `moderator` from `/admin/roles` and confirm both changes appear on `/admin/audit` with their reason, that the admin cannot change their own roles, and that the second account gets the forbidden message on both pages. `pnpm test:local-rls` checks on the local stack that two concurrent grants on two API-role connections give one change and one audit row.
 
+### Review queue migration
+
+Migration `0026_review_queue` adds three reviewer functions to `manual_review_private`, `review_queue(uuid, integer)`, `start_check_review(uuid, uuid)` and `reviewer_review(uuid, uuid)`, executable only by `elzero_api`, and two helpers, `check_reviewer(uuid)` and `assignment_of(uuid)`, executable by no client role. It replaces `admin_private.audit_feed(uuid, timestamptz, integer, bigint, integer)` with the same function plus review events and a `review_id` column, granted again only to `elzero_api`. It adds the indexes `public.assignment_check_jobs_needs_review` and `public.manual_review_audit_feed`, changes no table privilege and adds no environment variable. It is security-sensitive and goes to the owner for review before merge; apply it to staging after 0025.
+
+A reviewer is granted from `/admin/roles` by an admin (or by the owner SQL, as in the admin roles migration). The "Grading queue" tab then appears for that account. Check the functions with one loop over the client roles:
+
+```sql
+select r.role, f.fn, has_function_privilege(r.role, f.fn, 'EXECUTE') as can_execute
+from (values ('anon'), ('authenticated'), ('service_role'), ('elzero_api')) as r(role)
+cross join (values
+  ('manual_review_private.review_queue(uuid, integer)'),
+  ('manual_review_private.start_check_review(uuid, uuid)'),
+  ('manual_review_private.reviewer_review(uuid, uuid)'),
+  ('admin_private.audit_feed(uuid, timestamptz, integer, bigint, integer)'),
+  ('manual_review_private.check_reviewer(uuid)'),
+  ('manual_review_private.assignment_of(uuid)')
+) as f(fn)
+order by 1, 2;
+```
+
+Only the first four functions may show `true`, and only for `elzero_api`. With two staging reviewer accounts and a submission whose check ended in `needs_review`, start the review from `/admin/reviews` with one account, confirm the other no longer sees the check and cannot open the review, score and finalize it, and confirm the review events appear on `/admin/audit` without scores or feedback. `pnpm test:local-rls` checks on the local stack that two reviewers starting the same check job on two API-role connections give one claimed review and one `review_conflict`; it needs an approved review rubric.
+
+To reverse it, first remove the three `/v1/review-queue` routes (deploy the previous API), then from the owner connection drop `review_queue`, `start_check_review`, `reviewer_review`, `check_reviewer` and `assignment_of`, drop `admin_private.audit_feed` and recreate it from `0025_admin_roles.sql` with its revoke and grant, drop the two indexes, and remove journal entry 26 (`0026_review_queue`). Reviews opened through the queue are ordinary 0017 rows and stay.
+
 To reverse, first disable the four `/v1/admin` routes (`me`, `roles`, `role-changes`, `audit`) and the two pages, then as the owner revoke execute on the four functions and usage on `admin_private` from `elzero_api`. Back up `admin_private.audit_events` with approved access controls: it is the only record of changes made from the app. Then run `drop schema admin_private cascade;` and `drop index content_admin.content_admin_audit_feed, manual_review_private.reviewer_audit_feed;`, and remove journal entry idx 25 before any reapplication. `editor`, `publisher` and `reviewer` grants made from the app stay in `content_admin.grants` and `manual_review_private.reviewers`; `admin` and `moderator` grants are dropped with the schema.

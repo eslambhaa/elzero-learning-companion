@@ -6,7 +6,8 @@ import { adminRolesCopy } from '../roles-copy';
 // /admin/audit (#37, 37a): the merged audit trail, newest first, as the API
 // sends it. A table on wide screens; at narrow widths each row stacks as a
 // card with its labels (styles.css). Ids are isolated left-to-right, reasons
-// keep their own direction.
+// keep their own direction. A review event (37b) names its review by a short
+// id and never the learner; with no recorded actor it says so.
 export function AuditView({
   locale,
   feed,
@@ -56,7 +57,19 @@ export function AuditView({
       none
     );
   const by = (event: AuditEvent) =>
-    event.actor.kind === 'operator' ? a.owner : id(event.actor.userId);
+    event.actor.kind === 'operator'
+      ? a.owner
+      : event.actor.kind === 'none'
+        ? a.noAccount
+        : id(event.actor.userId);
+  const review = (value: string | null) =>
+    value ? (
+      <bdi dir="ltr" className="mono" title={value}>
+        {`${value.slice(0, 8)}\u2026`}
+      </bdi>
+    ) : (
+      none
+    );
   return (
     <section className="admin-card">
       {feed.events.length === 0 ? (
@@ -74,6 +87,7 @@ export function AuditView({
                 <th scope="col">{a.roleColumn}</th>
                 <th scope="col">{a.versionColumn}</th>
                 <th scope="col">{a.reasonColumn}</th>
+                <th scope="col">{a.reviewColumn}</th>
               </tr>
             </thead>
             <tbody>
@@ -97,6 +111,7 @@ export function AuditView({
                   <td data-label={a.reasonColumn}>
                     {event.reason ? <bdi dir="auto">{event.reason}</bdi> : none}
                   </td>
+                  <td data-label={a.reviewColumn}>{review(event.reviewId)}</td>
                 </tr>
               ))}
             </tbody>

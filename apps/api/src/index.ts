@@ -21,6 +21,7 @@ import {
   createCommunityStore,
   createCertificateStore,
   createAdminRoleStore,
+  createReviewQueueStore,
 } from '@elzero/database';
 import { createApp } from './app.js';
 import { authConfigFromSupabaseUrl } from './auth.js';
@@ -52,6 +53,7 @@ const app = createApp({
   community: database && createCommunityStore(database.db),
   certificates: database && createCertificateStore(database.db),
   adminRoles: database && createAdminRoleStore(database.db),
+  gradingQueue: database && createReviewQueueStore(database.db),
 });
 if (!auth) {
   app.log.warn(

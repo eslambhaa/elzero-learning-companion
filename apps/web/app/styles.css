@@ -1492,6 +1492,79 @@ html[data-reduced-motion='true'] *::after {
   align-items: center;
   min-block-size: 2.75rem;
 }
+/* Grading queue and review (#37, 37b) */
+.admin-link-button {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 2.75rem;
+  padding-inline: 1rem;
+  border-radius: 1.375rem;
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+/* Overdue is a text label with an outline, not colour alone. */
+.admin-overdue {
+  display: inline-block;
+  margin-block-start: 0.25rem;
+  padding-inline: 0.5rem;
+  border: 1px solid var(--warning);
+  border-radius: 0.5rem;
+  background: var(--warning-soft);
+  color: var(--warning);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.admin-review-facts {
+  display: grid;
+  gap: 0 1.5rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+}
+.admin-note {
+  margin-block-start: 1rem;
+  padding-block: 0.25rem;
+  padding-inline: 1rem;
+  border-inline-start: 4px solid var(--outline);
+  background: var(--surface);
+  border-radius: 0.5rem;
+}
+.admin-check-results {
+  margin-block: 0.5rem;
+  padding-inline-start: 1.25rem;
+}
+.admin-score-form .field input {
+  inline-size: min(100%, 8rem);
+  min-block-size: 2.75rem;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 0.3rem;
+  font: inherit;
+  padding-inline: 0.5rem;
+}
+/* The finalized feedback keeps the reviewer's line breaks. */
+.admin-feedback-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.admin-total {
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+.admin-score-actions {
+  justify-content: flex-start;
+}
+.admin-score-actions .ui-button {
+  min-block-size: 2.75rem;
+}
+.admin-link-button:focus-visible,
+.admin-card a:focus-visible,
+.admin-score-form input:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
 /* Narrow screens: each row is a card with its column labels. */
 @media (max-width: 719px) {
   .admin-table thead {

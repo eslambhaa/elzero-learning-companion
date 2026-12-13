@@ -107,7 +107,20 @@ before(async () => {
     alter default privileges grant all on tables to public, anon, authenticated, elzero_api, service_role;
     alter default privileges grant all on functions to anon, authenticated, elzero_api, service_role;
   `);
-  await migrate(database.db, { migrationsFolder });
+  // Apply 0025 alone: later migrations (0026, 37b) have their own tests.
+  const upTo25 = await mkdtemp(join(tmpdir(), 'elzero-admin-roles-25-'));
+  try {
+    await cp(migrationsFolder, upTo25, { recursive: true });
+    const path = join(upTo25, 'meta', '_journal.json');
+    const journal = JSON.parse(await readFile(path, 'utf8'));
+    journal.entries = journal.entries.filter(
+      (entry: { idx: number }) => entry.idx <= 25,
+    );
+    await writeFile(path, JSON.stringify(journal));
+    await migrate(database.db, { migrationsFolder: upTo25 });
+  } finally {
+    await rm(upTo25, { force: true, recursive: true });
+  }
 });
 after(() => database.close());
 
@@ -128,7 +141,13 @@ test('AC1: journal has idx 25 / 0025_admin_roles as the last entry, after 0024_c
   assert.equal(entry?.tag, '0025_admin_roles');
   // 0025 assumes PR #135 (0024_certificates) is merged first.
   assert.equal(prior?.tag, '0024_certificates');
-  assert.equal(journal.entries.at(-1)?.tag, '0025_admin_roles', 'last entry');
+  // 0026_review_queue (37b) may follow; nothing else comes before it.
+  assert.ok(
+    journal.entries
+      .filter((e) => e.idx > 25)
+      .every((e) => e.idx === 26 && e.tag === '0026_review_queue'),
+    'only 0026_review_queue after 0025',
+  );
   assert.equal(
     journal.entries.filter((e) => e.idx === 25).length,
     1,

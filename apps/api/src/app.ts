@@ -29,6 +29,7 @@ import type {
   CommunityStore,
   CertificateStore,
   AdminRoleStore,
+  ReviewQueueStore,
 } from '@elzero/database';
 import {
   assignmentResponseSchema,
@@ -71,6 +72,7 @@ import { lessonVideo } from './lesson-videos.js';
 import { registerStudySessions } from './study-sessions.js';
 import { registerGradingJobs } from './grading-jobs.js';
 import { registerManualReviews } from './manual-review.js';
+import { maskReviewQueuePath, registerReviewQueue } from './review-queue.js';
 import { registerHabits } from './habits.js';
 import { registerStreak } from './streak.js';
 import { registerChallenges } from './challenges.js';
@@ -106,6 +108,7 @@ export type AppOptions = {
   community?: CommunityStore | null;
   certificates?: CertificateStore | null;
   adminRoles?: AdminRoleStore | null;
+  gradingQueue?: ReviewQueueStore | null;
   // Tests inject a fixed sequence to force a code collision.
   generateVerificationCode?: () => string;
   logStream?: FastifyLoggerOptions['stream'];
@@ -222,6 +225,7 @@ export function createApp({
   community = null,
   certificates = null,
   adminRoles = null,
+  gradingQueue = null,
   generateVerificationCode,
   logStream,
 }: AppOptions = {}) {
@@ -232,12 +236,14 @@ export function createApp({
       serializers: {
         req: (request: { method?: string; url?: string }) => ({
           method: request.method,
-          // The query is dropped and a certificate code is cut to 4
-          // characters.
+          // The query is dropped, a certificate code is cut to 4
+          // characters and grading queue and manual review ids are masked.
           url:
             request.url === undefined
               ? undefined
-              : maskCertificatePath(request.url.split('?')[0]),
+              : maskCertificatePath(
+                  maskReviewQueuePath(request.url.split('?')[0]),
+                ),
         }),
       },
       ...(logStream && { stream: logStream }),
@@ -322,6 +328,7 @@ export function createApp({
         admitWrite(submissionLimit, request, reply),
       );
       registerManualReviews(v1, manualReviews);
+      registerReviewQueue(v1, gradingQueue);
       registerHabits(v1, habits, preferences);
       registerStreak(v1, streak, preferences);
       registerChallenges(v1, challenges, preferences);

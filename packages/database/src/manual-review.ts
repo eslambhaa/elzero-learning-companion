@@ -39,7 +39,8 @@ export type ManualReviewStore = {
   ): Promise<ManualReviewResult<ManualReviewReviewerView>>;
 };
 
-type Stored = {
+// The 0017 row as to_jsonb returns it; review-queue.ts reads it too.
+export type Stored = {
   id: string;
   user_id?: string;
   submission_id?: string;
@@ -56,8 +57,9 @@ type Stored = {
   feedback?: string | null;
 };
 
-const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
-const iso = (value: string) => new Date(value).toISOString();
+export const uuid =
+  /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
+export const iso = (value: string) => new Date(value).toISOString();
 const codes: [RegExp, ManualReviewFailure][] = [
   [/review_forbidden/, 'forbidden'],
   [/review_conflict/, 'conflict'],
@@ -65,7 +67,7 @@ const codes: [RegExp, ManualReviewFailure][] = [
   [/review_invalid/, 'invalid'],
 ];
 
-function failureOf(error: unknown): ManualReviewFailure | null {
+export function failureOf(error: unknown): ManualReviewFailure | null {
   for (let e: unknown = error; e instanceof Error; e = e.cause) {
     const match = codes.find(([pattern]) => pattern.test(e.message));
     if (match) return match[1];
@@ -89,7 +91,7 @@ const learner = (row: Stored): ManualReviewLearnerView => ({
   }),
 });
 
-const reviewer = (row: Stored): ManualReviewReviewerView => ({
+export const reviewer = (row: Stored): ManualReviewReviewerView => ({
   id: row.id,
   reason: row.reason,
   state: row.state,
