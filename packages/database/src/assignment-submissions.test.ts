@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { sql } from 'drizzle-orm';
 import { normalizeGithubRepositoryUrl } from '@elzero/shared';
 import {
   acceptedGithubRepositoryUrls,
@@ -546,4 +547,215 @@ test('a submission of an archived version stays readable by its owner', async ()
   const read = await asApi(() => store().get(user, 'base.task'));
   assert.ok(read.outcome === 'ok');
   assert.equal(read.assignment.latestSubmission, null);
+});
+
+// Publishes `release` and archives the version it replaces, as the owner.
+// With `archiveOnly`, only the version it replaces is archived.
+async function publish(
+  execute: (query: ReturnType<typeof sql>) => Promise<unknown>,
+  release: string,
+  local: boolean,
+  archiveOnly = false,
+) {
+  const scope = sql.raw(local ? 'local ' : '');
+  await execute(sql`set ${scope}session authorization postgres`);
+  await execute(
+    sql`update public.content_versions set status = 'archived'
+      where status = 'published' and track_id = (select track_id
+        from public.content_versions where id = ${release})`,
+  );
+  if (!archiveOnly)
+    await execute(
+      sql`update public.content_versions set status = 'published' where id = ${release}`,
+    );
+  await execute(sql`set ${scope}session authorization elzero_api`);
+}
+
+// Wraps the store's database so that, right after the stage check of a
+// submit transaction, the next version in `releases` is published, as if
+// another session committed a release between the two lookups. The release is
+// made inside the transaction so that its later statements see it, and made
+// again after a rollback so that it stays committed.
+// With `archiveOnly`, the transaction sees only the archive of the version
+// being replaced, as when the release commits while record_submission waits
+// for its FOR SHARE lock; the full release is made after the rollback.
+// `seen.transactions` counts the transactions the store opened.
+function publishAfterStageCheck(
+  releases: string[],
+  options: { archiveOnly?: boolean; seen?: { transactions: number } } = {},
+) {
+  const db = database.db;
+  let next = 0;
+  const wrapped = new Proxy(db, {
+    get(target, prop, receiver) {
+      if (prop !== 'transaction') return Reflect.get(target, prop, receiver);
+      return async (
+        run: (tx: unknown) => Promise<unknown>,
+        config?: Parameters<typeof db.transaction>[1],
+      ) => {
+        if (options.seen) options.seen.transactions += 1;
+        let released: string | undefined;
+        try {
+          return await db.transaction(
+            (tx) =>
+              run(
+                new Proxy(tx, {
+                  get(txTarget, txProp) {
+                    const value = Reflect.get(txTarget, txProp, txTarget);
+                    if (txProp !== 'execute') return value;
+                    return async (query: Parameters<typeof tx.execute>[0]) => {
+                      const result = await txTarget.execute(query);
+                      // "reset role" ends the stage check.
+                      if (
+                        !released &&
+                        next < releases.length &&
+                        JSON.stringify(query).includes('reset role')
+                      ) {
+                        released = releases[next++];
+                        await publish(
+                          (q) => txTarget.execute(q),
+                          released,
+                          true,
+                          options.archiveOnly,
+                        );
+                      }
+                      return result;
+                    };
+                  },
+                }),
+              ),
+            config,
+          );
+        } catch (error) {
+          if (released) await publish((q) => db.execute(q), released, false);
+          throw error;
+        }
+      };
+    },
+  });
+  return createAssignmentStore(wrapped);
+}
+
+async function frontEndTrack() {
+  const { rows } = await database.client.query<{ id: string }>(
+    "select id from public.tracks where key = 'front-end'",
+  );
+  return rows[0].id;
+}
+
+async function publishedVersion() {
+  const { rows } = await database.client.query<{ id: string }>(
+    `select v.id from public.content_versions v join public.tracks t on t.id = v.track_id
+      where t.key = 'front-end' and v.status = 'published'`,
+  );
+  return rows[0].id;
+}
+
+test('a release published after the stage check is checked again and recorded against it', async () => {
+  const user = await newUser();
+  const key = randomUUID();
+  const release = await seedVersion(await frontEndTrack(), 'race-open', []);
+  const seen = { transactions: 0 };
+  const result = await asApi(() =>
+    publishAfterStageCheck([release.version], { seen }).submit(
+      user,
+      { assignmentKey: 'base.task', githubUrl: url },
+      key,
+    ),
+  );
+  assert.equal(result.outcome, 'ok');
+  // The first attempt was rolled back and the stage checked again.
+  assert.equal(seen.transactions, 2);
+  const { rows } = await database.client.query(
+    `select s.content_version_id, s.stage_version_id, k.content_version_id as key_version
+      from public.assignment_submissions s
+      join assignment_private.idempotency_keys k on k.submission_id = s.id
+      where s.user_id = $1`,
+    [user],
+  );
+  assert.deepEqual(rows, [
+    {
+      content_version_id: release.version,
+      stage_version_id: release.stages.base,
+      key_version: release.version,
+    },
+  ]);
+  assert.equal(await count('assignment_private.idempotency_keys', user), 1);
+});
+
+test('a release that commits while the record waits for its lock is retried, not not_found', async () => {
+  const user = await newUser();
+  const key = randomUUID();
+  const release = await seedVersion(await frontEndTrack(), 'race-wait', []);
+  const seen = { transactions: 0 };
+  const result = await asApi(() =>
+    publishAfterStageCheck([release.version], {
+      archiveOnly: true,
+      seen,
+    }).submit(user, { assignmentKey: 'base.task', githubUrl: url }, key),
+  );
+  assert.equal(result.outcome, 'ok');
+  assert.equal(seen.transactions, 2);
+  const { rows } = await database.client.query(
+    `select s.content_version_id, s.stage_version_id, k.content_version_id as key_version
+      from public.assignment_submissions s
+      join assignment_private.idempotency_keys k on k.submission_id = s.id
+      where s.user_id = $1`,
+    [user],
+  );
+  assert.deepEqual(rows, [
+    {
+      content_version_id: release.version,
+      stage_version_id: release.stages.base,
+      key_version: release.version,
+    },
+  ]);
+  assert.equal(await count('assignment_private.idempotency_keys', user), 1);
+});
+
+test('a release that locks the stage after the stage check stores nothing', async () => {
+  const user = await newUser();
+  const key = randomUUID();
+  const release = await seedVersion(await frontEndTrack(), 'race-locked', []);
+  // In this release "base" requires "second" instead of the other way round.
+  await database.client.query(
+    'delete from public.stage_prerequisites where content_version_id = $1',
+    [release.version],
+  );
+  await database.client.query(
+    'insert into public.stage_prerequisites values ($1, $2, $3)',
+    [release.version, release.stages.base, release.stages.second],
+  );
+  const result = await asApi(() =>
+    publishAfterStageCheck([release.version]).submit(
+      user,
+      { assignmentKey: 'base.task', githubUrl: url },
+      key,
+    ),
+  );
+  assert.deepEqual(result, { outcome: 'locked' });
+  assert.equal(await count('public.assignment_submissions', user), 0);
+  assert.equal(await count('assignment_private.idempotency_keys', user), 0);
+});
+
+test('a submit that keeps racing releases fails without storing anything', async () => {
+  const user = await newUser();
+  const track = await frontEndTrack();
+  const start = await seedVersion(track, 'race-again-0', []);
+  await setStatus(await publishedVersion(), 'archived');
+  await setStatus(start.version, 'published');
+  const first = await seedVersion(track, 'race-again-1', []);
+  const second = await seedVersion(track, 'race-again-2', []);
+  await assert.rejects(
+    asApi(() =>
+      publishAfterStageCheck([first.version, second.version]).submit(
+        user,
+        { assignmentKey: 'base.task', githubUrl: url },
+        randomUUID(),
+      ),
+    ),
+    /published version changed/,
+  );
+  assert.equal(await count('public.assignment_submissions', user), 0);
+  assert.equal(await count('assignment_private.idempotency_keys', user), 0);
 });
