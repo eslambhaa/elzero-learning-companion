@@ -348,7 +348,15 @@ test('AC2: no client role executes check_reviewer, assignment_of or any other ne
 test('AC2: no client role gains a table privilege', async () => {
   assert.ok(await applied(), '0026 was applied');
   assert.ok(tablePrivilegesBefore.length > 0, 'privileges were read');
-  assert.deepEqual(await clientTablePrivileges(), tablePrivilegesBefore);
+  // Tables created by later migrations have their own exact-grant tests
+  // (0028: notifications-rls.test.ts); this check covers the tables that
+  // existed before 0026.
+  const later =
+    /^public\.(notification_preferences|notification_consent_events|notifications) /;
+  assert.deepEqual(
+    (await clientTablePrivileges()).filter((entry) => !later.test(entry)),
+    tablePrivilegesBefore,
+  );
 });
 
 test('AC2: anon, authenticated and service_role calling the new functions are refused', async () => {

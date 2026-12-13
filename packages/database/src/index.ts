@@ -425,3 +425,10 @@ export {
   createReviewQueueStore,
   type ReviewQueueStore,
 } from './review-queue.js';
+export {
+  createNotificationStore,
+  type NotificationSignals,
+  type NotificationState,
+  type NotificationStore,
+  type NotificationStoreItem,
+} from './notifications.js';

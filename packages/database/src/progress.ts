@@ -273,6 +273,17 @@ export function createProgressStore(db: Database) {
       const { completion } = await read(userId, false);
       return { completion };
     },
+    // The published version's label and the Full Track completion percent,
+    // with the same formula as get; null without a published version (used
+    // by the milestone notifications, #38).
+    async fullTrack(
+      userId: string,
+    ): Promise<{ version: string; percent: number | null } | null> {
+      const { version, completion } = await read(userId, false);
+      return version
+        ? { version: version.label, percent: completion.full.percent }
+        : null;
+    },
   };
 }
 export type ProgressStore = ReturnType<typeof createProgressStore>;
