@@ -1,20 +1,28 @@
 // Strings for /admin/analytics (#39, part 39b). Placeholders in braces are
 // filled in by the view with the fill helper of the actions copy: {min} and
 // {max} come from the response's minCell, {days} from its inactiveDays,
-// {weeks} from the selector, and every number is formatted for the locale.
+// {weeks} from the selector, {date} from a cohort's week start, and the
+// retention note's {one} {a} {b} {two} {c} {d} are its example day numbers.
+// Every number is formatted for the locale.
+// Arabic counts: optionFew is for 3 to 10 weeks (plural noun) and optionMany
+// for 11 to 99 (singular accusative); «{days} يومًا» assumes inactiveDays is
+// from 11 to 99 and needs another wording if it ever drops to 10 or below.
 export const adminAnalyticsCopy = {
   en: {
     title: 'Analytics',
     loading: 'Loading analytics…',
     reload: 'Reload the page',
     utc: 'UTC',
+    weekOf: 'Week of {date}',
     weeks: {
       label: 'Signup weeks',
-      option: 'Last {weeks} complete weeks',
+      optionFew: 'Last {weeks} complete weeks',
+      optionMany: 'Last {weeks} complete weeks',
       submit: 'Show',
     },
     errors: {
-      rateLimited: 'Too many reads. Wait a minute, then reload.',
+      rateLimited:
+        'This page was loaded too many times. Wait a minute, then reload.',
       analyticsUnavailable:
         'The figures cannot be computed right now because the published content is being changed. Try again later.',
       unavailable: 'Analytics is unavailable right now. Try again later.',
@@ -34,6 +42,8 @@ export const adminAnalyticsCopy = {
         'Nothing is stored: the figures are computed on each load, and an admin can load them {loads} times per minute.',
       small:
         'Any count from {low} to {max} reads “{fewer}”. With few learners, most cells read this way.',
+      learningAction:
+        'A learning action is completing a lesson or submitting an assignment.',
       activity:
         'Activity means completing a lesson, submitting an assignment, starting or submitting the placement test, or starting a study session.',
       dropped:
@@ -41,9 +51,9 @@ export const adminAnalyticsCopy = {
       legend: 'What the labels mean',
       pending: 'The period has not ended yet, so the figure is not final.',
       hidden:
-        'Hidden together with other cells to protect a small count; the true count can be {min} or more.',
+        'Hidden because it could reveal a small count; the true count can be {min} or more.',
       notShown:
-        'A rate is left out when either of its counts is below {min}, including 0.',
+        'A rate is left out when either of its counts is below {min}, including 0. A retention week missing from the figures reads the same way.',
     },
     activation: {
       heading: 'Activation',
@@ -71,7 +81,7 @@ export const adminAnalyticsCopy = {
       week: 'Signup week',
       size: 'Cohort size',
       offset: 'Week {n}',
-      note: '“Week n” means days 7n to 7n+6 after the learner’s own signup, with activity as described above. Each cell shows the learners active in that week, then their rate.',
+      note: 'Week {one} is days {a} to {b} after the learner’s own signup, week {two} is days {c} to {d}, and so on, with activity as described above. Each cell shows the learners active in that week, then their rate.',
       empty: 'No learners signed up in the last {weeks} complete weeks.',
     },
     stages: {
@@ -96,13 +106,15 @@ export const adminAnalyticsCopy = {
     loading: 'جارٍ تحميل التحليلات…',
     reload: 'أعد تحميل الصفحة',
     utc: 'UTC',
+    weekOf: 'أسبوع {date}',
     weeks: {
       label: 'أسابيع التسجيل',
-      option: 'آخر {weeks} من الأسابيع المكتملة',
+      optionFew: 'آخر {weeks} أسابيع مكتملة',
+      optionMany: 'آخر {weeks} أسبوعًا مكتملًا',
       submit: 'اعرض',
     },
     errors: {
-      rateLimited: 'قراءات كثيرة جدًا. انتظر دقيقة، ثم أعد التحميل.',
+      rateLimited: 'حُمّلت هذه الصفحة مرات كثيرة. انتظر دقيقة، ثم أعد التحميل.',
       analyticsUnavailable:
         'لا يمكن حساب الأرقام الآن لأن المحتوى المنشور قيد التغيير. حاول مرة أخرى لاحقًا.',
       unavailable: 'التحليلات غير متاحة الآن. حاول مرة أخرى لاحقًا.',
@@ -111,7 +123,7 @@ export const adminAnalyticsCopy = {
       fewer: 'أقل من {min}',
       hidden: 'مخفي',
       pending: 'لم يكتمل بعد',
-      notShown: 'غير معروضة',
+      notShown: 'غير معروض',
     },
     overview: {
       heading: 'عن هذه الأرقام',
@@ -122,15 +134,16 @@ export const adminAnalyticsCopy = {
         'لا يُخزَّن شيء: تُحسب الأرقام عند كل تحميل، ويمكن للمشرف تحميلها {loads} مرات في الدقيقة.',
       small:
         'أي عدد من {low} إلى {max} يظهر «{fewer}». ومع قلة المتعلمين تظهر معظم الخلايا هكذا.',
+      learningAction: 'إجراء التعلّم هو إكمال درس أو تسليم مهمة.',
       activity:
         'النشاط هو إكمال درس، أو تسليم مهمة، أو بدء اختبار تحديد المستوى أو تسليمه، أو بدء جلسة مذاكرة.',
       dropped: 'يُعد المتعلم متسربًا من مرحلة بعد {days} يومًا بلا نشاط فيها.',
       legend: 'معاني التسميات',
       pending: 'لم تنتهِ المدة بعد، فالرقم ليس نهائيًا.',
       hidden:
-        'أُخفي مع خلايا أخرى لحماية عدد صغير، وقد يكون العدد الحقيقي {min} أو أكثر.',
+        'أُخفي لأنه قد يكشف عددًا صغيرًا، وقد يكون العدد الحقيقي {min} أو أكثر.',
       notShown:
-        'يُترك المعدل حين يكون أحد عدديه أقل من {min}، بما في ذلك الصفر.',
+        'يُترك المعدل حين يكون أحد عدديه أقل من {min}، بما في ذلك الصفر. ويظهر هكذا أيضًا أسبوع استمرار غير موجود في الأرقام.',
     },
     activation: {
       heading: 'التفعيل',
@@ -150,7 +163,7 @@ export const adminAnalyticsCopy = {
         'يجمع المجموع الخلايا المعروضة أعلاه فقط: تُستبعد الخلايا المكتوب فيها «{fewer}» أو «{hidden}» أو «{pending}»، فقد يكون أقل من العدد الحقيقي.',
       totalRate:
         'يستخدم معدل التفعيل الإجمالي الأسابيع التي مرت أيامها السبعة على كل أعضائها فقط.',
-      empty: 'لم يسجّل أي متعلم في آخر {weeks} من الأسابيع المكتملة.',
+      empty: 'لم يسجّل أي متعلم في الأسابيع المكتملة المختارة ({weeks}).',
     },
     retention: {
       heading: 'الاستمرار',
@@ -158,8 +171,8 @@ export const adminAnalyticsCopy = {
       week: 'أسبوع التسجيل',
       size: 'حجم المجموعة',
       offset: 'الأسبوع {n}',
-      note: '«الأسبوع n» يعني الأيام من 7n إلى 7n+6 بعد تسجيل المتعلم نفسه، والنشاط كما وُصف أعلاه. تعرض كل خلية المتعلمين النشطين في ذلك الأسبوع، ثم نسبتهم.',
-      empty: 'لم يسجّل أي متعلم في آخر {weeks} من الأسابيع المكتملة.',
+      note: 'الأسبوع {one} هو الأيام من {a} إلى {b} بعد تسجيل المتعلم نفسه، والأسبوع {two} من {c} إلى {d}، وهكذا، والنشاط كما وُصف أعلاه. تعرض كل خلية المتعلمين النشطين في ذلك الأسبوع، ثم نسبتهم.',
+      empty: 'لم يسجّل أي متعلم في الأسابيع المكتملة المختارة ({weeks}).',
     },
     stages: {
       heading: 'التسرب من المراحل',

@@ -269,7 +269,7 @@ const label = {
     fewer: `\u0623\u0642\u0644 \u0645\u0646 ${n(5, 'ar')}`,
     hidden: '\u0645\u062e\u0641\u064a',
     pending: '\u0644\u0645 \u064a\u0643\u062a\u0645\u0644 \u0628\u0639\u062f',
-    notShown: '\u063a\u064a\u0631 \u0645\u0639\u0631\u0648\u0636\u0629',
+    notShown: '\u063a\u064a\u0631 \u0645\u0639\u0631\u0648\u0636',
   },
 };
 const arText = {
@@ -300,7 +300,9 @@ const report = (extra: Json = {}) => ({
   minCell: 5,
   inactiveDays: 14,
   activation: {
-    // A suppressed total cell is a sum of hidden cohort cells: "hidden".
+    // The suppressed total onboardingCompleted is schema-valid but not what
+    // 39a would return beside shown cohort cells (it would sum them): it is
+    // here only to check that a suppressed total cell reads "hidden".
     total: {
       signedUp: shown(57),
       onboardingCompleted: hidden,
@@ -837,7 +839,9 @@ test('AC9: a rate limit at page level keeps the nav and the weeks form and shows
   const list = alerts(html);
   assert.equal(list.length, 1);
   assert.equal(
-    list[0].text.startsWith('Too many reads. Wait a minute, then reload.'),
+    list[0].text.startsWith(
+      'This page was loaded too many times. Wait a minute, then reload.',
+    ),
     true,
   );
   assert.ok(html.includes('<nav'), 'nav');
@@ -1020,7 +1024,10 @@ test('AC9: each error shows one alert with a reload link, no tables, and keeps t
   const expected: [string, (text: string) => boolean][] = [
     [
       'rate_limited',
-      (t) => t.startsWith('Too many reads. Wait a minute, then reload.'),
+      (t) =>
+        t.startsWith(
+          'This page was loaded too many times. Wait a minute, then reload.',
+        ),
     ],
     [
       'analytics_unavailable',
@@ -1093,6 +1100,12 @@ test('AC10: no published version, or a version with no stages, says so with no s
     ),
   );
   assert.equal(tables(section).length, 0);
+  assert.ok(
+    plain(section).includes(
+      'Learners counted only on another content version (not included above): fewer than 5',
+    ),
+    'the excluded line is shown without a published version too',
+  );
   const noStages = await view({ report: report({ stages: [] }) });
   const second = sectionNamed(noStages, 'Stage dropout');
   assert.ok(plain(second).includes('The published version has no stages.'));
@@ -1187,6 +1200,7 @@ test('AC12: the activation table: h2, visually hidden caption, columns, row head
   for (const r of body) {
     assert.equal(r[0].tag, 'th');
     assert.match(r[0].attrs, /scope="row"/);
+    assert.ok(r[0].text.startsWith('Week of '), `row header: ${r[0].text}`);
     const tds = r.filter((c) => c.tag === 'td');
     assert.equal(tds.length, 5);
     tds.forEach((td, i) => {
@@ -1221,6 +1235,12 @@ test('AC13: the total row reads "Total of shown weeks", shows activation.total, 
     pct(0.4),
     label.en.hidden,
   ]);
+  assert.match(table, /^<table[^>]*aria-describedby="analytics-total-note"/);
+  assert.match(
+    section.slice(section.indexOf('</table>')),
+    /<p[^>]*\bid="analytics-total-note"/,
+    'the note under the table describes it',
+  );
   const note = plain(section.slice(section.indexOf('</table>')));
   assert.match(note, /fewer than 5/i);
   assert.match(note, /hidden/i);
@@ -1273,7 +1293,12 @@ test('AC14: the retention table: h2, caption, Cohort size and one column per off
     headers.slice(1),
     analyticsConfig.retentionOffsets.map((o) => `Week ${o}`),
   );
-  assert.match(plain(section), /7n/, '"week n" means days 7n to 7n+6');
+  assert.ok(
+    plain(section).includes(
+      'Week 1 is days 7 to 13 after the learner\u2019s own signup, week 4 is days 28 to 34',
+    ),
+    '"week n" means days 7n to 7n+6',
+  );
   for (const r of rows(part(table, 'tbody'))) {
     assert.equal(r[0].tag, 'th');
     assert.match(r[0].attrs, /scope="row"/);
@@ -1471,7 +1496,7 @@ test('AC18: the spec strings are in analytics-copy with their Arabic', async () 
     'hidden',
     'Pending',
     'not shown',
-    'Too many reads. Wait a minute, then reload.',
+    'This page was loaded too many times. Wait a minute, then reload.',
     'Analytics is unavailable right now. Try again later.',
     'No content version is published, so there are no stage figures.',
     'The published version has no stages.',

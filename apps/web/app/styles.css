@@ -1639,6 +1639,11 @@ html[data-reduced-motion='true'] *::after {
 .analytics-pair {
   display: grid;
 }
+/* The rate under its count reads as secondary. */
+.analytics-pair > :last-child {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
 /* Narrow screens: each row is a card with its column labels. */
 @media (max-width: 719px) {
   .admin-table tfoot th {

@@ -54,7 +54,9 @@ export function AnalyticsView({
         <select id="analytics-weeks" name="weeks" defaultValue={String(weeks)}>
           {weekOptions.map((option) => (
             <option key={option} value={String(option)}>
-              {fill(t.weeks.option, { weeks: number.format(option) })}
+              {fill(option > 10 ? t.weeks.optionMany : t.weeks.optionFew, {
+                weeks: number.format(option),
+              })}
             </option>
           ))}
         </select>
@@ -100,11 +102,16 @@ export function AnalyticsView({
       : pending
         ? label.pending
         : label.notShown;
+  // "Week of {date}": on narrow screens the column headers are hidden, so
+  // the row header says by itself that the date is the week's start.
+  const [weekOfBefore, weekOfAfter] = t.weekOf.split('{date}');
   const weekHeader = (weekStart: string) => (
     <th scope="row">
+      {weekOfBefore}
       <time dateTime={weekStart}>
         <bdi>{day.format(new Date(`${weekStart}T00:00:00Z`))}</bdi>
       </time>
+      {weekOfAfter}
     </th>
   );
   const td = (name: string, content: ReactNode) => (
@@ -157,6 +164,11 @@ export function AnalyticsView({
       </bdi>
     );
   };
+  // Shown with or without a published version: with none, the API still
+  // counts every learner with a learning action here.
+  const excludedLine = (
+    <p>{fill(s.excluded, { cell: count(report.excludedOtherVersion) })}</p>
+  );
   const [versionBefore, versionAfter] = s.version.split('{label}');
   const [generatedBefore, generatedAfter] =
     t.overview.generated.split('{time}');
@@ -186,7 +198,9 @@ export function AnalyticsView({
             fewer: label.fewer,
           })}
         </p>
-        <p>{t.overview.activity}</p>
+        <p>
+          {t.overview.learningAction} {t.overview.activity}
+        </p>
         <p>
           {fill(t.overview.dropped, {
             days: number.format(report.inactiveDays),
@@ -217,7 +231,10 @@ export function AnalyticsView({
         ) : (
           <>
             <div className="admin-table-wrap">
-              <table className="admin-table analytics-table">
+              <table
+                className="admin-table analytics-table"
+                aria-describedby="analytics-total-note"
+              >
                 <caption className="visually-hidden">{a.caption}</caption>
                 <thead>
                   <tr>
@@ -245,7 +262,7 @@ export function AnalyticsView({
                 </tfoot>
               </table>
             </div>
-            <p className="admin-note">
+            <p className="admin-note" id="analytics-total-note">
               {fill(a.totalNote, {
                 fewer: label.fewer,
                 hidden: label.hidden,
@@ -314,7 +331,16 @@ export function AnalyticsView({
                 </tbody>
               </table>
             </div>
-            <p className="admin-note">{r.note}</p>
+            <p className="admin-note">
+              {fill(r.note, {
+                one: number.format(1),
+                a: number.format(7),
+                b: number.format(13),
+                two: number.format(4),
+                c: number.format(28),
+                d: number.format(34),
+              })}
+            </p>
           </>
         )}
       </section>
@@ -322,7 +348,10 @@ export function AnalyticsView({
       <section className="admin-card" aria-labelledby="analytics-stages">
         <h2 id="analytics-stages">{s.heading}</h2>
         {report.version === null ? (
-          <p>{s.noVersion}</p>
+          <>
+            <p>{s.noVersion}</p>
+            {excludedLine}
+          </>
         ) : (
           <>
             <p>
@@ -376,9 +405,7 @@ export function AnalyticsView({
                 </table>
               </div>
             )}
-            <p>
-              {fill(s.excluded, { cell: count(report.excludedOtherVersion) })}
-            </p>
+            {excludedLine}
           </>
         )}
       </section>
