@@ -35,6 +35,13 @@
 // of a temporary account. The owner seeds one preference row and one notice
 // per learner and the temporary account's rows, and removes them after.
 //
+// Analytics (#39, 39a): only elzero_api uses analytics_private and executes
+// its three public functions; no client role executes a helper. Through
+// PostgREST a learner cannot call them, and on a real API-role connection a
+// learner actor gets admin_forbidden and a min_cell below 5 analytics_invalid.
+// Learner B is made admin for the check through the owner SQL and revoked
+// afterwards; the result holds no user id. Nothing is written by the reads.
+//
 // `--force-leak` adds a temporary permissive policy on public.profiles (local
 // database only) to prove the check fails; the policy is always dropped.
 import { randomBytes } from 'node:crypto';
@@ -641,6 +648,108 @@ async function checkNotifications(owner) {
   }
 }
 
+// analytics (#39, 39a): grants, a PostgREST call refused, the admin check,
+// the min_cell floor and no user id in the aggregates.
+async function checkAnalytics(owner) {
+  const exposed = ['activation', 'retention', 'stage_funnel'];
+  const rows = await owner`select r.role, p.proname as name,
+      has_function_privilege(r.role, p.oid, 'EXECUTE') as can_execute
+    from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    cross join (values ('anon'), ('authenticated'), ('service_role'),
+      ('elzero_api')) as r(role)
+    where n.nspname = 'analytics_private'`;
+  report(rows.length > 0, `analytics functions found: ${rows.length / 4}`);
+  for (const row of rows) {
+    const expected = row.role === 'elzero_api' && exposed.includes(row.name);
+    report(
+      row.can_execute === expected,
+      `${row.role} execute analytics_private.${row.name}: ${row.can_execute}`,
+    );
+  }
+  const schema = await owner`select r.role,
+      has_schema_privilege(r.role, 'analytics_private', 'USAGE') as can_use
+    from (values ('anon'), ('authenticated'), ('service_role'),
+      ('elzero_api')) as r(role)`;
+  for (const row of schema)
+    report(
+      row.can_use === (row.role === 'elzero_api'),
+      `${row.role} usage on analytics_private: ${row.can_use}`,
+    );
+  const rpc = await authFetch(stack, '/rest/v1/rpc/activation', {
+    method: 'POST',
+    bearer: session.A.accessToken,
+    headers: { 'Content-Profile': 'analytics_private' },
+    body: JSON.stringify({
+      actor: session.A.userId,
+      as_of: new Date().toISOString(),
+      weeks: 12,
+      min_cell: 5,
+    }),
+  });
+  report(
+    rpc.status >= 400,
+    `A rpc analytics_private.activation: ${rpc.status}`,
+  );
+
+  const apiPass =
+    process.env.ELZERO_API_DB_PASSWORD ||
+    readEnvFile(dbFile).ELZERO_API_DB_PASSWORD;
+  if (!apiPass) fail('no API role password. Run `pnpm local:api-role` first.');
+  const actor = session.B.userId;
+  const [{ r }] = await owner`select admin_private.roles_of(${actor}) as r`;
+  const madeAdmin = r.admin !== true;
+  if (madeAdmin)
+    await owner`select admin_private.operator_set_role(${actor}, 'admin', true, 'Local smoke')`;
+  const api = sqlClient(apiRoleUrl(stack.dbUrl, apiPass));
+  const refused = async (run) => {
+    try {
+      await run();
+      return 'none';
+    } catch (error) {
+      return String(error?.message ?? error);
+    }
+  };
+  try {
+    for (const name of exposed) {
+      const third = name === 'stage_funnel' ? 14 : 12;
+      const learner = await refused(() =>
+        api.unsafe(
+          `select analytics_private.${name}($1::uuid, now(), $2::integer, 5)`,
+          [session.A.userId, third],
+        ),
+      );
+      report(
+        learner.includes('admin_forbidden'),
+        `learner A calls ${name}: ${learner}`,
+      );
+      const low = await refused(() =>
+        api.unsafe(
+          `select analytics_private.${name}($1::uuid, now(), $2::integer, 4)`,
+          [actor, third],
+        ),
+      );
+      report(
+        low.includes('analytics_invalid'),
+        `admin B calls ${name} with min_cell 4: ${low}`,
+      );
+      // Function names come from the fixed list above, never from input.
+      const [row] = await api.unsafe(
+        `select analytics_private.${name}($1::uuid, now(), $2::integer, 5)::text as result`,
+        [actor, third],
+      );
+      const text = String(row?.result ?? '');
+      report(
+        !text.includes(session.A.userId) && !text.includes(actor),
+        `admin B calls ${name}: no user id in the result`,
+      );
+    }
+  } finally {
+    if (madeAdmin)
+      await owner`select admin_private.operator_set_role(${actor}, 'admin', false, 'Local smoke cleanup')`;
+    await api.end();
+  }
+}
+
 const policy = 'zz_local_smoke_force_leak';
 const owner = sqlClient(stack.dbUrl);
 try {
@@ -659,6 +768,7 @@ try {
   await checkReviewQueue(owner);
   await checkAdminActions(owner);
   await checkNotifications(owner);
+  await checkAnalytics(owner);
 } finally {
   if (forceLeak) {
     await owner.unsafe(`drop policy if exists ${policy} on public.profiles`);

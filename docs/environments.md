@@ -446,3 +446,34 @@ order by 1, 2;
 Only `elzero_api` may show `true`. `pnpm test:local-rls` also checks that a learner cannot write any of the three tables through PostgREST (switches and consent events included) and, with seeded rows, reads only their own rows of the three tables.
 
 To reverse it, first remove the five notification routes (deploy the previous API), then from the owner connection run `drop schema notifications_private cascade;`, drop the three tables and `public.notification_consent_events_guard()`, and remove journal entry 28 (`0028_notifications`). This loses only the notices, the switches and the consent log; nothing else depends on them. Back up `public.notification_consent_events` first if the consent record must be kept.
+
+### Analytics migration
+
+Migration `0029_analytics` must follow `0028_notifications`; if main moves, renumber it. It adds the schema `analytics_private` with no relation in it: the functions `activation(uuid, timestamptz, integer, integer)`, `retention(uuid, timestamptz, integer, integer)` and `stage_funnel(uuid, timestamptz, integer, integer)`, executable only by `elzero_api`, and the helpers `staff()`, `learners()`, `activity(timestamptz)`, `check_args(timestamptz, integer, integer, integer, integer)`, `cell(bigint, bigint, integer)` and `rate(bigint, bigint, integer)`, executable by no client role. All are `security definer` with `search_path = ''` and `stable` or `immutable`; they read every learner's rows across RLS by design and return aggregates only. The migration creates no table, view or materialised view and changes no existing table, policy or grant. It adds no environment variable, secret or outside provider, and `analytics_private` must stay out of the Data API's exposed schemas (leave the Supabase API settings as they are). It is security-sensitive (definer functions that read across learners, and privacy definitions) and goes to the owner for review before merge; apply it to staging after 0028 with `pnpm local:migrate` locally or the usual owner connection.
+
+Check the schema and the functions:
+
+```sql
+select r.role,
+  has_schema_privilege(r.role, 'analytics_private', 'USAGE') as can_use
+from (values ('anon'), ('authenticated'), ('service_role'), ('elzero_api')) as r(role);
+
+select r.role, f.fn, has_function_privilege(r.role, f.fn, 'EXECUTE') as can_execute
+from (values ('anon'), ('authenticated'), ('service_role'), ('elzero_api')) as r(role)
+cross join (values
+  ('analytics_private.activation(uuid, timestamptz, integer, integer)'),
+  ('analytics_private.retention(uuid, timestamptz, integer, integer)'),
+  ('analytics_private.stage_funnel(uuid, timestamptz, integer, integer)'),
+  ('analytics_private.activity(timestamptz)'),
+  ('analytics_private.learners()')
+) as f(fn)
+order by 1, 2;
+
+select count(*) from pg_class c
+join pg_namespace n on n.oid = c.relnamespace
+where n.nspname = 'analytics_private';
+```
+
+Only `elzero_api` may show `true`, and only for the first three functions; the last query must return 0. Signed in as an admin, `GET /v1/admin/analytics` returns the figures; as anyone else it returns `403 forbidden`.
+
+To reverse it, first remove `GET /v1/admin/analytics` (deploy the previous API), then from the owner connection run `drop schema analytics_private cascade;` and remove journal entry 29 (`0029_analytics`). No learner data is lost: the schema holds only functions.
