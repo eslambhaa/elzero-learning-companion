@@ -783,11 +783,13 @@ test('AC14: the #127 section uses logical properties only', () => {
   assert.doesNotMatch(rules, /text-align:\s*(left|right)/);
 });
 
-// Normalised `name:value` lines of a token block.
+// Normalised `name:value` lines of a token block. #80 (AC23) adds the
+// --skill-* course colours to both blocks and the --md-* elevation and scrim
+// tokens to :root; they are left out so the #127 tokens stay pinned.
 const tokens = (body: string) =>
-  [...body.matchAll(/(color-scheme|--[\w-]+)\s*:\s*([^;]+);/g)].map(
-    (m) => `${m[1]}:${m[2].trim()}`,
-  );
+  [...body.matchAll(/(color-scheme|--[\w-]+)\s*:\s*([^;]+);/g)]
+    .filter((m) => !/^--(skill|md)-/.test(m[1]))
+    .map((m) => `${m[1]}:${m[2].trim()}`);
 const digest = (lines: string[]) =>
   createHash('sha256').update(lines.join('\n')).digest('hex');
 // Digests of the :root and dark token blocks on main a6fea5a (values

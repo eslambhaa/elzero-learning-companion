@@ -437,8 +437,13 @@ test('AC27: the inventory and the catalog reach only server modules', () => {
     );
   for (const path of files('.')) {
     const source = read(path);
+    // Only imports count: admin client forms use "inventory" as a form field.
     if (/^\s*['"]use client['"]/.test(source))
-      assert.doesNotMatch(source, /inventory|stage-catalog|first-lesson/, path);
+      assert.doesNotMatch(
+        source,
+        /(from\s*|import\s*\(\s*)['"][^'"]*(inventory|stage-catalog|first-lesson)[^'"]*['"]/,
+        path,
+      );
     if (/from\s+'[./]*(roadmap\/)?stage-catalog'/.test(source))
       assert.ok(
         ['./roadmap/page.tsx', './roadmap/[stage]/page.tsx'].includes(path),
