@@ -67,7 +67,7 @@ export default async function Login({
                   height={20}
                   alt=""
                   aria-hidden="true"
-                />{' '}
+                />
                 {label}
               </button>
             </form>
@@ -129,7 +129,7 @@ export default async function Login({
               : 'Explore the course preview'}
           </Link>
         </p>
-        <p className="privacy-note">
+        <div className="privacy-note">
           <span className="privacy-icon">
             <img
               src="/design/login-privacy.svg"
@@ -138,10 +138,17 @@ export default async function Login({
               height="18"
             />
           </span>
-          {locale === 'ar'
-            ? 'تفضيلات حسابك خاصة بك.'
-            : 'Your account preferences are private.'}
-        </p>
+          <div>
+            <strong className="privacy-title">
+              {locale === 'ar' ? 'تفضيلات خاصة' : 'Private preferences'}
+            </strong>
+            <p className="privacy-description">
+              {locale === 'ar'
+                ? 'تفضيلات حسابك خاصة بك.'
+                : 'Your account preferences are private.'}
+            </p>
+          </div>
+        </div>
       </section>
       <aside className="login-showcase">
         <span className="showcase-badge">Front-End</span>

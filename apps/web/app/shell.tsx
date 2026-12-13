@@ -314,7 +314,10 @@ export function Shell({
                     </>
                   ) : (
                     <>
-                      <Link href="/login">{t.signIn}</Link>
+                      {/* No sign-in link on the sign-in page itself (#89). */}
+                      {pathname !== '/login' && (
+                        <Link href="/login">{t.signIn}</Link>
+                      )}
                       {pathname === '/' && (
                         <Link className="public-start" href="/onboarding">
                           {locale === 'ar' ? 'ابدأ مجانًا' : 'Get started'}

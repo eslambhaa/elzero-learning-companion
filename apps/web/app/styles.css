@@ -258,7 +258,6 @@ a.button {
 .sign-in-options {
   display: grid;
   gap: 0.75rem;
-  max-width: 22rem;
   margin-block-start: 2rem;
 }
 .sign-in-options form {
@@ -1934,8 +1933,17 @@ html[data-reduced-motion='true'] *::after {
 }
 .provider-button {
   border-radius: 999px;
-  width: 100%;
-  min-height: 48px;
+  inline-size: 100%;
+  min-block-size: 48px;
+  /* Icon and label centred on one line in both directions (#89). */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
+.provider-button img {
+  display: block;
+  flex: none;
 }
 .provider-button span {
   font-size: 1.25rem;
@@ -2464,6 +2472,16 @@ html[data-reduced-motion='true'] *::after {
 .privacy-icon {
   background: var(--accent-soft);
   color: var(--accent);
+}
+/* A short bold title over a one-to-two-line description (#89). */
+.privacy-title {
+  display: block;
+  color: var(--text);
+}
+.privacy-description {
+  margin-block: 0.25rem 0;
+  color: var(--muted);
+  line-height: 1.5;
 }
 .login-divider {
   display: flex;
