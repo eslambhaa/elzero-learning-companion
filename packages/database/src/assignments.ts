@@ -1,3 +1,4 @@
+import { normalizeGithubRepositoryUrl } from '@elzero/shared';
 import { sql } from 'drizzle-orm';
 import type { Database, UserTransaction } from './index.js';
 import { evaluateStageAccess } from './stage-access.js';
@@ -59,41 +60,6 @@ type Recorded =
 const itemKeyFormat = /^[a-z0-9]+([._-][a-z0-9]+)*$/;
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 const key = /^[A-Za-z0-9_-]{8,128}$/;
-
-// Same rules as normalizeGithubRepositoryUrl in @elzero/shared, repeated so
-// the store never records a link the API boundary would refuse.
-const owner = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
-const repository = /^[A-Za-z0-9._-]{1,100}$/;
-const segment = /^[A-Za-z0-9._~!$&()*+,;=:@%-]+$/;
-const dotSegment = /^(?:\.|%2e){1,2}$/i;
-function normalizeGithubUrl(value: string): string | null {
-  if (value.length > 500 || !/^https:\/\/github\.com\//i.test(value))
-    return null;
-  if (/[\s\\\p{Cc}]/u.test(value) || /[?#]/.test(value)) return null;
-  let url: URL;
-  try {
-    url = new URL(value);
-  } catch {
-    return null;
-  }
-  if (url.hostname !== 'github.com' || url.username || url.password)
-    return null;
-  if (url.port || url.search || url.hash) return null;
-  let path = value.slice('https://github.com'.length);
-  if (path.endsWith('/')) path = path.slice(0, -1);
-  const [name, repo, ...rest] = path.slice(1).split('/');
-  if (
-    name === undefined ||
-    repo === undefined ||
-    !owner.test(name) ||
-    !repository.test(repo) ||
-    repo === '.' ||
-    repo === '..' ||
-    rest.some((part) => !segment.test(part) || dotSegment.test(part))
-  )
-    return null;
-  return `https://github.com${path}`;
-}
 
 function isAssignmentKey(value: unknown): value is string {
   return (
@@ -184,7 +150,7 @@ export function createAssignmentStore(db: Database) {
         throw new Error('Invalid idempotency key.');
       const githubUrl =
         typeof input.githubUrl === 'string'
-          ? normalizeGithubUrl(input.githubUrl)
+          ? normalizeGithubRepositoryUrl(input.githubUrl)
           : null;
       if (githubUrl === null) throw new Error('Invalid GitHub URL.');
       if (!isAssignmentKey(input.assignmentKey))

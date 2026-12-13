@@ -4,90 +4,34 @@ import {
   assignmentKeySchema,
   assignmentResponseSchema,
   githubRepositoryUrlSchema,
+  normalizeGithubRepositoryUrl,
   submissionCreateSchema,
   submissionIdSchema,
   submissionSchema,
 } from './index.js';
+import {
+  acceptedGithubRepositoryUrls,
+  rejectedGithubRepositoryUrls,
+} from './testing.js';
 
 const cssGroup = 'css.assignments-01-04';
 
 test('accepted GitHub URLs are normalized', () => {
-  for (const [input, output] of [
-    ['https://github.com/owner/repo', 'https://github.com/owner/repo'],
-    ['https://github.com/owner/repo/', 'https://github.com/owner/repo'],
-    ['https://GitHub.com/owner/repo/', 'https://github.com/owner/repo'],
-    ['HTTPS://GITHUB.COM/Owner/Repo', 'https://github.com/Owner/Repo'],
-    [
-      'https://github.com/owner/repo/tree/main/src',
-      'https://github.com/owner/repo/tree/main/src',
-    ],
-    [
-      'https://github.com/owner/repo/blob/main/index.html',
-      'https://github.com/owner/repo/blob/main/index.html',
-    ],
-    ['https://github.com/a-b/my.repo_1', 'https://github.com/a-b/my.repo_1'],
-  ]) {
+  for (const [input, output] of acceptedGithubRepositoryUrls) {
+    assert.equal(normalizeGithubRepositoryUrl(input), output, input);
     assert.equal(githubRepositoryUrlSchema.parse(input), output, input);
+    // Normalizing is idempotent.
+    assert.equal(normalizeGithubRepositoryUrl(output), output, output);
   }
 });
 
 test('rejected GitHub URLs fail validation', () => {
-  const rejected = [
-    // Other schemes.
-    'http://github.com/owner/repo',
-    'ftp://github.com/owner/repo',
-    'javascript:alert(1)//github.com/owner/repo',
-    'git@github.com:owner/repo.git',
-    'ssh://github.com/owner/repo',
-    'github.com/owner/repo',
-    '//github.com/owner/repo',
-    // Other hosts.
-    'https://www.github.com/owner/repo',
-    'https://owner.github.io/repo',
-    'https://gist.github.com/owner/repo',
-    'https://github.com.evil.com/owner/repo',
-    'https://evilgithub.com/owner/repo',
-    // Userinfo and ports.
-    'https://user@github.com/owner/repo',
-    'https://user:pass@github.com/owner/repo',
-    'https://github.com:443/owner/repo',
-    'https://github.com:8080/owner/repo',
-    'https://github.com@evil.com/owner/repo',
-    // Owner and repository.
-    'https://github.com/',
-    'https://github.com/owner',
-    'https://github.com/owner/',
-    'https://github.com//repo',
-    'https://github.com/owner/.',
-    'https://github.com/owner/..',
-    'https://github.com/owner/../other',
-    'https://github.com/-owner/repo',
-    'https://github.com/owner/re%20po',
-    'https://github.com/owner/repo//tree',
-    'https://github.com/owner/repo//',
-    'https://github.com/owner/repo/./x',
-    'https://github.com/owner/repo/../x',
-    'https://github.com/owner/repo/%2e%2e/x',
-    'https://github.com/owner/repo/%2E',
-    'https://github.com/owner/%2e%2e',
-    // Query, fragment, whitespace and backslash.
-    'https://github.com/owner/repo?tab=readme',
-    'https://github.com/owner/repo?',
-    'https://github.com/owner/repo#readme',
-    'https://github.com/owner/repo#',
-    'https://github.com/owner/repo ',
-    ' https://github.com/owner/repo',
-    'https://github.com/owner/re po',
-    'https://github.com/owner/repo\n',
-    'https://github.com/owner/repo\t/x',
-    'https://github.com/owner/repo\u0000',
-    'https://github.com\\owner\\repo',
-    'https://github.com/owner/repo\\x',
-    // Too long.
-    `https://github.com/owner/repo/${'a'.repeat(500)}`,
-    '',
-  ];
-  for (const input of rejected) {
+  for (const input of rejectedGithubRepositoryUrls) {
+    assert.equal(
+      normalizeGithubRepositoryUrl(input),
+      null,
+      JSON.stringify(input),
+    );
     assert.equal(
       githubRepositoryUrlSchema.safeParse(input).success,
       false,
