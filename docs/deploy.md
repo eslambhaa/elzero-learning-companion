@@ -29,7 +29,7 @@ These come from the providers' own docs, read on 2026-12-12. Check them again be
 - **Supabase free plan**: 2 active projects, 500 MB of database storage each, and a free project is paused after a week with too little database activity.
 - **Vercel Hobby**: free, for personal and non-commercial use. A private staging site fits that; check the terms again before any commercial use. The owner already uses Vercel for a personal site.
 
-**Known staging limitation: the API's cold start.** The web app waits at most 3 seconds for the API (`timeoutMs` in `apps/web/app/api-client.ts`; 10 seconds for one admin call). A sleeping Render free service takes about a minute to start, so the first page after 15 quiet minutes can show a "could not load" or "settings cannot be loaded" message. Wait a minute and reload. This is expected on staging and is not a bug to fix in the app; it stays until the owner decides otherwise.
+**Known staging limitation: the API's cold start.** The web app waits at most 3 seconds for the API (`timeoutMs` in `apps/web/app/api-client.ts`; 10 seconds, `adminWriteTimeoutMs`, for the content admin calls and the role change). A sleeping Render free service takes about a minute to start, so the first page after 15 quiet minutes can show a "could not load" or "settings cannot be loaded" message. Wait a minute and reload. This is expected on staging and is not a bug to fix in the app; it stays until the owner decides otherwise.
 
 ## Before you start
 

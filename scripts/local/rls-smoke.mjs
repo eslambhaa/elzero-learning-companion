@@ -9,6 +9,11 @@
 // published Front-End version; learner A's missing completions are added for
 // the check and removed afterwards, with the certificate.
 //
+// Admin roles (#37, 37a): two concurrent grants of one role to one target on
+// two real API-role connections give one `changed`, one `unchanged` and one
+// audit row. Learner B is made admin for the check through the owner SQL and
+// the grants are revoked afterwards; the audit rows stay (append-only).
+//
 // `--force-leak` adds a temporary permissive policy on public.profiles (local
 // database only) to prove the check fails; the policy is always dropped.
 import { randomBytes } from 'node:crypto';
@@ -301,6 +306,53 @@ async function checkCertificates(owner) {
   }
 }
 
+// admin roles (#37, 37a): two concurrent grants of `moderator` to learner A by
+// admin B on two API-role connections serialise into one change and one audit
+// row. Grants made here are revoked; audit rows are append-only and stay.
+async function checkAdminRoles(owner) {
+  const target = session.A.userId;
+  const actor = session.B.userId;
+  const held = async (user, role) => {
+    const [{ r }] = await owner`select admin_private.roles_of(${user}) as r`;
+    return r[role] === true;
+  };
+  if (await held(target, 'moderator')) {
+    report(false, 'admin role concurrency: learner A is already a moderator');
+    return;
+  }
+  const apiPass =
+    process.env.ELZERO_API_DB_PASSWORD ||
+    readEnvFile(dbFile).ELZERO_API_DB_PASSWORD;
+  if (!apiPass) fail('no API role password. Run `pnpm local:api-role` first.');
+  const madeAdmin = !(await held(actor, 'admin'));
+  if (madeAdmin)
+    await owner`select admin_private.operator_set_role(${actor}, 'admin', true, 'Local smoke')`;
+  const first = sqlClient(apiRoleUrl(stack.dbUrl, apiPass));
+  const second = sqlClient(apiRoleUrl(stack.dbUrl, apiPass));
+  try {
+    const [{ t0 }] = await owner`select clock_timestamp() as t0`;
+    const grant = (sql) =>
+      sql`select outcome from admin_private.set_role(${actor}, ${target},
+        'moderator', true, 'Local smoke concurrency')`;
+    const [[one], [two]] = await Promise.all([grant(first), grant(second)]);
+    report(
+      [one.outcome, two.outcome].sort().join() === 'changed,unchanged',
+      'concurrent role grants: one changed, one unchanged',
+    );
+    const [{ n }] = await owner`select count(*)::int as n
+      from admin_private.audit_events
+      where target_user_id = ${target} and role = 'moderator'
+        and action = 'role.grant' and occurred_at >= ${t0}`;
+    report(n === 1, `concurrent role grants: ${n} audit row(s)`);
+  } finally {
+    await owner`select admin_private.operator_set_role(${target}, 'moderator', false, 'Local smoke cleanup')`;
+    if (madeAdmin)
+      await owner`select admin_private.operator_set_role(${actor}, 'admin', false, 'Local smoke cleanup')`;
+    await first.end();
+    await second.end();
+  }
+}
+
 const policy = 'zz_local_smoke_force_leak';
 const owner = sqlClient(stack.dbUrl);
 try {
@@ -315,6 +367,7 @@ try {
   await check(owner);
   await checkXp(owner);
   await checkCertificates(owner);
+  await checkAdminRoles(owner);
 } finally {
   if (forceLeak) {
     await owner.unsafe(`drop policy if exists ${policy} on public.profiles`);

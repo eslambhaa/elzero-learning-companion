@@ -1,0 +1,120 @@
+import Link from 'next/link';
+import type { AuditEvent, AuditFeedResponse } from '@elzero/shared';
+import type { Locale } from '../../preferences';
+import { adminRolesCopy } from '../roles-copy';
+
+// /admin/audit (#37, 37a): the merged audit trail, newest first, as the API
+// sends it. A table on wide screens; at narrow widths each row stacks as a
+// card with its labels (styles.css). Ids are isolated left-to-right, reasons
+// keep their own direction.
+export function AuditView({
+  locale,
+  feed,
+  older = false,
+  expired = false,
+}: {
+  locale: Locale;
+  feed: AuditFeedResponse | null;
+  // True on a page reached through "Show older".
+  older?: boolean;
+  // True when the API refused the "Show older" cursor (400).
+  expired?: boolean;
+}) {
+  const t = adminRolesCopy[locale];
+  const a = t.auditPage;
+  if (!feed)
+    return (
+      <p className="alert" role="alert">
+        {expired ? (
+          <>
+            {a.expired} <Link href="/admin/audit">{a.newest}</Link>
+          </>
+        ) : (
+          <>
+            {a.unavailable} <a href="">{t.reload}</a>
+          </>
+        )}
+      </p>
+    );
+  const times = new Intl.DateTimeFormat(locale === 'ar' ? 'ar-EG' : 'en', {
+    dateStyle: 'medium',
+    timeStyle: 'medium',
+    timeZone: 'UTC',
+  });
+  const none = (
+    <>
+      <span aria-hidden="true">–</span>
+      <span className="visually-hidden">{a.none}</span>
+    </>
+  );
+  const id = (value: string | null) =>
+    value ? (
+      <bdi dir="ltr" className="mono">
+        {value}
+      </bdi>
+    ) : (
+      none
+    );
+  const by = (event: AuditEvent) =>
+    event.actor.kind === 'operator' ? a.owner : id(event.actor.userId);
+  return (
+    <section className="admin-card">
+      {feed.events.length === 0 ? (
+        <p>{a.empty}</p>
+      ) : (
+        <div className="admin-table-wrap">
+          <table className="admin-table admin-audit-table">
+            <caption className="visually-hidden">{a.caption}</caption>
+            <thead>
+              <tr>
+                <th scope="col">{a.timeColumn}</th>
+                <th scope="col">{a.actionColumn}</th>
+                <th scope="col">{a.byColumn}</th>
+                <th scope="col">{a.targetColumn}</th>
+                <th scope="col">{a.roleColumn}</th>
+                <th scope="col">{a.versionColumn}</th>
+                <th scope="col">{a.reasonColumn}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {feed.events.map((event) => (
+                <tr key={event.id}>
+                  <td data-label={a.timeColumn}>
+                    <time dateTime={event.occurredAt}>
+                      {times.format(new Date(event.occurredAt))}{' '}
+                      <bdi>{a.utc}</bdi>
+                    </time>
+                  </td>
+                  <td data-label={a.actionColumn}>{t.actions[event.action]}</td>
+                  <td data-label={a.byColumn}>{by(event)}</td>
+                  <td data-label={a.targetColumn}>{id(event.targetUserId)}</td>
+                  <td data-label={a.roleColumn}>
+                    {event.role ? t.roles[event.role] : none}
+                  </td>
+                  <td data-label={a.versionColumn}>
+                    {id(event.contentVersionId)}
+                  </td>
+                  <td data-label={a.reasonColumn}>
+                    {event.reason ? <bdi dir="auto">{event.reason}</bdi> : none}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {(feed.nextCursor || older) && (
+        <p className="admin-pager">
+          {older && <Link href="/admin/audit">{a.newest}</Link>}
+          {feed.nextCursor && (
+            <Link
+              href={`/admin/audit?cursor=${encodeURIComponent(feed.nextCursor)}`}
+            >
+              {a.older}
+            </Link>
+          )}
+        </p>
+      )}
+    </section>
+  );
+}
