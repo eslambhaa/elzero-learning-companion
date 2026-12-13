@@ -32,6 +32,7 @@ import type {
   AdminActionStore,
   ReviewQueueStore,
   NotificationStore,
+  AnalyticsStore,
 } from '@elzero/database';
 import {
   assignmentResponseSchema,
@@ -63,6 +64,7 @@ import {
 import { registerContentAdmin } from './content-admin.js';
 import { registerAdminRoles } from './admin-roles.js';
 import { registerAdminActions } from './admin-actions.js';
+import { registerAnalytics } from './analytics.js';
 import { authenticate, type AuthConfig } from './auth.js';
 import { createComparisonLimit } from './comparison-limit.js';
 import {
@@ -118,6 +120,7 @@ export type AppOptions = {
   adminActions?: AdminActionStore | null;
   gradingQueue?: ReviewQueueStore | null;
   notifications?: NotificationStore | null;
+  analytics?: AnalyticsStore | null;
   // Tests inject a fixed sequence to force a code collision.
   generateVerificationCode?: () => string;
   logStream?: FastifyLoggerOptions['stream'];
@@ -237,6 +240,7 @@ export function createApp({
   adminActions = null,
   gradingQueue = null,
   notifications = null,
+  analytics = null,
   generateVerificationCode,
   logStream,
 }: AppOptions = {}) {
@@ -338,6 +342,7 @@ export function createApp({
       registerContentAdmin(v1, contentAdmin);
       registerAdminRoles(v1, adminRoles);
       registerAdminActions(v1, adminRoles, adminActions);
+      registerAnalytics(v1, adminRoles, analytics);
       registerStudySessions(v1, studySessions, preferences);
       registerGradingJobs(v1, gradingJobs, (request, reply) =>
         admitWrite(submissionLimit, request, reply),
