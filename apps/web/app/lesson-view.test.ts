@@ -540,6 +540,37 @@ test('AC8: with neither link the fallback says so in both languages', () => {
   }
 });
 
+test('AC8 (round 2): the fallback body names only the links that are shown', () => {
+  // Neither link: no sentence about official links, in both languages.
+  for (const [locale, mention] of [
+    ['en', /official link/i],
+    ['ar', /الرابط الرسمي|الروابط الرسمية/],
+  ] as const) {
+    const body = textOf(
+      player(render(ok(lesson({ video: false, source: false })), { locale })),
+    );
+    const withoutNoLink = body
+      .replace('No official link is available for this lesson yet', '')
+      .replace('لا يوجد رابط رسمي لهذا الدرس بعد', '');
+    assert.doesNotMatch(withoutNoLink, mention, locale);
+  }
+  // No video: it says the lesson has no video, not that a fault happened,
+  // and points to the one link that is shown.
+  const none = textOf(player(render(ok(lesson({ video: false })))));
+  assert.ok(none.includes('This lesson has no video to show on this page.'));
+  assert.doesNotMatch(none, /right now/);
+  assert.ok(
+    none.includes('Use the official link to read the lesson, then come back.'),
+  );
+  const noneAr = textOf(
+    player(render(ok(lesson({ video: false })), { locale: 'ar' })),
+  );
+  assert.ok(noneAr.includes('لا يوجد فيديو لهذا الدرس لعرضه في هذه الصفحة.'));
+  assert.ok(
+    noneAr.includes('استخدم الرابط الرسمي لقراءة الدرس ثم عد إلى هنا.'),
+  );
+});
+
 // Action card (AC 10-11)
 
 test('AC10-11: the action card has Review later, then Previous and Next, then the 0 XP line, and no official links', () => {

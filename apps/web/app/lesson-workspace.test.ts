@@ -147,6 +147,21 @@ test('AC5: the current row scrolls into view without smooth scrolling', () => {
   assert.doesNotMatch(code, /behavior:\s*'smooth'/);
 });
 
+test('AC5 (round 2): the scroll runs only when the shown list overflows, so the page does not jump', () => {
+  const code = view();
+  // The list has its own ref, and the effect checks it overflows and is shown
+  // before it calls scrollIntoView.
+  assert.match(code, /<ol\s+ref=\{list\}/);
+  const effect = code.slice(
+    code.indexOf('React.useEffect', code.indexOf('function Outline')),
+  );
+  const scroll = effect.indexOf('scrollIntoView(');
+  assert.ok(scroll > 0);
+  const guard = effect.slice(0, scroll);
+  assert.match(guard, /scrollHeight\s*>\s*\w+\.clientHeight/);
+  assert.match(guard, /getClientRects\(\)\.length\s*===\s*0/);
+});
+
 test('AC8 and AC13: offline fallback copy, focus labels and cleanup are in the view in both languages', () => {
   const code = view();
   for (const copy of [
@@ -202,6 +217,13 @@ test('AC19 and Q3: the two player-stage tokens are the only new colours, the sam
   assert.equal(
     value('.lesson-player', 'color', 1440),
     'var(--on-player-stage)',
+  );
+});
+
+test('AC19 (round 2): the player card has a hairline edge so it shows on the dark page', () => {
+  assert.equal(
+    value('.lesson-player', 'border', 1440),
+    '1px solid color-mix(in srgb, var(--on-player-stage) 14%, transparent)',
   );
 });
 
@@ -317,6 +339,10 @@ test('AC13: focus mode hides the shell and outline and keeps main and notes', ()
     assert.equal(value(selector, 'display', 1440), 'none', selector);
   assert.equal(
     value('html[data-focus-mode] .lesson-grid', 'grid-template-columns', 1440),
+    'minmax(0, 1fr) minmax(0, 20rem)',
+  );
+  assert.equal(
+    value('html[data-focus-mode] .lesson-grid', 'grid-template-columns', 1000),
     'minmax(0, 1fr) minmax(0, 20rem)',
   );
   assert.equal(

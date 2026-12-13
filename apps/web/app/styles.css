@@ -3373,7 +3373,7 @@ html[data-theme='dark'] .extra-courses {
   padding-inline: 0.5rem;
   border-radius: 9999px;
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--on-secondary-container);
   font-size: 0.75rem;
   font-weight: 700;
 }
@@ -3392,7 +3392,7 @@ html[data-theme='dark'] .extra-courses {
 }
 .lesson-outline-row {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 0.5rem;
   min-block-size: 44px;
@@ -3471,6 +3471,7 @@ html[data-theme='dark'] .extra-courses {
   display: flex;
   flex-direction: column;
   min-inline-size: 0;
+  border: 1px solid color-mix(in srgb, var(--on-player-stage) 14%, transparent);
   border-radius: 28px;
   overflow: hidden;
   background: var(--player-stage);
@@ -3834,9 +3835,11 @@ html[data-focus-mode][dir='rtl'] .academy-canvas-frame {
   border-radius: 28px;
 }
 @media (max-width: 1120px) {
-  .lesson-grid,
-  html[data-focus-mode] .lesson-grid {
+  .lesson-grid {
     grid-template-columns: minmax(0, 1fr) minmax(0, 18.75rem);
+  }
+  html[data-focus-mode] .lesson-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 20rem);
   }
   .lesson-outline,
   .lesson-placeholder-outline {

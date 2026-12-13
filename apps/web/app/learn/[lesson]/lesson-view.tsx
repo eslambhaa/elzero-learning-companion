@@ -46,8 +46,12 @@ const text = {
     xp: 'Watching the video earns 0 XP and does not count as progress; XP and verification come from assignments.',
     reviewLater: 'Review later',
     unavailableTitle: 'Video unavailable here',
-    unavailableBody:
-      'The video cannot be shown on this page right now. Use the official links to watch or read the lesson, then come back.',
+    unavailableFault: 'The video cannot be shown on this page right now.',
+    unavailableNone: 'This lesson has no video to show on this page.',
+    useBothLinks:
+      'Use the official links to watch or read the lesson, then come back.',
+    useWatchLink: 'Use the official link to watch the lesson, then come back.',
+    useReadLink: 'Use the official link to read the lesson, then come back.',
     offline:
       'Your connection is lost. The video will return once you are back online.',
     noLink: 'No official link is available for this lesson yet',
@@ -83,8 +87,12 @@ const text = {
     xp: 'مشاهدة الفيديو لا تمنحك أي نقاط XP ولا تُحتسب كتقدّم؛ النقاط والتحقق يأتيان من التكليفات.',
     reviewLater: 'مراجعة لاحقًا',
     unavailableTitle: 'الفيديو غير متاح هنا',
-    unavailableBody:
-      'تعذّر عرض الفيديو في هذه الصفحة الآن. استخدم الروابط الرسمية لمشاهدة الدرس أو قراءته ثم عد إلى هنا.',
+    unavailableFault: 'تعذّر عرض الفيديو في هذه الصفحة الآن.',
+    unavailableNone: 'لا يوجد فيديو لهذا الدرس لعرضه في هذه الصفحة.',
+    useBothLinks:
+      'استخدم الروابط الرسمية لمشاهدة الدرس أو قراءته ثم عد إلى هنا.',
+    useWatchLink: 'استخدم الرابط الرسمي لمشاهدة الدرس ثم عد إلى هنا.',
+    useReadLink: 'استخدم الرابط الرسمي لقراءة الدرس ثم عد إلى هنا.',
     offline: 'انقطع الاتصال بالإنترنت. سيعود الفيديو عند عودة الاتصال.',
     noLink: 'لا يوجد رابط رسمي لهذا الدرس بعد',
     external: '(يفتح في تبويب جديد)',
@@ -236,12 +244,12 @@ function Icon({
       className={`lesson-icon lesson-icon-${name}`}
       aria-hidden="true"
       focusable="false"
-      width="20"
-      height="20"
+      width="18"
+      height="18"
       viewBox="0 0 24 24"
       fill={filled ? 'currentColor' : 'none'}
       stroke="currentColor"
-      strokeWidth="2"
+      strokeWidth="1.8"
       strokeLinecap="round"
       strokeLinejoin="round"
     >
@@ -378,6 +386,28 @@ function Breadcrumb({
   );
 }
 
+/**
+ * The fallback body. It names only the links that are really shown, and
+ * tells a lesson with no video apart from a player that failed.
+ */
+function unavailableBody(
+  t: Text,
+  hasVideo: boolean,
+  youtubeUrl: string | null | undefined,
+  sourceUrl: string | null | undefined,
+): string {
+  const first = hasVideo ? t.unavailableFault : t.unavailableNone;
+  const links =
+    youtubeUrl && sourceUrl
+      ? t.useBothLinks
+      : youtubeUrl
+        ? t.useWatchLink
+        : sourceUrl
+          ? t.useReadLink
+          : null;
+  return links ? `${first} ${links}` : first;
+}
+
 type OutlineItem = LessonResponse['outline'][number];
 
 /**
@@ -419,6 +449,7 @@ function Outline({
   const id = React.useId();
   const [open, setOpen] = React.useState(false);
   const current = React.useRef<HTMLAnchorElement>(null);
+  const list = React.useRef<HTMLOListElement>(null);
   const { rows, grouped } = outlineRows(
     lesson.outline,
     group,
@@ -426,10 +457,15 @@ function Outline({
   );
   const place = rows.findIndex((item) => item.key === lesson.lesson.key) + 1;
 
-  // Bring the current row into view inside the scrolling list. It does
-  // nothing while the list is collapsed.
+  // Bring the current row into view, but only when the list is shown and
+  // scrolls by itself (the long full-course list). A short group list never
+  // scrolls, so the page is not moved on load.
   React.useEffect(() => {
-    current.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    const box = list.current;
+    const row = current.current;
+    if (!box || !row || box.getClientRects().length === 0) return;
+    if (box.scrollHeight > box.clientHeight)
+      row.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [open]);
 
   const title =
@@ -469,7 +505,12 @@ function Outline({
           {chip}
         </h2>
       </div>
-      <ol className="lesson-outline-list" id={`${id}-list`} hidden={!open}>
+      <ol
+        ref={list}
+        className="lesson-outline-list"
+        id={`${id}-list`}
+        hidden={!open}
+      >
         {rows.map((item) => {
           const isCurrent = item.key === lesson.lesson.key;
           return (
@@ -698,7 +739,9 @@ function LessonWorkspace({
               <div className="lesson-unavailable">
                 <Icon name="tv" />
                 <h2>{t.unavailableTitle}</h2>
-                <p>{t.unavailableBody}</p>
+                <p>
+                  {unavailableBody(t, video !== null, youtubeUrl, sourceUrl)}
+                </p>
                 {offline && <p>{t.offline}</p>}
                 {youtubeUrl || sourceUrl ? (
                   <div className="lesson-unavailable-links">
