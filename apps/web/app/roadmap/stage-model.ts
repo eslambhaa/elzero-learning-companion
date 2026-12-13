@@ -143,9 +143,7 @@ export function stageIconName(stageKey: string): string | null {
 }
 
 // One-line course descriptions copied from the Figma Roadmap frames (#80 Q2).
-// They describe the course, not the learner. The Arabic Jest line says
-// "فحص" where Figma says "اختبار", so the roadmap never reads as offering a
-// quiz (#80 AC9). The Arabic JavaScript line ends
+// They describe the course, not the learner. The Arabic JavaScript line ends
 // with a left-to-right mark so that "ES6+" keeps its plus sign after the 6.
 const descriptions = new Map<string, { en: string; ar: string }>([
   [
@@ -187,7 +185,7 @@ const descriptions = new Map<string, { en: string; ar: string }>([
     'jest',
     {
       en: 'Unit testing and code quality',
-      ar: 'فحص الوحدات وضمان جودة الكود',
+      ar: 'اختبار الوحدات وضمان جودة الكود',
     },
   ],
   [

@@ -5,7 +5,12 @@ import { useRouter } from 'next/navigation';
 import type { RoadmapResponse } from '@elzero/shared';
 import type { ApiResult } from '../../api-preferences';
 import type { Locale } from '../../preferences';
-import { roadmapErrorMessage, roadmapText } from '../roadmap-view';
+import {
+  countLabel,
+  formatDay,
+  roadmapErrorMessage,
+  roadmapText,
+} from '../roadmap-copy';
 import {
   BackIcon,
   BookIcon,
@@ -45,12 +50,10 @@ const text = {
     noGroups: 'Lesson groups for this stage are not available yet.',
     range: 'Lessons',
     ungrouped: 'Lessons without grouped assignments',
-    lessons: (count: number) => (count === 1 ? 'lesson' : 'lessons'),
-    assignments: (count: number) =>
-      count === 1 ? 'assignment' : 'assignments',
     openLessons: 'Lessons',
     openAssignments: 'Assignments',
     opensElzero: '(opens Elzero Web School)',
+    opensNewTab: '(opens in a new tab)',
     requirements: 'Stage completion requirements',
     requiredLessons: 'Lessons (source: Elzero)',
     requiredAssignments: 'Assignments (source: Elzero)',
@@ -79,11 +82,10 @@ const text = {
     noGroups: 'مجموعات الدروس لهذه المرحلة غير متاحة بعد.',
     range: 'الدروس',
     ungrouped: 'دروس بلا تكليفات مجمّعة',
-    lessons: () => 'درس',
-    assignments: () => 'تكليف',
     openLessons: 'الدروس',
     openAssignments: 'التكليفات',
     opensElzero: '(يفتح موقع أكاديمية الزيرو)',
+    opensNewTab: '(يفتح في تبويب جديد)',
     requirements: 'شروط إكمال المرحلة',
     requiredLessons: 'الدروس (المصدر: الزيرو)',
     requiredAssignments: 'التكليفات (المصدر: الزيرو)',
@@ -93,7 +95,7 @@ const text = {
     quizUnknown: 'لم يُحدَّد بعد',
     quizAbsent: 'غير متوفر',
     quizAvailable: 'افتح الاختبار الرسمي',
-    quizWarning: 'النتائج الخارجية لا يتم التحقق منها تلقائيًا.',
+    quizWarning: 'لا نتحقق تلقائيًا من النتائج الخارجية.',
     quizSource: 'المصدر',
   },
 };
@@ -103,12 +105,17 @@ function External({
   href,
   className,
   children,
+  hint,
   ltr = false,
+  describedBy,
 }: {
   href: string;
   className?: string;
   children: React.ReactNode;
+  /** Visually hidden text that says where the new tab goes. */
+  hint: string;
   ltr?: boolean;
+  describedBy?: string;
 }) {
   return (
     <a
@@ -117,10 +124,16 @@ function External({
       dir={ltr ? 'ltr' : undefined}
       target="_blank"
       rel="noopener noreferrer"
+      aria-describedby={describedBy}
     >
       {children}
+      <span className="visually-hidden"> {hint}</span>
     </a>
   );
+}
+
+function Day({ locale, day }: { locale: Locale; day: string }) {
+  return <time dateTime={day}>{formatDay(locale, day)}</time>;
 }
 
 function GroupRow({
@@ -135,6 +148,7 @@ function GroupRow({
   locked: boolean;
 }) {
   const arabic = locale === 'ar' && group.titleAr;
+  const titleId = React.useId();
   return (
     <li className="stage-group" data-group={group.key}>
       <div className="stage-group-info">
@@ -145,7 +159,7 @@ function GroupRow({
               {group.firstLesson}–{group.lastLesson}
             </bdi>
           </span>
-          <h3 className="stage-group-title">
+          <h3 id={titleId} className="stage-group-title">
             {arabic ? (
               group.titleAr
             ) : group.titleEn ? (
@@ -158,12 +172,9 @@ function GroupRow({
         <p className="stage-group-counts">
           <BookIcon />
           <span>
-            {group.lessonCount} {t.lessons(group.lessonCount)}
+            {countLabel(locale, 'lesson', group.lessonCount)}
             {group.assignmentsUrl !== null && (
-              <>
-                {' '}
-                • {group.assignmentCount} {t.assignments(group.assignmentCount)}
-              </>
+              <> • {countLabel(locale, 'assignment', group.assignmentCount)}</>
             )}
           </span>
         </p>
@@ -174,6 +185,7 @@ function GroupRow({
             <Link
               className="stage-button stage-button-outlined"
               href={`/learn/${encodeURIComponent(group.lessonKey)}`}
+              aria-describedby={titleId}
             >
               <PlayIcon />
               {t.openLessons}
@@ -183,10 +195,11 @@ function GroupRow({
             <External
               className="stage-button stage-button-filled"
               href={group.assignmentsUrl}
+              hint={t.opensElzero}
+              describedBy={titleId}
             >
               <ExternalIcon />
               {t.openAssignments}
-              <span className="visually-hidden"> {t.opensElzero}</span>
             </External>
           )}
         </div>
@@ -195,7 +208,7 @@ function GroupRow({
   );
 }
 
-function QuizRow({ t, quiz }: { t: Text; quiz: Quiz }) {
+function QuizRow({ t, locale, quiz }: { t: Text; locale: Locale; quiz: Quiz }) {
   return (
     <div className="stage-quiz">
       <div className="stage-requirement">
@@ -207,7 +220,11 @@ function QuizRow({ t, quiz }: { t: Text; quiz: Quiz }) {
             {t.quizAbsent}
           </span>
         ) : (
-          <External className="stage-quiz-link" href={quiz.quizUrl}>
+          <External
+            className="stage-quiz-link"
+            href={quiz.quizUrl}
+            hint={t.opensNewTab}
+          >
             {t.quizAvailable}
             <ExternalIcon />
           </External>
@@ -219,10 +236,10 @@ function QuizRow({ t, quiz }: { t: Text; quiz: Quiz }) {
       {quiz.state !== 'unknown' && (
         <p className="stage-quiz-source">
           {t.quizSource}:{' '}
-          <External href={quiz.sourceUrl}>
+          <External href={quiz.sourceUrl} hint={t.opensNewTab}>
             <bdi>{quiz.sourceName}</bdi>
           </External>{' '}
-          · <time dateTime={quiz.retrievedOn}>{quiz.retrievedOn}</time>
+          · <Day locale={locale} day={quiz.retrievedOn} />
         </p>
       )}
     </div>
@@ -369,15 +386,18 @@ export function StageView({
                   href={detail.sourceUrl}
                   ltr
                   className="stage-source-url"
+                  hint={t.opensElzero}
                 >
                   {detail.sourceUrl.replace(/^https:\/\//, '')}
                 </External>
                 <span>
-                  {t.source} · {t.retrieved}{' '}
+                  {t.source}
                   {detail.retrievedOn && (
-                    <time dateTime={detail.retrievedOn}>
-                      {detail.retrievedOn}
-                    </time>
+                    <>
+                      {' '}
+                      · {t.retrieved}{' '}
+                      <Day locale={locale} day={detail.retrievedOn} />
+                    </>
                   )}
                 </span>
               </p>
@@ -385,7 +405,7 @@ export function StageView({
           </div>
           {locked && stage.access.state === 'locked' && (
             <div className="stage-locked" role="note">
-              <p>{stage.access.preview}</p>
+              <p dir="auto">{stage.access.preview}</p>
               <p>{t.lockedNote}</p>
             </div>
           )}
@@ -425,7 +445,7 @@ export function StageView({
           </dl>
           <p className="stage-progress-note">{t.progress}</p>
           <hr />
-          <QuizRow t={t} quiz={stage.quiz} />
+          <QuizRow t={t} locale={locale} quiz={stage.quiz} />
         </aside>
       </div>
     </section>

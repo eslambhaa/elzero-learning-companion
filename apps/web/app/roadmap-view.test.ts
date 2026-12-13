@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { RoadmapView } from './roadmap/roadmap-view';
 import { stageSummaries } from './roadmap/stage-catalog';
 import { stageDescription } from './roadmap/stage-model';
+import { countLabel } from './roadmap/roadmap-copy';
 
 // #80 AC 1-13 and 28 (roadmap part). Contract: .abdy/jobs/80/tests.md.
 // RoadmapView({ locale, result, summaries?, initialState? }): `summaries`
@@ -124,6 +125,11 @@ test('AC1: header names Elzero Web School, the API version and the API stage cou
   assert.doesNotMatch(textOf(html), /\bv1\.2\b|\b431\b|\b461\b|\(8 courses\)/);
 
   const ar = render({ locale: 'ar' });
+  // Q7: the Arabic eyebrow labels the version with "نسخة".
+  assert.match(
+    textOf(ar),
+    new RegExp(`خارطة Front-End من أكاديمية الزيرو ${BULLET} نسخة test`),
+  );
   const arH1 = ar.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/)?.[1] ?? '';
   assert.equal(textOf(arH1), 'مسار التعلم الكامل (9 كورسات)');
 });
@@ -233,7 +239,7 @@ test('AC5: cards show the skill colour, Main/Extra badge, description and stated
   const ar = render({ locale: 'ar' });
   assert.match(
     textOf(card(ar, 'html')),
-    new RegExp(`37 درس ${BULLET} 47 تكليف`),
+    new RegExp(`37 درسًا ${BULLET} 47 تكليفًا`),
   );
   const arDescription = stageDescription('html', 'ar');
   assert.ok(arDescription);
@@ -247,7 +253,12 @@ test('AC6/AC9: no percentage, progress bar, learner status or quiz text on the r
       assert.doesNotMatch(withoutHrefs(html), /%/);
       assert.doesNotMatch(html, /<progress\b|role="progressbar"|<meter\b/);
       assert.doesNotMatch(html, /example\.org\/quiz|example\.org\/source/);
-      assert.doesNotMatch(textOf(html), /quiz|اختبار/i);
+      // Quiz phrasing only: the Arabic Jest description legitimately says
+      // "اختبار الوحدات" (unit testing), which is not a quiz.
+      assert.doesNotMatch(
+        textOf(html),
+        /quiz|اختبار الزيرو|الاختبار الرسمي|افتح الاختبار/i,
+      );
       assert.doesNotMatch(
         textOf(html),
         /\b(Completed|In progress|Not started|Placement)\b/,
@@ -353,4 +364,33 @@ test('AC12: error and empty states keep distinct messages and hide the controls'
     assert.doesNotMatch(html, /aria-pressed/);
     assert.match(html, /<h1\b/);
   }
+});
+
+test('round 2: Arabic counts follow Arabic plural rules; English is unchanged', () => {
+  const ar = (count: number) =>
+    `${countLabel('ar', 'lesson', count)} | ${countLabel('ar', 'assignment', count)}`;
+  assert.equal(ar(1), 'درس واحد | تكليف واحد');
+  assert.equal(ar(2), 'درسان | تكليفان');
+  assert.equal(ar(5), '5 دروس | 5 تكليفات');
+  assert.equal(ar(37), '37 درسًا | 37 تكليفًا');
+  assert.equal(ar(100), '100 درس | 100 تكليف');
+  assert.equal(countLabel('en', 'lesson', 1), '1 lesson');
+  assert.equal(countLabel('en', 'assignment', 8), '8 assignments');
+});
+
+test('round 2: the Arabic Jest card says "اختبار الوحدات" and card actions name their stage', () => {
+  const ar = render({ locale: 'ar' });
+  assert.match(textOf(card(ar, 'jest')), /اختبار الوحدات وضمان جودة الكود/);
+  const html = render();
+  for (const { key, body } of cards(html)) {
+    const id = body.match(/<h2\b[^>]*\bid="([^"]+)"/)?.[1];
+    assert.ok(id, `no title id for ${key}`);
+    assert.ok(body.includes(`aria-describedby="${id}"`), key);
+  }
+  const typescript = card(html, 'typescript');
+  assert.match(
+    typescript.match(/<div class="roadmap-card-name">([\s\S]*?)<\/div>/)?.[1] ??
+      '',
+    /Locked \(preview only\)/,
+  );
 });

@@ -201,7 +201,8 @@ test('AC18: header shows the course source as an LTR external link with the retr
   assert.match(source.attrs, /dir="ltr"/);
   assert.match(source.attrs, /target="_blank"/);
   assert.match(source.attrs, /rel="noopener noreferrer"/);
-  assert.match(textOf(html), /Elzero Web School \u00b7 retrieved 2026-11-21/);
+  assert.match(textOf(html), /Elzero Web School \u00b7 retrieved Nov 21, 2026/);
+  assert.match(html, /<time dateTime="2026-11-21">Nov 21, 2026<\/time>/);
   assert.match(textOf(html), /Lesson groups and grouped assignments/);
 });
 
@@ -441,7 +442,7 @@ test('AC27: the inventory and the catalog reach only server modules', () => {
     if (/^\s*['"]use client['"]/.test(source))
       assert.doesNotMatch(
         source,
-        /(from\s*|import\s*\(\s*)['"][^'"]*(inventory|stage-catalog|first-lesson)[^'"]*['"]/,
+        /(from\s*|import\s*\(\s*|import\s*|require\s*\(\s*)['"][^'"]*(inventory|stage-catalog|first-lesson)[^'"]*['"]/,
         path,
       );
     if (/from\s+'[./]*(roadmap\/)?stage-catalog'/.test(source))
@@ -450,4 +451,45 @@ test('AC27: the inventory and the catalog reach only server modules', () => {
         `${path} imports the stage catalog`,
       );
   }
+});
+
+test('round 2: new-tab links carry a hidden hint, rows name their group, and preview text is direction-isolated', () => {
+  const quiz = {
+    state: 'available' as const,
+    ...evidence,
+    quizUrl: 'https://example.org/quiz',
+  };
+  const list = stages.map((entry) =>
+    entry.key === 'html'
+      ? {
+          ...entry,
+          quiz,
+          access: { state: 'locked' as const, preview: 'Preview text.' },
+        }
+      : entry,
+  );
+  const html = render('html', {}, list);
+  for (const entry of links(html).filter((link) =>
+    /target="_blank"/.test(link.attrs),
+  ))
+    assert.match(entry.inner, /class="visually-hidden"> \(opens /, entry.href);
+  assert.match(html, /<p dir="auto">Preview text\.<\/p>/);
+  assert.match(textOf(aside(html)), /Jan 2, 2026/);
+
+  const open = render('html');
+  for (const { key, body } of rows(open)) {
+    const id = body.match(/<h3\b[^>]*\bid="([^"]+)"/)?.[1];
+    assert.ok(id, `no title id for ${key}`);
+    for (const entry of links(body))
+      assert.ok(
+        entry.attrs.includes(`aria-describedby="${id}"`),
+        `${key} ${entry.href}`,
+      );
+  }
+
+  const undated = render('html', {
+    detail: { ...stageDetail('html')!, retrievedOn: null },
+  });
+  assert.match(textOf(undated), /Elzero Web School/);
+  assert.doesNotMatch(textOf(undated), /retrieved/);
 });
