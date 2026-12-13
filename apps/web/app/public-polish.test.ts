@@ -135,6 +135,27 @@ test('item 3: the public header hides its "Sign in" link on /login only', async 
   }
 });
 
+test('item 3: a signed-out /login header renders no empty account area', async () => {
+  // An empty .account still joins the .preferences flex row and adds a
+  // trailing gap, so the theme and language buttons would sit off the edge.
+  for (const locale of ['en', 'ar'] as const) {
+    const login = await header('/login', locale);
+    assert.doesNotMatch(
+      login,
+      /class="account"/,
+      `${locale}: no account area on /login`,
+    );
+    for (const pathname of ['/', '/onboarding']) {
+      const other = await header(pathname, locale);
+      assert.match(
+        other,
+        /<div class="account"><a[^>]*href="\/login"/,
+        `${locale}: ${pathname} keeps its account area`,
+      );
+    }
+  }
+});
+
 // --- Items 1, 2: provider buttons ------------------------------------------------
 
 test('items 1-2: provider buttons span the form column and centre icon and label', () => {
@@ -205,6 +226,35 @@ test('item 4: the privacy card is a bold title plus the current honest descripti
   }
 });
 
+test('items 1-2: no dead provider span rule and no narrower local sign-in form', () => {
+  assert.equal(
+    rulesFor('.provider-button span').length,
+    0,
+    'the provider label has no span, so no rule targets one',
+  );
+  const local = rulesFor('.local-sign-in');
+  assert.ok(local.length > 0, 'a .local-sign-in rule');
+  for (const rule of local)
+    assert.doesNotMatch(
+      rule.body,
+      /max-(width|inline-size)\s*:\s*(?!none)/,
+      'the local sign-in form spans the column like the provider buttons',
+    );
+});
+
+test('item 4: the privacy card icon sits level with the title', () => {
+  const note = rulesFor('.privacy-note').map((rule) => rule.body);
+  assert.ok(
+    note.some((body) => /align-items\s*:\s*(flex-)?start/.test(body)),
+    'icon is start-aligned with the title',
+  );
+  assert.equal(
+    note.some((body) => /align-items\s*:\s*center/.test(body)),
+    false,
+    'icon is not centred on the whole card',
+  );
+});
+
 test('item 1: the provider buttons put no text space between icon and label', async () => {
   const html = await loginPage('ar');
   for (const button of html.match(
@@ -266,6 +316,41 @@ test('item 5: the onboarding select labels the selected zone with its offset', (
   const form = source('./onboarding/onboarding-form.tsx');
   assert.match(form, /from '\.\.\/time-zone-label'/);
   assert.match(form, /timeZoneLabel\(/);
+});
+
+test('item 5: the server render shows the plain zone name, so hydration matches', async () => {
+  const OnboardingForm = await component(
+    './onboarding/onboarding-form',
+    'OnboardingForm',
+  );
+  const { content } = (await load('./content')) as {
+    content: Record<Locale, unknown>;
+  };
+  for (const locale of ['en', 'ar'] as const) {
+    const html = withRouter(
+      createElement(OnboardingForm, {
+        t: content[locale],
+        saved: {
+          locale: null,
+          theme: null,
+          timeZone: 'Africa/Cairo',
+          dailyMinutesGoal: null,
+          dailyTasksGoal: null,
+          onboardingCompletedAt: null,
+        },
+        locale,
+        theme: 'light',
+        timeZones: ['Africa/Cairo', 'Europe/London'],
+      } as never),
+      '/onboarding',
+    );
+    const option = html.match(
+      /<option[^>]*value="Africa\/Cairo"[^>]*>([^<]*)<\/option>/,
+    );
+    assert.ok(option, `${locale}: a Cairo option`);
+    assert.equal(option[1], 'Africa/Cairo', `${locale}: no offset before mount`);
+    assert.doesNotMatch(html, /UTC[+-]/, `${locale}: no offset in SSR markup`);
+  }
 });
 
 // --- Item 5: language direction hints --------------------------------------------

@@ -303,29 +303,27 @@ export function Shell({
                     {locale === 'ar' ? 'EN' : 'عربي'}
                   </button>
                 </div>
-                <div className="account">
-                  {signedIn ? (
-                    <>
-                      <span>{t.signedIn}</span>
-                      <Link href="/dashboard">{s.dashboard}</Link>
-                      <form method="post" action="/auth/sign-out">
-                        <button type="submit">{t.signOut}</button>
-                      </form>
-                    </>
-                  ) : (
-                    <>
-                      {/* No sign-in link on the sign-in page itself (#89). */}
-                      {pathname !== '/login' && (
-                        <Link href="/login">{t.signIn}</Link>
-                      )}
-                      {pathname === '/' && (
-                        <Link className="public-start" href="/onboarding">
-                          {locale === 'ar' ? 'ابدأ مجانًا' : 'Get started'}
-                        </Link>
-                      )}
-                    </>
-                  )}
-                </div>
+                {/* A signed-out visitor on /login has nothing here: no sign-in
+                    link on the sign-in page itself, so no empty account area
+                    to add a trailing gap after the preferences (#89). */}
+                {signedIn ? (
+                  <div className="account">
+                    <span>{t.signedIn}</span>
+                    <Link href="/dashboard">{s.dashboard}</Link>
+                    <form method="post" action="/auth/sign-out">
+                      <button type="submit">{t.signOut}</button>
+                    </form>
+                  </div>
+                ) : pathname !== '/login' ? (
+                  <div className="account">
+                    <Link href="/login">{t.signIn}</Link>
+                    {pathname === '/' && (
+                      <Link className="public-start" href="/onboarding">
+                        {locale === 'ar' ? 'ابدأ مجانًا' : 'Get started'}
+                      </Link>
+                    )}
+                  </div>
+                ) : null}
               </div>
             </div>
           </header>
