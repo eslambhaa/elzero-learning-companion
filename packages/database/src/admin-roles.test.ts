@@ -1026,7 +1026,13 @@ test('AC10: audit_feed merges the three logs with mapped actions, newest first, 
     const text = JSON.stringify(all);
     assert.doesNotMatch(text, /eslam_owner/, 'operator login name');
     assert.doesNotMatch(text, /"postgres"/, 'operator login name');
-    const columns = Object.keys((await feed(a, null, 1, d))[0]).sort();
+    // 0027 (#37, 37c) adds xp_ledger_id, xp_delta and rubric_version; its
+    // own tests in admin-actions.test.ts check them.
+    const columns = Object.keys((await feed(a, null, 1, d))[0])
+      .filter(
+        (c) => !['xp_ledger_id', 'xp_delta', 'rubric_version'].includes(c),
+      )
+      .sort();
     assert.deepEqual(columns, [
       'action',
       'actor_id',

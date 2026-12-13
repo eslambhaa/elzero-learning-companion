@@ -1565,8 +1565,35 @@ html[data-reduced-motion='true'] *::after {
   outline: 3px solid var(--focus);
   outline-offset: 3px;
 }
+/* Rewards, certificates and rubrics (#37, 37c) */
+.admin-ledger {
+  margin-block-start: 1rem;
+}
+.admin-table tfoot th {
+  color: var(--text);
+  font-size: 1rem;
+}
+.admin-card > .ui-button {
+  min-block-size: 2.75rem;
+}
+.admin-card > .ui-button:focus-visible,
+.admin-card h2[tabindex]:focus-visible,
+.admin-ledger h3[tabindex]:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+/* --surface stands in for M3 on-error, which has no variable here. The
+   label says what happens, so the colour is never the only signal. */
+.admin-danger.ui-button {
+  background: var(--danger);
+  color: var(--surface);
+}
 /* Narrow screens: each row is a card with its column labels. */
 @media (max-width: 719px) {
+  .admin-table tfoot th {
+    display: block;
+    padding-inline: 0;
+  }
   .admin-table thead {
     position: absolute;
     inline-size: 1px;
@@ -1596,6 +1623,14 @@ html[data-reduced-motion='true'] *::after {
     content: attr(data-label);
     color: var(--muted);
     font-size: 0.875rem;
+  }
+  /* A footer row's header already names it ("Total"), so its value
+     stands alone under it. */
+  .admin-table tfoot td {
+    display: block;
+  }
+  .admin-table tfoot td::before {
+    content: none;
   }
 }
 @media (min-width: 720px) {

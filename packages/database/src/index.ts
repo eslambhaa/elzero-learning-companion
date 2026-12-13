@@ -383,6 +383,7 @@ export {
 } from './community.js';
 export {
   createChallengeStore,
+  type ChallengeAdminReversal,
   type ChallengeAward,
   type ChallengeReconcileResult,
   type ChallengeReconciliation,
@@ -410,6 +411,16 @@ export {
   type AdminRoleStore,
   type AdminRoles,
 } from './admin-roles.js';
+export {
+  createAdminActionStore,
+  type AdminActionStore,
+  type AdminCertificate,
+  type AdminCertificateRevocation,
+  type AdminRubricVersion,
+  type AdminXpEventKind,
+  type AdminXpLedger,
+  type AdminXpRow,
+} from './admin-actions.js';
 export {
   createReviewQueueStore,
   type ReviewQueueStore,

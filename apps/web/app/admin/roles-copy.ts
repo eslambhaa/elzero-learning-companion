@@ -29,6 +29,9 @@ export const adminRolesCopy = {
       'review.finalized': 'Review finalized',
       'review.appeal_opened': 'Appeal opened',
       'review.appeal_assigned': 'Appeal claimed',
+      'xp.reverse': 'XP reversed',
+      'certificate.revoke': 'Certificate revoked',
+      'rubric.approve': 'Rubric approved',
     },
     results: {
       granted: 'Role granted.',
@@ -92,7 +95,7 @@ export const adminRolesCopy = {
     auditPage: {
       title: 'Audit log',
       intro:
-        'Role changes, content decisions and review events, newest first. Times are in UTC.',
+        'Role changes, content decisions, review events and admin actions, newest first. Times are in UTC.',
       loading: 'Loading the audit log…',
       caption: 'Audit events',
       timeColumn: 'Time',
@@ -103,6 +106,11 @@ export const adminRolesCopy = {
       versionColumn: 'Content version',
       reasonColumn: 'Reason',
       reviewColumn: 'Review',
+      detailsColumn: 'Details',
+      xpEntry: 'XP entry',
+      xpUnit: 'XP',
+      certificateOf: 'Certificate of',
+      rubricVersion: 'Rubric version {version}',
       utc: 'UTC',
       owner: 'Owner (database)',
       none: 'None',
@@ -142,6 +150,9 @@ export const adminRolesCopy = {
       'review.finalized': 'اعتماد مراجعة نهائيًا',
       'review.appeal_opened': 'فتح تظلّم',
       'review.appeal_assigned': 'تولّي تظلّم',
+      'xp.reverse': 'عكس نقاط خبرة',
+      'certificate.revoke': 'إلغاء شهادة',
+      'rubric.approve': 'اعتماد معايير تقييم',
     },
     results: {
       granted: 'مُنح الدور.',
@@ -205,7 +216,7 @@ export const adminRolesCopy = {
     auditPage: {
       title: 'سجل التدقيق',
       intro:
-        'تغييرات الأدوار وقرارات المحتوى وأحداث المراجعة، الأحدث أولًا. الأوقات بتوقيت UTC.',
+        'تغييرات الأدوار وقرارات المحتوى وأحداث المراجعة وإجراءات المسؤولين، الأحدث أولًا. الأوقات بتوقيت UTC.',
       loading: 'جارٍ تحميل سجل التدقيق…',
       caption: 'أحداث التدقيق',
       timeColumn: 'الوقت',
@@ -216,6 +227,11 @@ export const adminRolesCopy = {
       versionColumn: 'نسخة المحتوى',
       reasonColumn: 'السبب',
       reviewColumn: 'المراجعة',
+      detailsColumn: 'التفاصيل',
+      xpEntry: 'إدخال النقاط',
+      xpUnit: 'نقطة',
+      certificateOf: 'شهادة المستخدم',
+      rubricVersion: 'نسخة معايير التقييم {version}',
       utc: 'UTC',
       owner: 'المالك (قاعدة البيانات)',
       none: 'لا يوجد',

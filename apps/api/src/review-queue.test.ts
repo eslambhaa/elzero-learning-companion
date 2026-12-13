@@ -579,6 +579,9 @@ test('AC14: GET /admin/audit passes review events with reviewId and a none actor
       contentVersionId: null,
       reason: null,
       reviewId,
+      xpLedgerId: null,
+      xpDelta: null,
+      rubricVersion: null,
     },
     {
       id: '4-8',
@@ -590,6 +593,9 @@ test('AC14: GET /admin/audit passes review events with reviewId and a none actor
       contentVersionId: null,
       reason: null,
       reviewId,
+      xpLedgerId: null,
+      xpDelta: null,
+      rubricVersion: null,
     },
   ];
   const adminRoles = {

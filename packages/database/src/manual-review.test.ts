@@ -173,6 +173,16 @@ test('AC1: approving a rubric is operator-only and approved versions are immutab
     asApi(() => q(`select ${P}.approve_rubric(2)`)),
     /permission denied|invalid/,
   );
+  // Since 0027 (#37, 37c) a rubric is approved only with criteria totalling
+  // 100; v2 copies v1's, so later claims score on the same criteria.
+  await q(
+    `insert into public.review_rubric_criteria (rubric_version_id, key, max_points, position)
+     select (select id from public.review_rubric_versions where version = 2),
+            c.key, c.max_points, c.position
+       from public.review_rubric_criteria c
+       join public.review_rubric_versions v on v.id = c.rubric_version_id
+      where v.version = 1`,
+  );
   await q(`select ${P}.approve_rubric(2)`);
   const { rows } = await q<{ status: string }>(
     'select status from public.review_rubric_versions where version = 2',

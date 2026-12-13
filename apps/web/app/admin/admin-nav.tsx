@@ -1,10 +1,18 @@
 import Link from 'next/link';
 import type { AdminMeResponse } from '@elzero/shared';
 import type { Locale } from '../preferences';
+import { adminActionsCopy } from './actions-copy';
 import { adminReviewsCopy } from './reviews-copy';
 import { adminRolesCopy } from './roles-copy';
 
-export type AdminSection = 'content' | 'roles' | 'audit' | 'reviews';
+export type AdminSection =
+  | 'content'
+  | 'roles'
+  | 'audit'
+  | 'rewards'
+  | 'certificates'
+  | 'rubrics'
+  | 'reviews';
 type Roles = AdminMeResponse['roles'];
 
 const order: (keyof Roles)[] = [
@@ -16,7 +24,8 @@ const order: (keyof Roles)[] = [
 ];
 
 // Admin sub-navigation (#37, 37a): Content for editors and publishers, Roles
-// and Audit log for admins, Grading queue for reviewers (37b), from
+// and Audit log for admins, then Rewards, Certificates and Rubrics (37c),
+// Grading queue for reviewers (37b), from
 // GET /v1/admin/me, plus a badge per held role. It only hides what the API
 // would refuse anyway.
 export function AdminNav({
@@ -35,6 +44,14 @@ export function AdminNav({
   if (roles.admin) {
     tabs.push({ section: 'roles', href: '/admin/roles', label: t.nav.roles });
     tabs.push({ section: 'audit', href: '/admin/audit', label: t.nav.audit });
+    const n = adminActionsCopy[locale].nav;
+    tabs.push({ section: 'rewards', href: '/admin/rewards', label: n.rewards });
+    tabs.push({
+      section: 'certificates',
+      href: '/admin/certificates',
+      label: n.certificates,
+    });
+    tabs.push({ section: 'rubrics', href: '/admin/rubrics', label: n.rubrics });
   }
   if (roles.reviewer)
     tabs.push({

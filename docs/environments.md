@@ -306,13 +306,7 @@ Migration `0024_certificates` adds `public.certificates` with forced RLS, the ow
 
 After approval, apply the additive migration to an isolated staging database using the owner migration command. Verify RLS enabled and forced (`select relrowsecurity, relforcerowsecurity from pg_class where oid = 'public.certificates'::regclass`), that `has_table_privilege` is true only for `authenticated` with SELECT and false for every other role and privilege, that `has_function_privilege(role, 'certificates_private.issue(uuid, text, text)', 'EXECUTE')` and the same for `certificates_private.verify(text)` are true only for `elzero_api`, that `has_schema_privilege(role, 'certificates_private', 'USAGE')` is true only for `elzero_api`, and that `public.certificates_guard()` is executable by no client role. Keep `certificates_private` out of the Supabase Data API's exposed schemas. With an authorized staging test learner, confirm `GET /v1/certificates/me` answers `locked` (no real learner can reach 100% yet) and that `GET /v1/certificates/verify/<32 characters>` answers `404 certificate_not_found` without a token. `pnpm test:local-rls` checks, on the local stack, that learners cannot write the table and that two concurrent issues on two API-role connections leave one row; it needs a published Front-End version where 100% is reachable.
 
-There is no revoke route or UI in 36a. An operator revokes a certificate with SQL as the owner (the trigger allows only this change, and a revoked certificate is never re-issued). First write the code in its canonical form: lower case, with the dashes and spaces removed (`0123-4567-89AB-…` becomes `0123456789ab…`, 32 characters). Then replace `<code>` below with it, keeping the quotes, and run the statement in psql or the Supabase SQL editor. It must report `UPDATE 1`; `UPDATE 0` means the code is wrong or the certificate is already revoked.
-
-```sql
-update public.certificates
-  set status = 'revoked', revoked_at = now()
-  where verification_code = '<code>' and status = 'active';
-```
+There was no revoke route or UI in 36a. Since `0027_admin_actions`, an admin revokes a certificate from `/admin/certificates` with a reason, and the owner revokes one with an audited function instead of a raw `update` (see the [admin actions migration](#admin-actions-migration)). A revoked certificate is never re-issued.
 
 To reverse, first disable the three `/v1/certificates` routes and the `/certificate` and `/certificates/verify` pages. Then, as the owner, back up `public.certificates` (dropping it deletes every certificate and its code stops verifying), run `drop schema certificates_private cascade; drop table public.certificates; drop function public.certificates_guard();` and remove journal entry idx 24 before any reapplication. Verify with `to_regclass('public.certificates')` and `to_regnamespace('certificates_private')` returning null.
 
@@ -384,3 +378,49 @@ Only the first four functions may show `true`, and only for `elzero_api`. With t
 To reverse it, first remove the three `/v1/review-queue` routes (deploy the previous API), then from the owner connection drop `review_queue`, `start_check_review`, `reviewer_review`, `check_reviewer` and `assignment_of`, drop `admin_private.audit_feed` and recreate it from `0025_admin_roles.sql` with its revoke and grant, drop the two indexes, and remove journal entry 26 (`0026_review_queue`). Reviews opened through the queue are ordinary 0017 rows and stay.
 
 To reverse, first disable the four `/v1/admin` routes (`me`, `roles`, `role-changes`, `audit`) and the two pages, then as the owner revoke execute on the four functions and usage on `admin_private` from `elzero_api`. Back up `admin_private.audit_events` with approved access controls: it is the only record of changes made from the app. Then run `drop schema admin_private cascade;` and `drop index content_admin.content_admin_audit_feed, manual_review_private.reviewer_audit_feed;`, and remove journal entry idx 25 before any reapplication. `editor`, `publisher` and `reviewer` grants made from the app stay in `content_admin.grants` and `manual_review_private.reviewers`; `admin` and `moderator` grants are dropped with the schema.
+
+### Admin actions migration
+
+Migration `0027_admin_actions` widens `admin_private.audit_events` (four nullable columns `xp_ledger_id`, `xp_delta`, `certificate_id` and `rubric_version`; nullable `target_user_id` and `role`; the checks `audit_events_action_check`, `audit_events_role_check` and `audit_events_shape`), adds `xp_ledger_of(uuid, uuid, integer)`, `reverse_xp(uuid, uuid, uuid, text)`, `certificate_of(uuid, uuid, text)`, `revoke_certificate(uuid, uuid, text)` and `rubric_versions(uuid)`, executable only by `elzero_api`, and `operator_revoke_certificate(text, text)`, executable by no client role. It replaces `manual_review_private.approve_rubric(integer)` with `approve_rubric(integer, text)` (owner only, no grant; a one-argument call still works) and `admin_private.audit_feed(uuid, timestamptz, integer, bigint, integer)` with the same function plus three columns, granted again only to `elzero_api`. It changes no table, schema or sequence privilege and adds no environment variable. It is security-sensitive and goes to the owner for review before merge; apply it to staging after 0026.
+
+Check the constraints and the functions:
+
+```sql
+select conname from pg_constraint
+where conrelid = 'admin_private.audit_events'::regclass and contype = 'c'
+order by 1;
+
+select r.role, f.fn, has_function_privilege(r.role, f.fn, 'EXECUTE') as can_execute
+from (values ('anon'), ('authenticated'), ('service_role'), ('elzero_api')) as r(role)
+cross join (values
+  ('admin_private.xp_ledger_of(uuid, uuid, integer)'),
+  ('admin_private.reverse_xp(uuid, uuid, uuid, text)'),
+  ('admin_private.certificate_of(uuid, uuid, text)'),
+  ('admin_private.revoke_certificate(uuid, uuid, text)'),
+  ('admin_private.rubric_versions(uuid)'),
+  ('admin_private.audit_feed(uuid, timestamptz, integer, bigint, integer)'),
+  ('admin_private.operator_revoke_certificate(text, text)'),
+  ('manual_review_private.approve_rubric(integer, text)')
+) as f(fn)
+order by 1, 2;
+```
+
+The constraints must include `audit_events_action_check`, `audit_events_role_check` and `audit_events_shape`. Only the first six functions may show `true`, and only for `elzero_api`.
+
+The owner approves a draft rubric version (its criteria must total exactly 100) from the owner connection, with a reason that is recorded in the audit log:
+
+```sql
+select manual_review_private.approve_rubric(2, 'Reason');
+```
+
+New reviews then pin version 2; reviews already claimed keep their version. The owner revokes a certificate by its canonical code: lower case, with the dashes and spaces removed (`0123-4567-89AB-…` becomes `0123456789ab…`, 32 characters). Replace `<canonical code>` with it, keeping the quotes:
+
+```sql
+select admin_private.operator_revoke_certificate('<canonical code>', 'Reason');
+```
+
+`true` means the certificate was revoked and an audit event was written; `false` means it was already revoked. An unknown code raises `admin_not_found`. Revocation is final and the learner can never be issued another certificate.
+
+With an admin and two staging test learners, reverse an assignment award from `/admin/rewards` and revoke a certificate from `/admin/certificates`, then confirm both appear on `/admin/audit` with their reason, that the learner's ledger row reads `admin reversal`, that the public verification page shows the certificate as revoked, and that the admin cannot reverse their own XP or revoke their own certificate. `pnpm test:local-rls` checks on the local stack that two concurrent reversals of one award and two concurrent revocations of one certificate, each on two API-role connections, give one change, one `unchanged` and one audit row.
+
+To reverse it, first remove the five routes that call the database (`xp`, `xp-reversals`, `certificates`, `certificate-revocations`, `rubrics`; deploy the previous API), then from the owner connection revoke execute on the new functions from `elzero_api` and back up `admin_private.audit_events` with approved access controls. Drop the six new functions (`xp_ledger_of`, `reverse_xp`, `certificate_of`, `revoke_certificate`, `operator_revoke_certificate`, `rubric_versions`), drop `manual_review_private.approve_rubric(integer, text)` and recreate the one-argument function from `0017_manual_review.sql`, then run `revoke all on function manual_review_private.approve_rubric(integer) from public, anon, authenticated, service_role, elzero_api;` (in 0017 that revoke came from a schema-wide statement, and a re-created function is executable by PUBLIC by default), drop the index `admin_private.audit_events_rubric_approve`, drop `admin_private.audit_feed` and recreate it from `0026_review_queue.sql` with its revoke and grant, and remove journal entry 27 (`0027_admin_actions`). The widened `audit_events` table stays: it is append-only, and narrowing its checks would fail once 37c rows exist. Reversals and revocations already made are ordinary 0021 and 0024 rows and stay.

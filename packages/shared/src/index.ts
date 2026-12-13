@@ -199,4 +199,5 @@ export * from './community.js';
 export * from './challenges.js';
 export * from './certificates.js';
 export * from './admin-roles.js';
+export * from './admin-actions.js';
 export * from './review-queue.js';

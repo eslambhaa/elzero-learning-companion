@@ -1,0 +1,56 @@
+import { getAdminMe } from '../../api-client';
+import { getPreferences } from '../../server-preferences';
+import { getSignedInUserId } from '../../supabase-server';
+import { adminActionsCopy } from '../actions-copy';
+import { ActionsRefusal, refusalOf } from '../actions-refusal';
+import { AdminNav } from '../admin-nav';
+import { findCertificateAction, revokeCertificateAction } from './actions';
+import { CertificatesView } from './certificates-view';
+
+export async function generateMetadata() {
+  const { locale } = await getPreferences();
+  return { title: adminActionsCopy[locale].certificates.title };
+}
+
+// Admins only (#37, 37c). The signed-in user's id only hides Revoke on the
+// admin's own certificate; the API and the database refuse it anyway.
+export default async function AdminCertificates() {
+  const [{ locale }, me, adminId] = await Promise.all([
+    getPreferences(),
+    getAdminMe(),
+    getSignedInUserId(),
+  ]);
+  const t = adminActionsCopy[locale].certificates;
+  const refusal = refusalOf(me);
+  return (
+    <div className="admin-page">
+      <header>
+        <h1>{t.title}</h1>
+        {!refusal && <p>{t.intro}</p>}
+      </header>
+      {me.ok && (
+        <AdminNav
+          locale={locale}
+          roles={me.data.roles}
+          current="certificates"
+        />
+      )}
+      {refusal ? (
+        <ActionsRefusal
+          locale={locale}
+          error={refusal}
+          next="/admin/certificates"
+        />
+      ) : (
+        <CertificatesView
+          locale={locale}
+          adminId={adminId ?? ''}
+          actions={{
+            find: findCertificateAction,
+            revoke: revokeCertificateAction,
+          }}
+        />
+      )}
+    </div>
+  );
+}

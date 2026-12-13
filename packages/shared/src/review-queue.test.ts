@@ -268,6 +268,10 @@ const reviewEvent = {
   contentVersionId: null,
   reason: null,
   reviewId,
+  // 37c fields, null outside xp.reverse and rubric.approve.
+  xpLedgerId: null,
+  xpDelta: null,
+  rubricVersion: null,
 };
 
 test('adminAuditActions has the five role and content actions and the six review actions', () => {
@@ -275,7 +279,8 @@ test('adminAuditActions has the five role and content actions and the six review
   assert.ok(Array.isArray(actions), 'adminAuditActions');
   for (const action of reviewActions)
     assert.ok(actions.includes(action), action);
-  assert.equal(actions.length, 11);
+  // 37c adds xp.reverse, certificate.revoke and rubric.approve.
+  assert.equal(actions.length, 14);
 });
 
 test('auditEventSchema accepts review events with a user or no recorded actor', () => {

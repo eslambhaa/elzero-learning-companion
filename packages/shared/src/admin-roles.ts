@@ -97,6 +97,10 @@ export const adminAuditActions = [
   'review.finalized',
   'review.appeal_opened',
   'review.appeal_assigned',
+  // 37c: audited admin actions (migration 0027).
+  'xp.reverse',
+  'certificate.revoke',
+  'rubric.approve',
 ] as const;
 export const adminAuditActionSchema = z.enum(adminAuditActions);
 export type AdminAuditAction = z.infer<typeof adminAuditActionSchema>;
@@ -121,6 +125,12 @@ export const auditEventSchema = z
     // Set for review events (source 4) only. Scores, feedback, total and
     // verdict never appear in the feed.
     reviewId: z.string().uuid().nullable(),
+    // Set for xp.reverse only: the reversed award and the (negative) amount.
+    xpLedgerId: z.string().uuid().nullable(),
+    xpDelta: z.number().int().nullable(),
+    // Set for rubric.approve only. A revoked certificate is named by its
+    // learner (targetUserId); its row id and code never appear.
+    rubricVersion: z.number().int().positive().nullable(),
   })
   .strict();
 export type AuditEvent = z.infer<typeof auditEventSchema>;
