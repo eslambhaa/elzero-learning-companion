@@ -12,6 +12,8 @@ export const adminActionsCopy = {
     signIn: 'Sign in',
     reload: 'Reload the page',
     utc: 'UTC',
+    // The unit after an XP amount.
+    xpUnit: 'XP',
     refusal: {
       unauthenticated: 'Sign in to use this admin page.',
       forbidden: 'Only admins can use this page.',
@@ -89,6 +91,9 @@ export const adminActionsCopy = {
           'Challenge award: reversed automatically when its evidence is',
         more: 'Showing the newest 100',
         empty: 'This learner has no XP yet.',
+        found: 'Showing this learner’s XP.',
+        ledgerTitle: 'XP ledger',
+        none: 'None',
         reverse: 'Reverse',
       },
       dialog: {
@@ -100,6 +105,7 @@ export const adminActionsCopy = {
         amount: 'XP to remove',
         consequence:
           "The badge and any challenge award that depended on it are taken back too. The pass itself and the learner's progress do not change.",
+        final: 'A reversal cannot be undone.',
       },
       results: {
         reversed: 'XP reversed.',
@@ -151,6 +157,7 @@ export const adminActionsCopy = {
         revoke: 'Revoke',
         own: 'This is your own certificate. Another admin must revoke it.',
         none: 'No certificate found.',
+        found: 'Certificate found.',
       },
       dialog: {
         title: 'Revoke this certificate',
@@ -210,6 +217,7 @@ export const adminActionsCopy = {
     signIn: 'سجّل الدخول',
     reload: 'أعد تحميل الصفحة',
     utc: 'UTC',
+    xpUnit: 'نقطة',
     refusal: {
       unauthenticated: 'سجّل الدخول لاستخدام صفحة الإدارة هذه.',
       forbidden: 'هذه الصفحة متاحة للمسؤولين فقط.',
@@ -280,11 +288,14 @@ export const adminActionsCopy = {
         actionColumn: 'الإجراء',
         active: 'سارية',
         reversedOn: 'عُكست في {date}',
-        reversal: 'عكس',
+        reversal: 'قيد عكسي',
         challengeAward:
           'مكافأة تحدٍّ: تُعكس تلقائيًا عند عكس الدليل الذي بُنيت عليه',
         more: 'يُعرض أحدث ١٠٠ إدخال',
         empty: 'لا توجد نقاط خبرة لهذا المتعلّم بعد.',
+        found: 'تُعرض نقاط خبرة هذا المتعلّم.',
+        ledgerTitle: 'سجل نقاط الخبرة',
+        none: 'لا يوجد',
         reverse: 'عكس',
       },
       dialog: {
@@ -296,6 +307,7 @@ export const adminActionsCopy = {
         amount: 'النقاط التي ستُخصم',
         consequence:
           'تُسحب أيضًا الشارة وأي مكافأة تحدٍّ كانت معتمدة عليها. أما النجاح نفسه وتقدّم المتعلّم فلا يتغيران.',
+        final: 'لا يمكن التراجع عن العكس.',
       },
       results: {
         reversed: 'عُكست نقاط الخبرة.',
@@ -345,9 +357,10 @@ export const adminActionsCopy = {
         issued: 'تاريخ الإصدار (UTC)',
         edition: 'الإصدار (نسخة المحتوى)',
         user: 'معرّف المستخدم',
-        revoke: 'إلغاء',
+        revoke: 'إلغاء الشهادة',
         own: 'هذه شهادتك أنت. يجب أن يلغيها مسؤول آخر.',
         none: 'لم يُعثر على شهادة.',
+        found: 'عُثر على الشهادة.',
       },
       dialog: {
         title: 'إلغاء هذه الشهادة',

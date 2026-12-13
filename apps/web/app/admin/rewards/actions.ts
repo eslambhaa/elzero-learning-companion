@@ -6,7 +6,6 @@ import {
   type AdminXpResponse,
   type XpReversalResponse,
 } from '@elzero/shared';
-import { revalidatePath } from 'next/cache';
 import {
   getLearnerXp,
   reverseXp,
@@ -29,7 +28,5 @@ export async function reverseXpAction(
 ): Promise<AdminActionResult<XpReversalResponse>> {
   const parsed = xpReversalBodySchema.safeParse(body);
   if (!parsed.success) return { ok: false, error: 'invalid_request' };
-  const result = await reverseXp(parsed.data);
-  if (result.ok) revalidatePath('/admin/audit');
-  return result;
+  return reverseXp(parsed.data);
 }

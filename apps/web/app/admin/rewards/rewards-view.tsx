@@ -31,6 +31,8 @@ export type RewardsActions = {
 };
 type Copy = (typeof adminActionsCopy)[Locale];
 type Message = { tone: 'success' | 'error'; text: string } | null;
+// Where focus goes once a lookup's result is on the page.
+type LookupFocus = 'ledger' | 'status' | 'field';
 
 // Errors worth a second try: the dialog stays open and keeps the reason.
 const retryable = (error: AdminActionError) =>
@@ -221,15 +223,23 @@ export function RewardsView({
   const [reason, setReason] = useState('');
   const [reasonInvalid, setReasonInvalid] = useState(false);
   const [dialogError, setDialogError] = useState<AdminActionError | null>(null);
-  const [message, setMessage] = useState<Message>(null);
+  // A ledger with no rows says so in the status region.
+  const [message, setMessage] = useState<Message>(
+    initial && initial.rows.length === 0
+      ? { tone: 'success', text: l.empty }
+      : null,
+  );
   const [outcomes, setOutcomes] = useState(0);
   const [dialogErrors, setDialogErrors] = useState(0);
+  const [lookups, setLookups] = useState(0);
   const [busy, startTransition] = useTransition();
   const userRef = useRef<HTMLInputElement>(null);
+  const ledgerRef = useRef<HTMLHeadingElement>(null);
   const reasonRef = useRef<HTMLTextAreaElement>(null);
   const resultRef = useRef<HTMLParagraphElement>(null);
   const dialogErrorRef = useRef<HTMLParagraphElement>(null);
   const focusResult = useRef(false);
+  const focusLookup = useRef<LookupFocus | null>(null);
   // The row the reason was written for: reopening the same row after an
   // error keeps the reason.
   const reasonFor = useRef<string | null>(null);
@@ -244,6 +254,26 @@ export function RewardsView({
   useEffect(() => {
     if (dialogErrors > 0) dialogErrorRef.current?.focus();
   }, [dialogErrors]);
+  // Show XP was disabled while it had focus, so every lookup moves focus
+  // once its result is rendered: to the ledger's heading, to the status
+  // region (no XP yet, or an error), or back to the field with its error.
+  // The status region also announces the result.
+  useEffect(() => {
+    const target = focusLookup.current;
+    if (!target) return;
+    focusLookup.current = null;
+    const element =
+      target === 'ledger'
+        ? ledgerRef.current
+        : target === 'field'
+          ? userRef.current
+          : resultRef.current;
+    element?.focus();
+  }, [lookups]);
+  const settleLookup = (target: LookupFocus) => {
+    focusLookup.current = target;
+    setLookups((n) => n + 1);
+  };
 
   function lookup(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -251,7 +281,7 @@ export function RewardsView({
     const query = adminXpQuerySchema.safeParse({ userId: userId.trim() });
     if (!query.success) {
       setUserError(form.userInvalid);
-      userRef.current?.focus();
+      settleLookup('field');
       return;
     }
     setUserError(null);
@@ -259,18 +289,29 @@ export function RewardsView({
       const result = await actions.lookup(query.data.userId);
       if (result.ok) {
         setLedger(result.data);
+        if (result.data.rows.length === 0) {
+          setMessage({ tone: 'success', text: l.empty });
+          settleLookup('status');
+        } else {
+          setMessage({ tone: 'success', text: l.found });
+          settleLookup('ledger');
+        }
         return;
       }
       setLedger(null);
-      if (
-        result.error === 'user_not_found' ||
-        result.error === 'invalid_request'
-      ) {
+      if (result.error === 'user_not_found') {
         setUserError(errorText(r, result.error));
-        userRef.current?.focus();
+        settleLookup('field');
+        return;
+      }
+      if (result.error === 'invalid_request') {
+        // A lookup has no reason, so the reason-aware message does not fit.
+        setUserError(form.userInvalid);
+        settleLookup('field');
         return;
       }
       setMessage({ tone: 'error', text: errorText(r, result.error) });
+      settleLookup('status');
     });
   }
 
@@ -312,9 +353,9 @@ export function RewardsView({
       setOutcomes((n) => n + 1);
       if (!result.ok) {
         setMessage({ tone: 'error', text: errorText(r, result.error) });
-      } else if (result.data.outcome === 'unchanged') {
-        setMessage({ tone: 'success', text: r.results.unchanged });
       } else {
+        // The reconcile may take challenge awards back on a repeat too
+        // (the repair path), so the count is told for both outcomes.
         const n = result.data.challengesTakenBack;
         const takenBack =
           n === 0
@@ -322,11 +363,12 @@ export function RewardsView({
             : n === 1
               ? ` ${r.results.takenBackOne}`
               : ` ${fill(r.results.takenBack, { count: f.number.format(n) })}`;
-        setMessage({
-          tone: 'success',
-          text: `${r.results.reversed}${takenBack}`,
-        });
-        reasonFor.current = null;
+        const done =
+          result.data.outcome === 'unchanged'
+            ? r.results.unchanged
+            : r.results.reversed;
+        setMessage({ tone: 'success', text: `${done}${takenBack}` });
+        if (result.data.outcome !== 'unchanged') reasonFor.current = null;
       }
       if (reloadAfter.includes(result.ok ? 'ok' : result.error)) {
         const fresh = await actions.lookup(learner);
@@ -413,6 +455,9 @@ export function RewardsView({
 
         {ledger && (
           <div className="admin-ledger">
+            <h3 id={`${id}-ledger`} ref={ledgerRef} tabIndex={-1}>
+              {l.ledgerTitle}
+            </h3>
             <dl className="admin-review-facts">
               <div>
                 <dt>{l.learner}</dt>
@@ -424,7 +469,9 @@ export function RewardsView({
               </div>
               <div>
                 <dt>{l.balance}</dt>
-                <dd>{f.number.format(ledger.balance)} XP</dd>
+                <dd>
+                  {f.number.format(ledger.balance)} {t.xpUnit}
+                </dd>
               </div>
               <div>
                 <dt>{l.level}</dt>
@@ -435,13 +482,11 @@ export function RewardsView({
                 <dd>
                   {ledger.nextLevelAt === null
                     ? l.topLevel
-                    : `${f.number.format(ledger.nextLevelAt)} XP`}
+                    : `${f.number.format(ledger.nextLevelAt)} ${t.xpUnit}`}
                 </dd>
               </div>
             </dl>
-            {ledger.rows.length === 0 ? (
-              <p>{l.empty}</p>
-            ) : (
+            {ledger.rows.length > 0 && (
               <div className="admin-table-wrap">
                 <table className="admin-table">
                   <caption className="visually-hidden">{l.caption}</caption>
@@ -459,12 +504,18 @@ export function RewardsView({
                   <tbody>
                     {ledger.rows.map((row) => (
                       <tr key={row.id}>
-                        <td data-label={l.timeColumn}>
+                        <td
+                          data-label={l.timeColumn}
+                          id={`${id}-${row.id}-time`}
+                        >
                           <time dateTime={row.createdAt}>
                             {f.time.format(new Date(row.createdAt))}
                           </time>
                         </td>
-                        <td data-label={l.eventColumn} id={`${id}-${row.id}`}>
+                        <td
+                          data-label={l.eventColumn}
+                          id={`${id}-${row.id}-event`}
+                        >
                           {r.events[row.eventKind]}
                         </td>
                         <td data-label={l.sourceColumn}>
@@ -485,12 +536,15 @@ export function RewardsView({
                               variant="outlined"
                               onClick={() => openReverse(row)}
                               disabled={busy}
-                              aria-describedby={`${id}-${row.id}`}
+                              aria-describedby={`${id}-${row.id}-event ${id}-${row.id}-time`}
                             >
                               {l.reverse}
                             </Button>
                           ) : (
-                            <span aria-hidden="true">–</span>
+                            <>
+                              <span aria-hidden="true">–</span>
+                              <span className="visually-hidden">{l.none}</span>
+                            </>
                           )}
                         </td>
                       </tr>
@@ -539,12 +593,12 @@ export function RewardsView({
               <div>
                 <dt>{d.amount}</dt>
                 <dd>
-                  <bdi dir="ltr">{f.signed.format(-pending.xp)}</bdi> XP
+                  <bdi dir="ltr">{f.signed.format(-pending.xp)}</bdi> {t.xpUnit}
                 </dd>
               </div>
             </dl>
             <p id={`${id}-consequence`} className="admin-note">
-              {d.consequence}
+              {d.consequence} {d.final}
             </p>
             <ReasonField
               id={`${id}-reason`}

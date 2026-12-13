@@ -1576,7 +1576,9 @@ html[data-reduced-motion='true'] *::after {
 .admin-card > .ui-button {
   min-block-size: 2.75rem;
 }
-.admin-card > .ui-button:focus-visible {
+.admin-card > .ui-button:focus-visible,
+.admin-card h2[tabindex]:focus-visible,
+.admin-ledger h3[tabindex]:focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 3px;
 }
@@ -1621,6 +1623,14 @@ html[data-reduced-motion='true'] *::after {
     content: attr(data-label);
     color: var(--muted);
     font-size: 0.875rem;
+  }
+  /* A footer row's header already names it ("Total"), so its value
+     stands alone under it. */
+  .admin-table tfoot td {
+    display: block;
+  }
+  .admin-table tfoot td::before {
+    content: none;
   }
 }
 @media (min-width: 720px) {

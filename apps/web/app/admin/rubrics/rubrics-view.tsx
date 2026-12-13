@@ -127,7 +127,9 @@ export function RubricsView({
                 <tfoot>
                   <tr>
                     <th scope="row">{r.total}</th>
-                    <td data-label={r.total}>{number.format(version.total)}</td>
+                    {/* No data-label: the row header already says Total on
+                        narrow screens. */}
+                    <td>{number.format(version.total)}</td>
                   </tr>
                 </tfoot>
               </table>

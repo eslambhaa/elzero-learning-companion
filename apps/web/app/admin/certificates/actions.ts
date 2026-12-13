@@ -6,7 +6,6 @@ import {
   type AdminCertificateResponse,
   type CertificateRevocationResponse,
 } from '@elzero/shared';
-import { revalidatePath } from 'next/cache';
 import {
   getCertificateForAdmin,
   revokeCertificate,
@@ -30,7 +29,5 @@ export async function revokeCertificateAction(
 ): Promise<AdminActionResult<CertificateRevocationResponse>> {
   const parsed = certificateRevocationBodySchema.safeParse(body);
   if (!parsed.success) return { ok: false, error: 'invalid_request' };
-  const result = await revokeCertificate(parsed.data);
-  if (result.ok) revalidatePath('/admin/audit');
-  return result;
+  return revokeCertificate(parsed.data);
 }

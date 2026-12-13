@@ -79,7 +79,7 @@ export function AuditView({
     if (event.action === 'xp.reverse' && event.xpDelta !== null)
       return (
         <>
-          <bdi dir="ltr">{signed.format(event.xpDelta)}</bdi> XP
+          <bdi dir="ltr">{signed.format(event.xpDelta)}</bdi> {a.xpUnit}
           {event.xpLedgerId && (
             <>
               {' '}

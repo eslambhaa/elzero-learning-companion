@@ -934,3 +934,160 @@ test('AC22: the new sources never log, show emails, use hex colours, physical pr
   );
   assert.doesNotMatch(src, /dangerouslySetInnerHTML/);
 });
+
+// --- Round 2: lookups announce and move focus (Karim, 37c round 2) ----------------------
+
+// The status region of a view: always rendered, polite, focusable.
+const statusRegion = (html: string) =>
+  /<p[^>]*role="status"[^>]*>([^<]*)<\/p>/.exec(html);
+
+test('AC20/AC21: every lookup ends in an announced result and moves focus once it is rendered', () => {
+  for (const [path, fn, found] of [
+    ['./admin/certificates/certificates-view.tsx', 'function find(', 'card'],
+    ['./admin/rewards/rewards-view.tsx', 'function lookup(', 'ledger'],
+  ] as const) {
+    const src = source(path);
+    // Focus follows a counter in an effect, so it lands on what the lookup
+    // rendered, never on the Find / Show XP button it disabled.
+    assert.match(src, /setLookups\(\(n\) => n \+ 1\)/, path);
+    assert.match(src, /\}, \[lookups\]\);/, path);
+    assert.match(src, /resultRef\.current/, path);
+    const body = src.slice(src.indexOf(fn), src.indexOf('function open'));
+    assert.ok(body.length > 0, `${path} ${fn}`);
+    // Every branch settles: the found result, the status region (nothing
+    // found, no XP yet, or an error) or the field with its error.
+    assert.match(body, new RegExp(`settleLookup\\('${found}'\\)`), path);
+    assert.match(body, /settleLookup\('status'\)/, path);
+    assert.match(body, /settleLookup\('field'\)/, path);
+    assert.doesNotMatch(
+      body,
+      /Ref\.current\?\.focus\(\)/,
+      `${path}: no focus before the result is rendered`,
+    );
+    // Each result is written to the status region.
+    assert.ok(
+      (body.match(/setMessage\(\{/g) ?? []).length >= 3,
+      `${path}: found, empty or none, and errors are announced`,
+    );
+  }
+  const certificates = source('./admin/certificates/certificates-view.tsx');
+  assert.match(certificates, /text: k\.none \}/);
+  assert.match(certificates, /text: k\.found \}/);
+  const rewards = source('./admin/rewards/rewards-view.tsx');
+  assert.match(rewards, /text: l\.empty \}/);
+  assert.match(rewards, /text: l\.found \}/);
+});
+
+test('AC20: a certificate lookup that finds nothing says so in the polite status region; a found card heading takes focus', async () => {
+  const none = await certificatesView({ initial: null });
+  const region = statusRegion(none);
+  assert.ok(region, 'status region');
+  assert.match(region[0], /aria-live="polite"/);
+  assert.match(region[0], /tabindex="-1"/);
+  assert.equal(region[1], 'No certificate found.');
+  assert.equal(
+    (plain(none).match(/No certificate found\./g) ?? []).length,
+    1,
+    'said once',
+  );
+  const found = await certificatesView({ initial: certificate() });
+  assert.match(found, /<h2[^>]*tabindex="-1"[^>]*>Certificate<\/h2>/);
+  assert.equal(
+    statusRegion(found)?.[1],
+    '',
+    'nothing announced before a lookup',
+  );
+  const ar = await certificatesView({ initial: null }, 'ar');
+  assert.equal(statusRegion(ar)?.[1], await arOf('No certificate found.'));
+});
+
+test('AC20: a ledger with no XP says so in the polite status region; the ledger heading takes focus', async () => {
+  const t = await copy();
+  const empty = await rewardsView({
+    initial: { ...xp(), balance: 0, rows: [] },
+  });
+  const region = statusRegion(empty);
+  assert.ok(region, 'status region');
+  assert.match(region[0], /aria-live="polite"/);
+  assert.equal(region[1], at(t.en, 'rewards.lookup.empty'));
+  const full = await rewardsView({ initial: xp() });
+  assert.match(
+    full,
+    new RegExp(
+      `<h3[^>]*tabindex="-1"[^>]*>${at(t.en, 'rewards.lookup.ledgerTitle')}</h3>`,
+    ),
+  );
+  assert.equal(statusRegion(full)?.[1], '');
+});
+
+test('AC20: the result region is never display:none', () => {
+  const css = readFileSync(new URL('./styles.css', import.meta.url), 'utf8');
+  for (const block of css.matchAll(/([^{}]*\.admin-result[^{}]*)\{([^}]*)\}/g))
+    assert.doesNotMatch(block[2], /display:\s*none|visibility:\s*hidden/);
+});
+
+test('AC20/AC22: XP amounts take their unit from the copy; Arabic shows no Latin XP', async () => {
+  const t = await copy();
+  assert.equal(at(t.en, 'xpUnit'), 'XP');
+  const html = plain(await rewardsView({ initial: xp() }, 'ar'));
+  const unit = String(at(t.ar, 'xpUnit'));
+  assert.ok(html.includes(unit), 'Arabic unit');
+  assert.doesNotMatch(html, /\d XP\b|[٠-٩] XP\b/);
+  for (const path of [
+    './admin/rewards/rewards-view.tsx',
+    './admin/audit/audit-view.tsx',
+  ])
+    assert.doesNotMatch(source(path), /<\/bdi> XP|\} XP|\)\} XP/, path);
+  const audit = plain(await auditView('ar'));
+  const roles = await rolesCopy();
+  assert.ok(audit.includes(String(at(roles.ar, 'auditPage.xpUnit'))));
+});
+
+test('AC21: a repeat reversal that still took challenge awards back says so; the reverse dialog says it is final', async () => {
+  const src = source('./admin/rewards/rewards-view.tsx');
+  const confirm = src.slice(
+    src.indexOf('function confirm('),
+    src.indexOf('const closeDialog'),
+  );
+  assert.match(confirm, /r\.results\.unchanged/);
+  assert.ok(
+    confirm.indexOf('challengesTakenBack') <
+      confirm.indexOf('r.results.unchanged'),
+    'the count is read for both outcomes',
+  );
+  const t = await copy();
+  assert.equal(
+    at(t.en, 'rewards.dialog.final'),
+    'A reversal cannot be undone.',
+  );
+  assert.match(src, /\{d\.consequence\} \{d\.final\}/);
+});
+
+test('AC20: a lookup refusal names the user ID only; each Reverse is described by its event and time; an empty action cell says None', async () => {
+  const src = source('./admin/rewards/rewards-view.tsx');
+  const body = src.slice(
+    src.indexOf('function lookup('),
+    src.indexOf('function openReverse('),
+  );
+  assert.match(
+    body,
+    /result\.error === 'invalid_request'[\s\S]*?setUserError\(form\.userInvalid\)/,
+  );
+  const html = await rewardsView({ initial: xp() });
+  const reverse = buttons(html).find((b) => b.text === 'Reverse');
+  assert.ok(reverse, 'a Reverse button');
+  const ids =
+    /aria-describedby="([^"]+)"/.exec(reverse.attrs)?.[1].split(' ') ?? [];
+  assert.equal(ids.length, 2, 'event and time');
+  for (const idref of ids) assert.ok(html.includes(`id="${idref}"`), idref);
+  assert.ok(plain(html).includes('None'), 'visually hidden None');
+});
+
+test('AC22: Arabic card button and reversal status are distinct words', async () => {
+  const t = await copy();
+  assert.notEqual(
+    at(t.ar, 'rewards.lookup.reversal'),
+    at(t.ar, 'rewards.lookup.reverse'),
+  );
+  assert.notEqual(at(t.ar, 'certificates.card.revoke'), 'إلغاء');
+});

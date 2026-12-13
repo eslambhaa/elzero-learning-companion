@@ -35,6 +35,8 @@ export type CertificatesActions = {
 type Copy = (typeof adminActionsCopy)[Locale];
 type Message = { tone: 'success' | 'error'; text: string } | null;
 type Mode = 'userId' | 'code';
+// Where focus goes once a lookup's result is on the page.
+type LookupFocus = 'card' | 'status' | 'field';
 
 const retryable = (error: AdminActionError) =>
   error === 'rate_limited' || error === 'unavailable';
@@ -79,15 +81,21 @@ export function CertificatesView({
   const [reason, setReason] = useState('');
   const [reasonInvalid, setReasonInvalid] = useState(false);
   const [dialogError, setDialogError] = useState<AdminActionError | null>(null);
-  const [message, setMessage] = useState<Message>(null);
+  // A lookup that found nothing says so in the status region.
+  const [message, setMessage] = useState<Message>(
+    initial === null ? { tone: 'success', text: k.none } : null,
+  );
   const [outcomes, setOutcomes] = useState(0);
   const [dialogErrors, setDialogErrors] = useState(0);
+  const [lookups, setLookups] = useState(0);
   const [busy, startTransition] = useTransition();
   const fieldRef = useRef<HTMLInputElement>(null);
+  const cardRef = useRef<HTMLHeadingElement>(null);
   const reasonRef = useRef<HTMLTextAreaElement>(null);
   const resultRef = useRef<HTMLParagraphElement>(null);
   const dialogErrorRef = useRef<HTMLParagraphElement>(null);
   const focusResult = useRef(false);
+  const focusLookup = useRef<LookupFocus | null>(null);
   // The certificate the reason was written for: reopening it after an
   // error keeps the reason.
   const reasonFor = useRef<string | null>(null);
@@ -100,6 +108,26 @@ export function CertificatesView({
   useEffect(() => {
     if (dialogErrors > 0) dialogErrorRef.current?.focus();
   }, [dialogErrors]);
+  // Find was disabled while it had focus, so every lookup moves focus once
+  // its result is rendered: to the found card's heading, to the status
+  // region (nothing found, or an error), or back to the field with its
+  // error. The status region also announces the result.
+  useEffect(() => {
+    const target = focusLookup.current;
+    if (!target) return;
+    focusLookup.current = null;
+    const element =
+      target === 'card'
+        ? cardRef.current
+        : target === 'field'
+          ? fieldRef.current
+          : resultRef.current;
+    element?.focus();
+  }, [lookups]);
+  const settleLookup = (target: LookupFocus) => {
+    focusLookup.current = target;
+    setLookups((n) => n + 1);
+  };
 
   function find(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -113,7 +141,7 @@ export function CertificatesView({
       setFieldError(
         mode === 'userId' ? form.userInvalid : c.lookup.codeInvalid,
       );
-      fieldRef.current?.focus();
+      settleLookup('field');
       return;
     }
     const lookup: CertificateLookup = parsed.data;
@@ -122,10 +150,14 @@ export function CertificatesView({
       const result = await actions.find(lookup);
       if (result.ok) {
         setFound(result.data.certificate);
+        setMessage({ tone: 'success', text: k.found });
+        settleLookup('card');
         return;
       }
       if (result.error === 'certificate_not_found') {
         setFound(null);
+        setMessage({ tone: 'success', text: k.none });
+        settleLookup('status');
         return;
       }
       setFound(undefined);
@@ -133,10 +165,11 @@ export function CertificatesView({
         setFieldError(
           mode === 'userId' ? form.userInvalid : c.lookup.codeInvalid,
         );
-        fieldRef.current?.focus();
+        settleLookup('field');
         return;
       }
       setMessage({ tone: 'error', text: errorText(c, result.error) });
+      settleLookup('status');
     });
   }
 
@@ -330,14 +363,11 @@ export function CertificatesView({
         </p>
       </section>
 
-      {found === null && (
-        <section className="admin-card">
-          <p>{k.none}</p>
-        </section>
-      )}
       {found && (
         <section className="admin-card" aria-labelledby={`${id}-card`}>
-          <h2 id={`${id}-card`}>{k.title}</h2>
+          <h2 id={`${id}-card`} ref={cardRef} tabIndex={-1}>
+            {k.title}
+          </h2>
           <dl className="admin-review-facts">
             <div>
               <dt>{k.status}</dt>
