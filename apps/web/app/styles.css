@@ -3253,7 +3253,8 @@ html[data-focus-mode][dir='rtl'] .academy-canvas-frame {
 }
 .notifications-item h4 {
   margin: 0;
-  font-size: 1rem;
+  font-size: 0.9375rem;
+  font-weight: 600;
   overflow-wrap: anywhere;
 }
 .notifications-item p {
@@ -3284,6 +3285,17 @@ html[data-focus-mode][dir='rtl'] .academy-canvas-frame {
 .notifications-settings .ui-switch-text {
   min-inline-size: 0;
   overflow-wrap: anywhere;
+}
+/* The status line stays mounted for the live region; empty, it takes no
+   extra gap. */
+.notifications-status:empty {
+  margin-block-start: -0.75rem;
+}
+/* While an action runs, the card's controls show it is busy: the running one
+   is aria-busy, and presses on the others are ignored. */
+.notifications-busy :is(.ui-switch, .ui-button),
+.notifications-card [aria-busy='true'] {
+  cursor: progress;
 }
 .community-consent {
   display: flex;

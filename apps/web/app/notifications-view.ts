@@ -68,22 +68,25 @@ const en = {
   rateLimited: 'Too many changes in one minute. Wait a minute, then try again.',
   notSaved: 'Your change was not saved. Try again.',
   markFailed: 'Could not mark as read. Try again.',
+  markAllFailed: 'Could not mark all as read. Try again.',
+  signInAgain: 'Sign in again to save this change.',
+  stillSaving: 'Still saving your last change. Try again in a moment.',
   badgeTitle: 'A new badge',
   badgeBody: 'You earned a new badge. Well done.',
   utc: 'UTC',
 };
 const ar: typeof en = {
   title: 'الإشعارات',
-  unread: '{n} غير مقروء',
+  unread: '{n} غير مقروءة',
   markAll: 'تعليم الكل كمقروء',
   latest: 'الأحدث',
   newBadge: 'جديد',
   markRead: 'تعليم كمقروء',
   showAll: 'عرض الكل ({n})',
-  latestLimit: 'معروض آخر {n} إشعار.',
+  latestLimit: 'نعرض هنا آخر {n} إشعارًا.',
   settingsTitle: 'إعدادات الإشعارات',
   consent:
-    'كل الإشعارات متوقفة حتى تشغّلها بنفسك. تظهر هنا في لوحة التحكم فقط، لا بريد ولا إشعارات دفع. إيقاف أي نوع يوقفه فورًا ويخفي إشعاراته. نحتفظ بسجل لكل مرة تشغّل فيها نوعًا أو توقفه.',
+    'كل الإشعارات متوقفة حتى تشغّلها بنفسك. تظهر هنا في لوحة التحكم فقط، لا تصلك على البريد ولا كإشعارات فورية على جهازك. إيقاف أي نوع يوقفه فورًا ويخفي إشعاراته. نحتفظ بسجل لكل مرة تشغّل فيها نوعًا أو توقفه.',
   switches: {
     reminders: {
       label: 'تذكير بهدف اليوم',
@@ -93,7 +96,7 @@ const ar: typeof en = {
     milestones: {
       label: 'الإنجازات والشارات',
       description:
-        'عند وصولك إلى 10 أو 25 أو 50 أو 100% من المسار الكامل أو حصولك على شارة جديدة. لا تُرسل الإنجازات التي وصلت إليها سابقًا.',
+        'عند وصولك إلى ١٠ أو ٢٥ أو ٥٠ أو ١٠٠٪ من المسار الكامل أو حصولك على شارة جديدة. لا تُرسل الإنجازات التي وصلت إليها سابقًا.',
     },
     weeklySummary: {
       label: 'الملخص الأسبوعي',
@@ -110,26 +113,36 @@ const ar: typeof en = {
     friday: 'الجمعة',
     saturday: 'السبت',
   },
-  emptyOff: 'الإشعارات متوقفة. شغّل نوعًا بالأسفل لتصلك إشعارات لطيفة هنا.',
+  emptyOff: 'الإشعارات متوقفة. شغّل نوعًا بالأسفل لتظهر لك إشعارات لطيفة هنا.',
   emptyOn: 'لا توجد إشعارات بعد. ستظهر هنا عندما يكون هناك ما نخبرك به.',
   settingsFailed: 'تعذّر تحميل إعدادات الإشعارات. حاول مرة أخرى لاحقًا.',
   listFailed: 'تعذّر تحميل الإشعارات. حاول مرة أخرى لاحقًا.',
   unavailable: 'الإشعارات غير متاحة الآن.',
-  switchOn: '{label}: مفعّل. قد تستغرق الإشعارات الجديدة حتى دقيقة لتظهر.',
-  switchOff: '{label}: متوقف. لن تظهر إشعاراته هنا بعد الآن.',
-  markedRead: 'تم التعليم كمقروء.',
+  switchOn:
+    '{label}: تم التشغيل. قد يستغرق ظهور الإشعارات الجديدة ما يصل إلى دقيقة.',
+  switchOff: '{label}: تم الإيقاف. لن تظهر إشعارات هذا النوع هنا بعد الآن.',
+  markedRead: 'تم تعليم الإشعار كمقروء.',
   allMarkedRead: 'تم تعليم كل الإشعارات كمقروءة.',
   gone: 'هذا الإشعار لم يعد متاحًا.',
   rateLimited: 'تغييرات كثيرة في دقيقة واحدة. انتظر دقيقة ثم حاول مرة أخرى.',
   notSaved: 'لم يُحفظ تغييرك. حاول مرة أخرى.',
-  markFailed: 'تعذّر التعليم كمقروء. حاول مرة أخرى.',
+  markFailed: 'تعذّر تعليم الإشعار كمقروء. حاول مرة أخرى.',
+  markAllFailed: 'تعذّر تعليم كل الإشعارات كمقروءة. حاول مرة أخرى.',
+  signInAgain: 'سجّل الدخول مرة أخرى لحفظ هذا التغيير.',
+  stillSaving: 'ما زال تغييرك السابق قيد الحفظ. حاول بعد لحظة.',
   badgeTitle: 'شارة جديدة',
-  badgeBody: 'حصلت على شارة جديدة. أحسنت.',
+  badgeBody: 'حصلت على شارة جديدة. مبروك.',
   utc: 'UTC',
 };
 export const notificationsText = { en, ar } satisfies Record<Locale, typeof en>;
 
 export const localeTag = (locale: Locale) => (locale === 'ar' ? 'ar-EG' : 'en');
+
+// A server action that throws (offline, a dropped connection, a stale action
+// after a deploy) settles as `unavailable`, as release-history.tsx does, so
+// the card shows a message and the Dashboard never falls to an error page.
+export const settleAction = <T>(call: Promise<T>) =>
+  call.catch(() => ({ ok: false as const, error: 'unavailable' as const }));
 
 const plainBadges = [
   'first_assignment',

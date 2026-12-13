@@ -749,7 +749,7 @@ test('AC6: three switches in the order reminders, milestones, weekly summary, la
 
 const consent = {
   en: 'All notifications are off until you turn them on. They appear only here on your Dashboard, not by email or push. Turning one off stops it right away and hides its notices. We keep a record of each time you turn one on or off.',
-  ar: 'كل الإشعارات متوقفة حتى تشغّلها بنفسك. تظهر هنا في لوحة التحكم فقط، لا بريد ولا إشعارات دفع. إيقاف أي نوع يوقفه فورًا ويخفي إشعاراته. نحتفظ بسجل لكل مرة تشغّل فيها نوعًا أو توقفه.',
+  ar: 'كل الإشعارات متوقفة حتى تشغّلها بنفسك. تظهر هنا في لوحة التحكم فقط، لا تصلك على البريد ولا كإشعارات فورية على جهازك. إيقاف أي نوع يوقفه فورًا ويخفي إشعاراته. نحتفظ بسجل لكل مرة تشغّل فيها نوعًا أو توقفه.',
 };
 const switchText = (locale: Locale, h: string, day: string) =>
   locale === 'en'
@@ -765,7 +765,7 @@ const switchText = (locale: Locale, h: string, day: string) =>
         'تذكير بهدف اليوم',
         `تذكير لطيف واحد بعد ${h} بتوقيتك، فقط في الأيام التي حددت فيها هدفًا ولم تكمله بعد.`,
         'الإنجازات والشارات',
-        'عند وصولك إلى 10 أو 25 أو 50 أو 100% من المسار الكامل أو حصولك على شارة جديدة. لا تُرسل الإنجازات التي وصلت إليها سابقًا.',
+        'عند وصولك إلى ١٠ أو ٢٥ أو ٥٠ أو ١٠٠٪ من المسار الكامل أو حصولك على شارة جديدة. لا تُرسل الإنجازات التي وصلت إليها سابقًا.',
         'الملخص الأسبوعي',
         `كل يوم ${day}، ملخص قصير بأرقام أسبوعك. لا يُرسل في الأسابيع التي بلا نشاط.`,
       ];
@@ -1393,4 +1393,145 @@ test('AC28: README or docs/architecture.md describes the card, in-app only, off 
   );
   assert.match(paragraph, /\boff\b/i);
   assert.match(paragraph, /60\s?s|60 seconds|a minute/i);
+});
+
+// --- Round 2 (review fixes): M1, M2 and the minors -------------------------------
+
+test('M1: settleAction turns a rejected server action into unavailable and passes results through', async () => {
+  const mod = await load(viewPath);
+  const settleAction = mod.settleAction as
+    (<T>(call: Promise<T>) => Promise<unknown>) | undefined;
+  assert.equal(typeof settleAction, 'function', 'settleAction');
+  for (const reason of [
+    new Error('Failed to find Server Action "x"'),
+    new TypeError('Failed to fetch'),
+    'offline',
+  ])
+    assert.deepEqual(await settleAction!(Promise.reject(reason)), {
+      ok: false,
+      error: 'unavailable',
+    });
+  const saved = ok(prefs());
+  assert.equal(await settleAction!(Promise.resolve(saved)), saved);
+  const failed = err('rate_limited');
+  assert.equal(await settleAction!(Promise.resolve(failed)), failed);
+});
+
+test('M1: every server action call and the list re-read are settled, and a thrown task is caught', () => {
+  const src = body(cardSource());
+  for (const name of [
+    'loadNotificationsAction',
+    'setNotificationSwitchAction',
+    'markNotificationReadAction',
+    'markAllNotificationsReadAction',
+  ]) {
+    const calls = src.match(new RegExp(`\\b${name}\\(`, 'g')) ?? [];
+    const settled =
+      src.match(new RegExp(`settleAction\\(\\s*${name}\\(`, 'g')) ?? [];
+    assert.ok(calls.length > 0, name);
+    assert.equal(settled.length, calls.length, `${name} is settled`);
+  }
+  // The transition's task never rethrows: a catch sits between its try and
+  // finally, so React has nothing to send to an error boundary.
+  assert.match(
+    src,
+    /try\s*\{\s*await\s+\w+\(\);?\s*\}\s*catch\b[\s\S]*?\}\s*finally\s*\{/,
+  );
+  // An idle card shows no danger banner.
+  return card().then((html) =>
+    assert.doesNotMatch(html, /ui-tone-danger|role="alert"/),
+  );
+});
+
+test('M2: a failed action shows its one danger banner next to the control that failed', () => {
+  const src = body(cardSource());
+  assert.equal(
+    (src.match(/tone="danger"/g) ?? []).length,
+    1,
+    'one danger banner in the card, shown in one place at a time',
+  );
+  const helper = src.match(
+    /const\s+(\w+)\s*=\s*\([^)]*\)\s*=>[^;]*?tone="danger"/,
+  )?.[1];
+  assert.ok(helper, 'the danger banner comes from one placing helper');
+  const call = (arg: string) => `${helper}(${arg})`;
+  // Mark one read: inside that notice's <li>, after its button.
+  const li = src.slice(src.indexOf('<li key={item.id}'));
+  const liEnd = li.indexOf('</li>');
+  assert.ok(liEnd > 0, 'notice <li>');
+  const inLi = li.slice(0, liEnd);
+  assert.ok(inLi.includes(call('`read:${item.id}`')), 'read error in its <li>');
+  assert.ok(
+    inLi.indexOf(call('`read:${item.id}`')) > inLi.lastIndexOf('</Button>'),
+    'after the mark-read button',
+  );
+  // Mark all: under the header row, before the "Latest" heading.
+  const head = src.indexOf('notifications-head');
+  const latest = src.indexOf('id="notifications-latest"');
+  const headEnd = src.indexOf('</div>', src.indexOf('{t.markAll}', head));
+  const allAt = src.indexOf(call("'all'"));
+  assert.ok(head > 0 && latest > head, 'header and Latest heading');
+  assert.ok(
+    allAt > headEnd && allAt < latest,
+    'mark-all error under the header',
+  );
+  // A switch: inside the settings, after the switch rows.
+  const settings = src.slice(
+    src.lastIndexOf('<Switch'),
+    src.indexOf('const settingsPart'),
+  );
+  assert.ok(settings.includes(`${helper}(`), 'switch error after the switches');
+  assert.match(settings, /switch:/);
+  // Nothing in the gap between the status line and the settings section.
+  const status = src.indexOf('role="status"');
+  const between = src.slice(status, src.indexOf('<section', status));
+  assert.equal(between.includes(`${helper}(`), false);
+  assert.equal(between.includes('tone="danger"'), false);
+});
+
+test('Round 2: a 401 asks to sign in again, mark-all has its own failure text, an ignored press says why', async () => {
+  const signIn = await copyKey('Sign in again to save this change.');
+  const markAll = await copyKey('Could not mark all as read. Try again.');
+  const wait = await copyKey(
+    'Still saving your last change. Try again in a moment.',
+  );
+  const { notificationsText } = await view();
+  for (const key of [signIn, markAll, wait])
+    assert.match(String(notificationsText.ar[leaf(key)]), arabic, key);
+  const src = body(cardSource());
+  const unauth = src.indexOf("'unauthenticated'");
+  assert.ok(unauth > 0, 'unauthenticated is mapped');
+  assert.ok(
+    src.slice(unauth, unauth + 200).includes(leaf(signIn)),
+    'to the sign-in text',
+  );
+  const all = src.indexOf('markAllNotificationsReadAction(');
+  assert.ok(src.slice(all, all + 400).includes(leaf(markAll)));
+  assert.ok(src.includes(leaf(wait)), 'ignored press note');
+  // A busy cursor on the card's controls while an action runs.
+  const css = source('./styles.css');
+  assert.match(
+    css,
+    /\.notifications-[^{}]*(aria-busy|busy)[^{}]*\{[^{}]*cursor:\s*progress/,
+  );
+});
+
+test('Round 2: the settings section is described by the consent note', async () => {
+  for (const locale of ['en', 'ar'] as const) {
+    const html = await card({ locale });
+    const section = html.match(
+      /<section[^>]*class="notifications-settings"[^>]*>/,
+    )?.[0];
+    assert.ok(section, 'settings section');
+    const id = attr(section, 'aria-describedby');
+    assert.ok(id, 'aria-describedby');
+    assert.equal(byId(html, id)?.trim(), consent[locale]);
+    // Only the section, not each switch, points at the note.
+    for (const s of switches(html))
+      assert.notEqual(attr(s, 'aria-describedby'), id);
+  }
+  const failed = await card({ preferences: err('failed') });
+  const section = failed.match(/<section[^>]*notifications-settings[^>]*>/);
+  assert.ok(section);
+  assert.equal(attr(section[0], 'aria-describedby'), undefined);
 });

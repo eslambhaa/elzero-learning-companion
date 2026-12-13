@@ -15,6 +15,7 @@ import {
   localeTag,
   noticeText,
   notificationsText,
+  settleAction,
   switchCopy,
   unreadCount,
 } from '../notifications-view';
@@ -38,6 +39,9 @@ const shownFirst = 5;
 const latestTarget = 'latest';
 
 type Busy = `switch:${NotificationSwitch}` | `read:${string}` | 'all';
+// A failed action's message, shown next to the control that failed (one at a
+// time, so it is announced once).
+type Failure = { at: Busy; text: string };
 
 export function NotificationsCard({
   locale,
@@ -54,12 +58,24 @@ export function NotificationsCard({
   const [pending, start] = useTransition();
   const [prefs, setPrefs] = useState(preferences);
   const [list, setList] = useState(notifications);
+  // New props (a later server render) replace the card's copies.
+  const [given, setGiven] = useState({ preferences, notifications });
+  if (
+    given.preferences !== preferences ||
+    given.notifications !== notifications
+  ) {
+    setGiven({ preferences, notifications });
+    setPrefs(preferences);
+    setList(notifications);
+  }
   const [expanded, setExpanded] = useState(false);
   const [busyKey, setBusyKey] = useState<Busy | null>(null);
-  // One visible status line for outcomes; failures use a danger banner.
+  // One visible status line for outcomes; failures use a danger banner next
+  // to the control that failed.
   const [status, setStatus] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  // One action at a time: a press while one runs is ignored.
+  const [error, setError] = useState<Failure | null>(null);
+  // One action at a time: a press while one runs is ignored, with a note in
+  // the status line (and a busy cursor on the card's controls).
   const running = useRef(false);
   const titles = useRef(new Map<string, HTMLHeadingElement>());
   const latest = useRef<HTMLHeadingElement>(null);
@@ -77,23 +93,47 @@ export function NotificationsCard({
   const number = (n: number) =>
     new Intl.NumberFormat(localeTag(locale)).format(n);
   const isBusy = (key: Busy) => (pending && busyKey === key) || undefined;
+  // A signed-out session can't be fixed by trying again.
   const failure = (code: string, fallback: string) =>
-    code === 'rate_limited' ? t.rateLimited : fallback;
-  // Runs one action. The status line and any banner are cleared first,
-  // outside the transition, so a repeated outcome is announced again.
+    code === 'unauthenticated'
+      ? t.signInAgain
+      : code === 'rate_limited'
+        ? t.rateLimited
+        : fallback;
+  const fail = (at: Busy, text: string) => {
+    setStatus('');
+    setError({ at, text });
+  };
+  const ignored = () => {
+    if (!running.current) return false;
+    setStatus(t.stillSaving);
+    return true;
+  };
+  // Runs one action. The status line and any banner are cleared first by the
+  // caller, outside the transition, so a repeated outcome is announced again.
+  // Anything the task throws becomes a message next to its control.
   const run = (key: Busy, task: () => Promise<void>) => {
     running.current = true;
     setBusyKey(key);
     start(async () => {
       try {
         await task();
+      } catch {
+        fail(
+          key,
+          key === 'all'
+            ? t.markAllFailed
+            : key.startsWith('switch:')
+              ? t.unavailable
+              : t.markFailed,
+        );
       } finally {
         running.current = false;
       }
     });
   };
   const reread = async () => {
-    const fresh = await loadNotificationsAction();
+    const fresh = await settleAction(loadNotificationsAction());
     setList(fresh);
   };
   const markLocally = (id: string | null) =>
@@ -111,16 +151,20 @@ export function NotificationsCard({
     );
 
   const toggle = (name: NotificationSwitch, next: boolean) => {
-    if (running.current) return;
+    if (ignored()) return;
     setStatus('');
     setError(null);
     run(`switch:${name}`, async () => {
-      const result = await setNotificationSwitchAction(name, next);
+      const result = await settleAction(
+        setNotificationSwitchAction(name, next),
+      );
       if (!result.ok) {
-        setError(
-          result.error === 'unavailable'
-            ? t.unavailable
-            : failure(result.error, t.notSaved),
+        fail(
+          `switch:${name}`,
+          failure(
+            result.error,
+            result.error === 'unavailable' ? t.unavailable : t.notSaved,
+          ),
         );
         return;
       }
@@ -134,11 +178,11 @@ export function NotificationsCard({
     });
   };
   const markRead = (item: NotificationItem) => {
-    if (running.current) return;
+    if (ignored()) return;
     setStatus('');
     setError(null);
     run(`read:${item.id}`, async () => {
-      const result = await markNotificationReadAction(item.id);
+      const result = await settleAction(markNotificationReadAction(item.id));
       if (result.ok) {
         markLocally(item.id);
         focusNext.current = item.id;
@@ -148,18 +192,18 @@ export function NotificationsCard({
         focusNext.current = latestTarget;
         setStatus(t.gone);
       } else {
-        setError(failure(result.error, t.markFailed));
+        fail(`read:${item.id}`, failure(result.error, t.markFailed));
       }
     });
   };
   const markAll = () => {
-    if (running.current) return;
+    if (ignored()) return;
     setStatus('');
     setError(null);
     run('all', async () => {
-      const result = await markAllNotificationsReadAction();
+      const result = await settleAction(markAllNotificationsReadAction());
       if (!result.ok) {
-        setError(failure(result.error, t.markFailed));
+        fail('all', failure(result.error, t.markAllFailed));
         return;
       }
       markLocally(null);
@@ -188,6 +232,9 @@ export function NotificationsCard({
     !prefs.data.reminders &&
     !prefs.data.milestones &&
     !prefs.data.weeklySummary;
+  // The one danger banner, placed by the control whose action failed.
+  const failedAt = (key: Busy) =>
+    error?.at === key ? <Banner tone="danger">{error.text}</Banner> : null;
 
   const notice = (item: NotificationItem) => {
     const { title, body } = noticeText(item, locale);
@@ -219,6 +266,7 @@ export function NotificationsCard({
             <span className="visually-hidden">: {title}</span>
           </Button>
         )}
+        {failedAt(`read:${item.id}`)}
       </li>
     );
   };
@@ -251,7 +299,9 @@ export function NotificationsCard({
     const copy = switchCopy(saved, locale);
     return (
       <>
-        <p className="notifications-consent">{copy.consent}</p>
+        <p id="notifications-consent" className="notifications-consent">
+          {copy.consent}
+        </p>
         {copy.switches.map((item) => (
           <Switch
             key={item.name}
@@ -262,6 +312,7 @@ export function NotificationsCard({
             onChange={(next) => toggle(item.name, next)}
           />
         ))}
+        {error?.at.startsWith('switch:') && failedAt(error.at)}
       </>
     );
   };
@@ -275,7 +326,7 @@ export function NotificationsCard({
 
   return (
     <Card
-      className="habits-card notifications-card"
+      className={`habits-card notifications-card${pending ? ' notifications-busy' : ''}`}
       aria-labelledby="notifications-title"
     >
       <div className="habits-card-head notifications-head">
@@ -291,6 +342,7 @@ export function NotificationsCard({
           </>
         )}
       </div>
+      {failedAt('all')}
       {signedOut ? (
         <p className="hint">{habitsText[locale].signIn}</p>
       ) : allDown ? (
@@ -304,10 +356,10 @@ export function NotificationsCard({
           <p className="hint notifications-status" role="status">
             {status}
           </p>
-          {error && <Banner tone="danger">{error}</Banner>}
           <section
             className="notifications-settings"
             aria-labelledby="notifications-settings-title"
+            aria-describedby={prefs.ok ? 'notifications-consent' : undefined}
           >
             <h3 id="notifications-settings-title">{t.settingsTitle}</h3>
             {settingsPart}

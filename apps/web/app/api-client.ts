@@ -1053,13 +1053,10 @@ async function notificationRequest<T>(
     return { ok: false, error: 'unavailable' };
   }
 }
-// The GETs always parse a body, so their data is never null.
-const parsed = <T>(
-  result: NotificationResult<T | null>,
-): NotificationResult<T> =>
-  result.ok && result.data === null
-    ? { ok: false, error: 'failed' }
-    : (result as NotificationResult<T>);
+// With a schema, notificationRequest is ok only with parsed (object) data,
+// so these results are never ok(null); this only narrows the type.
+const parsed = <T>(result: NotificationResult<T | null>) =>
+  result as NotificationResult<T>;
 export const getNotificationPreferences = async () =>
   parsed(
     await notificationRequest<NotificationPreferencesResponse>(
