@@ -1,0 +1,448 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { createElement, type ReactElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { AppRouterContext } from 'next/dist/shared/lib/app-router-context.shared-runtime';
+import { StageView } from './roadmap/[stage]/stage-view';
+import { stageDetail, stageSummaries } from './roadmap/stage-catalog';
+import { stageDescription } from './roadmap/stage-model';
+
+// #80 AC 14-22, 27, 28 (stage page). Contract: .abdy/jobs/80/tests.md.
+// StageView({ locale, result, stageKey, detail, summaries? }): `result` is
+// getRoadmap(), `stageKey` the decoded key the page found in it, `detail`
+// stageDetail(stageKey) (null when the inventory lacks the stage) and
+// `summaries` stageSummaries() for the stage switcher order. The side card
+// is the page's <aside>; each group row is an <li data-group="<group key>">.
+
+type Props = Parameters<typeof StageView>[0];
+type Stage = Extract<Props['result'], { ok: true }>['data']['stages'][number];
+
+const BULLET = '•';
+const DASH = '–';
+const evidence = {
+  sourceUrl: 'https://example.org/source',
+  sourceName: 'Evidence',
+  retrievedOn: '2026-01-02',
+};
+const stage = (
+  key: string,
+  position: number,
+  titleEn: string,
+  extra: Partial<Stage> = {},
+): Stage => ({
+  key,
+  position,
+  titleAr: null,
+  titleEn,
+  quiz: { state: 'unknown' },
+  access: { state: 'unknown' },
+  ...extra,
+});
+const stages: Stage[] = [
+  stage('html', 1, 'HTML'),
+  stage('css', 2, 'CSS'),
+  stage('javascript', 3, 'JavaScript'),
+  stage('command-line', 4, 'Command Line'),
+  stage('reactjs', 5, 'Reactjs'),
+  stage('mystery', 6, 'Mystery'),
+];
+
+const router = {
+  back: () => undefined,
+  forward: () => undefined,
+  refresh: () => undefined,
+  push: () => undefined,
+  replace: () => undefined,
+  prefetch: () => undefined,
+};
+const clean = (html: string) =>
+  html
+    .replace(/<!-- -->/g, '')
+    .replace(/&#x27;/g, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/&amp;/g, '&');
+const textOf = (html: string) =>
+  html
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .replace(/\(\s+/g, '(')
+    .replace(/\s+([).,:])/g, '$1')
+    .replace(/\s*\u2013\s*/g, '\u2013')
+    .trim();
+const wrap = (element: ReactElement) =>
+  clean(
+    renderToStaticMarkup(
+      createElement(
+        AppRouterContext.Provider,
+        { value: router as never },
+        element,
+      ),
+    ),
+  );
+const render = (
+  stageKey: string,
+  props: Partial<Props> = {},
+  list: Stage[] = stages,
+) =>
+  wrap(
+    createElement(StageView, {
+      locale: 'en',
+      result: { ok: true, data: { version: { label: 'test' }, stages: list } },
+      stageKey,
+      detail: stageDetail(stageKey),
+      summaries: stageSummaries(list.map((entry) => entry.key)),
+      ...props,
+    }),
+  );
+const rows = (html: string) =>
+  [
+    ...html.matchAll(/<li\b[^>]*\bdata-group="([^"]+)"[^>]*>([\s\S]*?)<\/li>/g),
+  ].map((match) => ({ key: match[1]!, body: match[2]! }));
+const links = (html: string) =>
+  [...html.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/g)].map((match) => ({
+    attrs: match[1]!,
+    href: match[1]!.match(/href="([^"]*)"/)?.[1] ?? '',
+    inner: match[2]!,
+    text: textOf(match[2]!),
+  }));
+const aside = (html: string) => {
+  const found = html.match(/<aside\b[^>]*>([\s\S]*?)<\/aside>/)?.[1];
+  assert.ok(found, 'no <aside> side card');
+  return found;
+};
+const withoutHrefs = (html: string) => html.replace(/href="[^"]*"/g, '');
+
+test('AC15: header has the back link, content chip, skill tile and the title with description', () => {
+  const html = render('html');
+  const back = links(html).find((entry) => entry.href === '/roadmap');
+  assert.ok(back, 'no back link');
+  assert.equal(back.text, 'Back to roadmap');
+  assert.match(back.inner, /<svg\b/);
+  assert.match(textOf(html), /Content test/);
+  assert.doesNotMatch(textOf(html), /Locked/);
+  const h1 = html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/)?.[1];
+  assert.ok(h1, 'no h1');
+  assert.match(h1, /<bdi\b[^>]*>HTML<\/bdi>/);
+  const description = stageDescription('html', 'en');
+  assert.ok(description);
+  assert.equal(textOf(h1), `HTML — ${description}`);
+  assert.match(html, /var\(--skill-html\)/);
+
+  const ar = render('html', { locale: 'ar' });
+  assert.match(textOf(ar), /العودة للخارطة/);
+  assert.match(textOf(ar), /إصدار المحتوى test/);
+});
+
+test('AC18: one row per inventory group with Lessons and external Assignments links', () => {
+  const html = render('html');
+  const detail = stageDetail('html')!;
+  const found = rows(html);
+  assert.deepEqual(
+    found.map((entry) => entry.key),
+    detail.groups.map((group) => group.key),
+  );
+  const first = found[0]!.body;
+  assert.match(textOf(first), new RegExp(`Lessons 1${DASH}5`));
+  assert.match(first, /<bdi\b[^>]*>Elements And Comments<\/bdi>/);
+  assert.match(textOf(first), new RegExp(`5 lessons ${BULLET} 4 assignments`));
+  const [lessons, assignments, ...rest] = links(first);
+  assert.equal(rest.length, 0);
+  assert.equal(lessons?.href, '/learn/html.lesson-01');
+  assert.equal(lessons?.text, 'Lessons');
+  assert.equal(
+    assignments?.href,
+    'https://elzero.org/courses/html/assignments/elements-and-comments',
+  );
+  assert.match(assignments!.attrs, /target="_blank"/);
+  assert.match(assignments!.attrs, /rel="noopener noreferrer"/);
+  assert.match(assignments!.inner, /<svg\b/);
+  assert.match(assignments!.text, /^Assignments\b/);
+  assert.match(assignments!.text, /\(opens Elzero Web School\)/);
+  assert.equal(links(found[1]!.body)[0]?.href, '/learn/html.lesson-06');
+  for (const { key, body } of found) {
+    const group = detail.groups.find((entry) => entry.key === key)!;
+    assert.equal(links(body)[0]?.href, `/learn/${group.lessonKey}`, key);
+    assert.doesNotMatch(
+      textOf(body),
+      /\b(Completed|In progress|Not started|Available)\b/,
+    );
+  }
+});
+
+test('AC18: lesson keys are looked up, so JavaScript keeps 3 digits and React rows follow rank', () => {
+  const js = rows(render('javascript'));
+  assert.equal(links(js[1]!.body)[0]?.href, '/learn/javascript.lesson-010');
+
+  const react = rows(render('reactjs'));
+  assert.deepEqual(
+    react.map((entry) => entry.key),
+    [
+      'reactjs.assignments-01-06',
+      'reactjs.assignments-07-10',
+      'reactjs.lessons-11-20',
+    ],
+  );
+  assert.equal(links(react[1]!.body)[0]?.href, '/learn/reactjs.lesson-07');
+  const trailing = react[2]!.body;
+  assert.match(textOf(trailing), new RegExp(`Lessons 11${DASH}20`));
+  assert.deepEqual(
+    links(trailing).map((entry) => entry.href),
+    ['/learn/reactjs.lesson-11'],
+  );
+});
+
+test('AC18: header shows the course source as an LTR external link with the retrieval date', () => {
+  const html = render('html');
+  const source = links(html).find(
+    (entry) => entry.href === 'https://elzero.org/courses/html',
+  );
+  assert.ok(source, 'no source link');
+  assert.match(source.attrs, /dir="ltr"/);
+  assert.match(source.attrs, /target="_blank"/);
+  assert.match(source.attrs, /rel="noopener noreferrer"/);
+  assert.match(textOf(html), /Elzero Web School \u00b7 retrieved 2026-11-21/);
+  assert.match(textOf(html), /Lesson groups and grouped assignments/);
+});
+
+test('AC18/AC25: Arabic rows use Arabic labels and isolate English titles', () => {
+  const html = render('html', { locale: 'ar' });
+  const first = rows(html)[0]!.body;
+  assert.match(textOf(first), new RegExp(`الدروس 1${DASH}5`));
+  assert.match(first, /<bdi\b[^>]*>Elements And Comments<\/bdi>/);
+  const labels = links(first).map((entry) => entry.text);
+  assert.equal(labels[0], 'الدروس');
+  assert.match(labels[1] ?? '', /^التكليفات/);
+  assert.match(textOf(html), /مجموعات الدروس والتكليفات المرتبطة/);
+  assert.match(textOf(html), /شروط إكمال المرحلة/);
+});
+
+test('AC19: a locked stage shows the preview and the rows without any lesson or assignment control', () => {
+  const list = stages.map((entry) =>
+    entry.key === 'css'
+      ? {
+          ...entry,
+          access: {
+            state: 'locked' as const,
+            preview: 'Authorized fixture preview',
+          },
+        }
+      : entry,
+  );
+  const html = render('css', {}, list);
+  assert.match(textOf(html), /Authorized fixture preview/);
+  assert.match(textOf(html), /\bLocked\b/);
+  assert.match(textOf(html), /preview only/i);
+  assert.match(textOf(html), /can(not|'t)? be completed/i);
+  const found = rows(html);
+  assert.equal(found.length, stageDetail('css')!.groups.length);
+  assert.match(textOf(found[0]!.body), new RegExp(`Lessons 1${DASH}4`));
+  for (const { body } of found) assert.doesNotMatch(body, /<a\b|<button\b/);
+  assert.doesNotMatch(html, /href="\/learn\//);
+  assert.doesNotMatch(html, /\/assignments\//);
+});
+
+test('AC20: a stage missing from the inventory says groups are not available and keeps header and side card', () => {
+  const html = render('mystery');
+  assert.match(
+    textOf(html),
+    /Lesson groups for this stage are not available yet/,
+  );
+  assert.equal(rows(html).length, 0);
+  assert.match(html, /<h1\b[^>]*>[\s\S]*Mystery[\s\S]*<\/h1>/);
+  assert.doesNotMatch(html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/)![1]!, /—/);
+  assert.match(textOf(aside(html)), /Stage completion requirements/);
+  assert.doesNotMatch(html, /href="\/learn\//);
+
+  const ar = render('mystery', { locale: 'ar', detail: null });
+  assert.match(textOf(ar), /مجموعات الدروس لهذه المرحلة غير متاحة بعد/);
+});
+
+test('AC21/AC22: side card has stated counts, a progress-unavailable line and no placement or mini-project', () => {
+  const html = render('html');
+  const side = textOf(aside(html));
+  assert.match(side, /Stage completion requirements/);
+  assert.match(side, /\b37\b/);
+  assert.match(side, /\b47\b/);
+  assert.match(side, /Your progress in this stage isn't available yet/);
+  assert.doesNotMatch(side, /\b\d+\s*\/\s*\d+\b/);
+  assert.match(aside(html), /<hr\b|role="separator"/);
+  for (const page of [html, render('html', { locale: 'ar' })]) {
+    assert.doesNotMatch(textOf(page), /Placement|bypass|تخطي|تحديد المستوى/i);
+    assert.doesNotMatch(textOf(page), /mini[- ]?project|مشروع مصغر/i);
+    assert.doesNotMatch(textOf(page), /alternative completion|الإكمال البديل/i);
+  }
+  const ar = textOf(aside(render('html', { locale: 'ar' })));
+  assert.match(ar, /الدروس \(المصدر: الزيرو\)/);
+  assert.match(ar, /التكليفات \(المصدر: الزيرو\)/);
+  assert.match(ar, /تقدّمك في هذه المرحلة غير متاح بعد/);
+});
+
+test('AC21: the official-test row covers unknown, absent and available quiz states', () => {
+  const withQuiz = (quiz: Stage['quiz']) =>
+    stages.map((entry) => (entry.key === 'html' ? { ...entry, quiz } : entry));
+
+  const unknown = aside(render('html'));
+  assert.match(textOf(unknown), /Not established yet/);
+  assert.doesNotMatch(unknown, /<a\b/);
+
+  const absent = aside(
+    render('html', {}, withQuiz({ state: 'absent', ...evidence })),
+  );
+  assert.match(textOf(absent), /\bUnavailable\b/);
+  assert.match(textOf(absent), /Evidence/);
+  assert.match(absent, /<time\b[^>]*dateTime="2026-01-02"|2026-01-02/);
+  assert.match(absent, /href="https:\/\/example\.org\/source"/);
+
+  const available = aside(
+    render(
+      'html',
+      {},
+      withQuiz({
+        state: 'available',
+        ...evidence,
+        quizUrl: 'https://example.org/quiz',
+      }),
+    ),
+  );
+  const quiz = links(available).find(
+    (entry) => entry.href === 'https://example.org/quiz',
+  );
+  assert.ok(quiz, 'no quiz link');
+  assert.match(quiz.attrs, /target="_blank"/);
+  assert.match(quiz.attrs, /rel="noopener noreferrer"/);
+  assert.match(textOf(available), /not automatically verified/);
+  assert.match(textOf(available), /Evidence/);
+  assert.match(available, /2026-01-02/);
+
+  const arUnknown = textOf(aside(render('html', { locale: 'ar' })));
+  assert.match(arUnknown, /لم يُحدَّد بعد/);
+  const arAbsent = textOf(
+    aside(
+      render(
+        'html',
+        { locale: 'ar' },
+        withQuiz({ state: 'absent', ...evidence }),
+      ),
+    ),
+  );
+  assert.match(arAbsent, /غير متوفر/);
+});
+
+test('AC16: the stage switcher is a labelled select in roadmap order with a Go submit button', () => {
+  const html = render('css');
+  const form = html.match(/<form\b[^>]*>([\s\S]*?)<\/form>/)?.[1];
+  assert.ok(form, 'no form');
+  const select = form.match(/<select\b([^>]*)>([\s\S]*?)<\/select>/);
+  assert.ok(select, 'no select');
+  const id = select[1]!.match(/\bid="([^"]+)"/)?.[1];
+  assert.ok(
+    (id && html.includes(`for="${id}"`)) || /aria-label="/.test(select[1]!),
+    'select has no label',
+  );
+  const options = [
+    ...select[2]!.matchAll(/<option\b([^>]*)>([\s\S]*?)<\/option>/g),
+  ];
+  assert.deepEqual(
+    options.map((match) => match[1]!.match(/value="([^"]*)"/)?.[1]),
+    ['html', 'css', 'javascript', 'reactjs', 'command-line', 'mystery'],
+  );
+  assert.deepEqual(
+    options.map((match) => textOf(match[2]!)),
+    [
+      '1. HTML',
+      '2. CSS',
+      '3. JavaScript',
+      '4. Reactjs',
+      '5. Command Line',
+      '6. Mystery',
+    ],
+  );
+  assert.match(options[1]![1]!, /selected=""/);
+  const submit = form.match(/<button\b([^>]*)>([\s\S]*?)<\/button>/);
+  assert.ok(submit, 'no submit button');
+  assert.match(submit[1]!, /type="submit"/);
+  assert.equal(textOf(submit[2]!), 'Go');
+  assert.match(textOf(render('css', { locale: 'ar' })), /انتقال/);
+});
+
+test('AC6/AC25: the stage page shows no percentage, progress element, glyph icon or template text', () => {
+  for (const locale of ['en', 'ar'] as const)
+    for (const key of ['html', 'reactjs', 'mystery']) {
+      const html = render(key, { locale });
+      assert.doesNotMatch(withoutHrefs(html), /%/);
+      assert.doesNotMatch(html, /<progress\b|role="progressbar"|<meter\b/);
+      assert.doesNotMatch(html, /[☰✓✔←→‹›\u{1F300}-\u{1FAFF}]/u);
+      assert.doesNotMatch(html, /IC\(|\{\{|\$\{/);
+    }
+});
+
+test('AC14: API errors render the roadmap messages on the stage page', () => {
+  const error = (result: Props['result']) =>
+    render('html', { result, detail: null, summaries: {} });
+  assert.match(error({ ok: false, error: 'unauthenticated' }), /Sign in/);
+  assert.match(
+    error({ ok: false, error: 'unavailable' }),
+    /service is unavailable/,
+  );
+  assert.match(error({ ok: false, error: 'failed' }), /could not be loaded/);
+  assert.doesNotMatch(error({ ok: false, error: 'failed' }), /<aside\b/);
+});
+
+const read = (path: string) =>
+  readFileSync(new URL(path, import.meta.url), 'utf8');
+
+test('AC14: the server page calls notFound for an unknown key and adds no API call', () => {
+  const page = read('./roadmap/[stage]/page.tsx');
+  assert.match(page, /from 'next\/navigation'/);
+  assert.match(page, /\bnotFound\(\)/);
+  assert.match(page, /\bresolveStageParam\(/);
+  assert.match(page, /\bgetRoadmap\(\)/);
+  assert.match(page, /\bstageDetail\(/);
+  assert.match(page, /export async function generateMetadata\b/);
+  const api = [
+    ...page.matchAll(/import\s*\{([^}]*)\}\s*from\s*'[./]*api-client'/g),
+  ].flatMap((match) => match[1]!.split(',').map((name) => name.trim()));
+  assert.deepEqual(api.filter(Boolean), ['getRoadmap']);
+  assert.match(read('./roadmap/[stage]/loading.tsx'), /role="status"/);
+  assert.match(read('./roadmap/loading.tsx'), /role="status"/);
+});
+
+test('AC13: the roadmap page passes inventory summaries instead of first-lesson links', () => {
+  const page = read('./roadmap/page.tsx');
+  assert.match(page, /\bstageSummaries\(/);
+  assert.doesNotMatch(page, /firstLessons=/);
+});
+
+// Every non-test source file under a directory, as paths relative to app/.
+const files = (dir: string): string[] =>
+  readdirSync(new URL(dir, import.meta.url)).flatMap((name) => {
+    const path = `${dir}/${name}`;
+    if (statSync(new URL(path, import.meta.url)).isDirectory())
+      return files(path);
+    return /\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name) ? [path] : [];
+  });
+
+test('AC27: the inventory and the catalog reach only server modules', () => {
+  const clientViews = [
+    './roadmap/roadmap-view.tsx',
+    './roadmap/[stage]/stage-view.tsx',
+    './roadmap/stage-model.ts',
+  ];
+  for (const path of clientViews)
+    assert.doesNotMatch(
+      read(path),
+      /inventory|stage-catalog|first-lesson|\.json['"]/,
+      path,
+    );
+  for (const path of files('.')) {
+    const source = read(path);
+    if (/^\s*['"]use client['"]/.test(source))
+      assert.doesNotMatch(source, /inventory|stage-catalog|first-lesson/, path);
+    if (/from\s+'[./]*(roadmap\/)?stage-catalog'/.test(source))
+      assert.ok(
+        ['./roadmap/page.tsx', './roadmap/[stage]/page.tsx'].includes(path),
+        `${path} imports the stage catalog`,
+      );
+  }
+});

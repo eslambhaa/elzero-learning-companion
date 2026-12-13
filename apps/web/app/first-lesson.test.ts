@@ -43,5 +43,7 @@ test('roadmap view no longer builds a guessed lesson key', () => {
   assert.doesNotMatch(view, /\.lesson-01/);
   // The client view gets the keys from the server page, not the inventory.
   assert.doesNotMatch(view, /inventory|first-lesson/);
-  assert.match(read('./roadmap/page.tsx'), /firstLessonKeys\(/);
+  // #80 Q3: cards no longer link a first lesson; the page passes the
+  // inventory summaries from the server instead.
+  assert.match(read('./roadmap/page.tsx'), /stageSummaries\(/);
 });
