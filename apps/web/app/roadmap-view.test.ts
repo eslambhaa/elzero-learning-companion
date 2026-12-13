@@ -2,13 +2,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { firstLessonKeys } from './roadmap/first-lesson';
 import { RoadmapView } from './roadmap/roadmap-view';
 
 const fixture = {
   version: { label: 'test' },
   stages: [
     {
-      key: 'unknown',
+      key: 'javascript',
       position: 1,
       titleAr: null,
       titleEn: 'Unknown',
@@ -33,6 +34,7 @@ test('unknown access links only to the first lesson; only explicitly locked fixt
     createElement(RoadmapView, {
       locale: 'en',
       result: { ok: true, data: fixture },
+      firstLessons: firstLessonKeys(fixture.stages.map((stage) => stage.key)),
     }),
   );
   assert.match(html, /Unknown/);
@@ -40,9 +42,35 @@ test('unknown access links only to the first lesson; only explicitly locked fixt
   assert.equal((html.match(/Preview locked stage/g) ?? []).length, 2); // button and dialog label
   assert.doesNotMatch(html, />Complete</);
   assert.deepEqual(html.match(/<a\b[^>]*>[^<]*/g), [
-    '<a class="roadmap-start-lesson" href="/learn/unknown.lesson-01">Start first lesson',
+    '<a class="roadmap-start-lesson" href="/learn/javascript.lesson-001">Start first lesson',
   ]);
   assert.match(html, /Access status is not available/);
+});
+test('Start lesson uses each stage real first lesson and hides when the stage has none', () => {
+  const stage = fixture.stages[0]!;
+  const html = renderToStaticMarkup(
+    createElement(RoadmapView, {
+      locale: 'ar',
+      result: {
+        ok: true,
+        data: {
+          version: { label: 'v' },
+          stages: [
+            { ...stage, key: 'css', position: 1 },
+            { ...stage, key: 'javascript', position: 2 },
+            { ...stage, key: 'no-such-stage', position: 3 },
+          ],
+        },
+      },
+      firstLessons: firstLessonKeys(['css', 'javascript', 'no-such-stage']),
+    }),
+  );
+  assert.deepEqual(
+    [...html.matchAll(/class="roadmap-start-lesson" href="([^"]+)"/g)].map(
+      (match) => match[1],
+    ),
+    ['/learn/css.lesson-01', '/learn/javascript.lesson-001'],
+  );
 });
 test('missing version, unavailable service and signed-out state are distinct', () => {
   const render = (result: Parameters<typeof RoadmapView>[0]['result']) =>

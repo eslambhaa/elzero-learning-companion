@@ -68,12 +68,32 @@ const text = {
     access: 'حالة الوصول غير متاحة بعد. تفاصيل المراحل وإكمالها غير متاحين.',
   },
 };
+function StartLesson({
+  lessonKey,
+  label,
+}: {
+  lessonKey: string | undefined;
+  label: string;
+}) {
+  if (lessonKey === undefined) return null;
+  return (
+    <Link
+      className="roadmap-start-lesson"
+      href={`/learn/${encodeURIComponent(lessonKey)}`}
+    >
+      {label}
+    </Link>
+  );
+}
 export function RoadmapView({
   locale,
   result,
+  firstLessons = {},
 }: {
   locale: Locale;
   result: ApiResult<RoadmapResponse>;
+  /** Stage key to its first lesson key, from firstLessonKeys on the server. */
+  firstLessons?: Readonly<Record<string, string>>;
 }) {
   const [{ view, filter }, dispatch] = React.useReducer(
     roadmapReducer,
@@ -183,12 +203,14 @@ export function RoadmapView({
                   )}
                 </div>
                 {stage.access.state !== 'locked' && (
-                  <Link
-                    className="roadmap-start-lesson"
-                    href={`/learn/${encodeURIComponent(`${stage.key}.lesson-01`)}`}
-                  >
-                    {t.startLesson}
-                  </Link>
+                  <StartLesson
+                    lessonKey={
+                      Object.hasOwn(firstLessons, stage.key)
+                        ? firstLessons[stage.key]
+                        : undefined
+                    }
+                    label={t.startLesson}
+                  />
                 )}
                 {stage.access.state === 'locked' && (
                   <button
