@@ -15,6 +15,8 @@ export const ADMIN_ROLE_WRITES_PER_WINDOW = 30;
 // XP reversals and certificate revocations by one admin, one shared limit
 // apart from role changes (#37, 37c); reads are not limited.
 export const ADMIN_ACTION_WRITES_PER_WINDOW = 30;
+// Notification switch changes and read-state changes (#38, 38a), each.
+export const NOTIFICATION_WRITES_PER_WINDOW = 30;
 export const WRITE_WINDOW_MS = 60_000;
 export const WRITE_MAX_IDENTITIES = 10_000;
 

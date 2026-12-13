@@ -29,6 +29,11 @@
 // revoked afterwards. Deleting the temporary account removes its ledger rows
 // and certificate; the audit rows stay (append-only).
 //
+// Notifications (#38, 38a): through PostgREST a learner cannot write
+// notifications, change or delete consent events or delete their switches,
+// and reads of the three tables return no row of the other learner. These
+// checks use the learners' tokens only and leave no rows behind.
+//
 // `--force-leak` adds a temporary permissive policy on public.profiles (local
 // database only) to prove the check fails; the policy is always dropped.
 import { randomBytes } from 'node:crypto';
@@ -525,6 +530,62 @@ async function checkAdminActions(owner) {
   }
 }
 
+// notifications (#38, 38a): learner writes refused where the grants give
+// none, and own-row reads only on the three tables.
+async function checkNotifications() {
+  const mine = session.A.userId;
+  for (const [method, table, query, body] of [
+    [
+      'POST',
+      'notifications',
+      '',
+      {
+        user_id: mine,
+        kind: 'milestone.badge',
+        dedup_key: 'local-smoke',
+        payload: {},
+        status: 'visible',
+      },
+    ],
+    ['PATCH', 'notifications', `?user_id=eq.${mine}`, { status: 'read' }],
+    ['DELETE', 'notifications', `?user_id=eq.${mine}`],
+    [
+      'PATCH',
+      'notification_consent_events',
+      `?user_id=eq.${mine}`,
+      { granted: true },
+    ],
+    ['DELETE', 'notification_consent_events', `?user_id=eq.${mine}`],
+    ['DELETE', 'notification_preferences', `?user_id=eq.${mine}`],
+  ]) {
+    const res = await authFetch(stack, `/rest/v1/${table}${query}`, {
+      method,
+      bearer: session.A.accessToken,
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    report(res.status >= 400, `A ${method} ${table}: HTTP ${res.status}`);
+  }
+  for (const table of [
+    'notification_preferences',
+    'notification_consent_events',
+    'notifications',
+  ])
+    for (const [me, other] of [
+      ['A', 'B'],
+      ['B', 'A'],
+    ]) {
+      const res = await authFetch(stack, `/rest/v1/${table}?select=user_id`, {
+        bearer: session[me].accessToken,
+      });
+      const rows = Array.isArray(res.body) ? res.body : [];
+      const foreign = rows.filter((r) => r.user_id !== session[me].userId);
+      report(
+        res.status === 200 && foreign.length === 0,
+        `${me} -> ${table}: HTTP ${res.status}, ${foreign.length} rows of ${other}`,
+      );
+    }
+}
+
 const policy = 'zz_local_smoke_force_leak';
 const owner = sqlClient(stack.dbUrl);
 try {
@@ -542,6 +603,7 @@ try {
   await checkAdminRoles(owner);
   await checkReviewQueue(owner);
   await checkAdminActions(owner);
+  await checkNotifications();
 } finally {
   if (forceLeak) {
     await owner.unsafe(`drop policy if exists ${policy} on public.profiles`);
