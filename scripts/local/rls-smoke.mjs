@@ -29,10 +29,11 @@
 // revoked afterwards. Deleting the temporary account removes its ledger rows
 // and certificate; the audit rows stay (append-only).
 //
-// Notifications (#38, 38a): through PostgREST a learner cannot write
-// notifications, change or delete consent events or delete their switches,
-// and reads of the three tables return no row of the other learner. These
-// checks use the learners' tokens only and leave no rows behind.
+// Notifications (#38, 38a): through PostgREST a learner cannot write any of
+// the three tables (switches and consent events change only through the
+// API), and reads of the three tables return no row of the other learner or
+// of a temporary account. The owner seeds one preference row and one notice
+// per learner and the temporary account's rows, and removes them after.
 //
 // `--force-leak` adds a temporary permissive policy on public.profiles (local
 // database only) to prove the check fails; the policy is always dropped.
@@ -530,9 +531,10 @@ async function checkAdminActions(owner) {
   }
 }
 
-// notifications (#38, 38a): learner writes refused where the grants give
-// none, and own-row reads only on the three tables.
-async function checkNotifications() {
+// notifications (#38, 38a): every learner write to the three tables is
+// refused (switches and consent events change only through the API), and
+// own-row reads only, checked against seeded rows so a leaking policy shows.
+async function checkNotifications(owner) {
   const mine = session.A.userId;
   for (const [method, table, query, body] of [
     [
@@ -550,12 +552,30 @@ async function checkNotifications() {
     ['PATCH', 'notifications', `?user_id=eq.${mine}`, { status: 'read' }],
     ['DELETE', 'notifications', `?user_id=eq.${mine}`],
     [
+      'POST',
+      'notification_consent_events',
+      '',
+      { user_id: mine, kind: 'reminders', granted: true, policy_version: 1 },
+    ],
+    [
       'PATCH',
       'notification_consent_events',
       `?user_id=eq.${mine}`,
       { granted: true },
     ],
     ['DELETE', 'notification_consent_events', `?user_id=eq.${mine}`],
+    [
+      'POST',
+      'notification_preferences',
+      '',
+      { user_id: mine, reminders: true },
+    ],
+    [
+      'PATCH',
+      'notification_preferences',
+      `?user_id=eq.${mine}`,
+      { milestones: true },
+    ],
     ['DELETE', 'notification_preferences', `?user_id=eq.${mine}`],
   ]) {
     const res = await authFetch(stack, `/rest/v1/${table}${query}`, {
@@ -565,25 +585,60 @@ async function checkNotifications() {
     });
     report(res.status >= 400, `A ${method} ${table}: HTTP ${res.status}`);
   }
-  for (const table of [
-    'notification_preferences',
-    'notification_consent_events',
-    'notifications',
-  ])
-    for (const [me, other] of [
-      ['A', 'B'],
-      ['B', 'A'],
-    ]) {
-      const res = await authFetch(stack, `/rest/v1/${table}?select=user_id`, {
-        bearer: session[me].accessToken,
-      });
-      const rows = Array.isArray(res.body) ? res.body : [];
-      const foreign = rows.filter((r) => r.user_id !== session[me].userId);
-      report(
-        res.status === 200 && foreign.length === 0,
-        `${me} -> ${table}: HTTP ${res.status}, ${foreign.length} rows of ${other}`,
-      );
+  // One preference row and one notice per learner (removed afterwards), and
+  // a row in all three tables for a temporary account (removed by the
+  // cascade, since consent rows cannot be deleted otherwise).
+  const [{ id: temp }] =
+    await owner`insert into auth.users (id) values (gen_random_uuid()) returning id`;
+  const seededPrefs = [];
+  const seededNotes = [];
+  try {
+    await owner`insert into public.notification_preferences (user_id) values (${temp})`;
+    await owner`insert into public.notification_consent_events (user_id, kind, granted, policy_version)
+      values (${temp}, 'reminders', true, 1)`;
+    await owner`insert into public.notifications (user_id, kind, dedup_key, status)
+      values (${temp}, 'reminder.daily_goal', 'local-smoke', 'visible')`;
+    for (const { label } of learners) {
+      const id = session[label].userId;
+      const prefs =
+        await owner`insert into public.notification_preferences (user_id)
+        values (${id}) on conflict (user_id) do nothing returning user_id`;
+      if (prefs.length > 0) seededPrefs.push(id);
+      const notes =
+        await owner`insert into public.notifications (user_id, kind, dedup_key, status)
+        values (${id}, 'reminder.daily_goal', 'local-smoke', 'visible')
+        on conflict (user_id, kind, dedup_key) do nothing returning id`;
+      if (notes.length > 0) seededNotes.push(notes[0].id);
     }
+    for (const table of [
+      'notification_preferences',
+      'notification_consent_events',
+      'notifications',
+    ])
+      for (const [me, other] of [
+        ['A', 'B'],
+        ['B', 'A'],
+      ]) {
+        const res = await authFetch(stack, `/rest/v1/${table}?select=user_id`, {
+          bearer: session[me].accessToken,
+        });
+        const rows = Array.isArray(res.body) ? res.body : [];
+        const own = rows.filter((r) => r.user_id === session[me].userId);
+        const foreign = rows.length - own.length;
+        const ownSeen =
+          table === 'notification_consent_events' || own.length > 0;
+        report(
+          res.status === 200 && foreign === 0 && ownSeen,
+          `${me} -> ${table}: HTTP ${res.status}, ${own.length} own, ${foreign} rows of ${other} or another account`,
+        );
+      }
+  } finally {
+    for (const id of seededNotes)
+      await owner`delete from public.notifications where id = ${id}`;
+    for (const id of seededPrefs)
+      await owner`delete from public.notification_preferences where user_id = ${id}`;
+    await owner`delete from auth.users where id = ${temp}`;
+  }
 }
 
 const policy = 'zz_local_smoke_force_leak';
@@ -603,7 +658,7 @@ try {
   await checkAdminRoles(owner);
   await checkReviewQueue(owner);
   await checkAdminActions(owner);
-  await checkNotifications();
+  await checkNotifications(owner);
 } finally {
   if (forceLeak) {
     await owner.unsafe(`drop policy if exists ${policy} on public.profiles`);

@@ -47,7 +47,6 @@ const CONSENT = 'public.notification_consent_events';
 const NOTES = 'public.notifications';
 const tables = [PREFS, CONSENT, NOTES];
 const clientRoles = ['anon', 'authenticated', 'service_role', 'elzero_api'];
-const denied = /permission denied|row-level security/;
 const tag = '0028_notifications';
 
 type Entry = { idx: number; tag: string; when: number };
@@ -309,6 +308,10 @@ test('AC1/AC15: the payload is a small object of allow-listed integer or short-s
     ['{"threshold": {"nested": 1}}', 'nested object'],
     ['{"threshold": [10, 25]}', 'array value'],
     [JSON.stringify({ badge: 'x'.repeat(2000) }), 'long string'],
+    ['{"badge": "https://github.com/x/y"}', 'url badge'],
+    ['{"badge": "a@b.test"}', 'email badge'],
+    ['{"badge": "my private note"}', 'free-text badge'],
+    ['{"badge": "stage_complete:HTML"}', 'stage key out of shape'],
   ] as const)
     await assert.rejects(note(u, { payload }), /check|violat/, why);
 });
@@ -328,42 +331,24 @@ test('AC2: all three tables have RLS enabled and forced', async () => {
   }
 });
 
-test('AC2/AC3: client table privileges are exactly the spec grants', async () => {
+// Round 2 (owner-changeable decision): learners only read the three tables;
+// switches and consent events change only through set_preferences.
+test('AC2/AC3: client table privileges are exactly one SELECT per table for authenticated', async () => {
   const { rows } = await q(
-    `select c.oid::regclass::text || ' ' || r.rolname || ' ' || pr.p entry
+    `select c.oid::regclass::text || ' ' || r.role || ' ' || pr.p entry
        from pg_class c
-      cross join pg_roles r
+      cross join unnest($2::text[]) r(role)
       cross join (values ('SELECT'), ('INSERT'), ('UPDATE'), ('DELETE'),
         ('TRUNCATE'), ('REFERENCES'), ('TRIGGER')) pr(p)
       where c.oid = any($1::regclass[])
-        and r.rolname = any($2::text[])
-        and has_table_privilege(r.oid, c.oid, pr.p)
-      order by 1`,
-    [tables, clientRoles],
+        and has_table_privilege(r.role, c.oid, pr.p)`,
+    [tables, ['public', ...clientRoles]],
   );
-  const held = rows.map((r) => String(r.entry));
-  const has = (table: string, role: string, p: string) =>
-    held.includes(`${table.replace('public.', '')} ${role} ${p}`);
-  // authenticated: own preferences read/insert/update, own consent
-  // read/insert, own notifications read.
-  for (const p of ['SELECT', 'INSERT', 'UPDATE'])
-    assert.ok(has(PREFS, 'authenticated', p), `prefs ${p}`);
-  for (const p of ['SELECT', 'INSERT'])
-    assert.ok(has(CONSENT, 'authenticated', p), `consent ${p}`);
-  assert.ok(has(NOTES, 'authenticated', 'SELECT'), 'notifications SELECT');
-  for (const p of ['DELETE', 'TRUNCATE'])
-    assert.ok(!has(PREFS, 'authenticated', p), `no prefs ${p}`);
-  for (const p of ['UPDATE', 'DELETE', 'TRUNCATE'])
-    for (const role of clientRoles)
-      assert.ok(!has(CONSENT, role, p), `no consent ${p} for ${role}`);
-  for (const p of ['INSERT', 'UPDATE', 'DELETE', 'TRUNCATE'])
-    for (const role of clientRoles)
-      assert.ok(!has(NOTES, role, p), `no notifications ${p} for ${role}`);
-  for (const table of tables)
-    assert.ok(
-      !held.some((entry) => entry.startsWith(`${table.slice(7)} anon `)),
-      `anon holds nothing on ${table}`,
-    );
+  assert.deepEqual(rows.map((r) => String(r.entry)).sort(), [
+    'notification_consent_events authenticated SELECT',
+    'notification_preferences authenticated SELECT',
+    'notifications authenticated SELECT',
+  ]);
 });
 
 test('AC2: anon cannot read or write any of the three tables', async () => {
@@ -385,90 +370,142 @@ test('AC2: anon cannot read or write any of the three tables', async () => {
   );
 });
 
-test('AC2: a learner reads and changes only their own preferences row and cannot delete it', async () => {
+test('AC2: a learner reads only their own preferences row and cannot insert, change or delete one', async () => {
   const a = await user();
   const b = await user();
+  await prefs(a);
   await prefs(b);
-  await asUser(a, () =>
-    q(
-      `insert into ${PREFS} (user_id, reminders, milestones, weekly_summary)
-       values ($1, false, true, false)`,
-      [a],
-    ),
-  );
   const seen = await asUser(a, () => q(`select user_id from ${PREFS}`));
   assert.deepEqual(
     seen.rows.map((r) => r.user_id),
     [a],
   );
-  await asUser(a, () => q(`update ${PREFS} set weekly_summary = true`));
-  await asUser(a, () =>
-    q(`update ${PREFS} set milestones = true where user_id = $1`, [b]),
-  );
-  const rows = await q(
-    `select user_id, milestones, weekly_summary from ${PREFS}
-      where user_id = any($1::uuid[])`,
-    [[a, b]],
-  );
-  const row = (id: string) => rows.rows.find((r) => r.user_id === id);
-  assert.equal(row(a)?.weekly_summary, true, 'own row updated');
-  assert.equal(row(b)?.milestones, false, "other learner's row untouched");
   const c = await user();
-  await assert.rejects(
-    asUser(a, () =>
-      q(`insert into ${PREFS} (user_id, reminders) values ($1, true)`, [c]),
-    ),
-    denied,
+  for (const [sql, params] of [
+    [`insert into ${PREFS} (user_id, reminders) values ($1, true)`, [c]],
+    [
+      `insert into ${PREFS} (user_id, milestones) values ($1, true)
+         on conflict (user_id) do update set milestones = true`,
+      [a],
+    ],
+    [`update ${PREFS} set milestones = true where user_id = $1`, [a]],
+    [`update ${PREFS} set milestones = true where user_id = $1`, [b]],
+    [`delete from ${PREFS} where user_id = $1`, [a]],
+  ] as const)
+    await assert.rejects(
+      asUser(a, () => q(sql, [...params])),
+      /permission denied/,
+      sql,
+    );
+  const rows = await q(
+    `select user_id, milestones from ${PREFS} where user_id = any($1::uuid[])`,
+    [[a, b, c]],
   );
-  assert.equal(await count(PREFS, c), 0);
-  await assert.rejects(
-    asUser(a, () => q(`update ${PREFS} set user_id = $1`, [b])),
-    denied,
+  assert.deepEqual(
+    rows.rows.map((r) => [r.user_id === a ? 'a' : 'b', r.milestones]).sort(),
+    [
+      ['a', false],
+      ['b', false],
+    ],
   );
-  await assert.rejects(
-    asUser(a, () => q(`delete from ${PREFS}`)),
-    /permission denied/,
-  );
-  assert.equal(await count(PREFS, a), 1);
 });
 
-test('AC2: consent events are read and appended only by their owner, never changed', async () => {
+test('AC2: consent events are read only by their owner and never inserted, changed or deleted by a learner', async () => {
   const a = await user();
   const b = await user();
+  await consent(a, 'reminders');
   await consent(b, 'milestones');
-  await asUser(a, () =>
-    q(
-      `insert into ${CONSENT} (user_id, kind, granted, policy_version)
-       values ($1, 'reminders', true, 1)`,
-      [a],
-    ),
-  );
   const seen = await asUser(a, () => q(`select user_id from ${CONSENT}`));
   assert.deepEqual(
     seen.rows.map((r) => r.user_id),
     [a],
   );
-  await assert.rejects(
-    asUser(a, () =>
-      q(
-        `insert into ${CONSENT} (user_id, kind, granted, policy_version)
-         values ($1, 'reminders', true, 1)`,
-        [b],
-      ),
-    ),
-    denied,
-  );
-  for (const sql of [
-    `update ${CONSENT} set granted = false`,
-    `delete from ${CONSENT}`,
-  ])
+  for (const [sql, params] of [
+    [
+      `insert into ${CONSENT} (user_id, kind, granted, policy_version)
+       values ($1, 'reminders', true, 999999)`,
+      [a],
+    ],
+    [
+      `insert into ${CONSENT} (user_id, kind, granted, policy_version)
+       values ($1, 'reminders', true, 1)`,
+      [b],
+    ],
+    [`update ${CONSENT} set granted = false`, []],
+    [`delete from ${CONSENT}`, []],
+  ] as const)
     await assert.rejects(
-      asUser(a, () => q(sql)),
+      asUser(a, () => q(sql, [...params])),
       /permission denied/,
       sql,
     );
   assert.equal(await count(CONSENT, a), 1);
   assert.equal(await count(CONSENT, b), 1);
+});
+
+test('AC5/AC10: set_preferences, as elzero_api, writes the row, the consent events and the withdrawal for the actor only', async () => {
+  const a = await user();
+  const b = await user();
+  const set = (
+    actor: string,
+    flags: [boolean | null, boolean | null, boolean | null],
+    baseline = '[]',
+  ) =>
+    asRole('elzero_api', () =>
+      q(`select ${P}.set_preferences($1, $2, $3, $4, 7, now(), $5::jsonb) n`, [
+        actor,
+        ...flags,
+        baseline,
+      ]),
+    );
+  assert.equal(
+    (await set(a, [true, null, null])).rows[0].n,
+    1,
+    'one switch changed',
+  );
+  assert.equal((await set(a, [true, false, null])).rows[0].n, 0, 'no change');
+  await note(a, { kind: 'reminder.daily_goal', key: 'd1' });
+  await note(b, { kind: 'reminder.daily_goal', key: 'd1' });
+  // Off withdraws a's unread reminder; on again stores only baselines of
+  // kinds switched on.
+  await set(a, [false, null, null]);
+  await set(
+    a,
+    [null, null, true],
+    JSON.stringify([
+      { kind: 'weekly_summary', key: '2026-06-06', payload: {} },
+      { kind: 'milestone.badge', key: 'first_project', payload: {} },
+    ]),
+  );
+  const prefsRow = await q(
+    `select reminders, milestones, weekly_summary from ${PREFS} where user_id = $1`,
+    [a],
+  );
+  assert.deepEqual(prefsRow.rows, [
+    { reminders: false, milestones: false, weekly_summary: true },
+  ]);
+  const events = await q(
+    `select kind, granted, policy_version from ${CONSENT}
+      where user_id = $1 order by created_at, kind`,
+    [a],
+  );
+  assert.equal(events.rows.length, 3);
+  assert.ok(events.rows.every((r) => r.policy_version === 7));
+  const notesOf = async (owner: string) =>
+    (
+      await q(
+        `select kind, status from ${NOTES} where user_id = $1 order by kind`,
+        [owner],
+      )
+    ).rows.map((r) => [r.kind, r.status]);
+  assert.deepEqual(await notesOf(a), [
+    ['reminder.daily_goal', 'withdrawn'],
+    ['weekly_summary', 'suppressed'],
+  ]);
+  assert.deepEqual(await notesOf(b), [['reminder.daily_goal', 'visible']]);
+  assert.equal(await count(PREFS, b), 0, 'b untouched');
+  assert.equal(await count(CONSENT, b), 0, 'b untouched');
+  await assert.rejects(set(a, [true, null, null], '{}'), /invalid/);
 });
 
 test('AC2/AC3: a learner reads only their own notifications and cannot insert, update or delete any', async () => {

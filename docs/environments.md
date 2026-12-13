@@ -427,7 +427,7 @@ To reverse it, first remove the five routes that call the database (`xp`, `xp-re
 
 ### Notifications migration
 
-Migration `0028_notifications` must follow `0027_admin_actions` (PR #138); if main moves, renumber it. It adds `public.notification_preferences`, `public.notification_consent_events` and `public.notifications` with forced RLS, the trigger function `public.notification_consent_events_guard()` (executable by no client role) and the schema `notifications_private` with `insert_notice(uuid, text, text, jsonb, text, timestamptz, integer, text[])`, `mark_read(uuid, uuid, timestamptz)`, `mark_all_read(uuid, timestamptz)` and `withdraw(uuid, text[])`, all `security definer` with `search_path = ''` and executable only by `elzero_api`. `authenticated` gets SELECT, INSERT and UPDATE on its own preference row, SELECT and INSERT on its own consent events and SELECT on its own notifications; no other client role gets a table privilege. It adds no environment variable, secret, scheduler or outside provider. It is security-sensitive (RLS, grants and security-definer functions) and goes to the owner for review before merge; apply it to staging after 0027.
+Migration `0028_notifications` must follow `0027_admin_actions` (PR #138); if main moves, renumber it. It adds `public.notification_preferences`, `public.notification_consent_events` and `public.notifications` with forced RLS, the trigger function `public.notification_consent_events_guard()` (executable by no client role) and the schema `notifications_private` with `insert_notice(uuid, text, text, jsonb, text, timestamptz, integer, integer, text[])`, `mark_read(uuid, uuid, timestamptz)`, `mark_all_read(uuid, timestamptz)` and `set_preferences(uuid, boolean, boolean, boolean, integer, timestamptz, jsonb)`, all `security definer` with `search_path = ''` and executable only by `elzero_api`. `authenticated` gets only SELECT on its own rows of the three tables; switches and consent events change only through `set_preferences` (an owner-changeable decision from the round-2 review: the spec had granted learners direct writes to their preference row and consent events). No other client role gets a table privilege. It adds no environment variable, secret, scheduler or outside provider. It is security-sensitive (RLS, grants and security-definer functions) and goes to the owner for review before merge; apply it to staging after 0027.
 
 Check the functions with one loop over the client roles:
 
@@ -435,14 +435,14 @@ Check the functions with one loop over the client roles:
 select r.role, f.fn, has_function_privilege(r.role, f.fn, 'EXECUTE') as can_execute
 from (values ('anon'), ('authenticated'), ('service_role'), ('elzero_api')) as r(role)
 cross join (values
-  ('notifications_private.insert_notice(uuid, text, text, jsonb, text, timestamptz, integer, text[])'),
+  ('notifications_private.insert_notice(uuid, text, text, jsonb, text, timestamptz, integer, integer, text[])'),
   ('notifications_private.mark_read(uuid, uuid, timestamptz)'),
   ('notifications_private.mark_all_read(uuid, timestamptz)'),
-  ('notifications_private.withdraw(uuid, text[])')
+  ('notifications_private.set_preferences(uuid, boolean, boolean, boolean, integer, timestamptz, jsonb)')
 ) as f(fn)
 order by 1, 2;
 ```
 
-Only `elzero_api` may show `true`. `pnpm test:local-rls` also checks that a learner cannot write notifications or change consent events through PostgREST and reads only their own rows of the three tables.
+Only `elzero_api` may show `true`. `pnpm test:local-rls` also checks that a learner cannot write any of the three tables through PostgREST (switches and consent events included) and, with seeded rows, reads only their own rows of the three tables.
 
 To reverse it, first remove the five notification routes (deploy the previous API), then from the owner connection run `drop schema notifications_private cascade;`, drop the three tables and `public.notification_consent_events_guard()`, and remove journal entry 28 (`0028_notifications`). This loses only the notices, the switches and the consent log; nothing else depends on them. Back up `public.notification_consent_events` first if the consent record must be kept.

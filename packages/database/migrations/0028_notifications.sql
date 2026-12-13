@@ -5,10 +5,13 @@
 -- with its policy version; notifications holds the notices, built by the API
 -- when the learner reads them (no scheduler), with one row per
 -- (user_id, kind, dedup_key) so a notice is never made twice. Learners read
--- their own rows only. They change their own switches and append their own
--- consent events through RLS; they never write notifications. Every
--- notification write goes through notifications_private, a schema of
--- security-definer functions that only elzero_api may use (the
+-- their own rows of the three tables and write none of them: a switch change
+-- goes through notifications_private.set_preferences, which writes the row,
+-- the consent event with the server's policy version, the withdrawal on
+-- opt-out and the no-backfill baseline on opt-in in one call, so the consent
+-- log cannot be skipped or forged through PostgREST (owner-changeable
+-- decision, #38 round 2). Every write goes through notifications_private, a
+-- schema of security-definer functions that only elzero_api may use (the
 -- streak_private pattern of 0020). Deleting the learner cascades to all
 -- three tables.
 --
@@ -41,8 +44,11 @@ create index notification_consent_events_user
   on public.notification_consent_events (user_id, created_at);
 --> statement-breakpoint
 -- The payload is a small object of allow-listed keys: integer counts and the
--- milestone threshold, and one short badge id. No other key (note text,
--- answers, URLs, emails, ids) can be stored.
+-- milestone threshold, and one badge id in the badge-id shape (a lower-case
+-- word, optionally ':' and a stage key, as 0002 checks stage keys). No other
+-- key or value (note text, answers, URLs, emails, ids) can be stored. ord
+-- orders the notices made in one evaluation (0 first, the highest priority),
+-- so they list in a stable order under one created_at.
 create table public.notifications (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users (id) on delete cascade,
@@ -54,7 +60,8 @@ create table public.notifications (
     and (payload - array['threshold', 'badge', 'completedItems', 'timerMinutes',
       'selfReport', 'githubUrl', 'streakCurrent', 'streakLongest']) = '{}'::jsonb
     and (not payload ? 'badge' or (jsonb_typeof(payload -> 'badge') = 'string'
-      and length(payload ->> 'badge') between 1 and 200))
+      and length(payload ->> 'badge') between 1 and 200
+      and (payload ->> 'badge') ~ '^[a-z0-9_]{1,64}(:[a-z0-9]+([._-][a-z0-9]+)*)?$'))
     and (not payload ? 'threshold' or (jsonb_typeof(payload -> 'threshold') = 'number'
       and (payload ->> 'threshold') ~ '^[0-9]{1,3}$'))
     and (not payload ? 'completedItems' or (jsonb_typeof(payload -> 'completedItems') = 'number'
@@ -72,12 +79,13 @@ create table public.notifications (
   ),
   status text not null check (status in ('visible', 'read', 'withdrawn', 'suppressed')),
   created_at timestamptz not null default now(),
+  ord smallint not null default 0 check (ord between 0 and 1000),
   read_at timestamptz,
   unique (user_id, kind, dedup_key)
 );
 --> statement-breakpoint
 create index notifications_user_created
-  on public.notifications (user_id, created_at desc, id desc);
+  on public.notifications (user_id, created_at desc, ord, id desc);
 --> statement-breakpoint
 -- Consent events are append-only for every role: the server clock stamps
 -- each one (a learner cannot backdate an event), and UPDATE, DELETE and
@@ -125,33 +133,29 @@ alter table public.notifications force row level security;
 revoke all on public.notification_preferences, public.notification_consent_events,
   public.notifications from public, anon, authenticated, elzero_api, service_role;
 --> statement-breakpoint
-grant select, insert, update on public.notification_preferences to authenticated;
---> statement-breakpoint
-grant select, insert on public.notification_consent_events to authenticated;
---> statement-breakpoint
-grant select on public.notifications to authenticated;
+-- Learners only read their own rows; every write goes through
+-- notifications_private below.
+grant select on public.notification_preferences, public.notification_consent_events,
+  public.notifications to authenticated;
 --> statement-breakpoint
 create policy notification_preferences_select_own on public.notification_preferences
   for select to authenticated using (user_id = (select auth.uid()));
 --> statement-breakpoint
-create policy notification_preferences_insert_own on public.notification_preferences
-  for insert to authenticated with check (user_id = (select auth.uid()));
---> statement-breakpoint
-create policy notification_preferences_update_own on public.notification_preferences
-  for update to authenticated using (user_id = (select auth.uid()))
-  with check (user_id = (select auth.uid()));
---> statement-breakpoint
 create policy notification_consent_events_select_own on public.notification_consent_events
   for select to authenticated using (user_id = (select auth.uid()));
---> statement-breakpoint
-create policy notification_consent_events_insert_own on public.notification_consent_events
-  for insert to authenticated with check (user_id = (select auth.uid()));
 --> statement-breakpoint
 create policy notifications_select_own on public.notifications
   for select to authenticated using (user_id = (select auth.uid()));
 --> statement-breakpoint
--- The migration role owns the table. This policy lets the functions below
--- work under forced RLS if that owner does not have BYPASSRLS.
+-- The migration role owns the tables. These policies let the functions below
+-- work under forced RLS if that owner does not have BYPASSRLS. The consent
+-- guard still rejects UPDATE and DELETE for the owner.
+create policy notification_preferences_owner on public.notification_preferences
+  to current_user using (true) with check (true);
+--> statement-breakpoint
+create policy notification_consent_events_owner on public.notification_consent_events
+  to current_user using (true) with check (true);
+--> statement-breakpoint
 create policy notifications_owner on public.notifications
   to current_user using (true) with check (true);
 --> statement-breakpoint
@@ -167,7 +171,8 @@ revoke all on schema notifications_private from public, anon, authenticated, ser
 -- becomes suppressed instead, so its key stays and it is never announced a
 -- second time.
 create function notifications_private.insert_notice(actor uuid, notice_kind text,
-  key text, body jsonb, notice_status text, at timestamptz, keep_rows integer, held text[])
+  key text, body jsonb, notice_status text, at timestamptz, place integer,
+  keep_rows integer, held text[])
 returns uuid language plpgsql security definer set search_path = '' as $$
 declare
   created uuid;
@@ -175,11 +180,12 @@ declare
 begin
   if actor is null or at is null or notice_status is null
     or notice_status not in ('visible', 'suppressed')
+    or place is null or place not between 0 and 1000
     or keep_rows is null or keep_rows not between 1 and 1000 then
     raise exception 'invalid notification';
   end if;
-  insert into public.notifications (user_id, kind, dedup_key, payload, status, created_at)
-    values (actor, notice_kind, key, coalesce(body, '{}'::jsonb), notice_status, at)
+  insert into public.notifications (user_id, kind, dedup_key, payload, status, created_at, ord)
+    values (actor, notice_kind, key, coalesce(body, '{}'::jsonb), notice_status, at, place)
     on conflict (user_id, kind, dedup_key) do nothing
     returning id into created;
   if created is null or notice_status <> 'visible' then
@@ -188,7 +194,7 @@ begin
   select pg_catalog.array_agg(o.id) into extra
     from (select n.id from public.notifications n
       where n.user_id = actor and n.status <> 'suppressed'
-      order by n.created_at desc, n.id desc offset keep_rows) o;
+      order by n.created_at desc, n.ord, n.id desc offset keep_rows) o;
   if extra is not null then
     update public.notifications n set status = 'suppressed'
       where n.id = any(extra) and n.kind like 'milestone.%'
@@ -234,19 +240,98 @@ begin
 end
 $$;
 --> statement-breakpoint
--- Opt-out: the actor's unread notices of the given kinds become withdrawn and
--- are never shown again, even after opting in again.
-create function notifications_private.withdraw(actor uuid, kinds text[])
+-- The one way to change the switches. Under the learner's advisory lock it
+-- reads the current row (no row means every switch is off), applies each
+-- given switch (null keeps it), and when anything changes, in one call:
+-- writes the row, appends one consent event per changed switch with the
+-- server's policy version, withdraws the actor's unread notices of every
+-- kind switched off (they are never shown again), and stores the baseline
+-- rows of every kind switched on as suppressed, so nothing reached or
+-- missed while off is backfilled. baseline is a jsonb array of
+-- {kind, key, payload}; entries of kinds not switched on are ignored.
+-- Returns how many switches changed.
+create function notifications_private.set_preferences(actor uuid, want_reminders boolean,
+  want_milestones boolean, want_weekly_summary boolean, policy integer, at timestamptz,
+  baseline jsonb)
 returns integer language plpgsql security definer set search_path = '' as $$
 declare
-  changed integer;
+  old_reminders boolean := false;
+  old_milestones boolean := false;
+  old_weekly boolean := false;
+  new_reminders boolean;
+  new_milestones boolean;
+  new_weekly boolean;
+  turned_on text[] := '{}';
+  turned_off text[] := '{}';
+  changed integer := 0;
 begin
-  if actor is null or kinds is null then
+  if actor is null or at is null or policy is null or policy < 1
+    or (baseline is not null and pg_catalog.jsonb_typeof(baseline) <> 'array') then
+    raise exception 'invalid notification preferences';
+  end if;
+  perform pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended('notifications:' || actor::text, 0));
+  select p.reminders, p.milestones, p.weekly_summary
+    into old_reminders, old_milestones, old_weekly
+    from public.notification_preferences p where p.user_id = actor;
+  new_reminders := coalesce(want_reminders, old_reminders, false);
+  new_milestones := coalesce(want_milestones, old_milestones, false);
+  new_weekly := coalesce(want_weekly_summary, old_weekly, false);
+  old_reminders := coalesce(old_reminders, false);
+  old_milestones := coalesce(old_milestones, false);
+  old_weekly := coalesce(old_weekly, false);
+  if new_reminders = old_reminders and new_milestones = old_milestones
+    and new_weekly = old_weekly then
     return 0;
   end if;
+  insert into public.notification_preferences
+      (user_id, reminders, milestones, weekly_summary, updated_at)
+    values (actor, new_reminders, new_milestones, new_weekly, at)
+    on conflict (user_id) do update set
+      reminders = excluded.reminders,
+      milestones = excluded.milestones,
+      weekly_summary = excluded.weekly_summary,
+      updated_at = excluded.updated_at;
+  if new_milestones <> old_milestones then
+    insert into public.notification_consent_events (user_id, kind, granted, policy_version)
+      values (actor, 'milestones', new_milestones, policy);
+    changed := changed + 1;
+    if new_milestones then
+      turned_on := turned_on || array['milestone.full_track', 'milestone.badge'];
+    else
+      turned_off := turned_off || array['milestone.full_track', 'milestone.badge'];
+    end if;
+  end if;
+  if new_reminders <> old_reminders then
+    insert into public.notification_consent_events (user_id, kind, granted, policy_version)
+      values (actor, 'reminders', new_reminders, policy);
+    changed := changed + 1;
+    if new_reminders then
+      turned_on := turned_on || array['reminder.daily_goal'];
+    else
+      turned_off := turned_off || array['reminder.daily_goal'];
+    end if;
+  end if;
+  if new_weekly <> old_weekly then
+    insert into public.notification_consent_events (user_id, kind, granted, policy_version)
+      values (actor, 'weekly_summary', new_weekly, policy);
+    changed := changed + 1;
+    if new_weekly then
+      turned_on := turned_on || array['weekly_summary'];
+    else
+      turned_off := turned_off || array['weekly_summary'];
+    end if;
+  end if;
   update public.notifications n set status = 'withdrawn'
-    where n.user_id = actor and n.status = 'visible' and n.kind = any(kinds);
-  get diagnostics changed = row_count;
+    where n.user_id = actor and n.status = 'visible' and n.kind = any(turned_off);
+  if baseline is not null then
+    insert into public.notifications (user_id, kind, dedup_key, payload, status, created_at)
+      select actor, e.item ->> 'kind', e.item ->> 'key',
+          coalesce(e.item -> 'payload', '{}'::jsonb), 'suppressed', at
+        from pg_catalog.jsonb_array_elements(baseline) as e(item)
+       where (e.item ->> 'kind') = any(turned_on)
+      on conflict (user_id, kind, dedup_key) do nothing;
+  end if;
   return changed;
 end
 $$;
@@ -257,7 +342,9 @@ revoke all on all functions in schema notifications_private
 grant usage on schema notifications_private to elzero_api;
 --> statement-breakpoint
 grant execute on function
-  notifications_private.insert_notice(uuid, text, text, jsonb, text, timestamptz, integer, text[]),
+  notifications_private.insert_notice(uuid, text, text, jsonb, text, timestamptz, integer,
+    integer, text[]),
   notifications_private.mark_read(uuid, uuid, timestamptz),
   notifications_private.mark_all_read(uuid, timestamptz),
-  notifications_private.withdraw(uuid, text[]) to elzero_api;
+  notifications_private.set_preferences(uuid, boolean, boolean, boolean, integer,
+    timestamptz, jsonb) to elzero_api;

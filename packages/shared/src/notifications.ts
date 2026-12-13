@@ -89,10 +89,19 @@ const threshold = z.union([
   z.literal(100),
 ]);
 
+// A badge id: a lower-case word (first_assignment), optionally ':' and a
+// stage key in the shape migration 0002 checks (stage_complete:html). The
+// 0028 payload check uses the same pattern, so no URL, email or free text
+// can ride in a badge.
+export const notificationBadgePattern =
+  /^[a-z0-9_]{1,64}(:[a-z0-9]+([._-][a-z0-9]+)*)?$/;
+
 export const reminderParamsSchema = z.object({}).strict();
 export const fullTrackParamsSchema = z.object({ threshold }).strict();
 export const badgeParamsSchema = z
-  .object({ badge: z.string().min(1).max(200) })
+  .object({
+    badge: z.string().min(1).max(200).regex(notificationBadgePattern),
+  })
   .strict();
 export const weeklySummaryParamsSchema = z
   .object({

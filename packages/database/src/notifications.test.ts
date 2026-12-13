@@ -582,9 +582,12 @@ test('AC9: Saturday is the local Saturday of the learner', async () => {
     week: busyWeek,
   });
   await l.on({ weeklySummary: true });
-  // Friday 21:30 UTC is Saturday 00:30 in Riyadh.
+  // Friday 21:30 UTC is Saturday 00:30 in Riyadh. (Switching on on Friday
+  // stores the passed Saturday 2026-06-06 as a suppressed baseline.)
   await l.at('2026-06-12T21:30:00Z').evaluate();
-  assert.deepEqual(await keysOf(l, 'weekly_summary'), ['2026-06-13']);
+  assert.deepEqual(await keysOf(l, 'weekly_summary', 'visible'), [
+    '2026-06-13',
+  ]);
 });
 
 test('AC9: a week with no completions and no timer minutes creates no summary', async () => {
@@ -712,6 +715,41 @@ test('AC10: milestones reached while off are not backfilled when switched on aga
     (await l.list()).map((i) => i.params),
     [{ badge: 'first_project' }],
   );
+});
+
+test('AC10: a weekly summary missed while off is not backfilled when switched on again', async () => {
+  const l = await learner('2026-06-11T09:00:00Z', { week: busyWeek });
+  // Thursday on (the passed Saturday 2026-06-06 is stored suppressed),
+  // Friday off, Saturday passes while off, Sunday on again.
+  await l.on({ weeklySummary: true });
+  await l.evaluate();
+  await l.at('2026-06-12T09:00:00Z').on({ weeklySummary: false });
+  await l.at('2026-06-13T12:00:00Z').evaluate();
+  await l.at('2026-06-14T09:00:00Z').on({ weeklySummary: true });
+  for (const when of ['2026-06-14T09:00:00Z', '2026-06-17T20:00:00Z'])
+    await l.at(when).evaluate();
+  assert.deepEqual(await l.list(), [], 'no summary for the missed week');
+  assert.deepEqual(await keysOf(l, 'weekly_summary', 'suppressed'), [
+    '2026-06-06',
+    '2026-06-13',
+  ]);
+  // The next Saturday gives exactly one summary.
+  for (const when of ['2026-06-20T08:00:00Z', '2026-06-20T21:00:00Z'])
+    await l.at(when).evaluate();
+  assert.deepEqual(await keysOf(l, 'weekly_summary', 'visible'), [
+    '2026-06-20',
+  ]);
+  assert.equal((await l.list()).length, 1);
+});
+
+test('AC10: switching the weekly summary on on the summary day stores no baseline', async () => {
+  const l = await learner('2026-06-13T06:00:00Z', { week: busyWeek });
+  await l.on({ weeklySummary: true });
+  assert.deepEqual(await l.rows(), []);
+  await l.at('2026-06-13T08:00:00Z').evaluate();
+  assert.deepEqual(await keysOf(l, 'weekly_summary', 'visible'), [
+    '2026-06-13',
+  ]);
 });
 
 // --- AC11: daily cap ---------------------------------------------------------------
@@ -870,6 +908,71 @@ test('AC12: inserting past 50 visible notices deletes the oldest; suppressed row
   );
 });
 
+test('AC12: retention suppresses an old milestone the learner still holds, so it is never announced again', async () => {
+  const l = await learner('2026-06-10T09:00:00Z');
+  await l.on({ milestones: true });
+  const base = Date.parse('2026-05-01T00:00:00Z');
+  const insert = (key: string, at: number, payload = '{}') =>
+    q(
+      `insert into public.notifications (user_id, kind, dedup_key, payload, status, created_at)
+       values ($1, 'milestone.badge', $2, $3::jsonb, 'visible', $4)`,
+      [l.id, key, payload, new Date(at)],
+    );
+  // The oldest is a badge the learner still holds, the next one is not.
+  await insert('first_assignment', base, '{"badge": "first_assignment"}');
+  await insert('gone', base + 60_000);
+  for (let i = 1; i <= 49; i++)
+    await insert(`old-${String(i).padStart(2, '0')}`, base + (i + 1) * 60_000);
+  await l.set({ badges: ['first_assignment', 'first_project'] }).evaluate();
+  const rows = await l.rows();
+  assert.equal(shown(rows).length, 50, 'visible count stays 50');
+  const held = rows.filter((r) => r.dedup_key === 'first_assignment');
+  assert.deepEqual(
+    held.map((r) => r.status),
+    ['suppressed'],
+    'the held badge keeps its key as a suppressed row',
+  );
+  assert.ok(!rows.some((r) => r.dedup_key === 'gone'), 'a badge not held');
+  assert.ok(shown(rows).some((r) => r.dedup_key === 'first_project'));
+  await l.at('2026-06-11T09:00:00Z').evaluate();
+  const after = await l.rows();
+  assert.deepEqual(
+    after
+      .filter((r) => r.dedup_key === 'first_assignment')
+      .map((r) => r.status),
+    ['suppressed'],
+    'not announced again',
+  );
+  assert.equal(after.length, rows.length, 'nothing new');
+  assert.ok(
+    !(await l.list()).some((i) => i.params.badge === 'first_assignment'),
+  );
+});
+
+test('notices made in one read list in a stable priority order', async () => {
+  // Rows of one evaluation share created_at; without a tiebreak their order
+  // would follow random ids, so several learners are checked.
+  for (let n = 0; n < 6; n++) {
+    const l = await learner('2026-06-13T09:00:00Z', {
+      fullTrack: { version: 'v1', percent: 0 },
+    });
+    await l.on({ milestones: true, weeklySummary: true, reminders: true });
+    await l
+      .set({
+        fullTrack: { version: 'v1', percent: 12 },
+        badges: ['first_project'],
+        week: busyWeek,
+        goal: unmetGoal,
+      })
+      .at('2026-06-13T19:00:00Z')
+      .evaluate();
+    assert.deepEqual(
+      (await l.list()).map((i) => i.kind),
+      ['milestone.full_track', 'milestone.badge', 'weekly_summary'],
+    );
+  }
+});
+
 test('AC12: the list returns at most 20 notices, newest first', async () => {
   const l = await learner('2026-06-10T09:00:00Z');
   await l.on({ milestones: true });
@@ -880,8 +983,8 @@ test('AC12: the list returns at most 20 notices, newest first', async () => {
        values ($1, 'milestone.badge', $2, $3::jsonb, 'visible', $4)`,
       [
         l.id,
-        `badge-${i}`,
-        JSON.stringify({ badge: `badge-${i}` }),
+        `badge_${i}`,
+        JSON.stringify({ badge: `badge_${i}` }),
         new Date(base + i * 60_000),
       ],
     );
@@ -889,7 +992,7 @@ test('AC12: the list returns at most 20 notices, newest first', async () => {
   assert.equal(items.length, 20);
   assert.deepEqual(
     items.map((i) => i.params.badge),
-    Array.from({ length: 20 }, (_, n) => `badge-${25 - n}`),
+    Array.from({ length: 20 }, (_, n) => `badge_${25 - n}`),
   );
   const times = items.map((i) => Date.parse(iso(i.createdAt)));
   assert.deepEqual(
@@ -1063,4 +1166,68 @@ test('AC16 and default signals: generation reads saved preferences and writes no
   );
   assert.deepEqual(keys.rows, [{ dedup_key: '2026-06-13' }]);
   assert.deepEqual(await snapshot(), before, 'no other table changed');
+});
+
+test('AC9 and default signals: a summary first read later in its week counts the summary week', async () => {
+  const id = await user();
+  const session = (start: string, end: string) =>
+    q(
+      `insert into public.study_sessions
+         (user_id, idempotency_key, state, started_at, ended_at, accumulated_seconds, segments)
+       values ($1, $2, 'ended', $3, $4, $5, $6::jsonb)`,
+      [
+        id,
+        randomUUID(),
+        start,
+        end,
+        (Date.parse(end) - Date.parse(start)) / 1000,
+        JSON.stringify([[start, end]]),
+      ],
+    );
+  // Monday of the week ending Saturday 2026-06-13 (UTC, no saved zone), and
+  // Tuesday of the week after it.
+  await session('2026-06-08T10:00:00Z', '2026-06-08T10:30:00Z');
+  await session('2026-06-16T10:00:00Z', '2026-06-16T10:15:00Z');
+  let clock = new Date('2026-06-06T09:00:00Z');
+  const store = createStore({ now: () => clock });
+  await asApi(() => store.updatePreferences(id, { weeklySummary: true }));
+  await asApi(() => store.evaluate(id));
+  assert.deepEqual(await asApi(() => store.list(id)), [], 'quiet week');
+  // First read after Saturday 2026-06-13 is on Thursday 2026-06-18.
+  clock = new Date('2026-06-18T12:00:00Z');
+  await asApi(() => store.evaluate(id));
+  const items = await asApi(() => store.list(id));
+  assert.deepEqual(
+    items.map((i) => i.kind),
+    ['weekly_summary'],
+  );
+  assert.equal(items[0].params.timerMinutes, 30, 'Sunday to Saturday only');
+});
+
+test('evaluation tells the signal reader which reminder and weekly notices are stored', async () => {
+  const id = await user();
+  const seen: string[][] = [];
+  let clock = new Date('2026-06-13T09:00:00Z');
+  const store = createStore({
+    now: () => clock,
+    signals: (async (
+      _userId: string,
+      _now: Date,
+      _needs: unknown,
+      known?: ReadonlySet<string>,
+    ) => {
+      seen.push([...(known ?? [])].sort());
+      return { ...quiet(), goal: unmetGoal, week: busyWeek };
+    }) as Options['signals'],
+  });
+  await asApi(() =>
+    store.updatePreferences(id, { reminders: true, weeklySummary: true }),
+  );
+  clock = new Date('2026-06-13T19:00:00Z');
+  await asApi(() => store.evaluate(id));
+  await asApi(() => store.evaluate(id));
+  assert.deepEqual(seen.at(-1), [
+    'reminder.daily_goal 2026-06-13',
+    'weekly_summary 2026-06-13',
+  ]);
 });

@@ -188,6 +188,16 @@ test('AC15: items and params are strict, so no id, text, URL or email can ride a
   );
   bad(name, item('milestone.badge', { badge: '' }), 'empty badge');
   bad(name, item('milestone.badge', { badge: 'x'.repeat(201) }), 'long badge');
+  for (const badge of [
+    'https://x.test/a',
+    'a@b.test',
+    'Some free text',
+    'stage_complete:',
+    'stage_complete:HTML',
+    'first_assignment:a:b',
+  ])
+    bad(name, item('milestone.badge', { badge }), `badge shape ${badge}`);
+  ok(name, item('milestone.badge', { badge: 'stage_complete:css-grid.2' }));
   bad(
     name,
     item('milestone.badge', { badge: 'first_project', url: 'https://x.test' }),

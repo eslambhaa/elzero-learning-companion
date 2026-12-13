@@ -3,6 +3,8 @@ import {
   addDays,
   localDateTime,
   localDay,
+  localMidnight,
+  notificationBadgePattern,
   notificationsConfig,
   resolveTimeZone,
   weekDays,
@@ -21,10 +23,11 @@ import { createStudySessionStore } from './study-sessions.js';
 import { createXpStore } from './xp.js';
 
 // In-app notifications (#38, 38a), built when the learner reads them: there
-// is no scheduler. The server must supply the verified learner id. Switches
-// and consent events are written, and notices read, as that learner under
-// RLS (migration 0028); every notice write goes through the
-// notifications_private functions, which only the API role may execute.
+// is no scheduler. The server must supply the verified learner id. Switches,
+// consent events and notices are read as that learner under RLS (migration
+// 0028); every write, switch changes and consent events included, goes
+// through the notifications_private functions, which only the API role may
+// execute.
 // Generation reads progress, rewards, study time and the streak and never
 // writes any of them.
 
@@ -58,11 +61,15 @@ export type NotificationStoreItem = {
 };
 
 // The third argument says which switches are on, so the default reader
-// skips what no switch needs; an injected reader may ignore it.
+// skips what no switch needs. The fourth holds the reminder and weekly
+// notices already stored, as 'kind key', so the default reader skips today's
+// study time once today's reminder exists and the weekly counts once this
+// week's summary exists. An injected reader may ignore both.
 type SignalReader = (
   userId: string,
   now: Date,
   needs: NotificationState,
+  known?: ReadonlySet<string>,
 ) => Promise<NotificationSignals>;
 
 const config = notificationsConfig;
@@ -76,11 +83,6 @@ const kindsOf: Record<NotificationSwitch, NotificationKind[]> = {
   reminders: ['reminder.daily_goal'],
   milestones: ['milestone.full_track', 'milestone.badge'],
   weeklySummary: ['weekly_summary'],
-};
-const consentKind: Record<NotificationSwitch, string> = {
-  reminders: 'reminders',
-  milestones: 'milestones',
-  weeklySummary: 'weekly_summary',
 };
 const off: NotificationState = {
   reminders: false,
@@ -106,10 +108,11 @@ async function asLearner(tx: UserTransaction, userId: string) {
 const asApi = (tx: UserTransaction) => tx.execute(sql`reset role`);
 
 // Serializes generation and switch changes of one learner, so parallel reads
-// cannot pass the daily cap or race an opt-out.
+// cannot pass the daily cap or race an opt-out. The key is the one
+// notifications_private.set_preferences takes (the uuid as text, lower case).
 const lock = (tx: UserTransaction, userId: string) =>
   tx.execute(
-    sql`select pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(${`notifications:${userId}`}, 0))`,
+    sql`select pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(${`notifications:${userId.toLowerCase()}`}, 0))`,
   );
 
 const textList = (values: readonly string[]): SQL =>
@@ -178,11 +181,15 @@ function reachedThresholds(signals: NotificationSignals) {
   );
 }
 
+// Badge ids in the badge-id shape the 0028 payload check allows; any other
+// value is skipped, never stored.
 const validBadges = (signals: NotificationSignals) => [
   ...new Set(
     (signals.badges ?? []).filter(
       (badge) =>
-        typeof badge === 'string' && badge.length > 0 && badge.length <= maxKey,
+        typeof badge === 'string' &&
+        badge.length <= maxKey &&
+        notificationBadgePattern.test(badge),
     ),
   ),
 ];
@@ -238,10 +245,12 @@ const quietSignals = (timeZone: string | null): NotificationSignals => ({
 // Reads the signals from the existing stores: the saved time zone and goals,
 // today's study minutes and tasks (as GET /v1/study-sessions/today), Full
 // Track completion, badges, the #31 weekly summary and the streak. Parts no
-// switch needs are not read; today's study time is read only from the
-// reminder hour on.
+// switch needs, or whose notice is already stored, are not read; today's
+// study time is read only from the reminder hour on. The weekly counts cover
+// the summary week (the 7 local days ending on the summary day), also when
+// the summary is first read later in the week.
 function defaultSignals(db: Database): SignalReader {
-  return async (userId, at, needs) => {
+  return async (userId, at, needs, known = new Set()) => {
     const saved = await createPreferenceStore(db).get(userId);
     const timeZone = saved?.timeZone ?? null;
     const zone = resolveTimeZone(timeZone);
@@ -249,33 +258,40 @@ function defaultSignals(db: Database): SignalReader {
     const minutesGoal = saved?.dailyMinutesGoal ?? null;
     const tasksGoal = saved?.dailyTasksGoal ?? null;
     signals.goal = { minutesGoal, tasksGoal, minutes: 0, tasks: 0 };
+    const today = localDay(zone, at.getTime()).date;
+    const week = summaryKey(today);
     if (
       needs.reminders &&
       (minutesGoal != null || tasksGoal != null) &&
+      !known.has(`reminder.daily_goal ${today}`) &&
       localDateTime(at, zone).hour >= config.reminderHour
     ) {
-      const today = await createStudySessionStore(db, {
+      const studied = await createStudySessionStore(db, {
         now: () => at,
       }).today(userId, { timeZone: zone });
       signals.goal = {
         minutesGoal,
         tasksGoal,
-        minutes: today.minutes,
-        tasks: today.tasks,
+        minutes: studied.minutes,
+        tasks: studied.tasks,
       };
     }
     if (needs.milestones) {
       signals.fullTrack = await createProgressStore(db).fullTrack(userId);
-      signals.badges = (await createXpStore(db).rewardsFor(userId)).badges;
+      signals.badges = await createXpStore(db).badgesFor(userId);
     }
-    if (needs.weeklySummary) {
-      const week = await createHabitsStore(db, {
-        now: () => at,
+    if (needs.weeklySummary && !known.has(`weekly_summary ${week}`)) {
+      const weekEnd = Math.min(
+        at.getTime(),
+        localMidnight(zone, addDays(week, 1)) - 1,
+      );
+      const counts = await createHabitsStore(db, {
+        now: () => new Date(weekEnd),
       }).weeklySummary(userId, { timeZone: zone });
       signals.week = {
-        completedItems: week.completedItems,
-        timerMinutes: week.timerMinutes,
-        evidence: { ...week.evidence },
+        completedItems: counts.completedItems,
+        timerMinutes: counts.timerMinutes,
+        evidence: { ...counts.evidence },
       };
       const streak = await createStreakStore(db).streakFor(userId, zone, at);
       signals.streak = {
@@ -305,13 +321,14 @@ export function createNotificationStore(
       payload: Record<string, string | number>;
       status: 'visible' | 'suppressed';
       at: Date;
+      place: number;
       held: string[];
     },
   ) => {
     const [row] = await tx
       .select({ id: sql<string | null>`result` })
       .from(
-        sql`notifications_private.insert_notice(${userId}::uuid, ${notice.kind}, ${notice.key}, ${JSON.stringify(notice.payload)}::jsonb, ${notice.status}, ${notice.at.toISOString()}::timestamptz, ${config.retention}::integer, ${textList(notice.held)}) as result`,
+        sql`notifications_private.insert_notice(${userId}::uuid, ${notice.kind}, ${notice.key}, ${JSON.stringify(notice.payload)}::jsonb, ${notice.status}, ${notice.at.toISOString()}::timestamptz, ${notice.place}::integer, ${config.retention}::integer, ${textList(notice.held)}) as result`,
       );
     return row?.id ?? null;
   };
@@ -322,6 +339,25 @@ export function createNotificationStore(
       return (await readState(tx, userId)).state;
     });
 
+  // The switches and the stored reminder and weekly keys ('kind key').
+  const learnerSnapshot = (userId: string) =>
+    db.transaction(async (tx) => {
+      await asLearner(tx, userId);
+      const { state } = await readState(tx, userId);
+      if (!switches.some((name) => state[name]))
+        return { state, known: new Set<string>() };
+      const rows = await tx
+        .select({ kind: sql<string>`kind`, key: sql<string>`dedup_key` })
+        .from(sql`public.notifications`)
+        .where(
+          sql`user_id = ${userId} and kind in ('reminder.daily_goal', 'weekly_summary')`,
+        );
+      return {
+        state,
+        known: new Set(rows.map((row) => `${row.kind} ${row.key}`)),
+      };
+    });
+
   const store = {
     // The learner's switches; no row means every switch is off.
     async preferences(userId: string): Promise<NotificationState> {
@@ -329,11 +365,14 @@ export function createNotificationStore(
       return learnerState(userId);
     },
 
-    // Writes the changed switches and one consent event per changed switch in
-    // one transaction; an unchanged switch writes nothing. Switching a kind
-    // off withdraws its unread notices. Switching milestones on stores the
-    // thresholds and badges already reached as suppressed baseline rows, so
-    // nothing is backfilled.
+    // Changes the switches through notifications_private.set_preferences,
+    // which writes the row and one consent event per changed switch (with
+    // the server's policy version) in one transaction; an unchanged switch
+    // writes nothing. Switching a kind off withdraws its unread notices.
+    // Switching a kind on stores a suppressed baseline so nothing is
+    // backfilled: for milestones the thresholds and badges already reached,
+    // for the weekly summary the latest summary day once it has passed (a
+    // summary missed while off never comes back).
     async updatePreferences(
       userId: string,
       patch: Partial<NotificationState>,
@@ -351,10 +390,15 @@ export function createNotificationStore(
         throw new Error('Invalid notification preferences.');
       const at = now();
       const before = await learnerState(userId);
-      const baseline =
-        patch.milestones === true && !before.milestones
-          ? await readSignals(userId, at, { ...off, milestones: true })
-          : null;
+      const turningOn = (name: NotificationSwitch) =>
+        patch[name] === true && !before[name];
+      const baselined: NotificationSwitch[] = ['milestones', 'weeklySummary'];
+      const signals = baselined.some(turningOn)
+        ? await readSignals(userId, at, {
+            ...off,
+            milestones: turningOn('milestones'),
+          })
+        : null;
       return db.transaction(async (tx) => {
         await lock(tx, userId);
         await asLearner(tx, userId);
@@ -364,70 +408,65 @@ export function createNotificationStore(
           if (typeof patch[name] === 'boolean') next[name] = patch[name];
         const changed = switches.filter((name) => next[name] !== current[name]);
         if (changed.length === 0) return current;
-        if (next.milestones && !current.milestones && !baseline)
+        // A switch turned on meanwhile by another request has no baseline
+        // read here; refuse rather than risk a backfill.
+        if (
+          baselined.some(
+            (name) => next[name] && !current[name] && !turningOn(name),
+          )
+        )
           throw new Error('Notification preferences changed meanwhile.');
-        await tx.execute(
-          sql`insert into public.notification_preferences
-                (user_id, reminders, milestones, weekly_summary, updated_at)
-              values (${userId}::uuid, ${next.reminders}, ${next.milestones},
-                ${next.weeklySummary}, ${at.toISOString()}::timestamptz)
-              on conflict (user_id) do update set
-                reminders = excluded.reminders,
-                milestones = excluded.milestones,
-                weekly_summary = excluded.weekly_summary,
-                updated_at = excluded.updated_at`,
-        );
-        for (const name of changed)
-          await tx.execute(
-            sql`insert into public.notification_consent_events
-                  (user_id, kind, granted, policy_version)
-                values (${userId}::uuid, ${consentKind[name]}, ${next[name]},
-                  ${config.version}::integer)`,
-          );
-        await asApi(tx);
-        const withdrawn = changed
-          .filter((name) => !next[name])
-          .flatMap((name) => kindsOf[name]);
-        if (withdrawn.length > 0)
-          await tx
-            .select({ n: sql<number>`result` })
-            .from(
-              sql`notifications_private.withdraw(${userId}::uuid, ${textList(withdrawn)}) as result`,
-            );
-        if (next.milestones && !current.milestones && baseline) {
-          const version = baseline.fullTrack?.version ?? '';
-          for (const threshold of reachedThresholds(baseline))
-            await insertNotice(tx, userId, {
+        const baseline: {
+          kind: NotificationKind;
+          key: string;
+          payload: Record<string, string | number>;
+        }[] = [];
+        if (signals && next.milestones && !current.milestones) {
+          const version = signals.fullTrack?.version ?? '';
+          for (const threshold of reachedThresholds(signals))
+            baseline.push({
               kind: 'milestone.full_track',
               key: thresholdKey(version, threshold),
               payload: { threshold },
-              status: 'suppressed',
-              at,
-              held: [],
             });
-          for (const badge of validBadges(baseline))
-            await insertNotice(tx, userId, {
+          for (const badge of validBadges(signals))
+            baseline.push({
               kind: 'milestone.badge',
               key: badge,
               payload: { badge },
-              status: 'suppressed',
-              at,
-              held: [],
             });
         }
+        if (signals && next.weeklySummary && !current.weeklySummary) {
+          const today = localDay(
+            resolveTimeZone(signals.timeZone),
+            at.getTime(),
+          ).date;
+          const week = summaryKey(today);
+          if (week !== today)
+            baseline.push({ kind: 'weekly_summary', key: week, payload: {} });
+        }
+        await asApi(tx);
+        const flag = (name: NotificationSwitch) =>
+          typeof patch[name] === 'boolean' ? patch[name] : null;
+        await tx
+          .select({ n: sql<number>`result` })
+          .from(
+            sql`notifications_private.set_preferences(${userId}::uuid, ${flag('reminders')}::boolean, ${flag('milestones')}::boolean, ${flag('weeklySummary')}::boolean, ${config.version}::integer, ${at.toISOString()}::timestamptz, ${JSON.stringify(baseline)}::jsonb) as result`,
+          );
         return next;
       });
     },
 
     // Creates the notices due now, at most dailyCap visible ones per local
     // day: milestones first, then the weekly summary, then the reminder.
-    // Never throttled here (the API throttles).
+    // Rows made in one call share created_at and carry ord in that order, so
+    // they list in a stable order. Never throttled here (the API throttles).
     async evaluate(userId: string): Promise<{ created: number }> {
       checkUser(userId);
       const at = now();
-      const before = await learnerState(userId);
+      const { state: before, known } = await learnerSnapshot(userId);
       if (!switches.some((name) => before[name])) return { created: 0 };
-      const signals = await readSignals(userId, at, before);
+      const signals = await readSignals(userId, at, before, known);
       return db.transaction(async (tx) => {
         await lock(tx, userId);
         await asLearner(tx, userId);
@@ -459,6 +498,7 @@ export function createNotificationStore(
         const held = heldMilestones(signals);
         let room = config.dailyCap - Number(today?.n ?? 0);
         let created = 0;
+        let place = 0;
         const put = async (
           kind: NotificationKind,
           key: string,
@@ -473,9 +513,11 @@ export function createNotificationStore(
             payload,
             status,
             at,
+            place,
             held,
           });
           if (!id) return;
+          place++;
           existing.add(`${kind} ${key}`);
           if (status === 'visible') {
             room--;
@@ -554,7 +596,7 @@ export function createNotificationStore(
                 sql`, `,
               )})`,
           )
-          .orderBy(sql`created_at desc, id desc`)
+          .orderBy(sql`created_at desc, ord, id desc`)
           .limit(config.listLimit);
         return rows.map((row) => {
           const payload = (
