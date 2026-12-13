@@ -154,9 +154,14 @@ async function resolveAssignment(
 }
 
 // Checks the stage, records the link, then resolves the assignment again.
-// record_submission holds the published version FOR SHARE until commit, so the
-// second lookup is the version it recorded against; if that is not the version
-// whose stage was checked, the attempt is thrown away.
+// When record_submission locks the published version FOR SHARE, that version
+// stays published until commit, so a matching second lookup means the row was
+// stored against the version whose stage was checked. A release that commits
+// while record_submission waits for its lock leaves it no published version to
+// lock: it records nothing and returns not_found. The second lookup must
+// therefore run before the outcome check, so that this race is retried
+// instead of telling the learner the assignment does not exist. Any mismatch
+// throws the attempt away.
 async function recordChecked(
   tx: UserTransaction,
   userId: string,
@@ -187,6 +192,7 @@ async function recordChecked(
     current.itemId !== checked.itemId
   )
     throw new VersionChanged();
+  // Only after the second lookup: a not_found here may be the race above.
   if (recorded.outcome !== 'ok') return { outcome: recorded.outcome };
   return { outcome: 'ok', submission: submission(recorded.submission) };
 }
@@ -250,8 +256,17 @@ export function createAssignmentStore(db: Database) {
       // attempt back; the retry checks the stage of the new version.
       for (let attempt = 1; ; attempt += 1) {
         try {
-          return await db.transaction((tx) =>
-            recordChecked(tx, userId, assignmentKey, githubUrl, idempotencyKey),
+          // The second lookup needs a fresh snapshot per statement.
+          return await db.transaction(
+            (tx) =>
+              recordChecked(
+                tx,
+                userId,
+                assignmentKey,
+                githubUrl,
+                idempotencyKey,
+              ),
+            { isolationLevel: 'read committed' },
           );
         } catch (error) {
           if (!(error instanceof VersionChanged)) throw error;

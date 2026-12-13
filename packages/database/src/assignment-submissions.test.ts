@@ -476,10 +476,12 @@ test('a submission of an archived version stays readable by its owner', async ()
 });
 
 // Publishes `release` and archives the version it replaces, as the owner.
+// With `archiveOnly`, only the version it replaces is archived.
 async function publish(
   execute: (query: ReturnType<typeof sql>) => Promise<unknown>,
   release: string,
   local: boolean,
+  archiveOnly = false,
 ) {
   const scope = sql.raw(local ? 'local ' : '');
   await execute(sql`set ${scope}session authorization postgres`);
@@ -488,9 +490,10 @@ async function publish(
       where status = 'published' and track_id = (select track_id
         from public.content_versions where id = ${release})`,
   );
-  await execute(
-    sql`update public.content_versions set status = 'published' where id = ${release}`,
-  );
+  if (!archiveOnly)
+    await execute(
+      sql`update public.content_versions set status = 'published' where id = ${release}`,
+    );
   await execute(sql`set ${scope}session authorization elzero_api`);
 }
 
@@ -499,7 +502,14 @@ async function publish(
 // another session committed a release between the two lookups. The release is
 // made inside the transaction so that its later statements see it, and made
 // again after a rollback so that it stays committed.
-function publishAfterStageCheck(releases: string[]) {
+// With `archiveOnly`, the transaction sees only the archive of the version
+// being replaced, as when the release commits while record_submission waits
+// for its FOR SHARE lock; the full release is made after the rollback.
+// `seen.transactions` counts the transactions the store opened.
+function publishAfterStageCheck(
+  releases: string[],
+  options: { archiveOnly?: boolean; seen?: { transactions: number } } = {},
+) {
   const db = database.db;
   let next = 0;
   const wrapped = new Proxy(db, {
@@ -509,6 +519,7 @@ function publishAfterStageCheck(releases: string[]) {
         run: (tx: unknown) => Promise<unknown>,
         config?: Parameters<typeof db.transaction>[1],
       ) => {
+        if (options.seen) options.seen.transactions += 1;
         let released: string | undefined;
         try {
           return await db.transaction(
@@ -531,6 +542,7 @@ function publishAfterStageCheck(releases: string[]) {
                           (q) => txTarget.execute(q),
                           released,
                           true,
+                          options.archiveOnly,
                         );
                       }
                       return result;
@@ -568,17 +580,48 @@ async function publishedVersion() {
 test('a release published after the stage check is checked again and recorded against it', async () => {
   const user = await newUser();
   const key = randomUUID();
-  const before = await publishedVersion();
   const release = await seedVersion(await frontEndTrack(), 'race-open', []);
+  const seen = { transactions: 0 };
   const result = await asApi(() =>
-    publishAfterStageCheck([release.version]).submit(
+    publishAfterStageCheck([release.version], { seen }).submit(
       user,
       { assignmentKey: 'base.task', githubUrl: url },
       key,
     ),
   );
   assert.equal(result.outcome, 'ok');
-  assert.notEqual(release.version, before);
+  // The first attempt was rolled back and the stage checked again.
+  assert.equal(seen.transactions, 2);
+  const { rows } = await database.client.query(
+    `select s.content_version_id, s.stage_version_id, k.content_version_id as key_version
+      from public.assignment_submissions s
+      join assignment_private.idempotency_keys k on k.submission_id = s.id
+      where s.user_id = $1`,
+    [user],
+  );
+  assert.deepEqual(rows, [
+    {
+      content_version_id: release.version,
+      stage_version_id: release.stages.base,
+      key_version: release.version,
+    },
+  ]);
+  assert.equal(await count('assignment_private.idempotency_keys', user), 1);
+});
+
+test('a release that commits while the record waits for its lock is retried, not not_found', async () => {
+  const user = await newUser();
+  const key = randomUUID();
+  const release = await seedVersion(await frontEndTrack(), 'race-wait', []);
+  const seen = { transactions: 0 };
+  const result = await asApi(() =>
+    publishAfterStageCheck([release.version], {
+      archiveOnly: true,
+      seen,
+    }).submit(user, { assignmentKey: 'base.task', githubUrl: url }, key),
+  );
+  assert.equal(result.outcome, 'ok');
+  assert.equal(seen.transactions, 2);
   const { rows } = await database.client.query(
     `select s.content_version_id, s.stage_version_id, k.content_version_id as key_version
       from public.assignment_submissions s
