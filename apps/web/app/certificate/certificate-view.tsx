@@ -66,7 +66,9 @@ export function CertificateView({
   const [error, setError] = useState<CertificateErrorKey | null>(null);
   const [copyState, setCopyState] = useState<'copied' | 'failed' | null>(null);
   const [justIssued, setJustIssued] = useState(false);
-  const [printUnsupported, setPrintUnsupported] = useState(false);
+  // How many Download presses in a row found no print window (0: none yet).
+  // The count keys the message, so each press announces it again.
+  const [printNotice, setPrintNotice] = useState(0);
   // The server render has no origin, so it prints the path; the absolute
   // address replaces it after mount, before anyone can print.
   const [verifyAddress, setVerifyAddress] = useState(() =>
@@ -271,8 +273,10 @@ export function CertificateView({
       setCopyState('failed');
     }
   };
-  const download = () =>
-    setPrintUnsupported(printCertificate(window) === 'unsupported');
+  const download = () => {
+    const result = printCertificate(window);
+    setPrintNotice((count) => (result === 'unsupported' ? count + 1 : 0));
+  };
   const summary = (
     <Card
       className={
@@ -347,7 +351,11 @@ export function CertificateView({
             {t.downloadHint}
           </p>
           <p className="hint" aria-live="polite">
-            {printUnsupported ? t.downloadUnsupported : ''}
+            {printNotice > 0 ? (
+              <span key={printNotice}>{t.downloadUnsupported}</span>
+            ) : (
+              ''
+            )}
           </p>
         </div>
       )}

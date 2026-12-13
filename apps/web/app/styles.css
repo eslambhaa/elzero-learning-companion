@@ -3831,6 +3831,12 @@ html[data-reduced-motion='true'] .mascot-launcher .ui-mascot {
 .certificate-document-verify {
   color: var(--muted);
 }
+/* The verify address has no spaces, so it must break anywhere to stay
+   inside the frame on a narrow screen. */
+.certificate-document-verify {
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+}
 .certificate-document-name {
   max-inline-size: 100%;
   font-size: clamp(1.75rem, 4.5vw, 2.75rem);
@@ -3927,6 +3933,11 @@ html[data-reduced-motion='true'] .mascot-launcher .ui-mascot {
     border-radius: 0;
     overflow: visible;
     background: none;
+  }
+  /* The whole body is on the named page, so nothing Next.js appends after
+     the shell (such as its route announcer) starts a new, blank page. */
+  html:has(.certificate-document) body {
+    page: certificate;
   }
   html:has(.certificate-document) .certificate-document {
     page: certificate;

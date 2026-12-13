@@ -606,6 +606,26 @@ test('AC10: the button calls printCertificate(window), shows the unsupported tex
     );
 });
 
+test('AC10 (round 2): each unsupported Download press announces the message again', () => {
+  const view = source('./certificate/certificate-view.tsx');
+  // A counter goes up on each unsupported result and back to 0 otherwise.
+  assert.match(
+    view,
+    /setPrintNotice\(\(count\) =>\s*\(?result === 'unsupported' \? count \+ 1 : 0\)?\)/,
+  );
+  // The message is keyed by that counter inside the stable live region, so
+  // each press replaces the node and the region announces it again.
+  assert.match(
+    view,
+    /<p className="hint" aria-live="polite">\s*\{printNotice > 0 \? \(\s*<span key=\{printNotice\}>\{t\.downloadUnsupported\}<\/span>/,
+  );
+  // printCertificate is called once per press, outside the state updater.
+  assert.match(
+    view,
+    /const result = printCertificate\(window\);\s*setPrintNotice\(/,
+  );
+});
+
 // --- AC11: no dependency, no PDF library, no PWA ------------------------------------------
 
 test('AC11: no new dependency, no PDF library and no PWA files', () => {
@@ -700,12 +720,24 @@ test('AC12: the #127 section holds the screen layout and the print rules', () =>
   assert.match(wide, /\.certificate-layout[^{]*\{[^}]*grid-template-columns/);
   assert.match(rules, /border:\s*6px double var\(--accent\)/);
   assert.match(rules, /overflow-wrap:\s*anywhere/);
+  // The verify address has no spaces, so its own rule lets it wrap (round 2).
+  assert.match(
+    rules,
+    /\.certificate-document-verify(\s+bdi)?\s*\{[^}]*overflow-wrap:\s*anywhere/,
+    'the verify address wraps',
+  );
   // Print.
   const print = blockAfter(rules, /@media print/);
   assert.ok(print, '@media print block');
   assert.match(rules, /@page certificate\s*\{[^}]*size:\s*A4 landscape/);
   assert.match(rules, /@page certificate\s*\{[^}]*margin:\s*10mm/);
   assert.match(print, /page:\s*certificate/);
+  // The body is on the named page too, so a node appended after the shell
+  // (Next.js's route announcer) cannot force a blank second page (round 2).
+  assert.match(
+    print,
+    /html:has\(\.certificate-document\) body\s*\{[^}]*page:\s*certificate/,
+  );
   assert.match(print, /break-inside:\s*avoid/);
   assert.match(print, /(^|[^-])print-color-adjust:\s*exact/);
   assert.match(print, /-webkit-print-color-adjust:\s*exact/);
