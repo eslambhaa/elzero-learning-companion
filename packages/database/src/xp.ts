@@ -65,6 +65,41 @@ export async function reverseXp(
   return row.result;
 }
 
+// The learner's badges: one per kind that has an award not reversed, and
+// one per stage completed on the server. tx must run as that learner.
+async function badgesOf(tx: UserTransaction, userId: string) {
+  const mine = eq(xpLedger.userId, userId);
+  // A kind earns its badge while one of its awards is not reversed.
+  const earned = await tx
+    .selectDistinct({ kind: xpLedger.eventKind })
+    .from(xpLedger)
+    .where(mine)
+    .groupBy(xpLedger.eventKind, xpLedger.sourceId)
+    .having(sql`sum(${xpLedger.xp}) > 0`);
+  const stages = await tx
+    .selectDistinct({ key: stageVersions.stageKey })
+    .from(stageProgress)
+    .innerJoin(
+      stageVersions,
+      eq(stageVersions.id, stageProgress.stageVersionId),
+    )
+    .where(
+      and(
+        eq(stageProgress.userId, userId),
+        eq(stageProgress.source, 'server'),
+        inArray(stageProgress.outcome, [
+          'completed_learning',
+          'completed_alternative',
+        ]),
+      ),
+    )
+    .orderBy(stageVersions.stageKey);
+  return [
+    ...earned.flatMap(({ kind }) => kindBadges[kind] ?? []),
+    ...stages.map(({ key }) => `stage_complete:${key}`),
+  ];
+}
+
 export function createXpStore(db: Database) {
   return {
     award: (
@@ -74,6 +109,17 @@ export function createXpStore(db: Database) {
       version?: number,
       xp?: number,
     ) => awardXp(db, userId, kind, sourceId, version, xp),
+    // Only the verified caller's badges (as rewardsFor), read as that
+    // learner under RLS in one snapshot, without the balance or the ledger.
+    badgesFor(userId: string): Promise<string[]> {
+      if (!uuid.test(userId)) throw new Error('Invalid learner id.');
+      return withUserContext(
+        db,
+        userId,
+        (tx) => badgesOf(tx, userId),
+        'repeatable read',
+      );
+    },
     // The verified caller's balance, level, badges and newest ledger rows,
     // read as that learner under RLS in one snapshot.
     rewardsFor(userId: string): Promise<RewardsResponse> {
@@ -87,31 +133,7 @@ export function createXpStore(db: Database) {
             .select({ xp: sql<string>`coalesce(sum(${xpLedger.xp}), 0)` })
             .from(xpLedger)
             .where(mine);
-          // A kind earns its badge while one of its awards is not reversed.
-          const earned = await tx
-            .selectDistinct({ kind: xpLedger.eventKind })
-            .from(xpLedger)
-            .where(mine)
-            .groupBy(xpLedger.eventKind, xpLedger.sourceId)
-            .having(sql`sum(${xpLedger.xp}) > 0`);
-          const stages = await tx
-            .selectDistinct({ key: stageVersions.stageKey })
-            .from(stageProgress)
-            .innerJoin(
-              stageVersions,
-              eq(stageVersions.id, stageProgress.stageVersionId),
-            )
-            .where(
-              and(
-                eq(stageProgress.userId, userId),
-                eq(stageProgress.source, 'server'),
-                inArray(stageProgress.outcome, [
-                  'completed_learning',
-                  'completed_alternative',
-                ]),
-              ),
-            )
-            .orderBy(stageVersions.stageKey);
+          const badges = await badgesOf(tx, userId);
           const ledger = await tx
             .select()
             .from(xpLedger)
@@ -125,10 +147,7 @@ export function createXpStore(db: Database) {
             balance,
             level,
             nextLevelAt,
-            badges: [
-              ...earned.flatMap(({ kind }) => kindBadges[kind] ?? []),
-              ...stages.map(({ key }) => `stage_complete:${key}`),
-            ],
+            badges,
             ledger: ledger.map((row) => ({
               id: row.id,
               eventKind: row.eventKind,

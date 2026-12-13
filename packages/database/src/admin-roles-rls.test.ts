@@ -141,17 +141,18 @@ test('AC1: journal has idx 25 / 0025_admin_roles as the last entry, after 0024_c
   assert.equal(entry?.tag, '0025_admin_roles');
   // 0025 assumes PR #135 (0024_certificates) is merged first.
   assert.equal(prior?.tag, '0024_certificates');
-  // 0026_review_queue (37b) and 0027_admin_actions (37c) may follow;
-  // nothing else comes before them.
+  // 0026_review_queue (37b), 0027_admin_actions (37c) and
+  // 0028_notifications (38a) may follow; nothing else comes before them.
   const later: Record<number, string> = {
     26: '0026_review_queue',
     27: '0027_admin_actions',
+    28: '0028_notifications',
   };
   assert.ok(
     journal.entries
       .filter((e) => e.idx > 25)
       .every((e) => later[e.idx] === e.tag),
-    'only 0026_review_queue and 0027_admin_actions after 0025',
+    'only 0026_review_queue, 0027_admin_actions and 0028_notifications after 0025',
   );
   assert.equal(
     journal.entries.filter((e) => e.idx === 25).length,

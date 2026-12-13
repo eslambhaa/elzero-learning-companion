@@ -31,6 +31,7 @@ import type {
   AdminRoleStore,
   AdminActionStore,
   ReviewQueueStore,
+  NotificationStore,
 } from '@elzero/database';
 import {
   assignmentResponseSchema,
@@ -76,6 +77,10 @@ import { registerGradingJobs } from './grading-jobs.js';
 import { registerManualReviews } from './manual-review.js';
 import { maskReviewQueuePath, registerReviewQueue } from './review-queue.js';
 import { registerHabits } from './habits.js';
+import {
+  maskNotificationPath,
+  registerNotifications,
+} from './notifications.js';
 import { registerStreak } from './streak.js';
 import { registerChallenges } from './challenges.js';
 import { registerRewards } from './rewards.js';
@@ -112,6 +117,7 @@ export type AppOptions = {
   adminRoles?: AdminRoleStore | null;
   adminActions?: AdminActionStore | null;
   gradingQueue?: ReviewQueueStore | null;
+  notifications?: NotificationStore | null;
   // Tests inject a fixed sequence to force a code collision.
   generateVerificationCode?: () => string;
   logStream?: FastifyLoggerOptions['stream'];
@@ -230,6 +236,7 @@ export function createApp({
   adminRoles = null,
   adminActions = null,
   gradingQueue = null,
+  notifications = null,
   generateVerificationCode,
   logStream,
 }: AppOptions = {}) {
@@ -241,12 +248,15 @@ export function createApp({
         req: (request: { method?: string; url?: string }) => ({
           method: request.method,
           // The query is dropped, a certificate code is cut to 4
-          // characters and grading queue and manual review ids are masked.
+          // characters and grading queue, manual review and notification
+          // ids are masked.
           url:
             request.url === undefined
               ? undefined
               : maskCertificatePath(
-                  maskReviewQueuePath(request.url.split('?')[0]),
+                  maskNotificationPath(
+                    maskReviewQueuePath(request.url.split('?')[0]),
+                  ),
                 ),
         }),
       },
@@ -334,6 +344,7 @@ export function createApp({
       );
       registerManualReviews(v1, manualReviews);
       registerReviewQueue(v1, gradingQueue);
+      registerNotifications(v1, notifications);
       registerHabits(v1, habits, preferences);
       registerStreak(v1, streak, preferences);
       registerChallenges(v1, challenges, preferences);
