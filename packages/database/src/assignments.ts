@@ -135,6 +135,62 @@ function checkUser(userId: string) {
     throw new Error('Invalid learner id.');
 }
 
+// Thrown inside the transaction so that it rolls back and can be retried.
+class VersionChanged extends Error {}
+
+type ResolvedItem = { versionId: string; stageId: string; itemId: string };
+async function resolveAssignment(
+  tx: UserTransaction,
+  assignmentKey: string,
+): Promise<ResolvedItem | undefined> {
+  const [row] = await tx
+    .select({
+      versionId: sql<string>`version_id`,
+      stageId: sql<string>`stage_id`,
+      itemId: sql<string>`item_id`,
+    })
+    .from(sql`assignment_private.resolve_assignment(${assignmentKey})`);
+  return row;
+}
+
+// Checks the stage, records the link, then resolves the assignment again.
+// record_submission holds the published version FOR SHARE until commit, so the
+// second lookup is the version it recorded against; if that is not the version
+// whose stage was checked, the attempt is thrown away.
+async function recordChecked(
+  tx: UserTransaction,
+  userId: string,
+  assignmentKey: string,
+  githubUrl: string,
+  idempotencyKey: string,
+): Promise<SubmissionResult> {
+  const checked = await resolveAssignment(tx, assignmentKey);
+  if (!checked) return { outcome: 'not_found' };
+  const access = await stageAccess(
+    tx,
+    userId,
+    checked.versionId,
+    checked.stageId,
+  );
+  if (access !== 'available') return { outcome: access };
+
+  const [row] = await tx
+    .select({ result: sql<Recorded>`result` })
+    .from(
+      sql`assignment_private.record_submission(${userId}::uuid, ${assignmentKey}, ${githubUrl}, ${idempotencyKey}) as result`,
+    );
+  const recorded = row?.result;
+  if (!recorded) throw new Error('Submission was not recorded.');
+  const current = await resolveAssignment(tx, assignmentKey);
+  if (
+    current?.versionId !== checked.versionId ||
+    current.itemId !== checked.itemId
+  )
+    throw new VersionChanged();
+  if (recorded.outcome !== 'ok') return { outcome: recorded.outcome };
+  return { outcome: 'ok', submission: submission(recorded.submission) };
+}
+
 export function createAssignmentStore(db: Database) {
   return {
     // The server must supply the verified learner identity. The assignment is
@@ -190,32 +246,21 @@ export function createAssignmentStore(db: Database) {
       if (!isAssignmentKey(input.assignmentKey))
         return { outcome: 'not_found' };
       const assignmentKey = input.assignmentKey;
-      return db.transaction(async (tx) => {
-        const [assignment] = await tx
-          .select({
-            versionId: sql<string>`version_id`,
-            stageId: sql<string>`stage_id`,
-          })
-          .from(sql`assignment_private.resolve_assignment(${assignmentKey})`);
-        if (!assignment) return { outcome: 'not_found' };
-        const access = await stageAccess(
-          tx,
-          userId,
-          assignment.versionId,
-          assignment.stageId,
-        );
-        if (access !== 'available') return { outcome: access };
-
-        const [row] = await tx
-          .select({ result: sql<Recorded>`result` })
-          .from(
-            sql`assignment_private.record_submission(${userId}::uuid, ${assignmentKey}, ${githubUrl}, ${idempotencyKey}) as result`,
+      // A release published between the stage check and the record rolls the
+      // attempt back; the retry checks the stage of the new version.
+      for (let attempt = 1; ; attempt += 1) {
+        try {
+          return await db.transaction((tx) =>
+            recordChecked(tx, userId, assignmentKey, githubUrl, idempotencyKey),
           );
-        const recorded = row?.result;
-        if (!recorded) throw new Error('Submission was not recorded.');
-        if (recorded.outcome !== 'ok') return { outcome: recorded.outcome };
-        return { outcome: 'ok', submission: submission(recorded.submission) };
-      });
+        } catch (error) {
+          if (!(error instanceof VersionChanged)) throw error;
+          if (attempt === 2)
+            throw new Error(
+              'The published version changed during the submission.',
+            );
+        }
+      }
     },
     // Returns the submission only to its owner, including for archived versions.
     async getSubmission(
