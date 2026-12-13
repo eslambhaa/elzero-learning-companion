@@ -533,7 +533,12 @@ export function createChallengeStore(
               xpDelta: row.xpDelta === null ? null : Number(row.xpDelta),
               challenges,
             }
-          : { outcome: 'unchanged', occurredAt: null, xpDelta: null, challenges };
+          : {
+              outcome: 'unchanged',
+              occurredAt: null,
+              xpDelta: null,
+              challenges,
+            };
       });
     },
   };

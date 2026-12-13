@@ -1,13 +1,17 @@
 import Link from 'next/link';
 import type { AuditEvent, AuditFeedResponse } from '@elzero/shared';
 import type { Locale } from '../../preferences';
+import { fill } from '../actions-copy';
 import { adminRolesCopy } from '../roles-copy';
 
 // /admin/audit (#37, 37a): the merged audit trail, newest first, as the API
 // sends it. A table on wide screens; at narrow widths each row stacks as a
 // card with its labels (styles.css). Ids are isolated left-to-right, reasons
 // keep their own direction. A review event (37b) names its review by a short
-// id and never the learner; with no recorded actor it says so.
+// id and never the learner; with no recorded actor it says so. An admin
+// action (37c) shows its detail: the signed XP and the reversed entry's
+// short id, the learner whose certificate was revoked, or the rubric
+// version. A certificate's row id or code never appears.
 export function AuditView({
   locale,
   feed,
@@ -62,6 +66,40 @@ export function AuditView({
       : event.actor.kind === 'none'
         ? a.noAccount
         : id(event.actor.userId);
+  const numbers = new Intl.NumberFormat(locale === 'ar' ? 'ar-EG' : 'en');
+  const signed = new Intl.NumberFormat(locale === 'ar' ? 'ar-EG' : 'en', {
+    signDisplay: 'exceptZero',
+  });
+  const short = (value: string) => (
+    <bdi dir="ltr" className="mono" title={value}>
+      {`${value.slice(0, 8)}\u2026`}
+    </bdi>
+  );
+  const details = (event: AuditEvent) => {
+    if (event.action === 'xp.reverse' && event.xpDelta !== null)
+      return (
+        <>
+          <bdi dir="ltr">{signed.format(event.xpDelta)}</bdi> XP
+          {event.xpLedgerId && (
+            <>
+              {' '}
+              ({a.xpEntry} {short(event.xpLedgerId)})
+            </>
+          )}
+        </>
+      );
+    if (event.action === 'certificate.revoke' && event.targetUserId)
+      return (
+        <>
+          {a.certificateOf} {id(event.targetUserId)}
+        </>
+      );
+    if (event.action === 'rubric.approve' && event.rubricVersion !== null)
+      return fill(a.rubricVersion, {
+        version: numbers.format(event.rubricVersion),
+      });
+    return none;
+  };
   const review = (value: string | null) =>
     value ? (
       <bdi dir="ltr" className="mono" title={value}>
@@ -88,6 +126,7 @@ export function AuditView({
                 <th scope="col">{a.versionColumn}</th>
                 <th scope="col">{a.reasonColumn}</th>
                 <th scope="col">{a.reviewColumn}</th>
+                <th scope="col">{a.detailsColumn}</th>
               </tr>
             </thead>
             <tbody>
@@ -112,6 +151,7 @@ export function AuditView({
                     {event.reason ? <bdi dir="auto">{event.reason}</bdi> : none}
                   </td>
                   <td data-label={a.reviewColumn}>{review(event.reviewId)}</td>
+                  <td data-label={a.detailsColumn}>{details(event)}</td>
                 </tr>
               ))}
             </tbody>

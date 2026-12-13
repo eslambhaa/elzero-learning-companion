@@ -1565,8 +1565,33 @@ html[data-reduced-motion='true'] *::after {
   outline: 3px solid var(--focus);
   outline-offset: 3px;
 }
+/* Rewards, certificates and rubrics (#37, 37c) */
+.admin-ledger {
+  margin-block-start: 1rem;
+}
+.admin-table tfoot th {
+  color: var(--text);
+  font-size: 1rem;
+}
+.admin-card > .ui-button {
+  min-block-size: 2.75rem;
+}
+.admin-card > .ui-button:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+/* --surface stands in for M3 on-error, which has no variable here. The
+   label says what happens, so the colour is never the only signal. */
+.admin-danger.ui-button {
+  background: var(--danger);
+  color: var(--surface);
+}
 /* Narrow screens: each row is a card with its column labels. */
 @media (max-width: 719px) {
+  .admin-table tfoot th {
+    display: block;
+    padding-inline: 0;
+  }
   .admin-table thead {
     position: absolute;
     inline-size: 1px;

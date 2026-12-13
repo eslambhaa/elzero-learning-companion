@@ -14,7 +14,7 @@ import type { Database } from './index.js';
 export type AdminXpEventKind =
   | 'assignment_pass'
   | 'project_accepted'
-  | 'stage_complete'
+  | 'placement_pass'
   | 'challenge_verified';
 export type AdminXpRow = {
   id: string;
@@ -189,8 +189,7 @@ export function createAdminActionStore(
     },
     async reverseXp(actor, input) {
       const [a, u, id] = ids(actor, input.userId, input.ledgerId);
-      if (typeof input.reason !== 'string')
-        throw new AdminRoleError('invalid');
+      if (typeof input.reason !== 'string') throw new AdminRoleError('invalid');
       return guard(() => challenges.reverseAsAdmin(a, u, id, input.reason));
     },
     async certificate(actor, input) {
@@ -213,8 +212,7 @@ export function createAdminActionStore(
     },
     async revokeCertificate(actor, input) {
       const [a, u] = ids(actor, input.userId);
-      if (typeof input.reason !== 'string')
-        throw new AdminRoleError('invalid');
+      if (typeof input.reason !== 'string') throw new AdminRoleError('invalid');
       const [row] = await guard(() =>
         db.transaction((tx) =>
           tx
@@ -240,9 +238,7 @@ export function createAdminActionStore(
       const [row] = await guard(() =>
         db
           .select({ versions: sql<unknown>`r.versions` })
-          .from(
-            sql`admin_private.rubric_versions(${a}::uuid) as r(versions)`,
-          ),
+          .from(sql`admin_private.rubric_versions(${a}::uuid) as r(versions)`),
       );
       return list(json(row?.versions ?? [])).map(rubricOf);
     },
