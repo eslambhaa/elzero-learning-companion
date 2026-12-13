@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { LessonView } from './learn/[lesson]/lesson-view';
+import { LessonView, offlineLine } from './learn/[lesson]/lesson-view';
 
 // #81a lesson workspace (AC 1-18, 20-22, 24). Contract: .abdy/jobs/81/tests.md.
 // LessonView({ locale, result, note, scope, actions, group }): `group` is the
@@ -569,6 +569,39 @@ test('AC8 (round 2): the fallback body names only the links that are shown', () 
   assert.ok(
     noneAr.includes('استخدم الرابط الرسمي لقراءة الدرس ثم عد إلى هنا.'),
   );
+});
+
+test('AC8 (round 3): offline, only a lesson with a video is told the video will return', () => {
+  // With a video (the player failed or is offline): the connection line and
+  // the promise that the video returns, in both languages.
+  assert.equal(
+    offlineLine('en', true),
+    'Your connection is lost. The video will return once you are back online.',
+  );
+  assert.equal(
+    offlineLine('ar', true),
+    'انقطع الاتصال بالإنترنت. سيعود الفيديو عند عودة الاتصال.',
+  );
+  // With no video: only the connection line, never a video that returns.
+  assert.equal(offlineLine('en', false), 'Your connection is lost.');
+  assert.equal(offlineLine('ar', false), 'انقطع الاتصال بالإنترنت.');
+  assert.doesNotMatch(offlineLine('en', false), /video/i);
+  assert.doesNotMatch(offlineLine('ar', false), /الفيديو/);
+  // Online (the first render): no offline line at all, with or without a
+  // video, in both languages.
+  for (const locale of ['en', 'ar'] as const) {
+    for (const video of [true, false]) {
+      const body = textOf(player(render(ok(lesson({ video })), { locale })));
+      assert.ok(
+        !body.includes(offlineLine(locale, true)),
+        `${locale} ${video}`,
+      );
+      assert.ok(
+        !body.includes(offlineLine(locale, false)),
+        `${locale} ${video}`,
+      );
+    }
+  }
 });
 
 // Action card (AC 10-11)

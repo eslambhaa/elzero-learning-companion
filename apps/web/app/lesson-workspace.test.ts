@@ -186,6 +186,15 @@ test('AC8 and AC13: offline fallback copy, focus labels and cleanup are in the v
   assert.doesNotMatch(code, /Focus Mode|Exit Focus Mode/);
 });
 
+test('AC8 (round 3): the offline line in the fallback is chosen by whether the lesson has a video', () => {
+  const code = view();
+  assert.match(
+    code,
+    /\{offline && <p>\{offlineLine\(locale, video !== null\)\}<\/p>\}/,
+  );
+  assert.doesNotMatch(code, /<p>\{t\.offline\}<\/p>/);
+});
+
 test('AC17: the loading state keeps its status inside the lesson layout', () => {
   const loading = read('./learn/[lesson]/loading.tsx');
   assert.match(loading, /role="status"/);

@@ -54,6 +54,7 @@ const text = {
     useReadLink: 'Use the official link to read the lesson, then come back.',
     offline:
       'Your connection is lost. The video will return once you are back online.',
+    offlineNoVideo: 'Your connection is lost.',
     noLink: 'No official link is available for this lesson yet',
     external: '(opens in a new tab)',
     login: 'Sign in to view this lesson.',
@@ -94,6 +95,7 @@ const text = {
     useWatchLink: 'استخدم الرابط الرسمي لمشاهدة الدرس ثم عد إلى هنا.',
     useReadLink: 'استخدم الرابط الرسمي لقراءة الدرس ثم عد إلى هنا.',
     offline: 'انقطع الاتصال بالإنترنت. سيعود الفيديو عند عودة الاتصال.',
+    offlineNoVideo: 'انقطع الاتصال بالإنترنت.',
     noLink: 'لا يوجد رابط رسمي لهذا الدرس بعد',
     external: '(يفتح في تبويب جديد)',
     login: 'سجّل الدخول لعرض هذا الدرس.',
@@ -408,6 +410,15 @@ function unavailableBody(
   return links ? `${first} ${links}` : first;
 }
 
+/**
+ * The offline line under the fallback body. Only a lesson that has a video
+ * is promised that the video will return.
+ */
+export function offlineLine(locale: Locale, hasVideo: boolean): string {
+  const t = text[locale];
+  return hasVideo ? t.offline : t.offlineNoVideo;
+}
+
 type OutlineItem = LessonResponse['outline'][number];
 
 /**
@@ -458,8 +469,9 @@ function Outline({
   const place = rows.findIndex((item) => item.key === lesson.lesson.key) + 1;
 
   // Bring the current row into view, but only when the list is shown and
-  // scrolls by itself (the long full-course list). A short group list never
-  // scrolls, so the page is not moved on load.
+  // scrolls by itself, that is when it is taller than its 60vh cap (a long
+  // group or the full-course list). A list that fits is left alone, so the
+  // page is not moved on load.
   React.useEffect(() => {
     const box = list.current;
     const row = current.current;
@@ -742,7 +754,7 @@ function LessonWorkspace({
                 <p>
                   {unavailableBody(t, video !== null, youtubeUrl, sourceUrl)}
                 </p>
-                {offline && <p>{t.offline}</p>}
+                {offline && <p>{offlineLine(locale, video !== null)}</p>}
                 {youtubeUrl || sourceUrl ? (
                   <div className="lesson-unavailable-links">
                     {youtubeUrl && (
