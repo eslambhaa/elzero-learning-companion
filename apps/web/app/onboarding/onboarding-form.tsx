@@ -17,6 +17,7 @@ import {
 import type { content } from '../content';
 import type { Locale, Theme } from '../preferences';
 import { PublicIcon } from '../public-icon';
+import { timeZoneLabel } from '../time-zone-label';
 import { saveOnboarding } from './actions';
 
 const errorMessages = {
@@ -25,6 +26,10 @@ const errorMessages = {
   unavailable: 'saveUnavailable',
   failed: 'saveFailed',
 } as const;
+
+// 'Africa/Cairo (UTC+02:00)' keeps its closing parenthesis on the right in
+// an Arabic page: left-to-right isolate (LRI ... PDI).
+const isolateLtr = (text: string) => `\u2066${text}\u2069`;
 
 function range(text: string, { min, max }: { min: number; max: number }) {
   return text.replace('{min}', String(min)).replace('{max}', String(max));
@@ -71,6 +76,9 @@ export function OnboardingForm({
   useEffect(() => {
     if (done) confirmation.current?.focus();
   }, [done]);
+  // The offset is read on the client only, so server and browser markup match.
+  const [now, setNow] = useState<Date | null>(null);
+  useEffect(() => setNow(new Date()), []);
 
   const zones =
     values.timeZone && !timeZones.includes(values.timeZone)
@@ -197,7 +205,10 @@ export function OnboardingForm({
                       checked={values.locale === option}
                       onChange={set('locale')}
                     />
-                    <span>{option === 'ar' ? 'العربية' : 'English'}</span>
+                    {/* Each option reads in its own direction (#89). */}
+                    <span lang={option} dir={option === 'ar' ? 'rtl' : 'ltr'}>
+                      {option === 'ar' ? 'العربية (RTL)' : 'English (LTR)'}
+                    </span>
                   </label>
                 ))}
               </div>
@@ -250,7 +261,9 @@ export function OnboardingForm({
                 </option>
                 {zones.map((zone) => (
                   <option key={zone} value={zone}>
-                    {zone}
+                    {now && zone === values.timeZone
+                      ? isolateLtr(timeZoneLabel(zone, now))
+                      : zone}
                   </option>
                 ))}
               </select>
