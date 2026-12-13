@@ -26,29 +26,33 @@
   --danger-soft: #ffdad6;
   --focus: #005ac1;
 }
-html[data-theme='dark'] {
-  color-scheme: dark;
-  --bg: #111318;
-  --surface: #191c22;
-  --surface-container-low: #191c22;
-  --surface-container: #1d2026;
-  --surface-container-high: #282a31;
-  --text: #e2e2e9;
-  --muted: #9da1ad;
-  --border: #44474f;
-  --accent: #adc6ff;
-  --accent-hover: #c5d6ff;
-  --accent-soft: #004494;
-  --secondary-container: #3e4759;
-  --on-secondary-container: #dbe2f9;
-  --outline: #8e9099;
-  --warning: #ffb870;
-  --warning-soft: #6f3800;
-  --success: #6dd58c;
-  --success-soft: #0f5223;
-  --danger: #ffb4ab;
-  --danger-soft: #93000a;
-  --focus: #adc6ff;
+/* Dark tokens apply on screen only, so every page prints with the light
+   tokens (#127, 36b). */
+@media screen {
+  html[data-theme='dark'] {
+    color-scheme: dark;
+    --bg: #111318;
+    --surface: #191c22;
+    --surface-container-low: #191c22;
+    --surface-container: #1d2026;
+    --surface-container-high: #282a31;
+    --text: #e2e2e9;
+    --muted: #9da1ad;
+    --border: #44474f;
+    --accent: #adc6ff;
+    --accent-hover: #c5d6ff;
+    --accent-soft: #004494;
+    --secondary-container: #3e4759;
+    --on-secondary-container: #dbe2f9;
+    --outline: #8e9099;
+    --warning: #ffb870;
+    --warning-soft: #6f3800;
+    --success: #6dd58c;
+    --success-soft: #0f5223;
+    --danger: #ffb4ab;
+    --danger-soft: #93000a;
+    --focus: #adc6ff;
+  }
 }
 html,
 body {
@@ -3765,4 +3769,190 @@ html[data-reduced-motion='true'] .mascot-launcher .ui-mascot {
 }
 .certificate-entry {
   margin-block-start: 1rem;
+}
+/* Certificate document and print (#127, 36b). An issued, active certificate
+   shows as a document beside the summary card; printing that page keeps only
+   the document, on one A4 landscape page, in the light tokens. Theme
+   variables and logical properties only; @page size and margin have no
+   logical form. */
+.page-content:has(.certificate-layout) {
+  max-inline-size: none;
+}
+.certificate-layout {
+  display: grid;
+  gap: 1.25rem;
+  align-items: start;
+  margin-block-start: 1rem;
+}
+.certificate-layout > * {
+  min-inline-size: 0;
+}
+.certificate-layout .certificate-side {
+  max-inline-size: none;
+  margin-block-start: 0;
+}
+.certificate-document {
+  display: grid;
+  justify-items: center;
+  gap: 1rem;
+  padding: clamp(1.5rem, 4vw, 3rem);
+  border: 6px double var(--accent);
+  border-radius: 1.75rem;
+  background: var(--surface);
+  color: var(--text);
+  text-align: center;
+}
+.certificate-document p,
+.certificate-document h2,
+.certificate-document dl,
+.certificate-document dd {
+  margin: 0;
+}
+.certificate-document-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-weight: 750;
+}
+.certificate-document .brand-mark {
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--surface);
+  box-shadow: 0 0 0 0.3rem var(--accent-soft);
+}
+.certificate-document-title {
+  font-size: clamp(1.5rem, 3.2vw, 2.25rem);
+  line-height: 1.25;
+  color: var(--accent);
+}
+.certificate-document-presented,
+.certificate-document-verify {
+  color: var(--muted);
+}
+.certificate-document-name {
+  max-inline-size: 100%;
+  font-size: clamp(1.75rem, 4.5vw, 2.75rem);
+  font-weight: 800;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.certificate-document-reason {
+  max-inline-size: 40rem;
+}
+.certificate-document-facts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem 2.5rem;
+}
+.certificate-document-facts dt {
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.certificate-document-facts dd {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.certificate-attribution {
+  display: grid;
+  gap: 0.35rem;
+  inline-size: 100%;
+  padding-block: 0.75rem;
+  padding-inline: 1rem;
+  border: 1px solid var(--warning);
+  border-radius: 0.75rem;
+  background: var(--warning-soft);
+  color: var(--text);
+  font-size: 0.875rem;
+}
+.certificate-download {
+  display: grid;
+  gap: 0.5rem;
+  padding-block-start: 0.75rem;
+  border-block-start: 1px solid var(--border);
+}
+.certificate-download-title {
+  margin: 0;
+  font-size: 1rem;
+}
+.certificate-download .ui-button {
+  justify-self: start;
+  min-block-size: 2.75rem;
+}
+@media (min-width: 1050px) {
+  .certificate-layout {
+    grid-template-columns: minmax(0, 65fr) minmax(0, 35fr);
+  }
+}
+@page certificate {
+  size: A4 landscape;
+  margin: 10mm;
+}
+/* Printing applies only where a document is on the page; every other page,
+   certificate states included, prints as it is. */
+@media print {
+  html:has(.certificate-document) .skip,
+  html:has(.certificate-document) .site-header,
+  html:has(.certificate-document) .academy-topbar,
+  html:has(.certificate-document) .academy-sidebar,
+  html:has(.certificate-document) .drawer-backdrop,
+  html:has(.certificate-document) footer,
+  html:has(.certificate-document) dialog,
+  html:has(.certificate-document) .ui-banner,
+  html:has(.certificate-document) .page-content > :not(.certificate-layout),
+  html:has(.certificate-document) .certificate-side {
+    display: none;
+  }
+  html:has(.certificate-document),
+  html:has(.certificate-document) body,
+  html:has(.certificate-document) .app-frame,
+  html:has(.certificate-document) .academy-shell,
+  html:has(.certificate-document) .academy-body,
+  html:has(.certificate-document) .academy-canvas-frame,
+  html:has(.certificate-document) .academy-canvas,
+  html:has(.certificate-document) main,
+  html:has(.certificate-document) .page-content,
+  html:has(.certificate-document) .certificate-layout {
+    display: block;
+    inline-size: auto;
+    max-inline-size: none;
+    block-size: auto;
+    min-block-size: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    overflow: visible;
+    background: none;
+  }
+  html:has(.certificate-document) .certificate-document {
+    page: certificate;
+    break-inside: avoid;
+    inline-size: 100%;
+    max-inline-size: none;
+    max-block-size: 190mm;
+    margin: 0;
+    padding-block: 10mm;
+    padding-inline: 14mm;
+    gap: 4mm;
+    box-shadow: none;
+    font-size: 12pt;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  html:has(.certificate-document) .certificate-document-title {
+    font-size: 22pt;
+  }
+  html:has(.certificate-document) .certificate-document-name {
+    font-size: 26pt;
+  }
+  html:has(.certificate-document) .certificate-document-reason {
+    max-inline-size: none;
+  }
+  html:has(.certificate-document) .certificate-attribution {
+    font-size: 10pt;
+  }
 }

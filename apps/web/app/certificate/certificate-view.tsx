@@ -16,11 +16,13 @@ import {
   type CertificateMeResponse,
 } from '@elzero/shared';
 import type { Locale } from '../preferences';
+import { CertificateDocument } from './certificate-document';
 import {
   certificateText,
   withDate,
   type CertificateErrorKey,
 } from './certificate-text';
+import { certificateVerifyAddress, printCertificate } from './print';
 
 export type CertificateActions = {
   // Resolves to an error kind, or null once the certificate is issued.
@@ -40,6 +42,8 @@ const errorKeyOf = (value: string): CertificateErrorKey =>
 // The learner's certificate (#36, 36a): locked below 100% Full Track, a name
 // form and a confirm step when eligible, and the issued summary. The API
 // decides every state; this only shows it and forwards the typed name.
+// #127 (36b): an active certificate also shows the printable document and a
+// Download PDF button that opens the browser's print window.
 export function CertificateView({
   locale,
   me,
@@ -62,6 +66,12 @@ export function CertificateView({
   const [error, setError] = useState<CertificateErrorKey | null>(null);
   const [copyState, setCopyState] = useState<'copied' | 'failed' | null>(null);
   const [justIssued, setJustIssued] = useState(false);
+  const [printUnsupported, setPrintUnsupported] = useState(false);
+  // The server render has no origin, so it prints the path; the absolute
+  // address replaces it after mount, before anyone can print.
+  const [verifyAddress, setVerifyAddress] = useState(() =>
+    certificateVerifyAddress(null),
+  );
   const [pending, start] = useTransition();
   const statusHeading = useRef<HTMLHeadingElement>(null);
   const messages = useRef<HTMLDivElement>(null);
@@ -73,6 +83,9 @@ export function CertificateView({
   useEffect(() => {
     if (error) messages.current?.focus();
   }, [error]);
+  useEffect(() => {
+    setVerifyAddress(certificateVerifyAddress(window.location.origin));
+  }, []);
 
   const date = (iso: string) =>
     new Intl.DateTimeFormat(number, {
@@ -258,8 +271,15 @@ export function CertificateView({
       setCopyState('failed');
     }
   };
-  return (
-    <Card className="certificate-card" aria-labelledby={`${id}-issued`}>
+  const download = () =>
+    setPrintUnsupported(printCertificate(window) === 'unsupported');
+  const summary = (
+    <Card
+      className={
+        active ? 'certificate-card certificate-side' : 'certificate-card'
+      }
+      aria-labelledby={`${id}-issued`}
+    >
       <h2
         id={`${id}-issued`}
         className="certificate-heading"
@@ -278,6 +298,7 @@ export function CertificateView({
       {!active && certificate.revokedAt && (
         <p>{withDate(t.revokedOn, date(certificate.revokedAt))}</p>
       )}
+      {!active && <p>{t.downloadRevoked}</p>}
       <dl className="certificate-facts">
         <div>
           <dt>{t.name}</dt>
@@ -316,6 +337,31 @@ export function CertificateView({
       </a>
       {unofficial}
       <p className="hint">{t.deletion}</p>
+      {active && (
+        <div className="certificate-download">
+          <h3 className="certificate-download-title">{t.downloadTitle}</h3>
+          <Button onClick={download} aria-describedby={`${id}-download-hint`}>
+            {t.download}
+          </Button>
+          <p className="hint" id={`${id}-download-hint`}>
+            {t.downloadHint}
+          </p>
+          <p className="hint" aria-live="polite">
+            {printUnsupported ? t.downloadUnsupported : ''}
+          </p>
+        </div>
+      )}
     </Card>
+  );
+  if (!active) return summary;
+  return (
+    <div className="certificate-layout">
+      <CertificateDocument
+        locale={locale}
+        certificate={certificate}
+        verifyAddress={verifyAddress}
+      />
+      {summary}
+    </div>
   );
 }

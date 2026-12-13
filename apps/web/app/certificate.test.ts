@@ -363,7 +363,12 @@ test('AC24: Arabic renders Arabic text, the Arabic sentence, ar-EG digits and is
   const html = await render(issued(), 'ar');
   const page = plain(html);
   assert.ok(page.includes(unofficialAr));
-  assert.equal(page.includes(unofficialEn), false);
+  // #127 (36b): the certificate document always holds both sentences (spec
+  // §3); outside it the Arabic page shows only the Arabic one.
+  const outsideDocument = plain(
+    html.replace(/<article[^>]*certificate-document[\s\S]*?<\/article>/, ''),
+  );
+  assert.equal(outsideDocument.includes(unofficialEn), false);
   assert.equal(page.includes('Open public verification page'), false);
   assert.ok(page.includes(longDate(issuedAt, 'ar-EG')), 'ar-EG date');
   assert.ok(
