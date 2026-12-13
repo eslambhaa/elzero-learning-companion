@@ -1,6 +1,7 @@
 import { getRoadmap } from '../api-client';
 import { pageMetadata } from '../page-content';
 import { getPreferences } from '../server-preferences';
+import { firstLessonKeys } from './first-lesson';
 import { RoadmapView } from './roadmap-view';
 
 export async function generateMetadata() {
@@ -11,5 +12,10 @@ export default async function Roadmap() {
     getPreferences(),
     getRoadmap(),
   ]);
-  return <RoadmapView locale={locale} result={result} />;
+  const firstLessons = result.ok
+    ? firstLessonKeys(result.data.stages.map((stage) => stage.key))
+    : {};
+  return (
+    <RoadmapView locale={locale} result={result} firstLessons={firstLessons} />
+  );
 }
