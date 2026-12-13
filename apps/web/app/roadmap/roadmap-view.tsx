@@ -9,232 +9,328 @@ import {
 import type { RoadmapResponse } from '@elzero/shared';
 import type { ApiResult } from '../api-preferences';
 import type { Locale } from '../preferences';
+import { countLabel, roadmapErrorMessage, roadmapText } from './roadmap-copy';
+import {
+  filterCounts,
+  filterStages,
+  orderStages,
+  stageDescription,
+  stageTitle,
+  type StageClassification,
+  type StageSummary,
+} from './stage-model';
+import {
+  BookIcon,
+  EyeIcon,
+  ForwardIcon,
+  InfoIcon,
+  ListIcon,
+  StageTile,
+  TreeIcon,
+  stageColorStyle,
+} from './roadmap-icons';
 
-const text = {
-  en: {
-    quizUnknown: 'Official quiz availability has not been established.',
-    quizAbsent: 'Official quiz unavailable.',
-    quizAvailable: 'Open external official quiz',
-    quizWarning: 'External results are not automatically verified.',
-    source: 'Source',
-    preview: 'Preview locked stage',
-    close: 'Close',
-    startLesson: 'Start first lesson',
-    title: 'Roadmap',
-    login: 'Sign in to view the roadmap.',
-    unavailable: 'Roadmap service is unavailable.',
-    error: 'The roadmap could not be loaded.',
-    empty: 'No published roadmap is available yet.',
-    noStages: 'This published version has no stages.',
-    list: 'List',
-    graph: 'Skill tree',
-    all: 'All',
-    main: 'Main',
-    extra: 'Extra',
-    filter: 'Filter',
-    version: 'Version',
-    classification:
-      'Classification is not available yet; unknown stages remain visible in every filter.',
-    edges:
-      'Prerequisites are not available yet; the arrangement does not show dependencies.',
-    access:
-      'Access status is not available yet. Stage details and completion are unavailable.',
-  },
-  ar: {
-    quizUnknown: 'لم يتم تحديد توفر الاختبار الرسمي بعد.',
-    quizAbsent: 'الاختبار الرسمي غير متاح.',
-    quizAvailable: 'افتح الاختبار الرسمي الخارجي',
-    quizWarning: 'النتائج الخارجية لا يتم التحقق منها تلقائيًا.',
-    source: 'المصدر',
-    preview: 'معاينة المرحلة المقفولة',
-    close: 'إغلاق',
-    startLesson: 'ابدأ أول درس',
-    title: 'المسار',
-    login: 'سجّل الدخول لعرض المسار.',
-    unavailable: 'خدمة المسار غير متاحة.',
-    error: 'تعذّر تحميل المسار.',
-    empty: 'لا يوجد مسار منشور بعد.',
-    noStages: 'لا يحتوي هذا الإصدار المنشور على مراحل.',
-    list: 'قائمة',
-    graph: 'شجرة المهارات',
-    all: 'الكل',
-    main: 'الأساسي',
-    extra: 'الإضافي',
-    filter: 'تصفية',
-    version: 'الإصدار',
-    classification:
-      'تصنيف المراحل غير متاح بعد؛ تظهر المراحل غير المعروفة في كل التصفيات.',
-    edges: 'المتطلبات السابقة غير متاحة بعد؛ هذا الترتيب لا يوضح الاعتماديات.',
-    access: 'حالة الوصول غير متاحة بعد. تفاصيل المراحل وإكمالها غير متاحين.',
-  },
+type Stage = RoadmapResponse['stages'][number];
+type OrderedStage = Stage & {
+  classification: StageClassification;
+  ordinal: number;
 };
-function StartLesson({
-  lessonKey,
-  label,
+
+type Text = (typeof roadmapText)[Locale];
+
+function Counts({
+  locale,
+  summary,
 }: {
-  lessonKey: string | undefined;
-  label: string;
+  locale: Locale;
+  summary: StageSummary | undefined;
 }) {
-  if (lessonKey === undefined) return null;
+  if (
+    !summary ||
+    summary.lessonCount === null ||
+    summary.assignmentCount === null
+  )
+    return null;
+  return (
+    <p className="roadmap-card-counts">
+      <BookIcon />
+      <span>
+        {countLabel(locale, 'lesson', summary.lessonCount)} •{' '}
+        {countLabel(locale, 'assignment', summary.assignmentCount)}
+      </span>
+    </p>
+  );
+}
+
+function ClassBadge({
+  t,
+  classification,
+}: {
+  t: Text;
+  classification: StageClassification;
+}) {
+  if (classification === 'unknown') return null;
+  return (
+    <span className={`roadmap-badge roadmap-badge-${classification}`}>
+      {classification === 'main' ? t.main : t.extra}
+    </span>
+  );
+}
+
+function StageAction({
+  t,
+  stage,
+  describedBy,
+  onPreview,
+}: {
+  t: Text;
+  stage: OrderedStage;
+  /** The card title's id, so each action has a distinct description. */
+  describedBy: string;
+  onPreview: (preview: string, trigger: HTMLButtonElement) => void;
+}) {
+  if (stage.access.state === 'locked') {
+    const preview = stage.access.preview;
+    return (
+      <button
+        className="roadmap-action roadmap-preview-button"
+        type="button"
+        aria-describedby={describedBy}
+        onClick={(event) => onPreview(preview, event.currentTarget)}
+      >
+        <EyeIcon />
+        {t.preview}
+      </button>
+    );
+  }
   return (
     <Link
-      className="roadmap-start-lesson"
-      href={`/learn/${encodeURIComponent(lessonKey)}`}
+      className="roadmap-action roadmap-open"
+      href={`/roadmap/${encodeURIComponent(stage.key)}`}
+      aria-describedby={describedBy}
     >
-      {label}
+      {t.open}
+      <ForwardIcon />
     </Link>
   );
 }
+
 export function RoadmapView({
   locale,
   result,
-  firstLessons = {},
+  summaries = {},
+  initialState = initialRoadmapState,
 }: {
   locale: Locale;
   result: ApiResult<RoadmapResponse>;
-  /** Stage key to its first lesson key, from firstLessonKeys on the server. */
-  firstLessons?: Readonly<Record<string, string>>;
+  /** Classification and stated counts, from stageSummaries on the server. */
+  summaries?: Readonly<Record<string, StageSummary>>;
+  /** Seeds the List/Skill tree and All/Main/Extra state. */
+  initialState?: RoadmapState;
 }) {
   const [{ view, filter }, dispatch] = React.useReducer(
     roadmapReducer,
-    initialRoadmapState,
+    initialState,
   );
-  const t = text[locale];
+  const t = roadmapText[locale];
+  const baseId = React.useId();
   const [preview, setPreview] = React.useState('');
   const dialog = React.useRef<HTMLDialogElement>(null);
+  const trigger = React.useRef<HTMLButtonElement | null>(null);
+  const openPreview = (text: string, button: HTMLButtonElement) => {
+    trigger.current = button;
+    setPreview(text);
+    dialog.current?.showModal();
+  };
+
+  const stages = result.ok ? result.data.stages : [];
+  const version = result.ok ? result.data.version : null;
+  const ordered = orderStages(stages, summaries);
+  const counts = filterCounts(ordered);
+  const visible = filterStages(ordered, filter);
+  const ready = version !== null && stages.length > 0;
+  const summaryOf = (key: string) =>
+    Object.hasOwn(summaries, key) ? summaries[key] : undefined;
+
+  // The card and the skill-tree node share one body with one action.
+  const stageBody = (stage: OrderedStage, Heading: 'h2' | 'h3') => {
+    const description = stageDescription(stage.key, locale);
+    // The list and the skill tree never render together, so the ordinal
+    // keeps the id unique.
+    const titleId = `${baseId}-stage-${stage.ordinal}`;
+    return (
+      <>
+        <div className="roadmap-card-head">
+          <StageTile stageKey={stage.key} className="roadmap-tile" />
+          <div className="roadmap-card-titles">
+            <div className="roadmap-card-name">
+              <Heading id={titleId} className="roadmap-card-title">
+                {stage.ordinal}. <bdi>{stageTitle(stage, locale)}</bdi>
+              </Heading>
+              <ClassBadge t={t} classification={stage.classification} />
+              {stage.access.state === 'locked' && (
+                <span className="roadmap-badge roadmap-badge-warning">
+                  {t.locked}
+                </span>
+              )}
+            </div>
+            {description && (
+              <p className="roadmap-card-description">{description}</p>
+            )}
+          </div>
+        </div>
+        <Counts locale={locale} summary={summaryOf(stage.key)} />
+        <div className="roadmap-card-foot">
+          <span className="roadmap-prerequisites">{t.prerequisites}</span>
+          <StageAction
+            t={t}
+            stage={stage}
+            describedBy={titleId}
+            onPreview={openPreview}
+          />
+        </div>
+      </>
+    );
+  };
+
+  const sections: Array<[StageClassification, string]> = [
+    ['main', t.mainSection],
+    ['extra', t.extraSection],
+    ['unknown', t.unknownSection],
+  ];
+
   return (
-    <section className="page-content">
-      <h1>{t.title}</h1>
-      {!result.ok ? (
-        <p role="status">
-          {result.error === 'unauthenticated'
-            ? t.login
-            : result.error === 'unavailable'
-              ? t.unavailable
-              : t.error}
-        </p>
-      ) : !result.data.version ? (
-        <p>{t.empty}</p>
-      ) : (
-        <>
-          <p>
-            {t.version}: {result.data.version.label}
-          </p>
+    <section className="page-content roadmap-page">
+      <header className="roadmap-header">
+        <div className="roadmap-heading">
+          {version && (
+            <p className="roadmap-eyebrow">
+              <span className="roadmap-dot" aria-hidden="true" />
+              <span>
+                {t.eyebrow} • {t.versionPrefix}
+                <bdi>{version.label}</bdi>
+              </span>
+            </p>
+          )}
+          <h1>
+            {ready
+              ? `${t.title} (${stages.length} ${t.courses(stages.length)})`
+              : t.title}
+          </h1>
+          {ready && <p className="roadmap-description">{t.description}</p>}
+        </div>
+        {ready && (
           <div className="roadmap-controls">
-            <div className="roadmap-segments" role="group" aria-label={t.title}>
+            <div
+              className="roadmap-segments"
+              role="group"
+              aria-label={t.filter}
+            >
+              {(['all', 'main', 'extra'] as const).map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={filter === value}
+                  onClick={() => dispatch({ type: 'filter', value })}
+                >
+                  {t[value]} ({counts[value]})
+                </button>
+              ))}
+            </div>
+            <div className="roadmap-segments" role="group" aria-label={t.view}>
               <button
                 type="button"
                 aria-pressed={view === 'list'}
                 onClick={() => dispatch({ type: 'view', value: 'list' })}
               >
+                <ListIcon />
                 {t.list}
-              </button>{' '}
+              </button>
               <button
                 type="button"
                 aria-pressed={view === 'graph'}
                 onClick={() => dispatch({ type: 'view', value: 'graph' })}
               >
+                <TreeIcon />
                 {t.graph}
               </button>
             </div>
-            <label>
-              {t.filter}{' '}
-              <select
-                value={filter}
-                onChange={(event) =>
-                  dispatch({
-                    type: 'filter',
-                    value: event.target.value as RoadmapState['filter'],
-                  })
-                }
-              >
-                <option value="all">{t.all}</option>
-                <option value="main">{t.main}</option>
-                <option value="extra">{t.extra}</option>
-              </select>
-            </label>
           </div>
-          <p>{t.classification}</p>
-          <p>{t.access}</p>
-          {view === 'graph' && <p>{t.edges}</p>}
-          {result.data.stages.length === 0 && <p>{t.noStages}</p>}
-          <ol className={view === 'graph' ? 'roadmap-graph' : 'roadmap-list'}>
-            {result.data.stages.map((stage) => (
-              <li key={stage.key} value={stage.position}>
-                <span>
-                  {locale === 'ar'
-                    ? (stage.titleAr ?? stage.titleEn)
-                    : (stage.titleEn ?? stage.titleAr)}
-                </span>
-                <div>
-                  {stage.quiz.state === 'unknown' ? (
-                    t.quizUnknown
-                  ) : (
-                    <>
-                      {stage.quiz.state === 'absent' ? (
-                        t.quizAbsent
-                      ) : (
-                        <>
-                          <a
-                            href={stage.quiz.quizUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                          >
-                            {t.quizAvailable}
-                          </a>
-                          <p>{t.quizWarning}</p>
-                        </>
-                      )}
-                      <p>
-                        {t.source}:{' '}
-                        <a
-                          href={stage.quiz.sourceUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          {stage.quiz.sourceName}
-                        </a>{' '}
-                        ·{' '}
-                        <time dateTime={stage.quiz.retrievedOn}>
-                          {stage.quiz.retrievedOn}
-                        </time>
-                      </p>
-                    </>
-                  )}
-                </div>
-                {stage.access.state !== 'locked' && (
-                  <StartLesson
-                    lessonKey={
-                      Object.hasOwn(firstLessons, stage.key)
-                        ? firstLessons[stage.key]
-                        : undefined
-                    }
-                    label={t.startLesson}
-                  />
-                )}
-                {stage.access.state === 'locked' && (
-                  <button
-                    className="roadmap-preview-button"
-                    type="button"
-                    onClick={() => {
-                      if (stage.access.state === 'locked') {
-                        setPreview(stage.access.preview);
-                        dialog.current?.showModal();
-                      }
-                    }}
+        )}
+      </header>
+      {!result.ok ? (
+        <p className="roadmap-message" role="status">
+          {roadmapErrorMessage(locale, result.error)}
+        </p>
+      ) : !version ? (
+        <p className="roadmap-message">{t.empty}</p>
+      ) : stages.length === 0 ? (
+        <p className="roadmap-message">{t.noStages}</p>
+      ) : (
+        <>
+          <div className="roadmap-notice" role="note" aria-label={t.notices}>
+            <InfoIcon />
+            <div>
+              {ordered.some((stage) => stage.classification === 'unknown') && (
+                <p>{t.classification}</p>
+              )}
+              <p>{t.access}</p>
+              {view === 'graph' && <p>{t.edges}</p>}
+            </div>
+          </div>
+          {view === 'list' ? (
+            <ol className="roadmap-grid">
+              {visible.map((stage) => (
+                <li
+                  key={stage.key}
+                  className="roadmap-card"
+                  data-stage={stage.key}
+                  style={stageColorStyle(stage.key)}
+                >
+                  {stageBody(stage, 'h2')}
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <div className="roadmap-tree">
+              {sections.map(([classification, heading]) => {
+                const members = visible.filter(
+                  (stage) => stage.classification === classification,
+                );
+                if (members.length === 0) return null;
+                const id = `roadmap-tree-${classification}`;
+                return (
+                  <section
+                    key={classification}
+                    className="roadmap-tree-section"
+                    aria-labelledby={id}
                   >
-                    {t.preview}
-                  </button>
-                )}
-              </li>
-            ))}
-          </ol>
+                    <h2 id={id}>{heading}</h2>
+                    <ol className="roadmap-tree-grid">
+                      {members.map((stage) => (
+                        <li
+                          key={stage.key}
+                          className="roadmap-card roadmap-node"
+                          data-stage={stage.key}
+                          style={stageColorStyle(stage.key)}
+                        >
+                          {stageBody(stage, 'h3')}
+                        </li>
+                      ))}
+                    </ol>
+                  </section>
+                );
+              })}
+            </div>
+          )}
           <dialog
             className="roadmap-dialog"
             ref={dialog}
-            aria-label={t.preview}
+            aria-labelledby="roadmap-dialog-title"
+            onClose={() => trigger.current?.focus()}
           >
-            <p>{preview}</p>
+            <h2 id="roadmap-dialog-title">{t.previewTitle}</h2>
+            <p dir="auto">{preview}</p>
             <button type="button" onClick={() => dialog.current?.close()}>
               {t.close}
             </button>

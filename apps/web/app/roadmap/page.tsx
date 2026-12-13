@@ -1,7 +1,7 @@
 import { getRoadmap } from '../api-client';
 import { pageMetadata } from '../page-content';
 import { getPreferences } from '../server-preferences';
-import { firstLessonKeys } from './first-lesson';
+import { stageSummaries } from './stage-catalog';
 import { RoadmapView } from './roadmap-view';
 
 export async function generateMetadata() {
@@ -12,10 +12,9 @@ export default async function Roadmap() {
     getPreferences(),
     getRoadmap(),
   ]);
-  const firstLessons = result.ok
-    ? firstLessonKeys(result.data.stages.map((stage) => stage.key))
+  // The inventory stays on the server; the view gets plain summaries.
+  const summaries = result.ok
+    ? stageSummaries(result.data.stages.map((stage) => stage.key))
     : {};
-  return (
-    <RoadmapView locale={locale} result={result} firstLessons={firstLessons} />
-  );
+  return <RoadmapView locale={locale} result={result} summaries={summaries} />;
 }
