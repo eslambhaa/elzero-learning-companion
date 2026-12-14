@@ -1,6 +1,7 @@
 'use client';
 
 import type { ContentImportFieldErrors } from '@elzero/shared';
+import { AppIcon, Card } from '@elzero/ui';
 import type { ReactNode } from 'react';
 import type { Locale } from '../preferences';
 import { AdminActionForm } from './action-form';
@@ -52,8 +53,14 @@ export function ImportForm({ locale }: { locale: Locale }) {
   const t = adminCopy[locale];
   const uploadHint = 'snapshot-upload-hint';
   return (
-    <section className="admin-card">
-      <h2>{t.importTitle}</h2>
+    <Card
+      className="admin-card admin-import"
+      aria-labelledby="admin-import-title"
+    >
+      <div className="admin-card-head">
+        <AppIcon name="roadmap" />
+        <h2 id="admin-import-title">{t.importTitle}</h2>
+      </div>
       <p id={uploadHint}>{t.importHint}</p>
       <AdminActionForm
         action={importSnapshot}
@@ -130,6 +137,6 @@ export function ImportForm({ locale }: { locale: Locale }) {
           );
         }}
       </AdminActionForm>
-    </section>
+    </Card>
   );
 }
