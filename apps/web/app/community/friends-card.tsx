@@ -6,7 +6,7 @@ import {
   type MouseEvent,
   type ReactNode,
 } from 'react';
-import { Banner, Button, Card, ModalDialog } from '@elzero/ui';
+import { AppIcon, Banner, Button, Card, ModalDialog } from '@elzero/ui';
 import type {
   FriendsResponse,
   MemberSearchResponse,
@@ -215,7 +215,7 @@ export function FriendsCard({
     label: string,
     alias: string,
     onClick: (event: MouseEvent<HTMLButtonElement>) => void,
-    variant: 'filled' | 'tonal' | 'outlined' | 'text' = 'text',
+    variant: 'filled' | 'tonal' | 'outlined' | 'text' = 'outlined',
   ) => (
     <Button
       variant={variant}
@@ -248,7 +248,7 @@ export function FriendsCard({
         <bdi dir="ltr">{alias}</bdi>
         {percent !== null && (
           <span className="friends-pct">
-            {t.pct} {pct.format(percent / 100)}
+            {t.pct} <bdi>{pct.format(percent / 100)}</bdi>
           </span>
         )}
       </span>
@@ -548,8 +548,14 @@ export function FriendsCard({
   };
 
   return (
-    <Card className="habits-card friends-card" aria-labelledby={`${id}-title`}>
-      <h2 id={`${id}-title`}>{t.title}</h2>
+    <Card
+      className="community-card friends-card"
+      aria-labelledby={`${id}-title`}
+    >
+      <div className="community-card-head">
+        <AppIcon name="community" />
+        <h2 id={`${id}-title`}>{t.title}</h2>
+      </div>
       <section className="friends-section" aria-labelledby={`${id}-find`}>
         <h3 id={`${id}-find`}>{t.findTitle}</h3>
         <form
@@ -599,6 +605,11 @@ export function FriendsCard({
         )}
       </section>
       {lists ? sections : <Banner tone="warning">{t.loadError}</Banner>}
+      <hr className="community-divider" />
+      <p className="community-scope">
+        <AppIcon name="info" />
+        {t.scopeNote}
+      </p>
 
       <ModalDialog
         open={dialog !== null}
