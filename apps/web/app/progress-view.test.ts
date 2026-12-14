@@ -724,7 +724,7 @@ test('AC11 and AC25: a failed progress request shows one sign-in hint or banner 
   assert.ok(textOf(outBox).includes(habitsText.en.signIn));
   const down = await render({ progress: failed('unavailable') });
   const downBox = card(down, SUMMARY);
-  assert.equal((downBox.match(/class="ui-banner\b/g) ?? []).length, 1);
+  assert.equal((downBox.match(/class="ui-banner ui-tone-/g) ?? []).length, 1);
   assert.ok(textOf(downBox).includes(habitsText.en.error));
   for (const box of [outBox, downBox]) {
     assert.equal(progressbars(box).length, 0);
