@@ -1,6 +1,6 @@
 import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { checkJobCreateSchema, gradingLimits } from '@elzero/shared';
 import {
   applyIndent,
@@ -30,6 +30,10 @@ const source = (path: string) =>
 const editorTsx = () => source('./assignments/[id]/code-editor.tsx');
 const runnerTsx = () => source('./assignments/[id]/check-runner.tsx');
 const pageTsx = () => source('./assignments/[id]/page.tsx');
+// #83a moves the <CheckRunner> tag from the page into the assignment view.
+const viewPath = './assignments/[id]/assignment-view.tsx';
+const viewTsx = () =>
+  existsSync(new URL(viewPath, import.meta.url)) ? source(viewPath) : '';
 const editorTs = () => source('./code-editor.ts');
 
 // --- AC1-3: indent and outdent -------------------------------------------
@@ -459,9 +463,11 @@ test('AC18: the page passes scope and assignmentKey to CheckRunner', () => {
   assert.match(tsx, /getSignedInUserId\(\)/);
   assert.match(tsx, /decodeURIComponent\(/);
   assert.match(tsx, /\bparams\b/);
-  const at = tsx.indexOf('<CheckRunner');
+  // #83a AC23: the page and the view are read together for the tag.
+  const both = `${tsx}\n${viewTsx()}`;
+  const at = both.indexOf('<CheckRunner');
   assert.ok(at >= 0);
-  const tag = tsx.slice(at, tsx.indexOf('/>', at));
+  const tag = both.slice(at, both.indexOf('/>', at));
   assert.match(tag, /\bassignmentKey=\{/);
   assert.match(tag, /\bscope=\{/);
 });
