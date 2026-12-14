@@ -7776,3 +7776,71 @@ html[data-reduced-motion='true'] .mascot-launcher .ui-mascot {
     border-block-end: 0;
   }
 }
+
+/* Roles and audit restyle (86c of #86), from the 86a and 86b admin card and table language.
+   The roles holders and change cards and the audit feed card reuse the 86a card head and
+   the 86b table look; this section only adds what those rules do not cover. */
+.admin-content .admin-holders-card,
+.admin-content .admin-role-card,
+.admin-content .admin-feed-card {
+  min-inline-size: 0;
+}
+.admin-content .admin-role-form .field input.mono {
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+}
+.admin-content .admin-choice input[type='radio'] {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  margin: 0;
+}
+.admin-content .admin-pager a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 2.75rem;
+  padding-inline: 1rem;
+  border: 1px solid var(--outline);
+  border-radius: 9999px;
+  color: var(--text);
+  font-weight: 600;
+}
+.admin-content .admin-pager a:hover {
+  background: var(--surface-container-high);
+}
+
+/* Below 1100px each audit event stacks as a bordered row inside the wrapper. */
+@media (max-width: 68.6875rem) {
+  .admin-content .admin-feed-card thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .admin-content .admin-feed-card table,
+  .admin-content .admin-feed-card tbody,
+  .admin-content .admin-feed-card tr,
+  .admin-content .admin-feed-card td {
+    display: block;
+  }
+  .admin-content .admin-feed-card tr {
+    padding-block: 0.5rem;
+    padding-inline: 1rem;
+    border-block-end: 1px solid var(--border);
+  }
+  .admin-content .admin-feed-card tbody tr:last-child {
+    border-block-end: 0;
+  }
+  .admin-content .admin-feed-card td {
+    display: grid;
+    grid-template-columns: minmax(6.5rem, 35%) minmax(0, 1fr);
+    gap: 0.5rem;
+    padding-block: 0.25rem;
+    padding-inline: 0;
+    border: 0;
+  }
+  .admin-content .admin-feed-card td::before {
+    content: attr(data-label);
+    color: var(--muted);
+    font-size: 0.875rem;
+  }
+}

@@ -1,6 +1,7 @@
 import { getAdminMe, getRoleHolders } from '../../api-client';
 import { getPreferences } from '../../server-preferences';
 import { AdminNav, AdminRefusal } from '../admin-nav';
+import { adminCopy } from '../copy';
 import { adminRolesCopy } from '../roles-copy';
 import { changeRoleAction } from './actions';
 import { RolesView } from './roles-view';
@@ -23,10 +24,14 @@ export default async function AdminRoles() {
   const admin = me.ok && me.data.roles.admin;
   const holders = admin ? result : null;
   return (
-    <div className="admin-page">
-      <header>
+    <div className="admin-page admin-content">
+      <header className="admin-header">
+        <div className="eyebrow">
+          <span aria-hidden="true" />
+          {adminCopy[locale].eyebrow}
+        </div>
         <h1>{t.rolesPage.title}</h1>
-        {admin && <p>{t.rolesPage.intro}</p>}
+        {admin && <p className="admin-header-intro">{t.rolesPage.intro}</p>}
       </header>
       {me.ok && (
         <AdminNav locale={locale} roles={me.data.roles} current="roles" />
