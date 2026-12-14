@@ -218,6 +218,13 @@
       "when": 1766275200000,
       "tag": "0030_audit_uuid_ids",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1766361600000,
+      "tag": "0031_idempotency_key_retention",
+      "breakpoints": true
     }
   ]
 }
