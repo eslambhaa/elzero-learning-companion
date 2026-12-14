@@ -1415,6 +1415,7 @@ test('AC32: the changed sources log nothing, fetch nothing new, use no storage a
 // --- AC 22-24, AC 27: styles.css --------------------------------------------------
 
 const header85b = '/* Certificate and verification restyle (#85b)';
+const header86e = '/* Analytics restyle (86e of #86),';
 const header127 = '/* Certificate document and print (#127, 36b)';
 const header36 = '/* Unofficial Full Track certificate (#36, 36a)';
 const css = () => read('./styles.css');
@@ -1424,7 +1425,8 @@ function section85b() {
   const start = all.indexOf(header85b);
   assert.ok(start >= 0, `styles.css has a section "${header85b}"`);
   assert.equal(all.indexOf(header85b, start + 1), -1, 'only one #85b section');
-  const text = all.slice(start);
+  const end = all.indexOf(header86e, start);
+  const text = end < 0 ? all.slice(start) : all.slice(start, end);
   return { all, start, text, rules: withoutComments(text) };
 }
 const sectionBetween = (from: string, to: string) => {
