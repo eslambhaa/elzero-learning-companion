@@ -1,8 +1,9 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { Card, ProgressRing, StatusBadge } from '@elzero/ui';
+import { Card, ProgressBar, ProgressRing, StatusBadge } from '@elzero/ui';
 import {
   communityConfig,
+  type ChallengesResponse,
   type PlanResponse,
   type ProgressResponse,
   type ReviewQueueResponse,
@@ -23,6 +24,7 @@ import {
 } from '../planner-timer';
 import type { Locale } from '../preferences';
 import {
+  BoltIcon,
   BookIcon,
   ChartIcon,
   ClockIcon,
@@ -36,6 +38,9 @@ import {
 } from '../roadmap/roadmap-icons';
 import { CardFailed, CardHead, TrackCard } from '../track-cards';
 import {
+  challengeDescription,
+  challengeLastDay,
+  challengeTitle,
   dashboardText,
   heroLineLabel,
   minutesParts,
@@ -385,6 +390,95 @@ function ProgressCard({
   );
 }
 
+type Challenge = ChallengesResponse['challenges'][number];
+
+/** The weekly challenges the dashboard shows, in API order. */
+const weeklyChallenges = (challenges: ApiResult<ChallengesResponse>) =>
+  challenges.ok
+    ? challenges.data.challenges.filter((item) => item.kind === 'weekly')
+    : [];
+
+function ChallengeItem({
+  item,
+  timeZone,
+  locale,
+}: {
+  item: Challenge;
+  timeZone: string | null;
+  locale: Locale;
+}) {
+  const t = dashboardText[locale];
+  const description = challengeDescription(locale, item.key, item.target);
+  const numbers = `${item.progress} / ${item.target}`;
+  return (
+    <li className="dashboard-challenge-item">
+      <div className="dashboard-challenge-head">
+        <h3>{challengeTitle(locale, item.key)}</h3>
+        <StatusBadge tone="info">
+          <bdi dir="ltr">{`+${item.xp} XP`}</bdi> {t.challengeChip}
+        </StatusBadge>
+      </div>
+      {description && <p className="hint">{description}</p>}
+      <div className="dashboard-challenge-progress">
+        <span>{t.challengeProgress}</span>
+        <span className="dashboard-challenge-numbers">
+          <bdi dir="ltr">{numbers}</bdi>
+          {item.completed && (
+            <StatusBadge tone="success">{t.challengeCompleted}</StatusBadge>
+          )}
+        </span>
+      </div>
+      <ProgressBar
+        value={Math.min(100, (item.progress * 100) / item.target)}
+        label={fill(t.challengeProgressOf, {
+          progress: item.progress,
+          target: item.target,
+        })}
+      />
+      <p className="hint">
+        {challengeLastDay(locale, item.periodEnd, timeZone)}
+      </p>
+    </li>
+  );
+}
+
+// Read-only (#82c): what GET /v1/challenges returns, weekly only. Hidden when
+// there is no weekly challenge; a failed request shows the usual hint or
+// banner. The card has no link or button and never says XP was earned.
+function ChallengeCard({
+  challenges,
+  timeZone,
+  locale,
+}: {
+  challenges: ApiResult<ChallengesResponse>;
+  timeZone: string | null;
+  locale: Locale;
+}) {
+  const t = dashboardText[locale];
+  const id = 'dashboard-challenge-title';
+  const items = weeklyChallenges(challenges);
+  if (challenges.ok && !items.length) return null;
+  return (
+    <Card className="habits-card dashboard-challenge" aria-labelledby={id}>
+      <CardHead id={id} icon={<BoltIcon />} title={t.challengeTitle} />
+      {!challenges.ok ? (
+        <CardFailed result={challenges} locale={locale} />
+      ) : (
+        <ul className="dashboard-challenge-list">
+          {items.map((item) => (
+            <ChallengeItem
+              key={`${item.key}-${item.version}`}
+              item={item}
+              timeZone={timeZone}
+              locale={locale}
+            />
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
 function NextRow({
   icon,
   title,
@@ -525,6 +619,7 @@ export function DashboardView({
   week,
   progress,
   today,
+  challenges,
   timeZone,
   hero,
   notifications,
@@ -535,11 +630,14 @@ export function DashboardView({
   week: ApiResult<WeeklySummaryResponse>;
   progress: ApiResult<ProgressResponse>;
   today: StudyResult<StudyTodayResponse>;
+  challenges: ApiResult<ChallengesResponse>;
   timeZone: string | null;
   hero: Hero;
   notifications: ReactNode;
 }) {
   const returning = week.ok && week.data.returning === true;
+  const hasChallenge =
+    !challenges.ok || weeklyChallenges(challenges).length > 0;
   return (
     <section className="page-content dashboard-page">
       <Header locale={locale} returning={returning} />
@@ -549,7 +647,11 @@ export function DashboardView({
         curriculum={progress.ok ? (progress.data.version?.label ?? null) : null}
         locale={locale}
       />
-      <div className="dashboard-grid">
+      <div
+        className={
+          hasChallenge ? 'dashboard-grid has-challenge' : 'dashboard-grid'
+        }
+      >
         <ContinueHero
           plan={plan}
           progress={progress}
@@ -559,6 +661,11 @@ export function DashboardView({
         />
         <GoalCard today={today} week={week} locale={locale} />
         <ProgressCard progress={progress} locale={locale} />
+        <ChallengeCard
+          challenges={challenges}
+          timeZone={timeZone}
+          locale={locale}
+        />
         <NextUpCard
           plan={plan}
           review={review}

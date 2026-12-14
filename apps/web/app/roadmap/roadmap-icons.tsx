@@ -151,6 +151,14 @@ export function FlameIcon() {
   );
 }
 
+export function BoltIcon() {
+  return (
+    <Svg>
+      <path d="M13.2 2.8 5.6 13.1c-.4.5 0 1.2.6 1.2H11l-1 6.9c-.1.6.7.9 1 .4l7.6-10.3c.4-.5 0-1.2-.6-1.2H13l1-6.9c.1-.6-.7-.9-1-.4z" />
+    </Svg>
+  );
+}
+
 export function ClockIcon() {
   return (
     <Svg>
