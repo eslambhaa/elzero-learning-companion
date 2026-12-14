@@ -577,11 +577,11 @@ Owner steps:
 2. In the project folder, get the merged code: `git checkout main && git pull`, then `pnpm install --frozen-lockfile`.
 3. Apply it with the owner connection, as in [deploy](deploy.md) (session pooler, port 5432). Type your own connection string where shown and never paste it into chat or a file in the repo:
    `MIGRATION_DATABASE_URL='<your owner connection string>' pnpm --filter @elzero/database db:migrate`
-   It prints `Migrations applied.` On `Migrations failed`, nothing changed; send the team the error text without the connection string.
+   It prints `Migrations applied.` On `Migrations failed`, nothing changed; send the team the error text without the connection string. The migration first locks both key tables until it commits: it waits for saves that have already stored their key (normally a fraction of a second), and saves that reach a key table meanwhile wait for it to finish; reads are not blocked. A save that started before the apply finished but had not yet reached its key table waits, then finishes with the old function and can store one key without pruning; that learner's next save prunes it.
 4. Run the checks below.
 5. As a test learner, mark a lesson complete twice: both times show the same result.
 
-Checks. The app stays live while you apply, so learners can save new completions and submissions meanwhile: plain counts of `lesson_progress` and `assignment_submissions` can only grow from those writes, and `c` and `d` may be lower or higher. What must hold is that 0031 deleted no completion or submission, so count only the rows that existed at `t0`. Replace `<t0>` below with the time from step 1, in quotes as it was shown (for example `'2026-12-15 09:30:00.123+00'`):
+Checks. The app stays live while you apply, so learners can save new completions and submissions meanwhile: plain counts of `lesson_progress` and `assignment_submissions` can only grow from those writes, and `c` and `d` may be lower or higher. What must hold is that 0031 deleted no completion or submission, so count only the rows that existed at `t0`. Replace `<t0>` below with the time from step 1 exactly as shown, for example `2026-12-15 09:30:00.123456+00`; keep the quotes that are already around it. With that time the first line reads `select (select count(*) from public.lesson_progress where completed_at <= '2026-12-15 09:30:00.123456+00') a,`.
 
 ```sql
 select (select count(*) from public.lesson_progress where completed_at <= '<t0>') a,
@@ -601,7 +601,7 @@ select r.role,
 from (values ('anon'), ('authenticated'), ('service_role'), ('elzero_api')) as r(role);
 ```
 
-The first query returns the same `a` and `b` as step 1 (slightly higher only means a learner was saving at the very moment step 1 ran; lower means rows were deleted, unless a learner account was deleted in between: stop and send the team the numbers). The next two return no rows. The fourth returns `0` and `0`: the trim used the time it ran, which is after `t0`, so no key from before `t0` minus 24 hours is left. Keys that turn 24 hours old after the apply stay stored until that learner's next write removes them, so the same query with `now()` instead of `<t0>` may show more than `0` later; that is expected and such keys are never honoured. In the last, only `elzero_api` shows `true`. `pnpm test:local-rls` passes on a local stack after `pnpm local:migrate`.
+The first query returns the same `a` and `b` as step 1 (slightly higher only means a learner was saving at the very moment step 1 ran; lower means rows were deleted, unless a learner account was deleted in between: stop and send the team the numbers). The next two return no rows; a learner shown with 101 right after the apply made a save during it (see step 3), and drops to 100 on their next save. The fourth returns `0` and `0`: the trim used the time it ran, which is after `t0`, so no key from before `t0` minus 24 hours is left. Keys that turn 24 hours old after the apply stay stored until that learner's next write removes them, so the same query with `now()` instead of `<t0>` may show more than `0` later; that is expected and such keys are never honoured. In the last, only `elzero_api` shows `true`. `pnpm test:local-rls` passes on a local stack after `pnpm local:migrate`.
 
 To reverse it, from the owner connection, `create or replace` both functions with their old bodies and delete the migration record, as one script:
 

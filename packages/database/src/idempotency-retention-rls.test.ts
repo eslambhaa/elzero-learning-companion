@@ -390,29 +390,41 @@ test('AC2: 0031 follows the migration conventions, names both key tables and bot
   assert.doesNotMatch(statements, /\brow\s+level\s+security\b/i, 'no RLS');
   assert.doesNotMatch(statements, /\bcron\b/i, 'no pg_cron');
   assert.doesNotMatch(sql, /pg_cron/i, 'no pg_cron');
-  // The four statements, in order: the two functions, then the two trims.
+  // The five statements, in order: the lock on both key tables (#101 round
+  // 3, held to commit so a live apply waits for recorder calls that already
+  // touched a key table), the two functions, then the two trims.
   const chunks = sql
     .split('--> statement-breakpoint')
     .map((chunk) => statementsOnly(chunk).trim())
     .filter((chunk) => chunk !== '');
-  assert.equal(chunks.length, 4, 'four statements');
-  assert.match(
+  assert.equal(chunks.length, 5, 'five statements');
+  assert.equal(
     chunks[0],
-    /^create or replace function lesson_progress_private\.record_completion\(actor uuid, lesson_id uuid, request_key text\)\s+returns jsonb language plpgsql security definer set search_path = '' as \$\$/,
+    'lock table lesson_progress_private.idempotency_keys, assignment_private.idempotency_keys in share row exclusive mode;',
+    'the first statement locks both key tables',
+  );
+  assert.equal(
+    statements.match(/\block\s+table\b/gi)?.length,
+    1,
+    'one lock table statement',
   );
   assert.match(
     chunks[1],
-    /^create or replace function assignment_private\.record_submission\(actor uuid, assignment_key text,\s+url text, request_key text\)\s+returns jsonb language plpgsql security definer set search_path = '' as \$\$/,
+    /^create or replace function lesson_progress_private\.record_completion\(actor uuid, lesson_id uuid, request_key text\)\s+returns jsonb language plpgsql security definer set search_path = '' as \$\$/,
   );
   assert.match(
     chunks[2],
-    /^delete from lesson_progress_private\.idempotency_keys\b[^;]*;$/,
+    /^create or replace function assignment_private\.record_submission\(actor uuid, assignment_key text,\s+url text, request_key text\)\s+returns jsonb language plpgsql security definer set search_path = '' as \$\$/,
   );
   assert.match(
     chunks[3],
+    /^delete from lesson_progress_private\.idempotency_keys\b[^;]*;$/,
+  );
+  assert.match(
+    chunks[4],
     /^delete from assignment_private\.idempotency_keys\b[^;]*;$/,
   );
-  for (const trim of chunks.slice(2)) {
+  for (const trim of chunks.slice(3)) {
     assert.match(trim, /interval '24 hours'/, 'trim drops expired keys');
     assert.match(trim, /row_number\(\)/, 'trim keeps the newest per learner');
     assert.match(trim, /\b100\b/, 'trim keeps 100 per learner');

@@ -26,6 +26,19 @@
 -- learner's expired keys and keys beyond the newest 100 are deleted. Only key
 -- rows are deleted; lesson_progress and assignment_submissions rows stay as
 -- they are.
+-- The first statement locks both key tables in share row exclusive mode until
+-- this transaction commits, so an apply on a live database fences both write
+-- paths. A recorder call that has already stored or no-op-inserted its key
+-- holds row exclusive on that table until it commits: the apply waits for it,
+-- and the trim then sees its key and its replay reads its key back. A call
+-- that reaches a key table during the apply waits until the apply commits.
+-- Plain reads are not blocked. A call that started on the old body before the
+-- apply committed but had not yet touched its key table (it waits, then goes
+-- on with the old body) can still store one key without pruning; that
+-- learner's next write prunes it. Lock order: the recorders take
+-- the version share row lock, then their advisory lock, then their one key
+-- table; this file takes only the two key-table locks and never the version
+-- or advisory locks, so a recorder it waits for never waits on it.
 -- No table, index, policy, RLS flag, grant or other function changes.
 --
 -- Drizzle runs this file in one transaction: a failure changes nothing.
@@ -35,6 +48,9 @@
 -- record. Deleted keys do not come back; a replay of one is a new request, as
 -- after 0031. No app deploy is needed:
 -- delete from drizzle.__drizzle_migrations where created_at = 1766361600000;
+-- #101: fence both key tables for the whole apply (see the header).
+lock table lesson_progress_private.idempotency_keys, assignment_private.idempotency_keys in share row exclusive mode;
+--> statement-breakpoint
 -- #101: record_completion (0009) with key retention.
 create or replace function lesson_progress_private.record_completion(actor uuid, lesson_id uuid, request_key text)
 returns jsonb language plpgsql security definer set search_path = '' as $$
