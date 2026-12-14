@@ -9,6 +9,7 @@ import {
   type CryptoKey,
 } from 'jose';
 import { createGradingJobStore } from '@elzero/database';
+import * as shared from '@elzero/shared';
 import { createTestDatabase } from '@elzero/database/testing';
 import { createApp, type AppOptions } from './app.js';
 
@@ -301,4 +302,89 @@ test('AC9: job creation reuses the per-learner submission write limit (429 after
     codes.slice(10).every((c) => c === 429),
     codes.join(),
   );
+});
+
+// --- #109: per-task criteria (spec .abdy/jobs/109/spec.md) -------------------
+// checkCriterionById and checksFor come from @elzero/shared; read through
+// the namespace so a missing export fails only these tests.
+
+const exampleIds = () =>
+  shared.checksFor('local-smoke-assignment').map((c) => c.id);
+// A learner of its own, so the per-learner write limit used up by the tests
+// above does not apply.
+let learner = '';
+const learnerC = async () => {
+  if (learner) return learner;
+  learner = randomUUID();
+  await database.client.query('insert into auth.users (id) values ($1)', [
+    learner,
+  ]);
+  return learner;
+};
+
+test('#109 AC11: catalog criteria ids are accepted and stored with catalog labels', async () => {
+  await reset();
+  const ids = exampleIds();
+  assert.ok(ids.includes('form-three-inputs'));
+  const user = await learnerC();
+  const { job } = (await create(user)).json();
+  await report(user, job.id, { outcome: 'running' });
+  const res = await report(user, job.id, {
+    outcome: 'failed',
+    criteria: ids.map((id) => ({
+      id,
+      label: 'Client text',
+      passed: id !== 'form-three-inputs',
+    })),
+  });
+  assert.equal(res.statusCode, 200);
+  const expected = ids.map((id) => ({
+    id,
+    label: shared.checkCriterionById(id)?.en,
+    passed: id !== 'form-three-inputs',
+  }));
+  assert.ok(expected.every((c) => c.label && c.label !== 'Client text'));
+  assert.deepEqual(res.json().job.criteria, expected);
+  assert.equal(res.json().job.status, 'failed');
+  assert.deepEqual((await rows())[0].criteria, expected);
+  const read = await call('GET', user, `/v1/check-jobs/${job.id}`);
+  assert.deepEqual(read.json().job.criteria, expected);
+});
+
+test('#109 AC11: an unknown criterion id is 400 invalid_request and changes nothing', async () => {
+  await reset();
+  const user = await learnerC();
+  const { job } = (await create(user)).json();
+  await report(user, job.id, { outcome: 'running' });
+  const res = await report(user, job.id, {
+    outcome: 'passed',
+    criteria: [
+      ...exampleIds().map((id) => ({ id, label: id, passed: true })),
+      { id: 'not-a-criterion', label: 'x', passed: true },
+    ],
+  });
+  assert.equal(res.statusCode, 400);
+  assert.equal(res.json().code, 'invalid_request');
+  const [row] = await rows();
+  assert.equal(row.state, 'running');
+});
+
+test('#109 AC12: a passed example-definition job stays unverified browser feedback', async () => {
+  await reset();
+  const user = await learnerC();
+  const { job } = (await create(user)).json();
+  await report(user, job.id, { outcome: 'running' });
+  const res = await report(user, job.id, {
+    outcome: 'passed',
+    criteria: exampleIds().map((id) => ({ id, label: id, passed: true })),
+  });
+  assert.equal(res.statusCode, 200);
+  const body = res.json().job;
+  assert.equal(body.status, 'passed');
+  assert.equal(body.verified, false);
+  assert.equal(body.resultSource, 'browser');
+  assert.equal(body.verificationStatus, 'unverified');
+  const [row] = await rows();
+  assert.equal(row.result_source, 'browser');
+  assert.equal(row.verification_status, 'unverified');
 });

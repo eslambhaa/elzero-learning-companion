@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Transaction } from '@electric-sql/pglite';
+import * as shared from '@elzero/shared';
 import { createGradingJobStore, type GradingJobStore } from './index.js';
 import { createTestDatabase } from './testing.js';
 
@@ -398,4 +399,99 @@ test('round 2: a late result after the wall limit is refused; labels come from t
   assert.deepEqual(row.criteria, [
     { id: 'has-h1', label: 'The page has one h1 heading', passed: true },
   ]);
+});
+
+// --- #109: per-task criteria (spec .abdy/jobs/109/spec.md) -------------------
+// checksFor and checkCriterionById come from @elzero/shared; read through
+// the namespace so a missing export fails only these tests.
+
+const exampleCriteria = () => shared.checksFor('local-smoke-assignment');
+
+test('#109 AC11: catalog criteria are stored with the catalog label, never the client text', async () => {
+  await reset();
+  const created = await createOk(database.userA);
+  await store.reportResult(database.userA, created.job.id, {
+    outcome: 'running',
+  });
+  const ids = exampleCriteria().map((c) => c.id);
+  assert.ok(ids.includes('has-form'));
+  const done = await store.reportResult(database.userA, created.job.id, {
+    outcome: 'failed',
+    criteria: ids.map((id) => ({
+      id,
+      label: 'Client text',
+      passed: id === 'has-title',
+    })),
+  });
+  assert.equal(done.outcome, 'ok');
+  const [row] = await jobRows('id = $1', [created.job.id]);
+  assert.deepEqual(
+    row.criteria,
+    ids.map((id) => ({
+      id,
+      label: shared.checkCriterionById(id)?.en,
+      passed: id === 'has-title',
+    })),
+  );
+  assert.ok(
+    (row.criteria as { label: string }[]).every(
+      (c) => typeof c.label === 'string' && c.label !== 'Client text',
+    ),
+  );
+  // A generic id keeps its generic label.
+  assert.equal(
+    (row.criteria as { id: string; label: string }[]).find(
+      (c) => c.id === 'has-title',
+    )?.label,
+    'The page has a title',
+  );
+});
+
+test('#109 AC12: a passed example-definition job changes no submission, progress, XP or streak', async () => {
+  await reset();
+  const tables = (
+    await database.client.query<{ n: string }>(
+      `select table_name n from information_schema.tables where table_schema = 'public'
+       and table_name in ('assignment_submissions', 'stage_progress', 'xp_ledger', 'streak_days')
+       order by table_name`,
+    )
+  ).rows.map((r) => r.n);
+  assert.deepEqual(tables, [
+    'assignment_submissions',
+    'stage_progress',
+    'streak_days',
+    'xp_ledger',
+  ]);
+  const snapshot = async () => {
+    const out: Record<string, unknown[]> = {};
+    for (const n of tables)
+      out[n] = (
+        await database.client.query(`select * from public.${n} order by 1`)
+      ).rows;
+    return out;
+  };
+  const created = await createOk(database.userA);
+  const before = await snapshot();
+  await store.reportResult(database.userA, created.job.id, {
+    outcome: 'running',
+  });
+  const done = await store.reportResult(database.userA, created.job.id, {
+    outcome: 'passed',
+    criteria: exampleCriteria().map(({ id }) => ({
+      id,
+      label: id,
+      passed: true,
+    })),
+  });
+  assert.equal(done.outcome, 'ok');
+  if (done.outcome === 'ok') {
+    assert.equal(done.job.state, 'passed');
+    assert.equal(done.job.resultSource, 'browser');
+    assert.equal(done.job.verificationStatus, 'unverified');
+  }
+  const [row] = await jobRows('id = $1', [created.job.id]);
+  assert.equal(row.state, 'passed');
+  assert.equal(row.result_source, 'browser');
+  assert.equal(row.verification_status, 'unverified');
+  assert.deepEqual(await snapshot(), before);
 });
