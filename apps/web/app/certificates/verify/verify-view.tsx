@@ -31,7 +31,10 @@ export function VerifyView({
       <p>{message}</p>
       {hint && <p>{hint}</p>}
       {code && (
-        <a href={`/certificates/verify/${code}`} className="certificate-link">
+        <a
+          href={`/certificates/verify/${code}`}
+          className="certificate-action certificate-action-primary"
+        >
           {t.retry}
         </a>
       )}
@@ -49,7 +52,8 @@ export function VerifyView({
     if (result.status === 'revoked')
       return (
         <>
-          <p className="certificate-status">
+          <p className="certificate-row">
+            <span className="certificate-row-label">{t.status}</span>
             <StatusBadge tone="danger">
               <AppIcon name="warn" size={16} />
               {t.revoked}
@@ -60,39 +64,46 @@ export function VerifyView({
       );
     return (
       <>
-        <p className="certificate-status">
+        <p className="certificate-row">
+          <span className="certificate-row-label">{t.status}</span>
           <StatusBadge tone="success">
             <AppIcon name="check" size={16} />
             {t.valid}
           </StatusBadge>
         </p>
-        <dl className="certificate-facts">
-          <div>
-            <dt>{t.name}</dt>
-            <dd>
-              <bdi dir="auto">{result.printedName}</bdi>
-            </dd>
-          </div>
-          <div>
-            <dt>{t.issuedOn}</dt>
-            <dd>{date(result.issuedAt)}</dd>
-          </div>
-        </dl>
+        <p className="certificate-row">
+          <span className="certificate-row-label">{t.name}</span>
+          <span className="certificate-row-value">
+            <bdi dir="auto">{result.printedName}</bdi>
+          </span>
+        </p>
+        <p className="certificate-row">
+          <span className="certificate-row-label">{t.issuedOn}</span>
+          <span className="certificate-row-value">{date(result.issuedAt)}</span>
+        </p>
         <p>{t.issuedBy}</p>
       </>
     );
   };
   return (
-    <Card className="certificate-card" aria-labelledby={headingId}>
+    <Card
+      aria-labelledby={headingId}
+      className="certificate-card certificate-verify"
+    >
       <h2 id={headingId} className="certificate-heading">
+        <AppIcon name="search" size={18} />
         {t.resultTitle}
       </h2>
       {body()}
-      <a href="/certificates/verify" className="certificate-link">
+      <hr className="certificate-divider" />
+      <p className="certificate-privacy">
+        <AppIcon name="lock" size={16} />
+        {t.privacy}
+      </p>
+      <p className="hint certificate-note">{all.unofficial}</p>
+      <a href="/certificates/verify" className="certificate-action">
         {t.another}
       </a>
-      <p className="hint certificate-note">{all.unofficial}</p>
-      <p className="hint">{t.privacy}</p>
     </Card>
   );
 }

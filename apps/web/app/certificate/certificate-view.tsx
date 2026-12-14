@@ -95,9 +95,15 @@ export function CertificateView({
       timeZone: 'UTC',
     }).format(new Date(iso));
 
-  if (!me) return <Banner tone="warning">{t.error}</Banner>;
-
   const unofficial = <p className="hint certificate-note">{t.unofficial}</p>;
+
+  if (!me)
+    return (
+      <>
+        <Banner tone="warning">{t.error}</Banner>
+        {unofficial}
+      </>
+    );
 
   if (me.state === 'locked') {
     const percent =
@@ -109,17 +115,25 @@ export function CertificateView({
             maximumFractionDigits: 1,
           }).format(Math.floor(me.fullTrackPercent * 10 + 1e-9) / 1000);
     return (
-      <Card className="certificate-card" aria-labelledby={`${id}-locked`}>
+      <Card
+        className="certificate-card certificate-locked"
+        aria-labelledby={`${id}-locked`}
+      >
         <h2 id={`${id}-locked`} className="certificate-heading">
-          <AppIcon name="lock" size={22} />
+          <span className="certificate-icon-tile">
+            <AppIcon name="lock" size={22} />
+          </span>
           {t.lockedTitle}
         </h2>
-        <p>
-          {t.lockedPercent}: <strong>{percent}</strong>
+        <p className="certificate-row">
+          <span className="certificate-row-label">{t.lockedPercent}</span>
+          <bdi className="certificate-row-value certificate-percent">
+            <strong>{percent}</strong>
+          </bdi>
         </p>
         <p>{t.coreOnly}</p>
         <p className="hint">{t.quizzesLater}</p>
-        <a href="/progress" className="certificate-link">
+        <a href="/progress" className="certificate-action">
           {t.progressLink}
         </a>
         {unofficial}
@@ -165,9 +179,14 @@ export function CertificateView({
         <div className="certificate-messages" ref={messages} tabIndex={-1}>
           {error && <Banner tone="danger">{t.errors[error]}</Banner>}
         </div>
-        <Card className="certificate-card" aria-labelledby={`${id}-eligible`}>
+        <Card
+          className="certificate-card certificate-eligible"
+          aria-labelledby={`${id}-eligible`}
+        >
           <h2 id={`${id}-eligible`} className="certificate-heading">
-            <AppIcon name="check" size={22} />
+            <span className="certificate-icon-tile">
+              <AppIcon name="check" size={22} />
+            </span>
             {t.eligibleTitle}
           </h2>
           <p>{t.eligibleBody}</p>
@@ -277,12 +296,12 @@ export function CertificateView({
     const result = printCertificate(window);
     setPrintNotice((count) => (result === 'unsupported' ? count + 1 : 0));
   };
+  // Label at the inline start, value at the inline end; both wrap below
+  // 360px. The status chip carries text and an icon, never colour alone.
   const summary = (
     <Card
-      className={
-        active ? 'certificate-card certificate-side' : 'certificate-card'
-      }
       aria-labelledby={`${id}-issued`}
+      className="certificate-card certificate-summary"
     >
       <h2
         id={`${id}-issued`}
@@ -290,10 +309,11 @@ export function CertificateView({
         ref={statusHeading}
         tabIndex={-1}
       >
+        <AppIcon name="search" size={18} />
         {t.issuedTitle}
       </h2>
-      <p className="certificate-status">
-        <span className="certificate-status-label">{t.status}:</span>{' '}
+      <p className="certificate-row">
+        <span className="certificate-row-label">{t.status}</span>
         <StatusBadge tone={active ? 'success' : 'danger'}>
           <AppIcon name={active ? 'check' : 'warn'} size={16} />
           {active ? t.valid : t.revoked}
@@ -303,29 +323,29 @@ export function CertificateView({
         <p>{withDate(t.revokedOn, date(certificate.revokedAt))}</p>
       )}
       {!active && <p>{t.downloadRevoked}</p>}
-      <dl className="certificate-facts">
-        <div>
-          <dt>{t.name}</dt>
-          <dd>
-            <bdi dir="auto">{certificate.printedName}</bdi>
-          </dd>
-        </div>
-        <div>
-          <dt>{t.issuedOn}</dt>
-          <dd>{date(certificate.issuedAt)}</dd>
-        </div>
-        <div>
-          <dt>{t.codeLabel}</dt>
-          <dd className="certificate-code-row">
-            <bdi dir="ltr" className="mono">
-              {display}
-            </bdi>
-            <Button variant="text" aria-label={t.copyLabel} onClick={copy}>
-              {t.copy}
-            </Button>
-          </dd>
-        </div>
-      </dl>
+      <p className="certificate-row">
+        <span className="certificate-row-label">{t.name}</span>
+        <span className="certificate-row-value">
+          <bdi dir="auto">{certificate.printedName}</bdi>
+        </span>
+      </p>
+      <p className="certificate-row">
+        <span className="certificate-row-label">{t.issuedOn}</span>
+        <span className="certificate-row-value">
+          {date(certificate.issuedAt)}
+        </span>
+      </p>
+      <div className="certificate-row certificate-row-stacked">
+        <span className="certificate-row-label">{t.codeLabel}</span>
+        <span className="certificate-code-row">
+          <bdi dir="ltr" className="mono">
+            {display}
+          </bdi>
+          <Button variant="text" aria-label={t.copyLabel} onClick={copy}>
+            {t.copy}
+          </Button>
+        </span>
+      </div>
       <p className="hint" aria-live="polite">
         {copyState === 'copied'
           ? t.copied
@@ -333,17 +353,38 @@ export function CertificateView({
             ? t.copyFailed
             : ''}
       </p>
+      <hr className="certificate-divider" />
+      <p className="certificate-privacy">
+        <AppIcon name="lock" size={16} />
+        {t.publicShows}
+      </p>
       <a
         href={`/certificates/verify/${certificate.verificationCode}`}
-        className="certificate-link"
+        className="certificate-action"
       >
         {t.openVerify}
       </a>
       {unofficial}
       <p className="hint">{t.deletion}</p>
-      {active && (
-        <div className="certificate-download">
-          <h3 className="certificate-download-title">{t.downloadTitle}</h3>
+    </Card>
+  );
+  if (!active) return summary;
+  return (
+    <div className="certificate-layout">
+      <CertificateDocument
+        locale={locale}
+        certificate={certificate}
+        verifyAddress={verifyAddress}
+      />
+      <div className="certificate-side">
+        {summary}
+        <Card
+          aria-labelledby={`${id}-download`}
+          className="certificate-card certificate-download"
+        >
+          <h3 id={`${id}-download`} className="certificate-download-title">
+            {t.downloadTitle}
+          </h3>
           <Button onClick={download} aria-describedby={`${id}-download-hint`}>
             {t.download}
           </Button>
@@ -357,19 +398,9 @@ export function CertificateView({
               ''
             )}
           </p>
-        </div>
-      )}
-    </Card>
-  );
-  if (!active) return summary;
-  return (
-    <div className="certificate-layout">
-      <CertificateDocument
-        locale={locale}
-        certificate={certificate}
-        verifyAddress={verifyAddress}
-      />
-      {summary}
+          <p className="hint">{t.publicAlways}</p>
+        </Card>
+      </div>
     </div>
   );
 }

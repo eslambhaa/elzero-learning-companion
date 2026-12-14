@@ -18,8 +18,16 @@ export default async function Certificate() {
   if (!signedIn)
     return (
       <PageContent page="certificate">
-        <p className="hint">{t.signIn}</p>
-        <p className="hint certificate-note">{t.unofficial}</p>
+        <div className="certificate-signed-out">
+          <p>{t.signIn}</p>
+          <a
+            href="/login?next=%2Fcertificate"
+            className="certificate-action certificate-action-primary"
+          >
+            {t.signInLink}
+          </a>
+          <p className="hint certificate-note">{t.unofficial}</p>
+        </div>
       </PageContent>
     );
   const result = await getCertificate();

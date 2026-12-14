@@ -12,6 +12,7 @@ import {
 export const certificateText = {
   en: {
     signIn: 'Sign in to see your certificate.',
+    signInLink: 'Sign in',
     error: 'Your certificate could not be loaded. Try again in a minute.',
     loading: 'Loading your certificate…',
     unofficial: CERTIFICATE_UNOFFICIAL_EN,
@@ -52,6 +53,10 @@ export const certificateText = {
     copied: 'Verification code copied.',
     copyFailed: 'Copying failed. Select the code and copy it yourself.',
     openVerify: 'Open public verification page',
+    publicShows:
+      'The public verification page shows only the status, this name and the issue date.',
+    publicAlways:
+      'Anyone with the verification code can check this certificate. Turning the public check off is not available.',
     fromProgress: 'Your Full Track certificate',
     documentTitle: 'Full Track Completion Certificate',
     documentPresented: 'This certificate is presented to',
@@ -81,6 +86,7 @@ export const certificateText = {
       check: 'Check',
       invalid: 'This is not a valid verification code.',
       resultTitle: 'Result',
+      status: 'Status',
       valid: 'Valid',
       revoked: 'Revoked',
       name: 'Name',
@@ -103,6 +109,7 @@ export const certificateText = {
   },
   ar: {
     signIn: 'سجّل الدخول لترى شهادتك.',
+    signInLink: 'تسجيل الدخول',
     error: 'تعذّر تحميل شهادتك. حاول مرة أخرى بعد دقيقة.',
     loading: 'جارٍ تحميل شهادتك…',
     unofficial: CERTIFICATE_UNOFFICIAL_AR,
@@ -140,6 +147,10 @@ export const certificateText = {
     copied: 'تم نسخ رقم التحقق.',
     copyFailed: 'تعذّر النسخ. حدّد الرقم وانسخه بنفسك.',
     openVerify: 'افتح صفحة التحقق العامة',
+    publicShows:
+      'تعرض صفحة التحقق العامة الحالة وهذا الاسم وتاريخ الإصدار فقط.',
+    publicAlways:
+      'يمكن لأي شخص لديه رقم التحقق أن يتحقق من هذه الشهادة. إيقاف التحقق العام غير متاح.',
     fromProgress: 'شهادة المسار الكامل',
     documentTitle: 'شهادة إتمام المسار الكامل',
     documentPresented: 'تُمنح هذه الشهادة إلى',
@@ -167,6 +178,7 @@ export const certificateText = {
       check: 'تحقق',
       invalid: 'هذا ليس رقم تحقق صحيحًا.',
       resultTitle: 'النتيجة',
+      status: 'الحالة',
       valid: 'صالحة',
       revoked: 'ملغاة',
       name: 'الاسم',

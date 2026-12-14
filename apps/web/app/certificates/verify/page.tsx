@@ -1,4 +1,4 @@
-import { Card } from '@elzero/ui';
+import { AppIcon, Card } from '@elzero/ui';
 import { certificateText } from '../../certificate/certificate-text';
 import { content } from '../../content';
 import { PageContent } from '../../page-content';
@@ -19,10 +19,21 @@ export default async function VerifyCertificate() {
   const t = certificateText[locale];
   return (
     <PageContent page="certificateVerify">
-      <Card className="certificate-card" aria-label={t.verify.title}>
+      <Card
+        aria-labelledby="certificate-verify-form-title"
+        className="certificate-card certificate-verify"
+      >
+        <h2 id="certificate-verify-form-title" className="certificate-heading">
+          <AppIcon name="search" size={18} />
+          {t.verify.title}
+        </h2>
         <VerifyForm locale={locale} />
+        <hr className="certificate-divider" />
+        <p className="certificate-privacy">
+          <AppIcon name="lock" size={16} />
+          {t.verify.privacy}
+        </p>
         <p className="hint certificate-note">{t.unofficial}</p>
-        <p className="hint">{t.verify.privacy}</p>
       </Card>
     </PageContent>
   );
