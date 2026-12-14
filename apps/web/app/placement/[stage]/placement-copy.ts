@@ -1,0 +1,324 @@
+import { resolveTimeZone } from '@elzero/shared';
+import type {
+  PlacementStartError,
+  PlacementSubmitError,
+} from '../../api-client';
+import type { Locale } from '../../preferences';
+
+// Copy and pure helpers for the placement page (#83b). Shared by the server
+// view and the client forms, so nothing here reads the clock, the process
+// time zone or the request. No line here calls an attempt passed or failed
+// unless the server returned that verdict.
+
+/** What the start action returns to the start form. */
+export type StartState =
+  | { status: 'idle' }
+  | {
+      status: 'error';
+      error: PlacementStartError;
+      retryEligibleAt: string | null;
+    };
+
+/** What the submit action returns to the answers form: the typed answers
+ *  come back with every error, so the fields keep them. An attempt that was
+ *  already submitted is not an error: it redirects to the stored result. */
+export type SubmitState =
+  | { status: 'idle' }
+  | {
+      status: 'error';
+      error: Exclude<PlacementSubmitError, 'alreadySubmitted'>;
+      values: Record<string, string>;
+    };
+
+/** A line with a time in it: the time goes between `before` and `after`. */
+type TimeLine = { before: string; after: string };
+
+export const placementText = {
+  en: {
+    title: 'Placement test',
+    titlePrefix: 'Placement test: ',
+    loading: 'Loading the test…',
+    eyebrow: 'Platform-written test, unofficial',
+    lead: 'A pass verified by the server records this stage as passed by placement. Its lessons are never marked as done.',
+    stepsLabel: 'Test steps',
+    steps: ['Conditions', 'Test', 'Result'],
+    signIn: 'Sign in to start or continue the placement test.',
+    signInAction: 'Sign in',
+    notFound: 'There is no placement test for this stage.',
+    backToRoadmap: 'Back to the roadmap',
+    attemptNotFound: 'This attempt was not found.',
+    attemptUnavailable:
+      'The attempt could not be loaded right now. Try again later.',
+    backToTest: 'Back to the test',
+    policy: {
+      title: 'How this test works',
+      items: [
+        'Theory part: written questions you answer here; the server scores them.',
+        'Practical part: not available yet, because it needs an isolated grading service that is not ready. So the final result cannot be decided for now.',
+        'The pass marks are shown when the attempt starts, as the server sets them.',
+        'The server sets no time limit for this test, so no timer is shown.',
+        'An open attempt is resumed, not restarted, but answers are not saved until you submit.',
+        'After a result is recorded as not passed, a new attempt opens after a waiting time the server sets.',
+      ],
+    },
+    start: {
+      open: 'Start or resume the test',
+      dialogTitle: 'Start the placement test?',
+      close: 'Close',
+      resume:
+        'If you have an open attempt for this stage it is resumed; otherwise a new attempt starts.',
+      pending:
+        'The practical part is not available yet: after you submit your theory answers the result stays pending, and you cannot start another attempt for this stage until it is decided.',
+      confirm: 'Start the test',
+      cancel: 'Cancel',
+    },
+    startOutcomes: {
+      cooldown: {
+        before: 'You can start a new attempt after ',
+        after: '.',
+      } as TimeLine,
+      locked: {
+        before: 'New attempts for this stage are paused until ',
+        after: '.',
+      } as TimeLine,
+      notYet: 'A new attempt cannot start yet. Try again later.',
+      pending:
+        'Your last attempt for this stage is waiting for its result, so a new one cannot start. The result needs the practical part, which is not available yet.',
+      notFound: 'There is no placement test for this stage yet.',
+      rateLimited: 'Too many tries for now. Wait a little, then try again.',
+      unauthenticated: 'Your session ended. Sign in, then try again.',
+      unavailable:
+        'Could not reach the service. Try again; if an attempt was started, it is resumed.',
+      failed: 'Something went wrong. Try again.',
+    },
+    startedOn: 'Attempt started on ',
+    submittedOn: 'Submitted on ',
+    thresholds: [
+      { label: 'Overall needed', note: 'From both parts together' },
+      { label: 'Theory part needs', note: 'Scored by the server' },
+      {
+        label: 'Practical part needs',
+        note: 'The practical part is not available yet',
+      },
+    ],
+    answers: {
+      title: 'Theory questions',
+      notice:
+        'Answers are not saved until you submit. If you leave the page they are lost.',
+      questionOf: ['Question ', ' of '],
+      empty: 'This test has no theory questions yet.',
+      submit: 'Submit answers',
+      dialogTitle: 'Submit your answers?',
+      final: 'You cannot change your answers after submitting.',
+      emptyOf: ' of ',
+      emptyTail: ' have no answer, and an empty answer counts as incorrect.',
+      confirm: 'Submit answers',
+      keepEditing: 'Keep editing',
+    },
+    submitOutcomes: {
+      invalid: 'Some answers could not be sent. Check them, then submit again.',
+      notFound: 'This attempt was not found. Your answers were not saved.',
+      rateLimited:
+        'Too many tries for now. Wait a little, then submit again. Your answers are still here.',
+      unauthenticated:
+        'Your session ended. Sign in in a new tab, then submit again. Your answers are still here.',
+      unavailable:
+        'Could not reach the service. Submit again; if your answers were already saved, your result will show.',
+      failed: 'Something went wrong. Submit again.',
+    },
+    practical: {
+      title: 'Practical part',
+      badge: 'Not available yet',
+      line: 'The practical part needs an isolated grading service that is not ready yet. No code is run here.',
+    },
+    result: {
+      title: 'Your result',
+      theory: 'Theory part',
+      practical: 'Practical part',
+      overall: 'Overall',
+      theoryMissing: 'Not available',
+      practicalMissing: 'Not available yet',
+      overallMissing: 'Not decided',
+      waiting: 'Waiting for the practical part',
+      waitingLines: [
+        'The server scored your theory answers. The final result needs the practical part, which is not available yet, so this stage is not opened by placement and no points are given.',
+        'The theory score is not the final result.',
+        "Keep this page's link to come back to this result.",
+      ],
+      passed: 'Passed, verified by the server',
+      passedLine: 'The server recorded your pass for this stage.',
+      notPassed: 'This attempt did not pass',
+      retry: {
+        before: 'You can start a new attempt after ',
+        after: '.',
+      } as TimeLine,
+    },
+  },
+  ar: {
+    title: 'اختبار تحديد المستوى',
+    titlePrefix: 'اختبار تحديد المستوى: ',
+    loading: 'جارٍ تحميل الاختبار…',
+    eyebrow: 'اختبار من إعداد المنصة، غير رسمي',
+    lead: 'عند نجاح يتحقق منه الخادم تُسجَّل هذه المرحلة كمجتازة بالاختبار، ولا تُعلَّم دروسها كمكتملة.',
+    stepsLabel: 'مراحل الاختبار',
+    steps: ['الشروط', 'الاختبار', 'النتيجة'],
+    signIn: 'سجّل الدخول لبدء اختبار تحديد المستوى أو متابعته.',
+    signInAction: 'تسجيل الدخول',
+    notFound: 'لا يوجد اختبار تحديد مستوى لهذه المرحلة.',
+    backToRoadmap: 'العودة إلى خارطة الطريق',
+    attemptNotFound: 'لم يُعثر على هذه المحاولة.',
+    attemptUnavailable: 'تعذّر تحميل المحاولة الآن. حاول مرة أخرى لاحقًا.',
+    backToTest: 'العودة إلى الاختبار',
+    policy: {
+      title: 'كيف يعمل الاختبار',
+      items: [
+        'الجزء النظري: أسئلة مكتوبة تجيب عنها هنا، ويصححها الخادم.',
+        'الجزء العملي: غير متاح بعد، لأنه يحتاج خدمة تصحيح معزولة لم تجهز. لذلك لا تُحسم النتيجة النهائية الآن.',
+        'حدود النجاح تظهر عند بدء المحاولة، كما يحددها الخادم.',
+        'لا يفرض الخادم مدة لهذا الاختبار، لذلك لا يظهر مؤقت.',
+        'المحاولة المفتوحة تُستأنف ولا تُعاد من البداية، لكن الإجابات لا تُحفظ قبل التسليم.',
+        'بعد تسجيل نتيجة غير ناجحة، تُفتح محاولة جديدة بعد مدة انتظار يحددها الخادم.',
+      ],
+    },
+    start: {
+      open: 'ابدأ الاختبار أو تابعه',
+      dialogTitle: 'بدء اختبار تحديد المستوى؟',
+      close: 'إغلاق',
+      resume:
+        'إن كانت لديك محاولة مفتوحة لهذه المرحلة فستُستأنف، وإلا تبدأ محاولة جديدة.',
+      pending:
+        'الجزء العملي غير متاح بعد: بعد تسليم إجاباتك النظرية تبقى النتيجة معلّقة، ولا يمكنك بدء محاولة أخرى لهذه المرحلة حتى تُحسم.',
+      confirm: 'ابدأ الاختبار',
+      cancel: 'إلغاء',
+    },
+    startOutcomes: {
+      cooldown: {
+        before: 'يمكنك بدء محاولة جديدة بعد ',
+        after: '.',
+      } as TimeLine,
+      locked: {
+        before: 'المحاولات الجديدة لهذه المرحلة متوقفة حتى ',
+        after: '.',
+      } as TimeLine,
+      notYet: 'لا يمكن بدء محاولة جديدة بعد. حاول لاحقًا.',
+      pending:
+        'محاولتك السابقة لهذه المرحلة بانتظار نتيجتها، لذلك لا تبدأ محاولة جديدة. النتيجة تحتاج الجزء العملي غير المتاح بعد.',
+      notFound: 'لا يوجد اختبار تحديد مستوى لهذه المرحلة بعد.',
+      rateLimited: 'محاولات كثيرة الآن. انتظر قليلًا ثم حاول مرة أخرى.',
+      unauthenticated: 'انتهت جلستك. سجّل الدخول ثم أعد المحاولة.',
+      unavailable:
+        'تعذّر الوصول إلى الخدمة. حاول مرة أخرى؛ إن كانت محاولة قد بدأت فستُستأنف.',
+      failed: 'حدث خطأ ما. حاول مرة أخرى.',
+    },
+    startedOn: 'بدأت المحاولة في ',
+    submittedOn: 'سُلِّمت في ',
+    thresholds: [
+      { label: 'المجموع المطلوب', note: 'من الجزأين معًا' },
+      { label: 'حد الجزء النظري', note: 'يُصحَّح على الخادم' },
+      { label: 'حد الجزء العملي', note: 'الجزء العملي غير متاح بعد' },
+    ],
+    answers: {
+      title: 'الأسئلة النظرية',
+      notice: 'الإجابات لا تُحفظ قبل التسليم. إن غادرت الصفحة تضيع.',
+      questionOf: ['السؤال ', ' من '],
+      empty: 'لا توجد أسئلة نظرية في هذا الاختبار بعد.',
+      submit: 'تسليم الإجابات',
+      dialogTitle: 'تسليم الإجابات؟',
+      final: 'لا يمكن تغيير الإجابات بعد التسليم.',
+      emptyOf: ' من ',
+      emptyTail: ' بلا إجابة، والسؤال بلا إجابة يُحسب خطأ.',
+      confirm: 'تسليم الإجابات',
+      keepEditing: 'متابعة الكتابة',
+    },
+    submitOutcomes: {
+      invalid: 'تعذّر إرسال بعض الإجابات. راجعها ثم أعد التسليم.',
+      notFound: 'لم يُعثر على هذه المحاولة. لم تُحفظ إجاباتك.',
+      rateLimited:
+        'محاولات كثيرة الآن. انتظر قليلًا ثم أعد التسليم. إجاباتك ما زالت هنا.',
+      unauthenticated:
+        'انتهت جلستك. سجّل الدخول في نافذة جديدة ثم أعد التسليم. إجاباتك ما زالت هنا.',
+      unavailable:
+        'تعذّر الوصول إلى الخدمة. أعد التسليم؛ إن كانت إجاباتك قد حُفظت فستظهر نتيجتك.',
+      failed: 'حدث خطأ ما. أعد التسليم.',
+    },
+    practical: {
+      title: 'الجزء العملي',
+      badge: 'غير متاح بعد',
+      line: 'يحتاج الجزء العملي خدمة تصحيح معزولة لم تجهز بعد. لا يُشغَّل أي كود هنا.',
+    },
+    result: {
+      title: 'نتيجتك',
+      theory: 'الجزء النظري',
+      practical: 'الجزء العملي',
+      overall: 'المجموع',
+      theoryMissing: 'غير متاح',
+      practicalMissing: 'غير متاح بعد',
+      overallMissing: 'لم يُحسم',
+      waiting: 'بانتظار الجزء العملي',
+      waitingLines: [
+        'صحّح الخادم إجاباتك النظرية. النتيجة النهائية تحتاج الجزء العملي غير المتاح بعد، لذلك لم تُفتح هذه المرحلة بالاختبار ولا تُمنح نقاط.',
+        'درجة الجزء النظري ليست النتيجة النهائية.',
+        'احتفظ برابط هذه الصفحة للعودة إلى هذه النتيجة.',
+      ],
+      passed: 'ناجح بتحقق الخادم',
+      passedLine: 'سجّل الخادم نجاحك في هذه المرحلة.',
+      notPassed: 'لم تجتز هذه المحاولة',
+      retry: {
+        before: 'يمكنك بدء محاولة جديدة بعد ',
+        after: '.',
+      } as TimeLine,
+    },
+  },
+} satisfies Record<Locale, unknown>;
+
+export type PlacementText = (typeof placementText)[Locale];
+
+const tag = (locale: Locale) => (locale === 'ar' ? 'ar-EG' : 'en');
+
+/** A 0–100 score or threshold as a percent: "75.5%", at most 2 decimals. */
+export function percentText(locale: Locale, value: number): string {
+  return new Intl.NumberFormat(tag(locale), {
+    style: 'percent',
+    maximumFractionDigits: 2,
+  }).format(value / 100);
+}
+
+// Arabic count forms by Intl.PluralRules category, as countLabel on the
+// roadmap: "one" and "two" are whole phrases (no digit); the other
+// categories follow the number.
+const arabicQuestion: Record<Intl.LDMLPluralRule, string> = {
+  zero: 'سؤال',
+  one: 'سؤال واحد',
+  two: 'سؤالان',
+  few: 'أسئلة',
+  many: 'سؤالًا',
+  other: 'سؤال',
+};
+const arabicPlural = new Intl.PluralRules('ar');
+
+/** "3 questions" / "3 أسئلة": the question count in the locale's grammar. */
+export function questionCount(locale: Locale, n: number): string {
+  if (locale === 'en') return `${n} ${n === 1 ? 'question' : 'questions'}`;
+  const category = arabicPlural.select(n);
+  const form = arabicQuestion[category];
+  return category === 'one' || category === 'two' ? form : `${n} ${form}`;
+}
+
+/**
+ * A moment from the API (start, submit or retry time) in the learner's saved
+ * time zone. A missing or unknown zone falls back to UTC and says so.
+ */
+export function momentText(
+  locale: Locale,
+  iso: string,
+  timeZone: string | null,
+): string {
+  const zone = resolveTimeZone(timeZone);
+  const text = new Intl.DateTimeFormat(tag(locale), {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone: zone,
+  }).format(new Date(iso));
+  if (zone !== 'UTC') return text;
+  return locale === 'en' ? `${text} (UTC)` : `${text} (بتوقيت UTC)`;
+}

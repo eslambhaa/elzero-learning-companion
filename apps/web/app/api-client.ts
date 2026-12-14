@@ -21,6 +21,11 @@ import {
   type AssignmentResponse,
   type SubmissionCreate,
   type SubmissionResponse,
+  placementAttemptResponseSchema,
+  placementQuestionsResponseSchema,
+  type PlacementAttemptResponse,
+  type PlacementQuestionsResponse,
+  type PlacementSubmit,
   checkJobResponseSchema,
   studySessionResponseSchema,
   studyTodayResponseSchema,
@@ -298,6 +303,199 @@ export async function createSubmission(
     if (response.status === 503) return { ok: false, error: 'unavailable' };
     if (response.status !== 201) return { ok: false, error: 'failed' };
     const data = submissionResponseSchema.safeParse(
+      await response.json().catch(() => null),
+    ).data;
+    return data ? { ok: true, data } : { ok: false, error: 'failed' };
+  } catch {
+    return { ok: false, error: 'unavailable' };
+  }
+}
+
+export type PlacementStartError =
+  | 'unauthenticated'
+  | 'notFound'
+  | 'cooldown'
+  | 'locked'
+  | 'pending'
+  | 'rateLimited'
+  | 'unavailable'
+  | 'failed';
+export type PlacementStartResult =
+  | { ok: true; data: PlacementAttemptResponse }
+  | { ok: false; error: PlacementStartError; retryEligibleAt: string | null };
+export type PlacementReadError =
+  'unauthenticated' | 'notFound' | 'unavailable' | 'failed';
+export type PlacementReadResult<T> =
+  { ok: true; data: T } | { ok: false; error: PlacementReadError };
+export type PlacementSubmitError =
+  | 'unauthenticated'
+  | 'invalid'
+  | 'notFound'
+  | 'alreadySubmitted'
+  | 'rateLimited'
+  | 'unavailable'
+  | 'failed';
+export type PlacementSubmitResult =
+  | { ok: true; data: PlacementAttemptResponse }
+  | { ok: false; error: PlacementSubmitError };
+
+// Starts a placement attempt for a stage (#83b), or resumes the learner's
+// open one: the API never keeps two open attempts. No body and no
+// content-type (Fastify rejects an empty JSON body). A cooldown or a lock
+// carries the time a new attempt may start in its problem details.
+export async function startPlacementAttempt(
+  stageKey: string,
+): Promise<PlacementStartResult> {
+  const fail = (
+    error: PlacementStartError,
+    retryEligibleAt: string | null = null,
+  ): PlacementStartResult => ({ ok: false, error, retryEligibleAt });
+  const base = process.env.NEXT_PUBLIC_API_URL;
+  if (!base) return fail('unavailable');
+  const token = await sessionToken();
+  if (!token) return fail('unauthenticated');
+  try {
+    const response = await fetch(
+      new URL(`/v1/placement/${encodeURIComponent(stageKey)}/attempts`, base),
+      {
+        method: 'POST',
+        headers: { authorization: `Bearer ${token}` },
+        cache: 'no-store',
+        signal: AbortSignal.timeout(timeoutMs),
+      },
+    );
+    if (response.status === 403) {
+      const problem = problemDetailsSchema.safeParse(
+        await response.json().catch(() => null),
+      ).data;
+      const details = problem?.details;
+      const retryEligibleAt =
+        placementAttemptResponseSchema.shape.retryEligibleAt.safeParse(
+          typeof details === 'object' &&
+            details !== null &&
+            'retryEligibleAt' in details
+            ? details.retryEligibleAt
+            : undefined,
+        ).data ?? null;
+      if (problem?.code === 'retry_cooldown')
+        return fail('cooldown', retryEligibleAt);
+      if (problem?.code === 'attempt_locked')
+        return fail('locked', retryEligibleAt);
+      return fail('failed');
+    }
+    if (response.status === 404) return fail('notFound');
+    if (response.status === 409) return fail('pending');
+    if (response.status === 429) return fail('rateLimited');
+    if (response.status === 401) return fail('unauthenticated');
+    if (response.status === 503) return fail('unavailable');
+    if (response.status !== 201) return fail('failed');
+    const data = placementAttemptResponseSchema.safeParse(
+      await response.json().catch(() => null),
+    ).data;
+    return data ? { ok: true, data } : fail('failed');
+  } catch {
+    return fail('unavailable');
+  }
+}
+
+// An attempt's scores, pinned thresholds and times. Someone else's attempt
+// reads as not found.
+export async function getPlacementAttempt(
+  id: string,
+): Promise<PlacementReadResult<PlacementAttemptResponse>> {
+  const base = process.env.NEXT_PUBLIC_API_URL;
+  if (!base) return { ok: false, error: 'unavailable' };
+  const token = await sessionToken();
+  if (!token) return { ok: false, error: 'unauthenticated' };
+  try {
+    const response = await fetch(
+      new URL(`/v1/placement/attempts/${encodeURIComponent(id)}/result`, base),
+      {
+        headers: { authorization: `Bearer ${token}` },
+        cache: 'no-store',
+        signal: AbortSignal.timeout(timeoutMs),
+      },
+    );
+    if (response.status === 404) return { ok: false, error: 'notFound' };
+    if (response.status === 401) return { ok: false, error: 'unauthenticated' };
+    if (response.status === 503) return { ok: false, error: 'unavailable' };
+    if (!response.ok) return { ok: false, error: 'failed' };
+    const data = placementAttemptResponseSchema.safeParse(
+      await response.json().catch(() => null),
+    ).data;
+    return data ? { ok: true, data } : { ok: false, error: 'failed' };
+  } catch {
+    return { ok: false, error: 'unavailable' };
+  }
+}
+
+// An attempt's theory prompts in their pinned order. Never answers, rubrics
+// or practical prompts.
+export async function getPlacementQuestions(
+  id: string,
+): Promise<PlacementReadResult<PlacementQuestionsResponse>> {
+  const base = process.env.NEXT_PUBLIC_API_URL;
+  if (!base) return { ok: false, error: 'unavailable' };
+  const token = await sessionToken();
+  if (!token) return { ok: false, error: 'unauthenticated' };
+  try {
+    const response = await fetch(
+      new URL(
+        `/v1/placement/attempts/${encodeURIComponent(id)}/questions`,
+        base,
+      ),
+      {
+        headers: { authorization: `Bearer ${token}` },
+        cache: 'no-store',
+        signal: AbortSignal.timeout(timeoutMs),
+      },
+    );
+    if (response.status === 404) return { ok: false, error: 'notFound' };
+    if (response.status === 401) return { ok: false, error: 'unauthenticated' };
+    if (response.status === 503) return { ok: false, error: 'unavailable' };
+    if (!response.ok) return { ok: false, error: 'failed' };
+    const data = placementQuestionsResponseSchema.safeParse(
+      await response.json().catch(() => null),
+    ).data;
+    return data ? { ok: true, data } : { ok: false, error: 'failed' };
+  } catch {
+    return { ok: false, error: 'unavailable' };
+  }
+}
+
+// Freezes the theory answers; the server scores them. A second submit
+// answers 409 and the stored answers stay.
+export async function submitPlacementAnswers(
+  id: string,
+  body: PlacementSubmit,
+): Promise<PlacementSubmitResult> {
+  const base = process.env.NEXT_PUBLIC_API_URL;
+  if (!base) return { ok: false, error: 'unavailable' };
+  const token = await sessionToken();
+  if (!token) return { ok: false, error: 'unauthenticated' };
+  try {
+    const response = await fetch(
+      new URL(`/v1/placement/attempts/${encodeURIComponent(id)}/submit`, base),
+      {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${token}`,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify(body),
+        cache: 'no-store',
+        signal: AbortSignal.timeout(timeoutMs),
+      },
+    );
+    if (response.status === 400) return { ok: false, error: 'invalid' };
+    if (response.status === 401) return { ok: false, error: 'unauthenticated' };
+    if (response.status === 404) return { ok: false, error: 'notFound' };
+    if (response.status === 409)
+      return { ok: false, error: 'alreadySubmitted' };
+    if (response.status === 429) return { ok: false, error: 'rateLimited' };
+    if (response.status === 503) return { ok: false, error: 'unavailable' };
+    if (response.status !== 200) return { ok: false, error: 'failed' };
+    const data = placementAttemptResponseSchema.safeParse(
       await response.json().catch(() => null),
     ).data;
     return data ? { ok: true, data } : { ok: false, error: 'failed' };

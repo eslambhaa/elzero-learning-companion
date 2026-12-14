@@ -1,0 +1,100 @@
+import {
+  placementAttemptIdSchema,
+  placementStageKeySchema,
+} from '@elzero/shared';
+import {
+  getPlacementAttempt,
+  getPlacementQuestions,
+  getRoadmap,
+  getSavedPreferences,
+} from '../../api-client';
+import { getPreferences } from '../../server-preferences';
+import { stageTitle as titleOf } from '../../roadmap/stage-model';
+import { getSignedInUserId } from '../../supabase-server';
+import { startAttempt, submitAnswers } from './actions';
+import {
+  PlacementSignedOut,
+  PlacementView,
+  type PlacementState,
+} from './placement-view';
+
+// The placement page (#83b): the theory part of a placement attempt on the
+// placement routes, at /placement/[stage] (intro) and
+// /placement/[stage]?attempt=<id> (the open attempt or its result). The API
+// decides the learner from the session and checks the attempt's owner.
+export default async function Placement({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ stage: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const [{ locale }, { stage }, query, scope] = await Promise.all([
+    getPreferences(),
+    params,
+    searchParams,
+    getSignedInUserId(),
+  ]);
+  let stageKey = stage;
+  try {
+    stageKey = decodeURIComponent(stage);
+  } catch {
+    // A malformed escape is kept as-is; the key check below refuses it.
+  }
+  const attemptParam = typeof query.attempt === 'string' ? query.attempt : null;
+  const view = (
+    state: PlacementState,
+    stageTitle: string | null = null,
+    timeZone: string | null = null,
+  ) => (
+    <PlacementView
+      locale={locale}
+      stageKey={stageKey}
+      stageTitle={stageTitle}
+      timeZone={timeZone}
+      state={state}
+      actions={{ start: startAttempt, submit: submitAnswers }}
+    />
+  );
+  if (!placementStageKeySchema.safeParse(stageKey).success)
+    return view({ kind: 'notFound' });
+  if (scope === null)
+    return (
+      <PlacementSignedOut
+        locale={locale}
+        stageKey={stageKey}
+        attemptId={attemptParam}
+      />
+    );
+  const parsedId =
+    attemptParam === null
+      ? null
+      : placementAttemptIdSchema.safeParse(attemptParam);
+  const attemptId = parsedId?.success ? parsedId.data : null;
+  // One round of reads, no waterfall: the attempt and its questions only
+  // when the link names a well-formed attempt.
+  const [roadmap, saved, attempt, questions] = await Promise.all([
+    getRoadmap(),
+    getSavedPreferences(),
+    attemptId === null ? null : getPlacementAttempt(attemptId),
+    attemptId === null ? null : getPlacementQuestions(attemptId),
+  ]);
+  // The roadmap is the stage list; when it cannot load, the page goes on
+  // without the stage's name.
+  const found = roadmap.ok
+    ? roadmap.data.stages.find((entry) => entry.key === stageKey)
+    : undefined;
+  if (roadmap.ok && !found) return view({ kind: 'notFound' });
+  const title = found ? titleOf(found, locale) || null : null;
+  const timeZone = saved.ok ? saved.data.timeZone : null;
+  if (parsedId === null) return view({ kind: 'intro' }, title, timeZone);
+  if (attemptId === null || attempt === null || questions === null)
+    return view({ kind: 'attemptNotFound' }, title, timeZone);
+  if (attempt.ok && attempt.data.stageKey !== stageKey)
+    return view({ kind: 'attemptNotFound' }, title, timeZone);
+  return view(
+    { kind: 'attempt', attemptId, attempt, questions },
+    title,
+    timeZone,
+  );
+}

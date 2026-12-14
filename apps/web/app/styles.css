@@ -5700,3 +5700,294 @@ html[data-reduced-motion='true'] .mascot-launcher .ui-mascot {
 .assignment-error {
   color: var(--danger);
 }
+/* Placement (#83b), from the Figma Placement frames (step 1 only). A header
+   with the eyebrow, the title and the lead at the inline start and the step
+   indicator at the inline end from 1100px (under the lead below); the three
+   threshold cards in a row from 720px; every other block full width, in DOM
+   order. Existing variables, logical properties and the shape scale only. */
+.page-content.placement-page {
+  display: grid;
+  gap: 1.25rem;
+  max-inline-size: none;
+}
+.placement-page p {
+  max-inline-size: none;
+}
+.placement-header {
+  display: grid;
+  gap: 1rem;
+  min-inline-size: 0;
+}
+@media (min-width: 1100px) {
+  .placement-header {
+    display: flex;
+    align-items: end;
+    justify-content: space-between;
+    gap: 1.5rem;
+  }
+}
+.placement-heading {
+  display: grid;
+  gap: 0.5rem;
+  min-inline-size: 0;
+}
+.placement-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  color: var(--accent);
+  font-size: 0.875rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.placement-eyebrow::before {
+  content: '';
+  flex: none;
+  inline-size: 7px;
+  block-size: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.placement-title {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 800;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+@media (min-width: 720px) {
+  .placement-title {
+    font-size: 2rem;
+  }
+}
+.placement-lead {
+  margin: 0;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+/* The step indicator: pills that wrap on narrow screens, one outlined pill
+   with three segments from 1100px. The current step is tonal. */
+.placement-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.placement-steps li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-block-size: 2.5rem;
+  padding-block: 0.375rem;
+  padding-inline: 0.875rem;
+  border: 1px solid var(--outline);
+  border-radius: 9999px;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+.placement-steps li[aria-current='step'] {
+  border-color: var(--secondary-container);
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+}
+@media (min-width: 1100px) {
+  .placement-steps {
+    flex: none;
+    gap: 0;
+    border: 1px solid var(--outline);
+    border-radius: 9999px;
+    overflow: hidden;
+  }
+  .placement-steps li {
+    border: 0;
+    border-radius: 0;
+  }
+  .placement-steps li + li {
+    border-inline-start: 1px solid var(--outline);
+  }
+}
+.placement-meta {
+  margin: 0;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.placement-status {
+  margin: 0;
+}
+.placement-status .ui-status-badge {
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+}
+/* Threshold cards: label, large value, note, centred. */
+.placement-thresholds {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.125rem;
+}
+@media (min-width: 720px) {
+  .placement-thresholds {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.placement-threshold {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 0.25rem;
+  min-inline-size: 0;
+  min-block-size: 8.25rem;
+  padding: 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.placement-threshold p {
+  margin: 0;
+}
+.placement-threshold-label,
+.placement-threshold-note {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.placement-threshold-value {
+  color: var(--accent);
+  font-size: 2rem;
+  font-weight: 800;
+  line-height: 1.2;
+}
+.placement-page .habits-card {
+  min-inline-size: 0;
+  padding: 1.375rem;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  overflow-wrap: anywhere;
+}
+.placement-page .habits-card h2 {
+  font-size: 1.125rem;
+  font-weight: 750;
+}
+.placement-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.placement-policy-list {
+  display: grid;
+  gap: 0.375rem;
+  margin: 0;
+  padding-inline-start: 1.25rem;
+}
+.placement-muted {
+  color: var(--muted);
+}
+.placement-start {
+  display: grid;
+  justify-items: start;
+  gap: 0.75rem;
+  margin-block-start: 0.5rem;
+}
+.placement-page .placement-start-button {
+  min-block-size: 3rem;
+  padding-inline: 1.5rem;
+}
+.placement-page .dashboard-pill,
+.placement-page .ui-button,
+.placement-modal .ui-button {
+  min-block-size: 2.75rem;
+}
+.placement-page .ui-button[aria-disabled='true'],
+.placement-modal .ui-button[aria-disabled='true'] {
+  opacity: 0.75;
+  cursor: progress;
+}
+.placement-outcome {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+/* The live region stays mounted; empty, it takes no extra gap. */
+.placement-outcome:empty {
+  margin-block-start: -0.75rem;
+}
+.placement-error {
+  color: var(--danger);
+}
+/* Questions: a heading, the prompt as text and a full-width answer. */
+.placement-form {
+  min-inline-size: 0;
+}
+.placement-questions {
+  display: grid;
+  gap: 1.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.placement-questions li {
+  display: grid;
+  gap: 0.5rem;
+  min-inline-size: 0;
+}
+.placement-questions p {
+  overflow-wrap: anywhere;
+}
+.placement-questions textarea {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-block-size: 6rem;
+  padding-block: 0.5rem;
+  padding-inline: 0.75rem;
+  border: 1px solid var(--outline);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  resize: vertical;
+}
+.placement-questions textarea:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+.placement-answers .placement-submit {
+  justify-self: start;
+}
+.placement-scores {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+}
+.placement-scores dt {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.placement-scores dd {
+  margin: 0;
+  color: var(--text);
+  font-weight: 700;
+}
+.placement-result .placement-back {
+  justify-self: start;
+}
+.placement-failure {
+  display: grid;
+  justify-items: start;
+  gap: 0.75rem;
+}
+.placement-modal {
+  max-inline-size: min(32rem, calc(100% - 2rem));
+}
+.placement-modal p {
+  margin: 0;
+}
+.placement-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: flex-end;
+}
