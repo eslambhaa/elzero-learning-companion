@@ -221,5 +221,9 @@ test('35a AC11: one preview iframe, sandboxed, no referrer, visible', () => {
   assert.match(tag, /title=\{/);
   assert.ok(!/\shidden\b/.test(tag), 'the preview frame is not hidden');
   assert.match(tsx, /previewDocument\(/);
-  assert.match(tsx, /checkDocument\(html, css, newNonce\(\)\)/);
+  // #109: the run's own criteria go in as the last argument.
+  assert.match(
+    tsx,
+    /checkDocument\(\s*html,\s*css,\s*newNonce\(\),\s*\w+\s*\)/,
+  );
 });

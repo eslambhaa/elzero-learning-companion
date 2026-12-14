@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { gradingCriterionSchema } from './grading.js';
+import { storedCheckCriterionSchema } from './grading.js';
 import {
   manualReviewReasonSchema,
   manualReviewReviewerSchema,
@@ -83,7 +83,8 @@ export const reviewerWorkSchema = z
     check: z
       .object({
         attemptCount: z.number().int().min(0),
-        criteria: z.array(gradingCriterionSchema),
+        // Stored results: read leniently, see storedCheckCriterionSchema.
+        criteria: z.array(storedCheckCriterionSchema),
       })
       .strict()
       .nullable(),

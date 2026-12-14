@@ -1,6 +1,7 @@
 import {
-  gradingCheckCriteria,
+  genericCheckCriteria,
   gradingLimits,
+  type CheckCriterion,
   type CheckJobStatus,
 } from '@elzero/shared';
 
@@ -11,9 +12,10 @@ import {
 // never a pass.
 export const checkSandbox = 'allow-scripts';
 
-export const checkCriteria = gradingCheckCriteria;
-export type CheckCriterionId = (typeof checkCriteria)[number]['id'];
-export type CheckResult = { id: CheckCriterionId; passed: boolean };
+// The generic set; an assignment with its own definition replaces it
+// (checksFor in @elzero/shared, #109).
+export const checkCriteria = genericCheckCriteria;
+export type CheckResult = { id: string; passed: boolean };
 
 // A local run gives up well before the server's wall limit, so the job is
 // reported as an error (pending, retryable) and never as failed.
@@ -25,29 +27,117 @@ export const checkTimeoutMs = Math.min(
 export const contentBytes = (html: string, css: string) =>
   new TextEncoder().encode(html).length + new TextEncoder().encode(css).length;
 
-// Runs inside the iframe after the learner's markup is parsed. It reads the
-// DOM only and posts the per-criterion results to the parent.
-const checkerScript = `(function () {
-  function run() {
-    var d = document, r = [];
-    var title = d.querySelector('title');
-    r.push({ id: 'has-title', passed: !!(title && title.textContent.trim()) });
-    r.push({ id: 'has-h1', passed: d.querySelectorAll('h1').length === 1 });
-    r.push({ id: 'html-lang', passed: !!(d.documentElement.getAttribute('lang') || '').trim() });
-    var images = d.querySelectorAll('img'), alt = true;
-    for (var i = 0; i < images.length; i++) if (!images[i].hasAttribute('alt')) alt = false;
-    r.push({ id: 'img-alt', passed: alt });
-    r.push({ id: 'semantic', passed: !!d.querySelector('header, nav, main, footer, section, article') });
-    var rules = 0;
-    for (var s = 0; s < d.styleSheets.length; s++) {
-      try { rules += d.styleSheets[s].cssRules.length; } catch (e) {}
+// Runs inside the iframe after the learner's markup is parsed. One fixed
+// interpreter for the closed set of check kinds (#109): the criteria are
+// data, read from the JSON literal at the end, never code. It reads the DOM
+// through getElementsByTagName, attributes, textContent and the CSSOM only,
+// builds no selector and writes no markup, and posts { id, passed } per
+// criterion, in criteria order, to the parent.
+const interpreterScript = `(function (criteria) {
+  var d = document;
+  function tags(root, tag) { return root.getElementsByTagName(tag); }
+  function inRange(n, c) {
+    if (typeof c.min === 'number' && n < c.min) return false;
+    if (typeof c.max === 'number' && n > c.max) return false;
+    return true;
+  }
+  function trimmed(v) { return String(v == null ? '' : v).trim(); }
+  function norm(v) { return trimmed(v).toLowerCase().replace(/\\s+/g, ' '); }
+  function elementCount(c) {
+    if (typeof c.within !== 'string') return inRange(tags(d, c.tag).length, c);
+    var boxes = tags(d, c.within);
+    for (var i = 0; i < boxes.length; i++)
+      if (inRange(tags(boxes[i], c.tag).length, c)) return true;
+    return false;
+  }
+  function elementText(c) {
+    var els = tags(d, c.tag);
+    var n = c.match === 'first' ? Math.min(els.length, 1) : els.length;
+    for (var i = 0; i < n; i++)
+      if (trimmed(els[i].textContent)) return true;
+    return false;
+  }
+  function attribute(c) {
+    var els = tags(d, c.tag);
+    for (var i = 0; i < els.length; i++) {
+      var el = els[i];
+      var has = el.hasAttribute(c.attribute) &&
+        (!c.nonEmpty || trimmed(el.getAttribute(c.attribute)) !== '');
+      if (c.every && !has) return false;
+      if (!c.every && has) return true;
     }
-    r.push({ id: 'has-css', passed: rules > 0 });
+    return !!c.every;
+  }
+  function anyElement(c) {
+    for (var i = 0; i < c.tags.length; i++)
+      if (tags(d, c.tags[i]).length > 0) return true;
+    return false;
+  }
+  function sheetRules(each) {
+    for (var s = 0; s < d.styleSheets.length; s++) {
+      var rules = null;
+      try { rules = d.styleSheets[s].cssRules; } catch (e) {}
+      if (rules) each(rules);
+    }
+  }
+  function cssRuleCount(c) {
+    var n = 0;
+    sheetRules(function (rules) { n += rules.length; });
+    return n >= c.min;
+  }
+  function cssProperty(c) {
+    var found = false;
+    function walk(rules, depth) {
+      for (var i = 0; i < rules.length && !found; i++) {
+        var rule = rules[i];
+        if (rule.type === 1 && rule.style) {
+          var v = norm(rule.style.getPropertyValue(c.property));
+          if (v && (typeof c.value !== 'string' || v === norm(c.value)))
+            found = true;
+        } else if ((rule.type === 4 || rule.type === 12) && rule.cssRules &&
+          depth < 3) {
+          walk(rule.cssRules, depth + 1);
+        }
+      }
+    }
+    sheetRules(function (rules) { walk(rules, 0); });
+    return found;
+  }
+  function check(c) {
+    switch (c && c.kind) {
+      case 'element-count': return elementCount(c);
+      case 'element-text': return elementText(c);
+      case 'attribute': return attribute(c);
+      case 'any-element': return anyElement(c);
+      case 'css-rule-count': return cssRuleCount(c);
+      case 'css-property': return cssProperty(c);
+      default: return false;
+    }
+  }
+  function run() {
+    var r = [];
+    for (var i = 0; i < criteria.length; i++) {
+      var passed = false;
+      try { passed = check(criteria[i].check) === true; } catch (e) {}
+      r.push({ id: criteria[i].id, passed: passed });
+    }
     parent.postMessage({ type: 'elzero-check', results: r }, '*');
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run);
   else run();
-})();`;
+})(`;
+
+// The criteria as JSON data for the script: only ids and checks, never the
+// labels. Characters that could end the script element or the JS literal
+// are escaped, so no criterion text can become markup or code.
+function criteriaData(criteria: readonly CheckCriterion[]) {
+  return JSON.stringify(criteria.map(({ id, check }) => ({ id, check })))
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029');
+}
 
 // A meta refresh could navigate the frame away from the CSP. Tag names are
 // never entity-decoded, so escaping every literal "<meta" means the parser
@@ -85,14 +175,20 @@ function sandboxDocument(
   ].join('\n');
 }
 
-// The srcdoc for one run. Only the nonce'd checker script may run.
-export function checkDocument(html: string, css: string, nonce: string) {
+// The srcdoc for one run. Only the nonce'd checker script may run; it
+// checks the run's criteria (the generic set by default).
+export function checkDocument(
+  html: string,
+  css: string,
+  nonce: string,
+  criteria: readonly CheckCriterion[] = genericCheckCriteria,
+) {
   if (!/^[A-Za-z0-9]{16,64}$/.test(nonce)) throw new Error('Invalid nonce.');
   return sandboxDocument(
     html,
     css,
     `'nonce-${nonce}'`,
-    `<script nonce="${nonce}">${checkerScript}</script>`,
+    `<script nonce="${nonce}">${interpreterScript}${criteriaData(criteria)});</script>`,
   );
 }
 
@@ -108,21 +204,42 @@ export function newNonce() {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-// Accepts only the checker's message shape with known criteria ids.
-export function readCheckMessage(data: unknown): CheckResult[] | null {
+// Accepts only the checker's message shape with exactly the run's criteria
+// ids, each once. The results come back in criteria order.
+export function readCheckMessage(
+  data: unknown,
+  criteria: readonly CheckCriterion[] = genericCheckCriteria,
+): CheckResult[] | null {
   if (!data || typeof data !== 'object') return null;
   const { type, results } = data as { type?: unknown; results?: unknown };
   if (type !== 'elzero-check' || !Array.isArray(results)) return null;
-  if (results.length !== checkCriteria.length) return null;
-  const ids = new Set<string>(checkCriteria.map((c) => c.id));
-  const parsed: CheckResult[] = [];
+  if (results.length !== criteria.length) return null;
+  const ids = new Set<string>(criteria.map((c) => c.id));
+  const found = new Map<string, boolean>();
   for (const item of results) {
     const { id, passed } = (item ?? {}) as { id?: unknown; passed?: unknown };
-    if (typeof id !== 'string' || !ids.has(id) || typeof passed !== 'boolean')
-      return null;
-    parsed.push({ id: id as CheckCriterionId, passed });
+    if (typeof id !== 'string' || !ids.has(id) || found.has(id)) return null;
+    if (typeof passed !== 'boolean') return null;
+    found.set(id, passed);
   }
-  return parsed;
+  return criteria.map(({ id }) => ({ id, passed: found.get(id) === true }));
+}
+
+// One row of the result list. A criterion of the run shows its own label in
+// the page locale; any other id (one that left the catalog since the job was
+// stored) still shows, with the server's stored label, else its id.
+export type CheckRow = { id: string; label: string; passed: boolean };
+export function checkRows(
+  rows: readonly { id: string; passed: boolean; label?: string }[],
+  criteria: readonly CheckCriterion[],
+  locale: 'en' | 'ar',
+): CheckRow[] {
+  const byId = new Map(criteria.map((c) => [c.id, c]));
+  return rows.map(({ id, passed, label }) => ({
+    id,
+    label: byId.get(id)?.[locale] ?? label ?? id,
+    passed,
+  }));
 }
 
 export type CheckView =
