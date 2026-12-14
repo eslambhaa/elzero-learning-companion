@@ -1724,20 +1724,8 @@ const otherAdmin: Record<string, string> = {
     '0c639b5e09839ded8fc687023836a3d02ffe10aaff10f86083b48dab396ba6a9',
   './admin/reviews-copy.ts':
     'c0523cb906974dcfd09f06e693ce0c78f51edc689bbf5a171e9d5704c3af30ca',
-  './admin/reviews/[id]/loading.tsx':
-    'c82bf7d70c31997e90df792dc796c4272d7c057778f6d063c923ba65a076da5c',
-  './admin/reviews/[id]/page.tsx':
-    '6c2702a1fb3f96d2e589f4b00218ad124fa33051bdd5b4644ed9153b563eaaea',
-  './admin/reviews/[id]/review-view.tsx':
-    'e89136fc1e6ac6f19303811a3b912162cf411f41c754d6eacf8b0ae6bf8c0919',
   './admin/reviews/actions.ts':
     'fa66a6b11717a3dfeb3162bba08ed46b449e36584fd13a28c1bbae91da1ba0a5',
-  './admin/reviews/loading.tsx':
-    '8fdaf03b162e65b8c385b1c428331d734f50159226f89390af339d24ae588e51',
-  './admin/reviews/page.tsx':
-    '3d19980b267fd54641ffef5bf7599b581b877065cc9057041e6cdce938e481dd',
-  './admin/reviews/queue-view.tsx':
-    '0ea62bc53f8f875266037f4ad76c737897178cf182eb76795fc565c829691b6e',
   './admin/reviews/refusal.tsx':
     '277befdd65dbfe70cd4df1e035abc26f73bfa9cfd6264c3f11e76f6e20bc7fe8',
   './admin/rewards/actions.ts':
