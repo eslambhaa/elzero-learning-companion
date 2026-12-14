@@ -188,18 +188,23 @@ const functions = async () =>
 
 // --- AC1: migration and journal --------------------------------------------------
 
-test('AC1: journal has 0029_analytics once, right after 0028_notifications, followed only by 0030_audit_uuid_ids', () => {
+test('AC1: journal has 0029_analytics once, right after 0028_notifications, followed only by 0030_audit_uuid_ids and 0031_idempotency_key_retention', () => {
   const entries = journal();
   const mine = entries.filter((e) => e.tag === tag);
   assert.equal(mine.length, 1, 'one 0029_analytics entry');
   const entry = mine[0];
   assert.ok(existsSync(`${migrationsFolder}/${tag}.sql`), 'SQL file');
   assert.equal(entry.idx, 29, 'idx 29');
-  // Only 0030_audit_uuid_ids (#115) may follow 0029.
+  // Only 0030_audit_uuid_ids (#115) and 0031_idempotency_key_retention
+  // (#101) may follow 0029.
+  const following: Record<number, string> = {
+    30: '0030_audit_uuid_ids',
+    31: '0031_idempotency_key_retention',
+  };
   const later = entries.filter((e) => e.idx > entry.idx);
   assert.ok(
-    later.every((e) => e.idx === 30 && e.tag === '0030_audit_uuid_ids'),
-    'only 0030_audit_uuid_ids comes after 0029',
+    later.every((e) => following[e.idx] === e.tag),
+    'only 0030_audit_uuid_ids and 0031_idempotency_key_retention come after 0029',
   );
   const prior = entries.find((e) => e.idx === 28);
   assert.equal(prior?.tag, '0028_notifications', 'stacked on 0028');

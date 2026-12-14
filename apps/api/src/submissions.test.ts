@@ -250,6 +250,39 @@ test('409 when a key is reused for another URL or assignment; a new key is a new
   assert.equal((await read(user, first.json().submission.id)).statusCode, 200);
 });
 
+// #101 AC24: a stored key is honoured for 24 hours; an older one records a
+// new attempt and keeps the earlier one.
+test('a key aged 23 hours replays the submission; one aged 25 hours records a new attempt (#101)', async () => {
+  const user = await newUser();
+  const key = randomUUID();
+  const ageKey = (interval: string) =>
+    owner(() =>
+      database.client.query(
+        `update assignment_private.idempotency_keys
+            set created_at = now() - $3::interval
+          where user_id = $1 and idempotency_key = $2`,
+        [user, key, interval],
+      ),
+    );
+  const first = await post(user, { key });
+  assert.equal(first.statusCode, 201, first.body);
+  const firstId = first.json().submission.id;
+
+  await ageKey('23 hours');
+  const replay = await post(user, { key });
+  assert.equal(replay.statusCode, 201, replay.body);
+  assert.deepEqual(replay.json(), first.json());
+  assert.equal(await count('public.assignment_submissions', user), 1);
+
+  await ageKey('25 hours');
+  const again = await post(user, { key });
+  assert.equal(again.statusCode, 201, again.body);
+  const { submission } = submissionResponseSchema.parse(again.json());
+  assert.notEqual(submission.id, firstId, 'a new submission id');
+  assert.equal(await count('public.assignment_submissions', user), 2);
+  assert.equal((await read(user, firstId)).statusCode, 200);
+});
+
 test('403 for locked and unknown stages, storing nothing', async () => {
   const user = await newUser();
   const key = randomUUID();

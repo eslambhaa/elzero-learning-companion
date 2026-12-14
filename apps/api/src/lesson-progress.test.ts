@@ -380,6 +380,46 @@ test('409 when a key is reused for another lesson', async () => {
   assert.equal(await count('public.lesson_progress', database.userA), 1);
 });
 
+// #101 AC24: a stored key is honoured for 24 hours; an older one is a new
+// request, which for a lesson returns the same body and stores the key again.
+test('200 with the same body when a key aged 25 hours is replayed (#101)', async () => {
+  const user = await newUser();
+  const lesson = current.items['lesson-one'];
+  const key = randomUUID();
+  const first = await put(user, lesson, { key });
+  assert.equal(first.statusCode, 200, first.body);
+  const keyRow = () =>
+    owner(
+      async () =>
+        (
+          await database.client.query<{ fresh: boolean }>(
+            `select created_at > now() - interval '1 minute' as fresh
+               from lesson_progress_private.idempotency_keys
+              where user_id = $1 and idempotency_key = $2`,
+            [user, key],
+          )
+        ).rows,
+    );
+  await owner(() =>
+    database.client.query(
+      `update lesson_progress_private.idempotency_keys
+          set created_at = now() - interval '25 hours'
+        where user_id = $1 and idempotency_key = $2`,
+      [user, key],
+    ),
+  );
+  assert.deepEqual(await keyRow(), [{ fresh: false }]);
+  const replay = await put(user, lesson, { key });
+  assert.equal(replay.statusCode, 200, replay.body);
+  assert.equal(replay.body, first.body);
+  assert.equal(await count('public.lesson_progress', user), 1);
+  assert.deepEqual(
+    await keyRow(),
+    [{ fresh: true }],
+    'the expired key is stored again as a new request',
+  );
+});
+
 test("another learner cannot affect or see A's completion", async () => {
   const lesson = current.items['lesson-one'];
   const key = randomUUID();
