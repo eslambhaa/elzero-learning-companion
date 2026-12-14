@@ -430,7 +430,8 @@ test('AC20: the confirm step is a modal dialog showing the name, with busy state
 
 test('AC19: /certificate is reachable from the rail or the progress page', () => {
   const shell = source('./shell.tsx');
-  const progress = source('./progress/page.tsx');
+  // #82b: the page renders ProgressView, so read the page and the view.
+  const progress = `${source('./progress/page.tsx')}\n${source('./progress/progress-view.tsx')}`;
   assert.ok(
     /href: '\/certificate'/.test(shell) ||
       /href="\/certificate"/.test(progress),

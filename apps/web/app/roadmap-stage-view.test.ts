@@ -454,6 +454,7 @@ test('AC27: the inventory and the catalog reach only server modules', () => {
           './roadmap/[stage]/page.tsx',
           './learn/[lesson]/page.tsx',
           './dashboard/page.tsx',
+          './progress/page.tsx',
         ].includes(path),
         `${path} imports the stage catalog`,
       );
@@ -478,6 +479,31 @@ test('#81 AC23: under app/learn only the lesson page reads the catalog, and noth
     read('./learn/[lesson]/page.tsx'),
     /from\s+'\.\.\/\.\.\/roadmap\/stage-catalog'/,
   );
+});
+
+test('#82b AC33: under app/progress only the page reads the catalog, and nothing there reads the inventory or the first lesson', () => {
+  const progress = files('./progress');
+  for (const path of [
+    './progress/page.tsx',
+    './progress/progress-view.tsx',
+    './progress/progress-copy.ts',
+    './progress/loading.tsx',
+  ])
+    assert.ok(progress.includes(path), path);
+  for (const path of progress) {
+    const source = read(path);
+    assert.doesNotMatch(source, /inventory|first-lesson|\.json['"]/, path);
+    if (path !== './progress/page.tsx')
+      assert.doesNotMatch(source, /stage-catalog/, path);
+  }
+  const page = read('./progress/page.tsx');
+  assert.match(page, /from\s+'\.\.\/roadmap\/stage-catalog'/);
+  assert.doesNotMatch(page, /^\s*['"]use client['"]/);
+  for (const path of [
+    './progress/progress-view.tsx',
+    './progress/progress-copy.ts',
+  ])
+    assert.doesNotMatch(read(path), /^\s*['"]use client['"]/, path);
 });
 
 test('#82 AC30: under app/dashboard only the page reads the catalog and the first lesson; the view is a server module', () => {
