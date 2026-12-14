@@ -1,5 +1,6 @@
 import { createServerClient } from '@supabase/ssr';
 import { cookies } from 'next/headers';
+import { cache } from 'react';
 
 // Returns null when Supabase is not configured; callers treat that as signed out.
 export async function createSupabaseServerClient() {
@@ -22,19 +23,10 @@ export async function createSupabaseServerClient() {
     },
   });
 }
-export async function getSignedIn() {
-  const supabase = await createSupabaseServerClient();
-  if (!supabase) return false;
-  try {
-    const { data, error } = await supabase.auth.getUser();
-    return !error && Boolean(data.user);
-  } catch {
-    return false;
-  }
-}
-// The verified user id, or null when signed out. Only for scoping data the
-// learner already owns, such as local note drafts.
-export async function getSignedInUserId() {
+// One verified getUser() per server request: the layout and the page both ask,
+// and React's cache() shares the answer within a request. The user id, or
+// null when signed out, on an error or when Supabase is not configured.
+const getVerifiedUserId = cache(async (): Promise<string | null> => {
   const supabase = await createSupabaseServerClient();
   if (!supabase) return null;
   try {
@@ -43,4 +35,12 @@ export async function getSignedInUserId() {
   } catch {
     return null;
   }
+});
+export async function getSignedIn() {
+  return (await getVerifiedUserId()) !== null;
+}
+// The verified user id, or null when signed out. Only for scoping data the
+// learner already owns, such as local note drafts.
+export async function getSignedInUserId() {
+  return getVerifiedUserId();
 }
