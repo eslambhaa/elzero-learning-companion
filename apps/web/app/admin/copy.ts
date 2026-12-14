@@ -1,5 +1,6 @@
 export const adminCopy = {
   en: {
+    eyebrow: 'Admin workspace',
     title: 'Content administration',
     loading: 'Loading content administration…',
     roles: { editor: 'Editor', publisher: 'Publisher' },
@@ -135,6 +136,7 @@ export const adminCopy = {
     },
   },
   ar: {
+    eyebrow: 'مساحة الإدارة',
     title: 'إدارة المحتوى',
     loading: 'جارٍ تحميل لوحة إدارة المحتوى…',
     roles: { editor: 'محرر', publisher: 'ناشر' },

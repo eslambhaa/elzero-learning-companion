@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { AppIcon, Card, StatusBadge, type StatusTone } from '@elzero/ui';
 import {
   contentAdminTargetSchema,
   type ContentAdminDetail,
@@ -18,6 +19,12 @@ import { ImportForm } from './import-form';
 import { adminCopy } from './copy';
 
 type Copy = (typeof adminCopy)[Locale];
+
+const statusTones: Record<ContentAdminDetail['draft']['status'], StatusTone> = {
+  draft: 'warning',
+  published: 'success',
+  archived: 'neutral',
+};
 
 export async function generateMetadata() {
   const { locale } = await getPreferences();
@@ -89,26 +96,32 @@ function Audit({
   locale: Locale;
   t: Copy;
 }) {
-  const formatter = new Intl.DateTimeFormat(locale, {
-    dateStyle: 'medium',
+  const formatter = new Intl.DateTimeFormat(locale === 'ar' ? 'ar-EG' : 'en', {
+    dateStyle: 'long',
     timeStyle: 'medium',
     timeZone: 'UTC',
   });
   return (
-    <section className="admin-card">
-      <h2>{t.audit}</h2>
+    <Card
+      className="admin-card admin-audit-card"
+      aria-labelledby="admin-audit-title"
+    >
+      <div className="admin-card-head">
+        <AppIcon name="info" />
+        <h2 id="admin-audit-title">{t.audit}</h2>
+      </div>
       <ol className="admin-audit" role="list">
         {detail.events.map((event) => (
           <li key={`${event.action}/${event.baselineRevision}`}>
             <strong>{t.events[event.action]}</strong>
             <time dateTime={event.at}>
-              {formatter.format(new Date(event.at))} <bdi>UTC</bdi>
+              <bdi>{formatter.format(new Date(event.at))}</bdi> <bdi>UTC</bdi>
             </time>
-            <bdi>{event.actor}</bdi>
+            <bdi dir="ltr">{event.actor}</bdi>
           </li>
         ))}
       </ol>
-    </section>
+    </Card>
   );
 }
 
@@ -126,13 +139,21 @@ function Comparison({
     !reviewed && detail.events.some((event) => event.action === 'review');
   return (
     <div className="admin-comparison">
-      <section className="admin-card">
-        <h2>{t.diffTitle}</h2>
+      <Card
+        className="admin-card admin-diff"
+        aria-labelledby="admin-diff-title"
+      >
+        <div className="admin-card-head">
+          <AppIcon name="tune" />
+          <h2 id="admin-diff-title">{t.diffTitle}</h2>
+          <StatusBadge tone={statusTones[draft.status]}>
+            {t.status[draft.status]}
+          </StatusBadge>
+        </div>
         <p role="status">
           <strong>
             <bdi>{draft.label}</bdi>
-          </strong>{' '}
-          · {t.status[draft.status]}
+          </strong>
         </p>
         {baseline ? (
           <p>
@@ -229,7 +250,7 @@ function Comparison({
             )}
           </div>
         )}
-      </section>
+      </Card>
       <Audit detail={detail} locale={locale} t={t} />
     </div>
   );
@@ -253,11 +274,15 @@ export default async function Admin({
       ? await getContentDraft(selected.data.id)
       : null;
   return (
-    <div className="admin-page">
-      <header>
+    <div className="admin-page admin-content">
+      <header className="admin-header">
+        <div className="eyebrow">
+          <span aria-hidden="true" />
+          {t.eyebrow}
+        </div>
         <h1>{t.title}</h1>
         {result.ok && !me.ok && (
-          <p>
+          <p className="admin-header-roles">
             {Object.entries(result.data.roles)
               .filter(([, granted]) => granted)
               .map(([role]) => t.roles[role as keyof Copy['roles']])
@@ -274,7 +299,9 @@ export default async function Admin({
         <>
           {detail ? (
             <>
-              <Link href="/admin">{t.back}</Link>
+              <Link href="/admin" className="admin-back">
+                {t.back}
+              </Link>
               {detail.ok ? (
                 <Comparison detail={detail.data} locale={locale} t={t} />
               ) : (
@@ -284,30 +311,40 @@ export default async function Admin({
           ) : (
             <>
               {draft !== undefined && <ErrorMessage error="missing" t={t} />}
-              {result.data.roles.editor && <ImportForm locale={locale} />}
-              <section className="admin-card">
-                <h2>{t.versions}</h2>
-                {result.data.versions.length === 0 ? (
-                  <p>{t.empty}</p>
-                ) : (
-                  <>
-                    <p>{t.pick}</p>
-                    <ul className="admin-versions" role="list">
-                      {result.data.versions.map((version) => (
-                        <li key={version.id}>
-                          <Link href={`/admin?draft=${version.id}`}>
-                            <bdi>{version.label}</bdi>
-                          </Link>
-                          <span>
-                            <bdi>{version.trackKey}</bdi> ·{' '}
-                            {t.status[version.status]}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  </>
-                )}
-              </section>
+              <div className="admin-catalog">
+                {result.data.roles.editor && <ImportForm locale={locale} />}
+                <Card
+                  className="admin-card admin-versions-card"
+                  aria-labelledby="admin-versions-title"
+                >
+                  <div className="admin-card-head">
+                    <AppIcon name="menu" />
+                    <h2 id="admin-versions-title">{t.versions}</h2>
+                  </div>
+                  {result.data.versions.length === 0 ? (
+                    <p>{t.empty}</p>
+                  ) : (
+                    <>
+                      <p>{t.pick}</p>
+                      <ul className="admin-versions" role="list">
+                        {result.data.versions.map((version) => (
+                          <li key={version.id}>
+                            <Link href={`/admin?draft=${version.id}`}>
+                              <bdi>{version.label}</bdi>
+                            </Link>
+                            <span className="admin-version-meta">
+                              <bdi dir="ltr">{version.trackKey}</bdi>
+                              <StatusBadge tone={statusTones[version.status]}>
+                                {t.status[version.status]}
+                              </StatusBadge>
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </>
+                  )}
+                </Card>
+              </div>
             </>
           )}
         </>

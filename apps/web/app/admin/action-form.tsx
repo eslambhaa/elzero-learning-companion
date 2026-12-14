@@ -4,6 +4,7 @@ import {
   contentImportMaxBytes,
   type ContentImportFieldErrors,
 } from '@elzero/shared';
+import { Button } from '@elzero/ui';
 import Link from 'next/link';
 import {
   startTransition,
@@ -74,9 +75,9 @@ export function AdminActionForm({
         {typeof children === 'function'
           ? children(fieldErrors ?? {})
           : children}
-        <button className="button" type="submit">
+        <Button type="submit" variant="filled">
           {pending ? t.pending : label}
-        </button>
+        </Button>
       </fieldset>
       {state === 'saved' && <p role="status">{t.saved}</p>}
       {typeof state === 'string' && state !== 'saved' && (
