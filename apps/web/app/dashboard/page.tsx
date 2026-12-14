@@ -1,4 +1,5 @@
 import {
+  getChallenges,
   getNotificationPreferences,
   getNotifications,
   getPlan,
@@ -26,17 +27,27 @@ export default async function Dashboard() {
     getSignedIn(),
   ]);
   if (!signedIn) return <DashboardSignedOut locale={locale} />;
-  const [plan, review, week, progress, today, noticePrefs, notices, saved] =
-    await Promise.all([
-      getPlan(),
-      getReviewQueue(),
-      getWeeklySummary(),
-      getProgress(),
-      getStudyToday(),
-      getNotificationPreferences(),
-      getNotifications(),
-      getSavedPreferences(),
-    ]);
+  const [
+    plan,
+    review,
+    week,
+    progress,
+    today,
+    noticePrefs,
+    notices,
+    saved,
+    challenges,
+  ] = await Promise.all([
+    getPlan(),
+    getReviewQueue(),
+    getWeeklySummary(),
+    getProgress(),
+    getStudyToday(),
+    getNotificationPreferences(),
+    getNotifications(),
+    getSavedPreferences(),
+    getChallenges(),
+  ]);
   // The hero names the first planned course (#82 Q1).
   const first = plan.ok ? plan.data.items[0] : undefined;
   const hero = {
@@ -51,6 +62,7 @@ export default async function Dashboard() {
       week={week}
       progress={progress}
       today={today}
+      challenges={challenges}
       timeZone={saved.ok ? saved.data.timeZone : null}
       hero={hero}
       notifications={

@@ -4906,6 +4906,16 @@ html[data-reduced-motion='true'] .mascot-launcher .ui-mascot {
   .dashboard-grid > .notifications-card {
     grid-area: notifications;
   }
+  .dashboard-grid.has-challenge {
+    grid-template-areas:
+      'hero goal'
+      'progress challenge'
+      'next weekly'
+      'next notifications';
+  }
+  .dashboard-grid.has-challenge > .dashboard-challenge {
+    grid-area: challenge;
+  }
 }
 .dashboard-grid > .habits-card {
   border: 1px solid var(--border);
@@ -5202,6 +5212,55 @@ html[data-reduced-motion='true'] .mascot-launcher .ui-mascot {
 }
 .dashboard-placeholder-hero {
   border-radius: 28px;
+}
+
+/* Weekly challenge card (#82c): read-only, beside the progress card. */
+.dashboard-challenge-list {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dashboard-challenge-item {
+  display: grid;
+  gap: 0.5rem;
+  min-inline-size: 0;
+}
+.dashboard-challenge-item + .dashboard-challenge-item {
+  border-block-start: 1px solid var(--border);
+  padding-block-start: 0.75rem;
+}
+.dashboard-challenge-head,
+.dashboard-challenge-progress {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.dashboard-challenge-head h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.dashboard-challenge-item .hint {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.dashboard-challenge-progress {
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+.dashboard-challenge-numbers {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.dashboard-challenge .ui-progress-bar {
+  block-size: 0.375rem;
 }
 
 /* Progress (#82b), from the Figma Progress frames. A header with the release,

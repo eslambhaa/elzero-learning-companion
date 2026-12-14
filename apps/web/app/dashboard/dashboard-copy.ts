@@ -1,3 +1,4 @@
+import { resolveTimeZone } from '@elzero/shared';
 import type { Locale } from '../preferences';
 
 // Dashboard copy (#82a). Neutral wording only: no learner name, no XP and no
@@ -46,6 +47,11 @@ export const dashboardText = {
     open: 'Open',
     reviewFailed: 'The review list could not be loaded.',
     planFailed: 'The plan could not be loaded.',
+    challengeTitle: 'Weekly challenge',
+    challengeChip: 'after verification only',
+    challengeProgress: 'Verified progress',
+    challengeProgressOf: 'Verified progress: {progress} of {target}',
+    challengeCompleted: 'Completed',
   },
   ar: {
     eyebrow: 'لوحة التحكم اليومية',
@@ -89,6 +95,11 @@ export const dashboardText = {
     open: 'افتح',
     reviewFailed: 'تعذّر تحميل قائمة المراجعة.',
     planFailed: 'تعذّر تحميل الخطة.',
+    challengeTitle: 'تحدي الأسبوع',
+    challengeChip: 'بعد التحقق فقط',
+    challengeProgress: 'التقدم الموثّق',
+    challengeProgressOf: 'التقدم الموثّق: {progress} من {target}',
+    challengeCompleted: 'مكتمل',
   },
 } satisfies Record<Locale, Record<string, string>>;
 
@@ -193,4 +204,65 @@ export function unclassifiedLabel(locale: Locale, count: number): string {
       ? '1 stage is not classified yet'
       : `${count} stages are not classified yet`;
   return `${arabicCount(stages, count)} لم تُصنَّف بعد`;
+}
+
+// Weekly challenge (#82c). The title and description come from the challenge
+// key; an unknown key gets a generic title and no description, and the raw
+// key is never shown. Nothing here says XP was earned: awards are not wired.
+const verifiedPassesKey = 'weekly_verified_passes';
+
+const passes: Forms = {
+  zero: 'نجاح موثّق',
+  one: 'نجاحًا موثّقًا واحدًا',
+  two: 'نجاحين موثّقين',
+  few: 'نجاحات موثّقة',
+  many: 'نجاحًا موثّقًا',
+  other: 'نجاح موثّق',
+};
+
+/** "Verified passes" / "النجاحات الموثّقة", else a generic title. */
+export function challengeTitle(locale: Locale, key: string): string {
+  if (key === verifiedPassesKey)
+    return locale === 'en' ? 'Verified passes' : 'النجاحات الموثّقة';
+  return locale === 'en' ? "This week's challenge" : 'تحدٍّ هذا الأسبوع';
+}
+
+/** What counts toward the challenge, or null for an unknown key. */
+export function challengeDescription(
+  locale: Locale,
+  key: string,
+  target: number,
+): string | null {
+  if (key !== verifiedPassesKey) return null;
+  if (locale === 'en')
+    return `Get ${target} verified ${target === 1 ? 'pass' : 'passes'} this week. Browser checks and lessons you mark complete do not count.`;
+  return `حقّق ${arabicCount(passes, target)} هذا الأسبوع. فحوص المتصفح والدروس التي تعلّمها مكتملة لا تُحتسب.`;
+}
+
+const dayMs = 24 * 60 * 60 * 1000;
+
+/**
+ * "Last day: Friday, December 18" / "آخر يوم: الجمعة، ١٨ ديسمبر". periodEnd is
+ * exclusive and already a local date in the learner's zone, so the last day
+ * is the day before it, worked out and formatted in UTC so the runtime's zone
+ * never shifts it. "(UTC)" is added when the saved zone is missing or
+ * invalid, because the API then counted the week in UTC.
+ */
+export function challengeLastDay(
+  locale: Locale,
+  periodEnd: string,
+  timeZone: string | null,
+): string {
+  const [year, month, day] = periodEnd.split('-').map(Number);
+  const last = new Date(Date.UTC(year!, month! - 1, day!) - dayMs);
+  const date = new Intl.DateTimeFormat(locale === 'ar' ? 'ar-EG' : 'en', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    timeZone: 'UTC',
+  }).format(last);
+  const utc = resolveTimeZone(timeZone) === 'UTC';
+  return locale === 'en'
+    ? `Last day: ${date}${utc ? ' (UTC)' : ''}`
+    : `آخر يوم: ${date}${utc ? ' (بتوقيت UTC)' : ''}`;
 }
