@@ -298,12 +298,10 @@ export function CertificateView({
   };
   // Label at the inline start, value at the inline end; both wrap below
   // 360px. The status chip carries text and an icon, never colour alone.
-  // The labelled cards are written as <section> with Card's classes so the
-  // label comes first in the opening tag.
   const summary = (
-    <section
+    <Card
       aria-labelledby={`${id}-issued`}
-      className="ui-card ui-card-surface certificate-card certificate-summary"
+      className="certificate-card certificate-summary"
     >
       <h2
         id={`${id}-issued`}
@@ -368,7 +366,7 @@ export function CertificateView({
       </a>
       {unofficial}
       <p className="hint">{t.deletion}</p>
-    </section>
+    </Card>
   );
   if (!active) return summary;
   return (
@@ -380,9 +378,9 @@ export function CertificateView({
       />
       <div className="certificate-side">
         {summary}
-        <section
+        <Card
           aria-labelledby={`${id}-download`}
-          className="ui-card ui-card-surface certificate-card certificate-download"
+          className="certificate-card certificate-download"
         >
           <h3 id={`${id}-download`} className="certificate-download-title">
             {t.downloadTitle}
@@ -401,7 +399,7 @@ export function CertificateView({
             )}
           </p>
           <p className="hint">{t.publicAlways}</p>
-        </section>
+        </Card>
       </div>
     </div>
   );

@@ -1,4 +1,4 @@
-import { AppIcon, StatusBadge } from '@elzero/ui';
+import { AppIcon, Card, StatusBadge } from '@elzero/ui';
 import type { CertificateVerifyResponse } from '@elzero/shared';
 import type { Locale } from '../../preferences';
 import { certificateText, withDate } from '../../certificate/certificate-text';
@@ -86,9 +86,9 @@ export function VerifyView({
     );
   };
   return (
-    <section
+    <Card
       aria-labelledby={headingId}
-      className="ui-card ui-card-surface certificate-card certificate-verify"
+      className="certificate-card certificate-verify"
     >
       <h2 id={headingId} className="certificate-heading">
         <AppIcon name="search" size={18} />
@@ -104,6 +104,6 @@ export function VerifyView({
       <a href="/certificates/verify" className="certificate-action">
         {t.another}
       </a>
-    </section>
+    </Card>
   );
 }

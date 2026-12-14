@@ -1,4 +1,4 @@
-import { AppIcon } from '@elzero/ui';
+import { AppIcon, Card } from '@elzero/ui';
 import { certificateText } from '../../certificate/certificate-text';
 import { content } from '../../content';
 import { PageContent } from '../../page-content';
@@ -19,9 +19,9 @@ export default async function VerifyCertificate() {
   const t = certificateText[locale];
   return (
     <PageContent page="certificateVerify">
-      <section
+      <Card
         aria-labelledby="certificate-verify-form-title"
-        className="ui-card ui-card-surface certificate-card certificate-verify"
+        className="certificate-card certificate-verify"
       >
         <h2 id="certificate-verify-form-title" className="certificate-heading">
           <AppIcon name="search" size={18} />
@@ -34,7 +34,7 @@ export default async function VerifyCertificate() {
           {t.verify.privacy}
         </p>
         <p className="hint certificate-note">{t.unofficial}</p>
-      </section>
+      </Card>
     </PageContent>
   );
 }
