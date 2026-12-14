@@ -7330,7 +7330,15 @@ html[data-reduced-motion='true'] .mascot-launcher .ui-mascot {
   font-weight: 800;
   overflow-wrap: anywhere;
 }
-.admin-header-roles {
+.admin-header .eyebrow {
+  overflow-wrap: anywhere;
+}
+.admin-header .eyebrow span {
+  flex: none;
+  inline-size: 7px;
+  block-size: 7px;
+}
+.admin-header .admin-header-roles {
   margin: 0;
   font-size: 0.875rem;
   color: var(--muted);
@@ -7459,6 +7467,10 @@ html[data-reduced-motion='true'] .mascot-launcher .ui-mascot {
   font-size: 0.8rem;
   color: var(--muted);
   overflow-wrap: anywhere;
+}
+/* The old .admin-versions li span rule would mute the chip text. */
+.admin-content .admin-version-meta .ui-status-badge {
+  color: var(--text);
 }
 
 /* Import and decision forms. */
