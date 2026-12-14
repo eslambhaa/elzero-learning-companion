@@ -566,14 +566,14 @@ Paste the two functions where the comments say, copied whole from `create ... fu
 
 ### Idempotency key retention migration
 
-Migration `0031_idempotency_key_retention` (#101) must follow `0030_audit_uuid_ids`; if main moves, renumber it. It bounds the two idempotency key tables, `lesson_progress_private.idempotency_keys` (0009) and `assignment_private.idempotency_keys` (0011). A stored key is honoured for 24 hours from its `created_at`, and at most the newest 100 keys are kept per learner in each table. There is no cron job: `lesson_progress_private.record_completion(uuid, uuid, text)` and `assignment_private.record_submission(uuid, text, text, text)` are replaced with `create or replace` (same signature, owner, `security definer`, `search_path = ''` and grant: only `elzero_api` executes them), and right before storing a key each one deletes the caller's own expired keys and the caller's keys beyond the newest 99 others. The current request's key is never evicted by its own call; it goes only when it has expired, and is then stored again. Invalid, `not_found` and stage-refused requests delete nothing, and no learner's write touches another learner's keys. An expired or evicted key is a new request: marking a lesson complete returns the same body as before, and submitting a link records a new attempt with a new id (the earlier attempt is kept). When it is applied, the migration also deletes, once, every learner's expired keys and keys beyond the newest 100. Only key rows are deleted: `lesson_progress` and `assignment_submissions` rows stay as they are. No table, index, policy, RLS flag, grant or other function changes, and it adds no environment variable. The migration runs in one transaction, so a failure changes nothing. It is security-sensitive and goes to the owner for review before merge; the team never applies it.
+Migration `0031_idempotency_key_retention` (#101) must follow `0030_audit_uuid_ids`; if main moves, renumber it. It bounds the two idempotency key tables, `lesson_progress_private.idempotency_keys` (0009) and `assignment_private.idempotency_keys` (0011). A stored key is honoured for 24 hours from its `created_at`, and at most the newest 100 keys are kept per learner in each table. There is no cron job: `lesson_progress_private.record_completion(uuid, uuid, text)` and `assignment_private.record_submission(uuid, text, text, text)` are replaced with `create or replace` (same signature, owner, `security definer`, `search_path = ''` and grant: only `elzero_api` executes them), and right before storing a key each one takes a transaction advisory lock for the caller and its key table (held to commit, so one learner's concurrent requests run one after another and cannot together pass the cap), then deletes the caller's own expired keys and the caller's keys beyond the newest 99 others. The current request's key is never evicted by its own call; it goes only when it has expired, and is then stored again. Invalid, `not_found` and stage-refused requests delete nothing, and no learner's write touches another learner's keys. An expired or evicted key is a new request: marking a lesson complete returns the same body as before, and submitting a link records a new attempt with a new id (the earlier attempt is kept). When it is applied, the migration also deletes, once, every learner's expired keys and keys beyond the newest 100. Only key rows are deleted: `lesson_progress` and `assignment_submissions` rows stay as they are. No table, index, policy, RLS flag, grant or other function changes, and it adds no environment variable. The migration runs in one transaction, so a failure changes nothing. It is security-sensitive and goes to the owner for review before merge; the team never applies it.
 
 There is no deploy window: the API and web do not change, so apply it any time after merging.
 
 Owner steps:
 
-1. Supabase dashboard, **SQL Editor**: write down the row counts:
-   `select (select count(*) from public.lesson_progress) a, (select count(*) from public.assignment_submissions) b, (select count(*) from lesson_progress_private.idempotency_keys) c, (select count(*) from assignment_private.idempotency_keys) d;`
+1. Supabase dashboard, **SQL Editor**: write down the time `t0` and the row counts:
+   `select now() t0, (select count(*) from public.lesson_progress) a, (select count(*) from public.assignment_submissions) b, (select count(*) from lesson_progress_private.idempotency_keys) c, (select count(*) from assignment_private.idempotency_keys) d;`
 2. In the project folder, get the merged code: `git checkout main && git pull`, then `pnpm install --frozen-lockfile`.
 3. Apply it with the owner connection, as in [deploy](deploy.md) (session pooler, port 5432). Type your own connection string where shown and never paste it into chat or a file in the repo:
    `MIGRATION_DATABASE_URL='<your owner connection string>' pnpm --filter @elzero/database db:migrate`
@@ -581,16 +581,19 @@ Owner steps:
 4. Run the checks below.
 5. As a test learner, mark a lesson complete twice: both times show the same result.
 
-Checks (run step 1 again: `a` and `b` are the same as before; `c` and `d` may be lower):
+Checks. The app stays live while you apply, so learners can save new completions and submissions meanwhile: plain counts of `lesson_progress` and `assignment_submissions` can only grow from those writes, and `c` and `d` may be lower or higher. What must hold is that 0031 deleted no completion or submission, so count only the rows that existed at `t0`. Replace `<t0>` below with the time from step 1, in quotes as it was shown (for example `'2026-12-15 09:30:00.123+00'`):
 
 ```sql
+select (select count(*) from public.lesson_progress where completed_at <= '<t0>') a,
+       (select count(*) from public.assignment_submissions where created_at <= '<t0>') b;
+
 select user_id, count(*) from lesson_progress_private.idempotency_keys group by 1 having count(*) > 100;
 select user_id, count(*) from assignment_private.idempotency_keys group by 1 having count(*) > 100;
 
 select (select count(*) from lesson_progress_private.idempotency_keys
-          where created_at <= now() - interval '24 hours') lessons,
+          where created_at <= timestamptz '<t0>' - interval '24 hours') lessons,
        (select count(*) from assignment_private.idempotency_keys
-          where created_at <= now() - interval '24 hours') submissions;
+          where created_at <= timestamptz '<t0>' - interval '24 hours') submissions;
 
 select r.role,
   has_function_privilege(r.role, 'lesson_progress_private.record_completion(uuid, uuid, text)', 'EXECUTE') as completion,
@@ -598,7 +601,7 @@ select r.role,
 from (values ('anon'), ('authenticated'), ('service_role'), ('elzero_api')) as r(role);
 ```
 
-The first two queries return no rows, the third returns `0` and `0`, and in the last only `elzero_api` shows `true`. `pnpm test:local-rls` passes on a local stack after `pnpm local:migrate`.
+The first query returns the same `a` and `b` as step 1 (slightly higher only means a learner was saving at the very moment step 1 ran; lower means rows were deleted, unless a learner account was deleted in between: stop and send the team the numbers). The next two return no rows. The fourth returns `0` and `0`: the trim used the time it ran, which is after `t0`, so no key from before `t0` minus 24 hours is left. Keys that turn 24 hours old after the apply stay stored until that learner's next write removes them, so the same query with `now()` instead of `<t0>` may show more than `0` later; that is expected and such keys are never honoured. In the last, only `elzero_api` shows `true`. `pnpm test:local-rls` passes on a local stack after `pnpm local:migrate`.
 
 To reverse it, from the owner connection, `create or replace` both functions with their old bodies and delete the migration record, as one script:
 

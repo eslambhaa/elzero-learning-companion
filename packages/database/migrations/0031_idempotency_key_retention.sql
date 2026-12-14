@@ -5,10 +5,15 @@
 -- tables, lesson_progress_private.idempotency_keys (0009) and
 -- assignment_private.idempotency_keys (0011). There is no cron: each write
 -- function prunes, right before its key insert, the actor's own expired keys
--- and the actor's keys beyond the newest 99 others. The key of the current
--- request is never removed by the cap in its own call; it goes only if it has
--- expired, and is then stored again with a fresh created_at. Invalid input,
--- not_found and requests the stage gate refuses delete nothing.
+-- and the actor's keys beyond the newest 99 others. Before that prune it takes
+-- a transaction advisory lock per learner and key table (two-int form, class
+-- 1010001 for lessons and 1010002 for assignments, then hashtext(actor)), held
+-- to commit: one learner's concurrent writes cannot together pass the cap,
+-- and a replay's key cannot be pruned between its insert and its read-back
+-- (which would answer key_conflict). The key of the current request is never
+-- removed by the cap in its own call; it goes only if it has expired, and is
+-- then stored again with a fresh created_at. Invalid input, not_found and
+-- requests the stage gate refuses delete nothing and take no lock.
 -- An expired or evicted key is a new request: a lesson completion returns the
 -- same body as before (the completion row already exists), an assignment
 -- submission records a new attempt with a new id (the earlier one is kept).
@@ -16,10 +21,11 @@
 -- assignment_private.record_submission (0011) are replaced with create or
 -- replace: same signature, owner, security definer, search_path = '' and
 -- ACL (only elzero_api executes); their bodies are the 0009 and 0011 ones
--- byte for byte plus two constants (key_ttl, key_cap) and one delete on their
--- own key table. Then both key tables are trimmed once: every learner's
--- expired keys and keys beyond the newest 100 are deleted. Only key rows are
--- deleted; lesson_progress and assignment_submissions rows stay as they are.
+-- byte for byte plus two constants (key_ttl, key_cap), the lock and one
+-- delete on their own key table. Then both key tables are trimmed once: every
+-- learner's expired keys and keys beyond the newest 100 are deleted. Only key
+-- rows are deleted; lesson_progress and assignment_submissions rows stay as
+-- they are.
 -- No table, index, policy, RLS flag, grant or other function changes.
 --
 -- Drizzle runs this file in one transaction: a failure changes nothing.
@@ -55,6 +61,9 @@ begin
     where i.id = lesson_id and i.content_version_id = version and i.kind = 'lesson';
   if stage is null then return jsonb_build_object('outcome', 'not_found'); end if;
   -- Keys are honoured for key_ttl, at most key_cap per learner (#101).
+  -- A lock per learner and key table, held to commit, makes this learner's
+  -- concurrent writes prune, insert and read their keys one after another.
+  perform pg_catalog.pg_advisory_xact_lock(1010001, pg_catalog.hashtext(actor::text));
   -- Only the actor's keys go; this request's key goes only if expired.
   delete from lesson_progress_private.idempotency_keys k
     where k.user_id = actor
@@ -117,6 +126,9 @@ begin
     where i.item_key = assignment_key and i.content_version_id = version and i.kind = 'assignment';
   if item is null then return jsonb_build_object('outcome', 'not_found'); end if;
   -- Keys are honoured for key_ttl, at most key_cap per learner (#101).
+  -- A lock per learner and key table, held to commit, makes this learner's
+  -- concurrent writes prune, insert and read their keys one after another.
+  perform pg_catalog.pg_advisory_xact_lock(1010002, pg_catalog.hashtext(actor::text));
   -- Only the actor's keys go; this request's key goes only if expired.
   delete from assignment_private.idempotency_keys k
     where k.user_id = actor

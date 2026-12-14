@@ -686,3 +686,89 @@ test('AC22: no client role reads or writes either key table or executes either r
       }
   }
 });
+
+// #101 round 2: each recorder takes a transaction advisory lock per learner
+// and key table (two-int form: class 1010001 for lessons, 1010002 for
+// assignments, then hashtext(actor)) before it prunes, and holds it to commit,
+// so one learner's concurrent writes prune, insert and read back their keys
+// one after another. PGlite is a single connection, so a second session
+// cannot be made to wait here; this checks the lock each call holds inside
+// its transaction and that it is gone after commit. The source order (lock
+// before delete) is checked by AC5 in idempotency-retention-rls.test.ts.
+async function advisoryLocks() {
+  const { rows } = await q(
+    `select classid::bigint as class, objid::bigint as key from pg_locks
+      where locktype = 'advisory' and objsubid = 2 and granted
+        and pid = pg_backend_pid()
+      order by 1, 2`,
+  );
+  return rows.map((r) => [Number(r.class), Number(r.key)]);
+}
+// pg_locks shows the int4 key as an unsigned oid.
+async function lockKey(user: string) {
+  const { rows } = await q(
+    'select (pg_catalog.hashtext($1)::bigint + 4294967296) % 4294967296 as key',
+    [user],
+  );
+  return Number(rows[0].key);
+}
+async function locksDuring(call: string, params: unknown[]) {
+  await q('begin');
+  try {
+    await database.client.exec('set session authorization elzero_api');
+    await q(call, params);
+    await database.client.exec('set session authorization postgres');
+    return await advisoryLocks();
+  } finally {
+    await database.client.exec('set session authorization postgres');
+    await q('commit');
+  }
+}
+
+test('round 2: each recorder holds a per-learner advisory lock of its own key table until commit, and not_found takes none', async () => {
+  const user = await newUser();
+  const key = await lockKey(user);
+  assert.deepEqual(
+    await locksDuring(
+      'select lesson_progress_private.record_completion($1, $2, $3)',
+      [user, items['base.lesson-one'], randomUUID()],
+    ),
+    [[1010001, key]],
+    'lessons: one lock, class 1010001, the learner',
+  );
+  assert.deepEqual(await advisoryLocks(), [], 'released at commit');
+  assert.deepEqual(
+    await locksDuring(
+      'select assignment_private.record_submission($1, $2, $3, $4)',
+      [user, 'base.task', url, randomUUID()],
+    ),
+    [[1010002, key]],
+    'assignments: one lock, class 1010002, the learner',
+  );
+  assert.deepEqual(await advisoryLocks(), [], 'released at commit');
+  assert.deepEqual(
+    await locksDuring(
+      'select lesson_progress_private.record_completion($1, $2, $3)',
+      [user, randomUUID(), randomUUID()],
+    ),
+    [],
+    'lessons: not_found takes no lock',
+  );
+  assert.deepEqual(
+    await locksDuring(
+      'select assignment_private.record_submission($1, $2, $3, $4)',
+      [user, 'base.missing', url, randomUUID()],
+    ),
+    [],
+    'assignments: not_found takes no lock',
+  );
+  const other = await newUser();
+  assert.deepEqual(
+    await locksDuring(
+      'select lesson_progress_private.record_completion($1, $2, $3)',
+      [other, items['base.lesson-one'], randomUUID()],
+    ),
+    [[1010001, await lockKey(other)]],
+    'another learner: their own lock',
+  );
+});

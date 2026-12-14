@@ -33,10 +33,24 @@ const completion =
   'lesson_progress_private.record_completion(uuid, uuid, text)';
 const submission =
   'assignment_private.record_submission(uuid, text, text, text)';
+// Each recorder takes a transaction advisory lock per learner (two-int
+// form) with a class id of its own, so the two key tables never share a lock.
 const recorders = [
-  { signature: completion, table: lessonKeys, other: assignmentKeys },
-  { signature: submission, table: assignmentKeys, other: lessonKeys },
+  {
+    signature: completion,
+    table: lessonKeys,
+    other: assignmentKeys,
+    lockClass: 1010001,
+  },
+  {
+    signature: submission,
+    table: assignmentKeys,
+    other: lessonKeys,
+    lockClass: 1010002,
+  },
 ];
+const lockLine = (lockClass: number) =>
+  `perform pg_catalog.pg_advisory_xact_lock(${lockClass}, pg_catalog.hashtext(actor::text));`;
 const clientRoles = ['anon', 'authenticated', 'service_role'];
 
 type Entry = { idx: number; tag: string; when: number };
@@ -465,8 +479,8 @@ function addedLines(before: string[], after: string[]) {
   return i === before.length ? extra : null;
 }
 
-test('AC5: each recorder keeps every line of its 0030 source in order and adds only the two constants and one delete on its own key table, right before the key insert', async () => {
-  for (const { signature, table, other } of recorders) {
+test('AC5: each recorder keeps every line of its 0030 source in order and adds only the two constants, one per-learner advisory lock and one delete on its own key table, right before the key insert', async () => {
+  for (const { signature, table, other, lockClass } of recorders) {
     const before = (recorded.functions[signature].src ?? '').split('\n');
     const after = ((await fn(signature)).src ?? '').split('\n');
     const extra = addedLines(before, after);
@@ -484,9 +498,21 @@ test('AC5: each recorder keeps every line of its 0030 source in order and adds o
       assert.equal(found.length, 1, `${signature}: ${constant}`);
       assert.ok(found[0].index < begin, `${signature}: ${constant} declared`);
     }
-    const rest = code.filter(({ line }) => !constants.includes(line.trim()));
+    const added = code.filter(({ line }) => !constants.includes(line.trim()));
+    // #101 round 2: the first added statement takes the learner's lock, held
+    // to commit, before the delete touches any key.
+    assert.equal(
+      added[0]?.line.trim(),
+      lockLine(lockClass),
+      `${signature}: the advisory lock comes first`,
+    );
+    const rest = added.slice(1);
     assert.ok(rest.length > 0, `${signature}: a delete is added`);
-    const indexes = rest.map(({ index }) => index);
+    assert.ok(
+      rest.every(({ line }) => !/advisory/i.test(line)),
+      `${signature}: one lock`,
+    );
+    const indexes = added.map(({ index }) => index);
     const text = rest
       .map(({ line }) => line.trim())
       .join(' ')
@@ -511,7 +537,7 @@ test('AC5: each recorder keeps every line of its 0030 source in order and adds o
         indexes.includes(i) ||
           after[i].trim() === '' ||
           after[i].trim().startsWith('--'),
-        `${signature}: added delete is one block`,
+        `${signature}: the lock and the delete are one block`,
       );
     const next = after
       .slice(last + 1)
