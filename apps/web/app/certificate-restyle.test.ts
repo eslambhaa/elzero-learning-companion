@@ -187,9 +187,21 @@ const countClass = (html: string, name: string) =>
   [...html.matchAll(classRe(name))].length;
 const indexOfClass = (html: string, name: string) =>
   html.search(new RegExp(classRe(name).source));
-/** The opening tag of the first element with class `name`. */
-const openTag = (html: string, name: string) =>
-  classRe(name).exec(html)?.[0] ?? '';
+/** The whole opening tag of the first element with class `name`, with every
+ * attribute whether it comes before or after `class` (the shared `Card` writes
+ * `class` first, then the rest). */
+const openTag = (html: string, name: string) => {
+  const match = classRe(name).exec(html);
+  if (!match) return '';
+  return html.slice(match.index).match(/^<[^>]*>/)?.[0] ?? '';
+};
+/** `html` with every element of class `name` (and its content) removed. */
+function withoutClass(html: string, name: string): string {
+  let out = html;
+  for (let at = indexOfClass(out, name); at >= 0; at = indexOfClass(out, name))
+    out = out.slice(0, at) + out.slice(at + outer(out, at).length);
+  return out;
+}
 const attr = (attrs: string, name: string) =>
   attrs.match(new RegExp(`\\b${name}="([^"]*)"`, 'i'))?.[1];
 const links = (html: string) =>
@@ -650,11 +662,13 @@ test('AC8: eligible is an eligible card with a check icon tile, the unchanged fo
     assert.ok(await hasIcon(tile, 'check'), 'check icon in the tile');
     assert.ok(allIconsHidden(card), 'icons hidden');
     const form = card.match(/<form\b([^>]*)>/)?.[1] ?? '';
-    assert.match(form, /novalidate=""/);
+    // React 19 writes the attribute as `noValidate=""`; HTML attribute names
+    // are case-insensitive.
+    assert.match(form, /\bnovalidate=""/i);
     const input = card.match(/<input\b[^>]*>/)?.[0] ?? '';
     for (const re of [
-      /autocomplete="name"/,
-      /maxlength="80"/,
+      /\bautocomplete="name"/i,
+      /\bmaxlength="80"/i,
       /dir="auto"/,
       /name="printedName"/,
       /aria-describedby="[^"]+-name-hint [^"]+-name-final"/,
@@ -724,7 +738,7 @@ test('AC11: the summary card has a search-icon focusable h2, then the rows Statu
     const summary = byClass(html, 'certificate-summary');
     const h2 = summary.match(/<h2\b([^>]*)>([\s\S]*?)<\/h2>/);
     assert.ok(h2, 'summary h2');
-    assert.match(h2[1]!, /tabindex="-1"/);
+    assert.match(h2[1]!, /\btabindex="-1"/i);
     const id = attr(h2[1]!, 'id');
     assert.ok(id, 'h2 id');
     assert.equal(
@@ -1030,7 +1044,15 @@ test('AC19: revoked shows only the Status row (danger chip) and the revocation s
       html.indexOf(sentence) > html.indexOf(status),
       'sentence after the row',
     );
-    assert.equal(textOf(html).includes(t.verify.name), false, 'no name label');
+    // The required, unchanged privacy line names "name" in its sentence (AR
+    // "والاسم"), so the label is looked for outside `.certificate-privacy`.
+    const privacy = byClass(html, 'certificate-privacy');
+    assert.ok(textOf(privacy).includes(t.verify.privacy), 'privacy line');
+    assert.equal(
+      textOf(withoutClass(html, 'certificate-privacy')).includes(t.verify.name),
+      false,
+      'no name label',
+    );
     assert.equal(html.includes(printedName), false);
   }
 });
@@ -1220,7 +1242,7 @@ test('AC28: one h1 per page, no skipped heading level, h3 only for Download, eve
     for (const m of h3)
       assert.equal(textOf(m[1]!), (await copy(locale)).downloadTitle, name);
     assert.ok(allIconsHidden(html), `${locale} ${name}: icons hidden`);
-    assert.doesNotMatch(html, /tabindex="[1-9]/, `${locale} ${name}`);
+    assert.doesNotMatch(html, /\btabindex="[1-9]/i, `${locale} ${name}`);
   }
   // The full issued page: h1, document h2, summary h2, download h3.
   const { result: page } = await renderPage('en', issued());
