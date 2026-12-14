@@ -9,6 +9,7 @@ import {
 } from '@elzero/shared';
 import type { StudyError, StudyResult } from '../api-client';
 import type { Locale } from '../preferences';
+import { ClockIcon, PlayIcon, TargetIcon } from '../roadmap/roadmap-icons';
 import {
   displaySeconds,
   formatClock,
@@ -19,6 +20,7 @@ import {
   shouldAutoPause,
   type PlannerStatus,
 } from '../planner-timer';
+import { calendarDateText, formatNumber } from './planner-copy';
 
 type Today = StudyResult<StudyTodayResponse>;
 type ActionResult = { error: StudyError | null; today: Today | null };
@@ -32,7 +34,6 @@ export type PlannerActions = {
 
 const text = {
   en: {
-    title: 'Planner',
     timer: 'Focus timer',
     start: 'Start focus',
     pause: 'Pause',
@@ -62,7 +63,6 @@ const text = {
     signIn: 'Sign in',
   },
   ar: {
-    title: 'المخطط',
     timer: 'مؤقت التركيز',
     start: 'ابدأ التركيز',
     pause: 'إيقاف مؤقت',
@@ -251,32 +251,40 @@ export function PlannerView({
 
   if (!today.ok) {
     return (
-      <section className="page-content planner-page">
-        <h1>{t.title}</h1>
-        <p role="status">
-          {today.error === 'unauthenticated'
-            ? t.login
-            : today.error === 'unavailable'
-              ? t.unavailable
-              : t.error}
-        </p>
-        <div className="actions">
-          {today.error === 'unauthenticated' ? (
-            <Link className="ui-button ui-button-filled" href="/login">
-              {t.signIn}
-            </Link>
-          ) : (
-            <Button
-              variant="outlined"
-              onClick={reload}
-              aria-disabled={busy}
-              aria-busy={busy}
-            >
-              {t.retry}
-            </Button>
-          )}
-        </div>
-      </section>
+      <div className="planner-timer-area">
+        <Card
+          tone="outlined"
+          className="habits-card planner-timer"
+          aria-labelledby="planner-timer-title"
+        >
+          <TimerHead title={t.timer} />
+          <div className="planner-timer-body">
+            <p role="status">
+              {today.error === 'unauthenticated'
+                ? t.login
+                : today.error === 'unavailable'
+                  ? t.unavailable
+                  : t.error}
+            </p>
+            <div className="planner-controls">
+              {today.error === 'unauthenticated' ? (
+                <Link className="ui-button ui-button-filled" href="/login">
+                  {t.signIn}
+                </Link>
+              ) : (
+                <Button
+                  variant="outlined"
+                  onClick={reload}
+                  aria-disabled={busy}
+                  aria-busy={busy}
+                >
+                  {t.retry}
+                </Button>
+              )}
+            </div>
+          </div>
+        </Card>
+      </div>
     );
   }
 
@@ -310,16 +318,18 @@ export function PlannerView({
             : null;
 
   return (
-    <section className="page-content planner-page">
-      <h1>{t.title}</h1>
-      <div className="planner-grid">
-        <Card className="planner-timer" aria-labelledby="planner-timer-title">
-          <div className="planner-card-head">
-            <h2 id="planner-timer-title">{t.timer}</h2>
-            <div role="status" aria-live="polite" aria-atomic="true">
-              <StatusBadge tone={tones[status]}>{t.status[status]}</StatusBadge>
-            </div>
+    <div className="planner-timer-area">
+      <Card
+        tone="outlined"
+        className="habits-card planner-timer"
+        aria-labelledby="planner-timer-title"
+      >
+        <TimerHead title={t.timer}>
+          <div role="status" aria-live="polite" aria-atomic="true">
+            <StatusBadge tone={tones[status]}>{t.status[status]}</StatusBadge>
           </div>
+        </TimerHead>
+        <div className="planner-timer-body">
           {session ? (
             <p className="planner-clock">
               <span className="visually-hidden">{t.elapsed}: </span>
@@ -330,6 +340,7 @@ export function PlannerView({
           ) : (
             <p className="hint">{t.idle}</p>
           )}
+          <p className="hint">{t.autoPause}</p>
           <div className="planner-controls">
             {/* One stable main control: its label and action follow the
                 session state, so keyboard focus is never lost. */}
@@ -344,6 +355,7 @@ export function PlannerView({
               aria-disabled={busy}
               aria-busy={busy}
             >
+              {session?.state !== 'running' && <PlayIcon />}
               {!session
                 ? t.start
                 : session.state === 'running'
@@ -372,32 +384,61 @@ export function PlannerView({
               {noticeText}
             </Banner>
           )}
-          <p className="hint">{t.autoPause}</p>
-        </Card>
-        <Card className="planner-today" aria-labelledby="planner-today-title">
-          <h2 id="planner-today-title">
-            {t.today}{' '}
-            <time className="hint" dateTime={data.date}>
-              {data.date}
-            </time>
-          </h2>
-          <Goal
-            label={t.minutes}
-            value={data.minutes}
-            goal={data.minutesGoal}
-            t={t}
-          />
-          <Goal
-            label={t.tasks}
-            value={data.tasks}
-            goal={data.tasksGoal}
-            t={t}
-          />
-          {noPlan && <p className="hint">{t.noPlan}</p>}
-        </Card>
-      </div>
+        </div>
+      </Card>
+      <Card
+        tone="outlined"
+        className="habits-card planner-today"
+        aria-labelledby="planner-today-title"
+      >
+        <div className="planner-card-head">
+          <div className="planner-card-title">
+            <TargetIcon />
+            <h2 id="planner-today-title">
+              {t.today}{' '}
+              <time className="hint" dateTime={data.date}>
+                {calendarDateText(locale, data.date)}
+              </time>
+            </h2>
+          </div>
+        </div>
+        <Goal
+          label={t.minutes}
+          value={data.minutes}
+          goal={data.minutesGoal}
+          locale={locale}
+          t={t}
+        />
+        <Goal
+          label={t.tasks}
+          value={data.tasks}
+          goal={data.tasksGoal}
+          locale={locale}
+          t={t}
+        />
+        {noPlan && <p className="hint">{t.noPlan}</p>}
+      </Card>
       <p className="hint planner-estimate">{t.estimate}</p>
-    </section>
+    </div>
+  );
+}
+
+/** The timer card head: the icon and h2, then the status at the inline end. */
+function TimerHead({
+  title,
+  children,
+}: {
+  title: string;
+  children?: React.ReactNode;
+}) {
+  return (
+    <div className="planner-card-head">
+      <div className="planner-card-title">
+        <ClockIcon />
+        <h2 id="planner-timer-title">{title}</h2>
+      </div>
+      {children}
+    </div>
   );
 }
 
@@ -405,11 +446,13 @@ function Goal({
   label,
   value,
   goal,
+  locale,
   t,
 }: {
   label: string;
   value: number;
   goal: number | null;
+  locale: Locale;
   t: (typeof text)['en'];
 }) {
   return (
@@ -419,11 +462,12 @@ function Goal({
         <span>
           {goal === null ? (
             <>
-              <bdi>{value}</bdi> · {t.noGoal}
+              <bdi>{formatNumber(locale, value)}</bdi> · {t.noGoal}
             </>
           ) : (
             <>
-              <bdi>{value}</bdi> {t.of} <bdi>{goal}</bdi>
+              <bdi>{formatNumber(locale, value)}</bdi> {t.of}{' '}
+              <bdi>{formatNumber(locale, goal)}</bdi>
             </>
           )}
         </span>
