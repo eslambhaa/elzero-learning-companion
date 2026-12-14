@@ -16,6 +16,7 @@ import {
   type CryptoKey,
 } from 'jose';
 import { createManualReviewStore } from '@elzero/database';
+import { manualReviewReviewerSchema } from '@elzero/shared';
 import { createTestDatabase } from '@elzero/database/testing';
 import { createApp, type AppOptions } from './app.js';
 
@@ -102,6 +103,10 @@ async function user(reviewer = false) {
   return id;
 }
 async function review(owner: string) {
+  return (await reviewOf(owner)).id;
+}
+// Also returns the submission id (#118 streak tests).
+async function reviewOf(owner: string) {
   const key = `task.${++seq}`;
   const c = database.client;
   const item = (
@@ -119,12 +124,13 @@ async function review(owner: string) {
       [owner, version, item, stage],
     )
   ).rows[0].id;
-  return (
+  const id = (
     await c.query<{ id: string }>(
       `select (manual_review_private.open_review($1, 'project_submission')->>'id') as id`,
       [sub],
     )
   ).rows[0].id;
+  return { id, sub };
 }
 const path = (id: string, tail = '') => `/v1/manual-reviews/${id}${tail}`;
 
@@ -220,4 +226,98 @@ test('AC7/AC8: appeal 409 rules and a different reviewer for the appeal', async 
     (await call('POST', second, path(appealId, '/claim'))).statusCode,
     200,
   );
+});
+
+// #118 (118a): a passed finalize records a streak day without changing the
+// response; a failed streak record is logged by category only.
+const streakCount = async (learner: string) =>
+  (
+    await database.client.query<{ n: number }>(
+      'select count(*)::int as n from public.streak_days where user_id = $1',
+      [learner],
+    )
+  ).rows[0].n;
+async function claimAndScore(
+  target: ReturnType<typeof createApp>,
+  actor: string,
+  id: string,
+) {
+  const send = async (method: 'POST' | 'PUT', url: string, body?: object) =>
+    target.inject({
+      method,
+      url,
+      headers: { authorization: `Bearer ${await sign(actor)}` },
+      ...(body !== undefined && { payload: body }),
+    });
+  assert.equal((await send('POST', path(id, '/claim'))).statusCode, 200);
+  assert.equal(
+    (await send('PUT', path(id, '/scores'), { scores, feedback: 'ok' }))
+      .statusCode,
+    200,
+  );
+  return () => send('POST', path(id, '/finalize'));
+}
+
+test('#118 AC10: a passed finalize keeps its body and records one streak day', async () => {
+  const learner = await user();
+  const reviewer = await user(true);
+  const { id, sub } = await reviewOf(learner);
+  const finalize = await claimAndScore(app, reviewer, id);
+  const res = await finalize();
+  assert.equal(res.statusCode, 200, res.body);
+  const body = manualReviewReviewerSchema.parse(res.json());
+  assert.equal(body.verdict, 'pass');
+  for (const banned of [
+    'user_id',
+    'userId',
+    'submission_id',
+    'submissionId',
+    'streak',
+    learner,
+    sub,
+  ])
+    assert.ok(!res.body.includes(banned), `body leaks ${banned}`);
+  assert.equal(await streakCount(learner), 1);
+});
+
+test('#118 AC9: a failed streak record still answers 200 and logs one id-free line', async () => {
+  const lines: string[] = [];
+  const logged = createApp({
+    auth,
+    manualReviews: createManualReviewStore(database.db),
+    logStream: { write: (line: string) => void lines.push(line) },
+  });
+  const learner = await user();
+  const reviewer = await user(true);
+  const { id, sub } = await reviewOf(learner);
+  const fn =
+    'streak_private.record_activity(uuid,text,text,timestamptz,text,integer,integer)';
+  try {
+    const finalize = await claimAndScore(logged, reviewer, id);
+    await database.client.query(
+      `alter function ${fn} rename to record_activity_off`,
+    );
+    let res: Awaited<ReturnType<typeof finalize>> | undefined;
+    try {
+      res = await finalize();
+    } finally {
+      await database.client.query(
+        'alter function streak_private.record_activity_off(uuid,text,text,timestamptz,text,integer,integer) rename to record_activity',
+      );
+    }
+    assert.ok(res);
+    assert.equal(res.statusCode, 200, res.body);
+    const body = manualReviewReviewerSchema.parse(res.json());
+    assert.equal(body.verdict, 'pass');
+    assert.ok(!res.body.includes('streak'));
+    assert.equal(await streakCount(learner), 0);
+    const failures = lines.filter((line) =>
+      line.includes('"category":"streak_record_failed"'),
+    );
+    assert.equal(failures.length, 1, lines.join('\n'));
+    for (const value of [id, learner, sub, reviewer])
+      assert.ok(!failures[0].includes(value), 'log line leaks an id');
+  } finally {
+    await logged.close();
+  }
 });

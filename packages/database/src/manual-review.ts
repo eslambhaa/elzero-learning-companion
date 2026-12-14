@@ -4,6 +4,10 @@ import type {
   ManualReviewReviewerView,
 } from '@elzero/shared';
 import type { Database, UserTransaction } from './index.js';
+import {
+  recordVerifiedActivity,
+  type VerifiedActivityResult,
+} from './streak.js';
 import { awardXp } from './xp.js';
 
 // Outcomes of the manual_review_private functions (migration 0017). The
@@ -33,10 +37,16 @@ export type ManualReviewStore = {
     scores: Record<string, number>,
     feedback: string,
   ): Promise<ManualReviewResult<ManualReviewReviewerView>>;
+  // A passed review also records a streak day after the commit (#118);
+  // `streak` is present only when that was attempted.
   finalize(
     reviewerId: string,
     reviewId: string,
-  ): Promise<ManualReviewResult<ManualReviewReviewerView>>;
+  ): Promise<
+    ManualReviewResult<ManualReviewReviewerView> & {
+      streak?: VerifiedActivityResult;
+    }
+  >;
 };
 
 // The 0017 row as to_jsonb returns it; review-queue.ts reads it too.
@@ -138,31 +148,72 @@ async function awardPass(tx: UserTransaction, row: Stored) {
   );
 }
 
+// A finalized pass records one streak day (kind task, ref = submission id)
+// after the finalize transaction has committed, so a streak error never rolls
+// back the review or its XP. The day is the one the learner submitted the
+// work (owner Q1-A). Best-effort: any error is 'failed', never thrown. An
+// appeal of the same submission reuses the ref and adds nothing.
+async function recordPassDay(
+  db: Database,
+  row: Stored,
+): Promise<VerifiedActivityResult> {
+  try {
+    const userId = row.user_id as string;
+    const [submission] = await db
+      .select({ result: sql<{ submittedAt: string } | null>`result` })
+      .from(
+        sql`assignment_private.get_submission(${userId}::uuid, ${row.submission_id}::uuid) as result`,
+      );
+    const submittedAt = submission?.result?.submittedAt;
+    if (!submittedAt) return 'failed';
+    return await recordVerifiedActivity(db, {
+      userId,
+      kind: 'task',
+      ref: row.submission_id as string,
+      occurredAt: new Date(submittedAt),
+    });
+  } catch {
+    return 'failed';
+  }
+}
+
 export function createManualReviewStore(db: Database): ManualReviewStore {
   // Runs one private function; unknown ids are not_found without a query.
-  async function run<T>(
+  // Returns the committed row too, for work that must follow the commit.
+  async function call(
     ids: unknown[],
-    call: ReturnType<typeof sql>,
-    view: (row: Stored) => T,
+    query: ReturnType<typeof sql>,
     after?: (tx: UserTransaction, row: Stored) => Promise<void>,
-  ): Promise<ManualReviewResult<T>> {
+  ): Promise<
+    { outcome: 'ok'; row: Stored } | { outcome: ManualReviewFailure }
+  > {
     if (!ids.every((id) => typeof id === 'string' && uuid.test(id)))
       return { outcome: 'not_found' };
     try {
       const row = await db.transaction(async (tx) => {
         const [result] = await tx
           .select({ result: sql<Stored>`result` })
-          .from(sql`${call} as result`);
+          .from(sql`${query} as result`);
         if (result && after) await after(tx, result.result);
         return result?.result;
       });
       if (!row) throw new Error('Manual review returned no row.');
-      return { outcome: 'ok', review: view(row) };
+      return { outcome: 'ok', row };
     } catch (error) {
       const failure = failureOf(error);
       if (failure) return { outcome: failure };
       throw error;
     }
+  }
+  async function run<T>(
+    ids: unknown[],
+    query: ReturnType<typeof sql>,
+    view: (row: Stored) => T,
+  ): Promise<ManualReviewResult<T>> {
+    const result = await call(ids, query);
+    return result.outcome === 'ok'
+      ? { outcome: 'ok', review: view(result.row) }
+      : result;
   }
   return {
     learnerView: (userId, id) =>
@@ -190,12 +241,18 @@ export function createManualReviewStore(db: Database): ManualReviewStore {
         sql`manual_review_private.save_scores(${actor}::uuid, ${id}::uuid, ${JSON.stringify(scores)}::jsonb, ${feedback})`,
         reviewer,
       ),
-    finalize: (actor, id) =>
-      run(
+    finalize: async (actor, id) => {
+      const result = await call(
         [actor, id],
         sql`manual_review_private.finalize_review(${actor}::uuid, ${id}::uuid)`,
-        reviewer,
         awardPass,
-      ),
+      );
+      if (result.outcome !== 'ok') return result;
+      const { row } = result;
+      const review = reviewer(row);
+      if (row.state !== 'finalized' || row.verdict !== 'pass')
+        return { outcome: 'ok', review };
+      return { outcome: 'ok', review, streak: await recordPassDay(db, row) };
+    },
   };
 }

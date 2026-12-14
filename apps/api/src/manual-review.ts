@@ -121,7 +121,21 @@ export function registerManualReviews(
   );
   v1.post(
     '/manual-reviews/:id/finalize',
-    handle((s, user, id) => s.finalize(user, id), asReviewer, { write: true }),
+    handle(
+      async (s, user, id, request) => {
+        const result = await s.finalize(user, id);
+        // A passed review still succeeds when its streak day was not saved
+        // (best-effort, #118); log the category only, never ids.
+        if ('streak' in result && result.streak === 'failed')
+          request.log.warn(
+            { category: 'streak_record_failed' },
+            'streak record failed',
+          );
+        return result;
+      },
+      asReviewer,
+      { write: true },
+    ),
   );
   v1.put('/manual-reviews/:id/scores', {
     errorHandler: (error: { code?: string }, request, reply) =>
