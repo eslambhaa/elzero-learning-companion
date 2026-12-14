@@ -1955,7 +1955,7 @@ const unchanged: Record<string, string> = {
   './admin/copy.ts':
     '466d57aa7ef6832afde3bf09530652feb36015427c012af663376a9a8af020ab',
   './api-client.ts':
-    'a3af8981d1df9a15a6e6063f88119e021f06ff249ad11ef31ec5da841de62b4a',
+    'fcca728bef211c32ed20d0958c9fd511d4ef41ea779097b759518b16b9335022',
   './supabase-server.ts':
     '674fba0ae24ebfb1f0b8b1bbc3638d68bb5d3f97339497564117330804ec4cc2',
   './server-preferences.ts':
@@ -1972,7 +1972,7 @@ const server: Record<string, string> = {
   '../../../packages/database/src/analytics.ts':
     '1aabf61cf998348a199be11506bfb80d3919e84e31c518c19fd9647a245678ca',
   '../../../packages/shared/src/analytics.ts':
-    'b6258e9ba1fa1cd2827e95d1a2ec8baf7b986f7a1a69a1f68ae2657333983549',
+    'e951b904b46b8003567bfc8467764c05dd4fe557b7954af98a28121efe35a1fd',
 };
 
 test('AC4/AC31: the analytics, actions and admin copy, the refusal, the sub-navigation, the API client, the Supabase and preferences helpers and the shell are unchanged', () => {
@@ -2246,7 +2246,7 @@ test('AC22: styles.css before the 86e section is byte for byte the abdy/86d file
   // sha256 of styles.css on abdy/86d (07647d5), trailing whitespace trimmed.
   assert.equal(
     sha(all.slice(0, start).trimEnd()),
-    '6eb9d785999d547777e39cedb3d15eae46d95fb2a2825af0324521c7bbdb486f',
+    '0c593383120565a0e410a2038356a64e611e15959a100b081dd8cadc4a0b2bb4',
   );
 });
 

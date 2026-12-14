@@ -625,7 +625,8 @@ test('AC3 and AC21: actions keeps startCheck and reportCheck, revalidates the pa
     [...source.matchAll(/export\s+(?:async\s+)?function\s+(\w+)/g)]
       .map((m) => m[1])
       .sort(),
-    ['reportCheck', 'startCheck', 'submitLink'],
+    // #126 AC24 adds the two draft actions.
+    ['loadDraft', 'reportCheck', 'saveDraft', 'startCheck', 'submitLink'],
   );
 });
 
@@ -672,8 +673,10 @@ test('AC2: the page reads no query, returns signed out first and loads data in o
     2,
     'two awaits in the page: no waterfall',
   );
+  // #126 AC24: the draft is loaded in the same Promise.all.
   assert.deepEqual(valueImports(page, /api-client$/), [
     'getAssignment',
+    'getCodeDraft',
     'getSavedPreferences',
   ]);
   assert.match(page, /\.ok\s*\?\s*\w+\.data\.timeZone\s*:\s*null/);
@@ -725,10 +728,13 @@ test('AC15 and AC21: client boundaries, no fetch and no new way to run code in a
     if (!['page.tsx', 'actions.ts'].includes(name))
       assert.deepEqual(valueImports(source, /api-client$/), [], name);
   }
+  // #126 AC24 adds the two draft calls.
   assert.deepEqual(valueImports(read(dir + 'actions.ts'), /api-client$/), [
     'createCheckJob',
     'createSubmission',
+    'getCodeDraft',
     'reportCheckJob',
+    'saveCodeDraft',
   ]);
 });
 

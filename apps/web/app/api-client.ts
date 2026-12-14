@@ -16,6 +16,9 @@ import {
   lessonNoteConflictDetailsSchema,
   lessonNotePutSchema,
   lessonNoteResponseSchema,
+  codeDraftConflictDetailsSchema,
+  codeDraftPutSchema,
+  codeDraftResponseSchema,
   type LessonResponse,
   type RoadmapResponse,
   assignmentResponseSchema,
@@ -102,6 +105,7 @@ import {
   type SavedPreferences,
 } from './api-preferences';
 import type { NoteResult } from './note-sync';
+import type { CodeDraftResult } from './code-draft-sync';
 import { createSupabaseServerClient } from './supabase-server';
 
 // Server-only: calls the API with the learner's Supabase access token. Every
@@ -551,6 +555,78 @@ async function noteRequest(key: string, body?: unknown): Promise<NoteResult> {
     // An invalid URL, network error or timeout.
     return { status: 'unavailable' };
   }
+}
+
+// The caller's private code editor draft for an assignment (#126). A 409
+// carries the server's draft; a 429 carries Retry-After. The draft is never
+// logged.
+async function draftRequest(
+  key: string,
+  body?: unknown,
+): Promise<CodeDraftResult> {
+  const base = process.env.NEXT_PUBLIC_API_URL;
+  if (!base) return { status: 'unavailable' };
+  const token = await sessionToken();
+  if (!token) return { status: 'unauthenticated' };
+  try {
+    const response = await fetch(
+      new URL(`/v1/assignments/${encodeURIComponent(key)}/draft`, base),
+      {
+        method: body === undefined ? 'GET' : 'PUT',
+        headers: {
+          authorization: `Bearer ${token}`,
+          ...(body !== undefined && { 'content-type': 'application/json' }),
+        },
+        ...(body !== undefined && { body: JSON.stringify(body) }),
+        cache: 'no-store',
+        signal: AbortSignal.timeout(timeoutMs),
+      },
+    );
+    if (response.status === 409) {
+      const problem = problemDetailsSchema.safeParse(
+        await response.json().catch(() => null),
+      );
+      const details = codeDraftConflictDetailsSchema.safeParse(
+        problem.data?.details,
+      );
+      return details.success
+        ? { status: 'conflict', draft: details.data.draft }
+        : { status: 'failed' };
+    }
+    if (response.status === 429) {
+      const seconds = Number(response.headers.get('retry-after'));
+      return {
+        status: 'rateLimited',
+        retryAfterSeconds:
+          Number.isInteger(seconds) && seconds > 0
+            ? Math.min(seconds, 3600)
+            : 60,
+      };
+    }
+    if (response.status === 400) return { status: 'invalid' };
+    if (response.status === 401) return { status: 'unauthenticated' };
+    if (response.status === 403) return { status: 'locked' };
+    if (response.status === 404) return { status: 'notFound' };
+    if (response.status === 503) return { status: 'unavailable' };
+    if (!response.ok) return { status: 'failed' };
+    const result = codeDraftResponseSchema.safeParse(await response.json());
+    return result.success
+      ? { status: 'ok', draft: result.data.draft }
+      : { status: 'failed' };
+  } catch {
+    // An invalid URL, network error or timeout.
+    return { status: 'unavailable' };
+  }
+}
+
+export function getCodeDraft(key: string) {
+  return draftRequest(key);
+}
+export function saveCodeDraft(key: string, body: unknown) {
+  const parsed = codeDraftPutSchema.safeParse(body);
+  if (!parsed.success)
+    return Promise.resolve<CodeDraftResult>({ status: 'invalid' });
+  return draftRequest(key, parsed.data);
 }
 
 export function getLessonNote(key: string) {

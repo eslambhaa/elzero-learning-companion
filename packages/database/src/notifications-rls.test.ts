@@ -146,17 +146,19 @@ test('AC1: journal has 0028_notifications once, after every earlier entry and af
   assert.equal(mine.length, 1, 'one 0028_notifications entry');
   const entry = mine[0];
   assert.ok(existsSync(`${migrationsFolder}/${tag}.sql`), 'SQL file');
-  // Only 0029_analytics (39a), 0030_audit_uuid_ids (#115) and
-  // 0031_idempotency_key_retention (#101) may follow 0028.
+  // Only 0029_analytics (39a), 0030_audit_uuid_ids (#115),
+  // 0031_idempotency_key_retention (#101) and 0032_code_drafts (#126) may
+  // follow 0028.
   const following: Record<number, string> = {
     [entry.idx + 1]: '0029_analytics',
     [entry.idx + 2]: '0030_audit_uuid_ids',
     [entry.idx + 3]: '0031_idempotency_key_retention',
+    [entry.idx + 4]: '0032_code_drafts',
   };
   const later = entries.filter((e) => e.idx > entry.idx);
   assert.ok(
     later.every((e) => following[e.idx] === e.tag),
-    'only 0029_analytics, 0030_audit_uuid_ids and 0031_idempotency_key_retention come after 0028',
+    'only 0029_analytics, 0030_audit_uuid_ids, 0031_idempotency_key_retention and 0032_code_drafts come after 0028',
   );
   assert.ok(entry.idx > 26, 'idx after 0026');
   const others = entries.filter((e) => e !== entry && !later.includes(e));

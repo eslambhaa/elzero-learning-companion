@@ -454,20 +454,23 @@ after(() => database.close());
 
 // --- AC1-AC2: migration file and journal ------------------------------------------
 
-test('AC1: journal has 0030_audit_uuid_ids once, right after 0029_analytics, followed only by 0031_idempotency_key_retention', () => {
+test('AC1: journal has 0030_audit_uuid_ids once, right after 0029_analytics, followed only by 0031_idempotency_key_retention and 0032_code_drafts', () => {
   const entries = journal();
   const mine = entries.filter((e) => e.tag === tag);
   assert.equal(mine.length, 1, 'one 0030_audit_uuid_ids entry');
   const entry = mine[0];
   assert.ok(existsSync(`${migrationsFolder}/${tag}.sql`), 'SQL file');
   assert.equal(entry.idx, 30, 'idx 30');
-  // Only 0031_idempotency_key_retention (#101) may follow 0030.
+  // Only 0031_idempotency_key_retention (#101) and 0032_code_drafts (#126)
+  // may follow 0030.
+  const following: Record<number, string> = {
+    31: '0031_idempotency_key_retention',
+    32: '0032_code_drafts',
+  };
   const later = entries.filter((e) => e.idx > entry.idx);
   assert.ok(
-    later.every(
-      (e) => e.idx === 31 && e.tag === '0031_idempotency_key_retention',
-    ),
-    'only 0031_idempotency_key_retention comes after 0030',
+    later.every((e) => following[e.idx] === e.tag),
+    'only 0031_idempotency_key_retention and 0032_code_drafts come after 0030',
   );
   assert.equal(
     entries.find((e) => e.idx === 29)?.tag,

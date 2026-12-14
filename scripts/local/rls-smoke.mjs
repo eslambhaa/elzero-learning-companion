@@ -42,6 +42,11 @@
 // Learner B is made admin for the check through the owner SQL and revoked
 // afterwards; the result holds no user id. Nothing is written by the reads.
 //
+// Code drafts (#126): through PostgREST a learner cannot write the drafts
+// table (drafts change only through the API's save_draft) or call
+// save_draft, and reads return only their own rows. The owner seeds one
+// draft per learner and one for a temporary account, and removes them after.
+//
 // `--force-leak` adds a temporary permissive policy on public.profiles (local
 // database only) to prove the check fails; the policy is always dropped.
 import { randomBytes } from 'node:crypto';
@@ -648,6 +653,90 @@ async function checkNotifications(owner) {
   }
 }
 
+// code drafts (#126): every learner write is refused, save_draft cannot be
+// called through PostgREST, and reads return own rows only, checked against
+// seeded rows so a leaking policy shows.
+async function checkCodeDrafts(owner) {
+  const mine = session.A.userId;
+  const assignment = 'local-smoke.code-draft';
+  for (const [method, query, body] of [
+    [
+      'POST',
+      '',
+      {
+        user_id: mine,
+        assignment_key: assignment,
+        html: '<p>x</p>',
+        css: '',
+        version: 1,
+      },
+    ],
+    ['PATCH', `?user_id=eq.${mine}`, { html: '<p>y</p>' }],
+    ['DELETE', `?user_id=eq.${mine}`],
+  ]) {
+    const res = await authFetch(stack, `/rest/v1/code_drafts${query}`, {
+      method,
+      bearer: session.A.accessToken,
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    report(res.status >= 400, `A ${method} code_drafts: HTTP ${res.status}`);
+  }
+  const rpc = await authFetch(stack, '/rest/v1/rpc/save_draft', {
+    method: 'POST',
+    bearer: session.A.accessToken,
+    headers: { 'Content-Profile': 'code_drafts_private' },
+    body: JSON.stringify({
+      actor: mine,
+      assignment_key: assignment,
+      html: '<p>x</p>',
+      css: '',
+      base_version: 0,
+    }),
+  });
+  report(
+    rpc.status >= 400,
+    `A rpc code_drafts_private.save_draft: ${rpc.status}`,
+  );
+  // One draft per learner (removed afterwards) and one for a temporary
+  // account (removed by the cascade).
+  const [{ id: temp }] =
+    await owner`insert into auth.users (id) values (gen_random_uuid()) returning id`;
+  const seeded = [];
+  try {
+    await owner`insert into public.code_drafts (user_id, assignment_key, html, css, version)
+      values (${temp}, ${assignment}, '<p>temp</p>', '', 1)`;
+    for (const { label } of learners) {
+      const id = session[label].userId;
+      const rows =
+        await owner`insert into public.code_drafts (user_id, assignment_key, html, css, version)
+        values (${id}, ${assignment}, ${`<p>${label}</p>`}, '', 1)
+        on conflict (user_id, assignment_key) do nothing returning user_id`;
+      if (rows.length > 0) seeded.push(id);
+    }
+    for (const [me, other] of [
+      ['A', 'B'],
+      ['B', 'A'],
+    ]) {
+      const res = await authFetch(
+        stack,
+        '/rest/v1/code_drafts?select=user_id,assignment_key',
+        { bearer: session[me].accessToken },
+      );
+      const rows = Array.isArray(res.body) ? res.body : [];
+      const own = rows.filter((r) => r.user_id === session[me].userId);
+      const foreign = rows.length - own.length;
+      report(
+        res.status === 200 && foreign === 0 && own.length > 0,
+        `${me} -> code_drafts: HTTP ${res.status}, ${own.length} own, ${foreign} rows of ${other} or another account`,
+      );
+    }
+  } finally {
+    for (const id of seeded)
+      await owner`delete from public.code_drafts where user_id = ${id} and assignment_key = ${assignment}`;
+    await owner`delete from auth.users where id = ${temp}`;
+  }
+}
+
 // analytics (#39, 39a): grants, a PostgREST call refused, the admin check,
 // the min_cell floor and no user id in the aggregates.
 async function checkAnalytics(owner) {
@@ -768,6 +857,7 @@ try {
   await checkReviewQueue(owner);
   await checkAdminActions(owner);
   await checkNotifications(owner);
+  await checkCodeDrafts(owner);
   await checkAnalytics(owner);
 } finally {
   if (forceLeak) {

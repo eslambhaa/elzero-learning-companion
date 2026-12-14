@@ -2166,7 +2166,7 @@ const sha = (path: string) =>
 const unchangedHashes: [string, string][] = [
   [
     './api-client.ts',
-    'a3af8981d1df9a15a6e6063f88119e021f06ff249ad11ef31ec5da841de62b4a',
+    'fcca728bef211c32ed20d0958c9fd511d4ef41ea779097b759518b16b9335022',
   ],
   [
     './api-preferences.ts',

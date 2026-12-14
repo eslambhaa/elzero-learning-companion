@@ -329,24 +329,25 @@ after(() => database.close());
 
 // --- AC1-AC2: migration file and journal ------------------------------------------
 
-test('AC1: journal has 0031_idempotency_key_retention once, last, right after 0030_audit_uuid_ids', () => {
+test('AC1: journal has 0031_idempotency_key_retention once, right after 0030_audit_uuid_ids, followed only by 0032_code_drafts', () => {
   const entries = journal();
   const mine = entries.filter((e) => e.tag === tag);
   assert.equal(mine.length, 1, 'one 0031_idempotency_key_retention entry');
   const entry = mine[0];
   assert.ok(existsSync(`${migrationsFolder}/${tag}.sql`), 'SQL file');
   assert.equal(entry.idx, 31, 'idx 31');
-  assert.equal(
-    entry.idx,
-    Math.max(...entries.map((e) => e.idx)),
-    '0031 is the last entry',
+  // Only 0032_code_drafts (#126) may follow 0031.
+  const later = entries.filter((e) => e.idx > entry.idx);
+  assert.ok(
+    later.every((e) => e.idx === 32 && e.tag === '0032_code_drafts'),
+    'only 0032_code_drafts comes after 0031',
   );
   assert.equal(
     entries.find((e) => e.idx === 30)?.tag,
     '0030_audit_uuid_ids',
     'stacked on 0030',
   );
-  const others = entries.filter((e) => e !== entry);
+  const others = entries.filter((e) => e !== entry && !later.includes(e));
   assert.ok(
     others.every((e) => Number(e.tag.slice(0, 4)) < 31),
     'no other entry numbered 0031 or later',

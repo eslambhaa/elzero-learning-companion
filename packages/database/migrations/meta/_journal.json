@@ -225,6 +225,13 @@
       "when": 1766361600000,
       "tag": "0031_idempotency_key_retention",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1766448000000,
+      "tag": "0032_code_drafts",
+      "breakpoints": true
     }
   ]
 }

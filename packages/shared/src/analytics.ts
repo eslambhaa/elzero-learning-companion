@@ -112,6 +112,7 @@ export type AnalyticsEventSchema = typeof analyticsEventSchema;
 export const analyticsForbiddenSources = [
   'lesson_notes',
   'lesson_note_revisions',
+  'code_drafts',
   'placement_private.attempt_answers',
   'assignment_submissions.github_url',
   'theory_score',

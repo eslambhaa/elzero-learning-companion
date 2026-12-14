@@ -306,6 +306,14 @@ export {
   type LessonNoteStore,
 } from './lesson-notes.js';
 export {
+  createCodeDraftStore,
+  type CodeDraft,
+  type CodeDraftReadResult,
+  type CodeDraftSave,
+  type CodeDraftSaveResult,
+  type CodeDraftStore,
+} from './code-drafts.js';
+export {
   calculateProgress,
   createProgressStore,
   type Progress,

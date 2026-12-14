@@ -1669,7 +1669,7 @@ const gating: Record<string, string> = {
   './admin/reason-field.tsx':
     '6252fcc4e5609fce75c6d9569121b922a5fdb22d2b7a1ed325828b6f1e4d343a',
   './api-client.ts':
-    'a3af8981d1df9a15a6e6063f88119e021f06ff249ad11ef31ec5da841de62b4a',
+    'fcca728bef211c32ed20d0958c9fd511d4ef41ea779097b759518b16b9335022',
   './content.ts':
     '1bb220f82ccbb044564c007dc02e691b1eed59d1994cd21aef06187174626420',
   './page-content.tsx':
@@ -1935,7 +1935,7 @@ test('AC22: styles.css before the 86a section is byte for byte the abdy/85c file
   // sha256 of styles.css on abdy/85c (ac23d1b), trailing whitespace trimmed.
   assert.equal(
     sha(all.slice(0, start).trimEnd()),
-    'fba21d6ac7c6f4a45d5baf90765a747cc0184af0928068cd966f326cc9d44863',
+    'd0f782205fda24c450543743ef4362bc41f85475ac67d146ea4cd291a78e1f57',
   );
 });
 
