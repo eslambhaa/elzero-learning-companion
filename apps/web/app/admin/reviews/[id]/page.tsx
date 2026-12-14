@@ -1,6 +1,7 @@
 import { getAdminMe, getReviewerWork } from '../../../api-client';
 import { getPreferences } from '../../../server-preferences';
 import { AdminNav } from '../../admin-nav';
+import { adminCopy } from '../../copy';
 import { adminReviewsCopy } from '../../reviews-copy';
 import { finalizeReviewAction, saveReviewScoresAction } from '../actions';
 import { ReviewsRefusal } from '../refusal';
@@ -33,8 +34,12 @@ export default async function AdminReview({
   const t = adminReviewsCopy[locale];
   const reviewer = me.ok && me.data.roles.reviewer;
   return (
-    <div className="admin-page">
-      <header>
+    <div className="admin-page admin-content">
+      <header className="admin-header">
+        <div className="eyebrow">
+          <span aria-hidden="true" />
+          {adminCopy[locale].eyebrow}
+        </div>
         <h1>{t.review.title}</h1>
       </header>
       {me.ok && (

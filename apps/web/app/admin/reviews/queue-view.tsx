@@ -6,7 +6,7 @@ import type {
   QueueCheck,
   QueueReview,
 } from '@elzero/shared';
-import { Button } from '@elzero/ui';
+import { AppIcon, Button, Card } from '@elzero/ui';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useId, useRef, useState, useTransition } from 'react';
@@ -23,7 +23,7 @@ export type QueueActions = {
 
 const formatters = (locale: Locale) => ({
   times: new Intl.DateTimeFormat(locale === 'ar' ? 'ar-EG' : 'en', {
-    dateStyle: 'medium',
+    dateStyle: 'long',
     timeStyle: 'short',
     timeZone: 'UTC',
   }),
@@ -158,7 +158,7 @@ export function ReviewQueueView({
       );
     return (
       <Button
-        variant="tonal"
+        variant="filled"
         disabled={busy}
         aria-describedby={nameId}
         onClick={() => run(() => actions.claim(review.id))}
@@ -183,7 +183,7 @@ export function ReviewQueueView({
         </td>
         <td data-label={q.actionColumn}>
           <Button
-            variant="tonal"
+            variant="filled"
             disabled={busy}
             aria-describedby={nameId}
             onClick={() => run(() => actions.startCheck(check.jobId))}
@@ -213,8 +213,14 @@ export function ReviewQueueView({
         )}
       </p>
 
-      <section className="admin-card" aria-labelledby={`${id}-reviews`}>
-        <h2 id={`${id}-reviews`}>{q.reviewsTitle}</h2>
+      <Card
+        className="admin-card admin-queue-card"
+        aria-labelledby={`${id}-reviews`}
+      >
+        <div className="admin-card-head">
+          <AppIcon name="user" />
+          <h2 id={`${id}-reviews`}>{q.reviewsTitle}</h2>
+        </div>
         {queue.reviews.length === 0 ? (
           <p>{q.noReviews}</p>
         ) : (
@@ -276,10 +282,16 @@ export function ReviewQueueView({
           </div>
         )}
         {queue.reviewsMore && <p className="hint">{q.more}</p>}
-      </section>
+      </Card>
 
-      <section className="admin-card" aria-labelledby={`${id}-checks`}>
-        <h2 id={`${id}-checks`}>{q.checksTitle}</h2>
+      <Card
+        className="admin-card admin-queue-card"
+        aria-labelledby={`${id}-checks`}
+      >
+        <div className="admin-card-head">
+          <AppIcon name="warn" />
+          <h2 id={`${id}-checks`}>{q.checksTitle}</h2>
+        </div>
         {queue.checks.length === 0 ? (
           <p>{q.noChecks}</p>
         ) : (
@@ -299,7 +311,7 @@ export function ReviewQueueView({
           </div>
         )}
         {queue.checksMore && <p className="hint">{q.more}</p>}
-      </section>
+      </Card>
     </>
   );
 }

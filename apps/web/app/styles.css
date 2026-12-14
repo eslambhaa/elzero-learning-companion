@@ -7637,3 +7637,142 @@ html[data-reduced-motion='true'] .mascot-launcher .ui-mascot {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* Grading queue restyle (86b of #86), from the Figma Admin review queue table.
+   The queue and review pages take the 86a header and cards; tables sit in a
+   bordered radius-12 wrapper with a tonal header row; the Overdue label is a
+   radius-8 chip; review facts, notes and the total are tonal tiles. Existing
+   variables, logical properties and the shape scale only; every rule is
+   scoped under .admin-content. */
+.admin-content .admin-header .admin-header-intro {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9375rem;
+  max-inline-size: 60ch;
+}
+.admin-content .admin-queue-card,
+.admin-content .admin-review-card,
+.admin-content .admin-score-card,
+.admin-content .admin-final-card {
+  min-inline-size: 0;
+}
+
+/* Tables. */
+.admin-content .admin-table-wrap {
+  margin: 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow-x: auto;
+}
+.admin-content .admin-table th,
+.admin-content .admin-table td {
+  padding-block: 0.75rem;
+  padding-inline: 1rem;
+  border-block-end: 1px solid var(--border);
+  vertical-align: middle;
+  text-align: start;
+}
+.admin-content .admin-table th {
+  background: var(--surface-container);
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.admin-content .admin-table td {
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+.admin-content .admin-table tbody tr:last-child td {
+  border-block-end: 0;
+}
+.admin-content .admin-table bdi.mono {
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 0.8rem;
+}
+/* The status word stays the label; the chip only marks it. */
+.admin-content .admin-overdue {
+  display: inline-flex;
+  align-items: center;
+  margin-block-start: 0.25rem;
+  padding-block: 0.125rem;
+  padding-inline: 0.5rem;
+  border: 0;
+  border-radius: 8px;
+  background: var(--warning-soft);
+  color: var(--text);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.admin-content .admin-link-button {
+  border-radius: 9999px;
+  padding-inline: 1rem;
+  min-block-size: 2.75rem;
+}
+
+/* Review facts, notes and the score form. */
+.admin-content .admin-card .admin-facts {
+  margin: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+.admin-content .admin-card .admin-facts > div {
+  min-inline-size: 0;
+  padding-block: 0.625rem;
+  padding-inline: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-container-low);
+}
+.admin-content .admin-card .admin-facts dt {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.admin-content .admin-card .admin-facts dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.admin-content .admin-note {
+  margin: 0;
+  display: grid;
+  gap: 0.5rem;
+  padding-block: 0.75rem;
+  padding-inline: 1rem;
+  border: 1px solid var(--border);
+  border-inline-start: 4px solid var(--outline);
+  border-radius: 12px;
+  background: var(--surface-container-low);
+}
+.admin-content .admin-check-results {
+  margin: 0;
+  display: grid;
+  gap: 0.25rem;
+  padding-inline-start: 1.25rem;
+}
+.admin-content .admin-score-form .field input[type='number'] {
+  inline-size: min(100%, 8rem);
+}
+.admin-content .admin-total {
+  inline-size: fit-content;
+  margin: 0;
+  padding-block: 0.5rem;
+  padding-inline: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-container-low);
+}
+
+/* Narrow tables: the stacked rows sit inside the bordered wrapper. */
+@media (max-width: 44.9375rem) {
+  .admin-content .admin-table tr {
+    padding-inline: 1rem;
+  }
+  .admin-content .admin-table td {
+    padding-block: 0.25rem;
+    padding-inline: 0;
+    border-block-end: 0;
+  }
+  .admin-content .admin-table tbody tr:last-child {
+    border-block-end: 0;
+  }
+}

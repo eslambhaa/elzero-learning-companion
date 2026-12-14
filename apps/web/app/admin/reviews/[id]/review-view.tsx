@@ -6,7 +6,7 @@ import {
   type ReviewRubricCriterion,
   type ReviewerWork,
 } from '@elzero/shared';
-import { Button, ModalDialog } from '@elzero/ui';
+import { AppIcon, Button, Card, ModalDialog } from '@elzero/ui';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -137,7 +137,7 @@ export function ReviewWorkView({
 
   const numbers = new Intl.NumberFormat(locale === 'ar' ? 'ar-EG' : 'en');
   const times = new Intl.DateTimeFormat(locale === 'ar' ? 'ar-EG' : 'en', {
-    dateStyle: 'medium',
+    dateStyle: 'long',
     timeStyle: 'short',
     timeZone: 'UTC',
   });
@@ -155,7 +155,9 @@ export function ReviewWorkView({
           {error === 'unavailable' || !error ? <a href="">{t.reload}</a> : null}
         </p>
         <p>
-          <Link href="/admin/reviews">{t.back}</Link>
+          <Link className="admin-back" href="/admin/reviews">
+            {t.back}
+          </Link>
         </p>
       </>
     );
@@ -295,10 +297,16 @@ export function ReviewWorkView({
     );
 
   const header = (
-    <section className="admin-card" aria-labelledby={`${id}-title`}>
-      <h2 id={`${id}-title`}>
-        <AssignmentName locale={locale} assignment={work.assignment} />
-      </h2>
+    <Card
+      className="admin-card admin-review-card"
+      aria-labelledby={`${id}-title`}
+    >
+      <div className="admin-card-head">
+        <AppIcon name="info" />
+        <h2 id={`${id}-title`}>
+          <AssignmentName locale={locale} assignment={work.assignment} />
+        </h2>
+      </div>
       <dl className="admin-facts admin-review-facts">
         <div>
           <dt>{r.title}</dt>
@@ -378,7 +386,7 @@ export function ReviewWorkView({
           )}
         </div>
       )}
-    </section>
+    </Card>
   );
 
   // The status line is always rendered with a fixed role, so each new text
@@ -417,8 +425,14 @@ export function ReviewWorkView({
       <>
         {header}
         {status}
-        <section className="admin-card" aria-labelledby={`${id}-result`}>
-          <h2 id={`${id}-result`}>{r.scoresTitle}</h2>
+        <Card
+          className="admin-card admin-final-card"
+          aria-labelledby={`${id}-result`}
+        >
+          <div className="admin-card-head">
+            <AppIcon name="check" />
+            <h2 id={`${id}-result`}>{r.scoresTitle}</h2>
+          </div>
           <div className="admin-table-wrap">
             <table className="admin-table">
               <caption className="visually-hidden">{r.scoresTitle}</caption>
@@ -473,9 +487,11 @@ export function ReviewWorkView({
             </div>
           </dl>
           <p>
-            <Link href="/admin/reviews">{t.back}</Link>
+            <Link className="admin-back" href="/admin/reviews">
+              {t.back}
+            </Link>
           </p>
-        </section>
+        </Card>
       </>
     );
 
@@ -487,8 +503,14 @@ export function ReviewWorkView({
     <>
       {header}
       {status}
-      <section className="admin-card" aria-labelledby={`${id}-scores`}>
-        <h2 id={`${id}-scores`}>{r.scoresTitle}</h2>
+      <Card
+        className="admin-card admin-score-card"
+        aria-labelledby={`${id}-scores`}
+      >
+        <div className="admin-card-head">
+          <AppIcon name="tune" />
+          <h2 id={`${id}-scores`}>{r.scoresTitle}</h2>
+        </div>
         <form
           ref={formRef}
           className="admin-form admin-score-form"
@@ -587,9 +609,11 @@ export function ReviewWorkView({
           )}
         </form>
         <p>
-          <Link href="/admin/reviews">{t.back}</Link>
+          <Link className="admin-back" href="/admin/reviews">
+            {t.back}
+          </Link>
         </p>
-      </section>
+      </Card>
 
       <ModalDialog
         open={confirming}
