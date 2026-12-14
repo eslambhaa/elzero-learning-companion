@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
-  gradingCheckCriteria,
+  checkCriterionById,
   gradingLimits,
   type GradingReport,
 } from '@elzero/shared';
@@ -121,7 +121,7 @@ export function createGradingJobStore(db: Database): GradingJobStore {
       const criteria = JSON.stringify(
         (report.criteria ?? []).map(({ id, passed }) => ({
           id,
-          label: gradingCheckCriteria.find((c) => c.id === id)?.en ?? id,
+          label: checkCriterionById(id)?.en ?? id,
           passed,
         })),
       );

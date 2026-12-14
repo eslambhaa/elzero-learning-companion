@@ -190,6 +190,7 @@ export * from './placement.js';
 export * from './study-timer.js';
 export * from './grading-limits.js';
 export * from './grading.js';
+export * from './assignment-checks.js';
 export * from './manual-review.js';
 export * from './local-day.js';
 export * from './habits.js';

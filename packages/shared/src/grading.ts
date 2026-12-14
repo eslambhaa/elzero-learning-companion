@@ -1,34 +1,18 @@
 import { z } from 'zod';
 import { gradingLimits } from './grading-limits.js';
+import {
+  checkCriterionById,
+  genericCheckCriteria,
+} from './assignment-checks.js';
 
-// A starter set of generic structure checks, until assignments carry their
-// own check definitions. The server stores these labels, never the
-// client's text.
-export const gradingCheckCriteria = [
-  { id: 'has-title', en: 'The page has a title', ar: 'للصفحة عنوان (title)' },
-  {
-    id: 'has-h1',
-    en: 'The page has one h1 heading',
-    ar: 'في الصفحة عنوان h1 واحد',
-  },
-  {
-    id: 'html-lang',
-    en: 'The html element has a lang attribute',
-    ar: 'عنصر html له خاصية lang',
-  },
-  {
-    id: 'img-alt',
-    en: 'Every image has alt text',
-    ar: 'كل صورة لها نص بديل (alt)',
-  },
-  {
-    id: 'semantic',
-    en: 'Uses semantic layout elements',
-    ar: 'تستخدم عناصر تخطيط دلالية',
-  },
-  { id: 'has-css', en: 'The page has CSS rules', ar: 'في الصفحة قواعد CSS' },
-] as const;
-const criterionIds = new Set<string>(gradingCheckCriteria.map((c) => c.id));
+// The generic structure checks of #20, as id and labels. Each assignment
+// can have its own criteria (./assignment-checks.ts); the server stores the
+// catalog labels, never the client's text.
+export const gradingCheckCriteria: readonly {
+  id: string;
+  en: string;
+  ar: string;
+}[] = genericCheckCriteria.map(({ id, en, ar }) => ({ id, en, ar }));
 
 // One per-criterion result of a browser check. Only short text is kept: no
 // HTML, code or free-form output is stored.
@@ -38,7 +22,10 @@ export const gradingCriterionSchema = z
       .string()
       .min(1)
       .max(100)
-      .refine((id) => criterionIds.has(id), 'Unknown criterion'),
+      .refine(
+        (id) => checkCriterionById(id) !== undefined,
+        'Unknown criterion',
+      ),
     label: z.string().min(1).max(300),
     passed: z.boolean(),
   })

@@ -1,13 +1,12 @@
 'use client';
 import React from 'react';
 import { Banner, Button, Card, StatusBadge } from '@elzero/ui';
-import { gradingLimits } from '@elzero/shared';
+import { checksFor, gradingLimits } from '@elzero/shared';
 import type {
   CheckError,
   CheckResult as ApiCheckResult,
 } from '../../api-client';
 import {
-  checkCriteria,
   checkDocument,
   checkSandbox,
   checkTimeoutMs,
@@ -146,6 +145,16 @@ export function CheckRunner({
 }) {
   const t = text[locale];
   const e = codeEditorText[locale];
+  // The assignment's own criteria (#109), else the generic set. They drive
+  // the run, the frame message check and the labels.
+  const criteria = React.useMemo(
+    () => checksFor(assignmentKey),
+    [assignmentKey],
+  );
+  const labels = React.useMemo(
+    () => new Map(criteria.map((c) => [c.id, c])),
+    [criteria],
+  );
   const hintId = React.useId();
   const [html, setHtml] = React.useState('');
   const [css, setCss] = React.useState('');
@@ -202,13 +211,13 @@ export function CheckRunner({
     if (!id) return;
     const onMessage = (event: MessageEvent) => {
       if (event.source !== frame.current?.contentWindow) return;
-      const found = readCheckMessage(event.data);
+      const found = readCheckMessage(event.data, criteria);
       if (!found || runningJob.current !== id) return;
       clearTimeout(timer);
       window.removeEventListener('message', onMessage);
       setResults(found);
       // The server replaces each label with its own catalog text.
-      const criteria = found.map(({ id: key, passed }) => ({
+      const reported = found.map(({ id: key, passed }) => ({
         id: key,
         label: key,
         passed,
@@ -216,7 +225,7 @@ export function CheckRunner({
       void safe
         .report(id, {
           outcome: found.every((r) => r.passed) ? 'passed' : 'failed',
-          criteria,
+          criteria: reported,
         })
         .then(settle);
     };
@@ -230,7 +239,7 @@ export function CheckRunner({
       clearTimeout(timer);
       window.removeEventListener('message', onMessage);
     };
-  }, [doc, safe, settle]);
+  }, [doc, safe, settle, criteria]);
 
   const run = async () => {
     if (!submissionId || view === 'running' || view === 'needs_review') return;
@@ -271,7 +280,7 @@ export function CheckRunner({
     if (!started) return settle({ ok: false, error: 'failed' });
     if (!started.ok) return settle(started);
     runningJob.current = id;
-    setDoc(checkDocument(html, css, newNonce()));
+    setDoc(checkDocument(html, css, newNonce(), criteria));
   };
 
   React.useEffect(() => {
@@ -427,7 +436,7 @@ export function CheckRunner({
           <section aria-label={t.results}>
             <ul className="check-runner-results">
               {results.map(({ id, passed }) => {
-                const criterion = checkCriteria.find((c) => c.id === id);
+                const criterion = labels.get(id);
                 return (
                   <li key={id}>
                     <span>{criterion ? criterion[locale] : id}</span>
