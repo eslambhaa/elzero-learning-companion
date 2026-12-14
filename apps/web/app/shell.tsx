@@ -36,7 +36,7 @@ const navGroups: NavItem[][] = [
   ],
   [
     { icon: 'progress', href: '/progress' },
-    { icon: 'achievements' },
+    { icon: 'achievements', href: '/achievements' },
     { icon: 'community', href: '/community' },
   ],
 ];

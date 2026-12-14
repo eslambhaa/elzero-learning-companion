@@ -1,5 +1,7 @@
 import {
   challengesResponseSchema,
+  rewardsResponseSchema,
+  streakResponseSchema,
   contentAdminCatalogSchema,
   releaseHistoryResponseSchema,
   releaseComparisonResponseSchema,
@@ -1206,6 +1208,8 @@ export const getPlan = () => getRequest('habits/plan', planResponseSchema);
 export const getProgress = () => getRequest('progress', progressResponseSchema);
 export const getChallenges = () =>
   getRequest('challenges', challengesResponseSchema);
+export const getRewards = () => getRequest('rewards', rewardsResponseSchema);
+export const getStreak = () => getRequest('streak', streakResponseSchema);
 
 // Community (B033). The API decides the learner, the 50% gate and every
 // write; the client sends only the alias and the explicit opt-in.
