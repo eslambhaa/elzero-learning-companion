@@ -297,6 +297,8 @@ const baseProps = (): Props => ({
   timeZone: 'Asia/Tokyo',
   hero: { stageKnown: true, firstLessonKey: 'javascript.lesson-001' },
   notifications: notices,
+  // #82c: no weekly challenge, so every 82a assertion holds for the hidden card.
+  challenges: ok({ challenges: [] }),
 });
 async function render(extra: Props = {}) {
   const View = await component('./dashboard/dashboard-view', 'DashboardView');
@@ -1318,6 +1320,25 @@ test('AC20 and AC28: no XP, challenge, placement, glyphs, emoji or raw template 
     { progress: ok(progressData({ full: breakdown(0, 200, 0) })) },
     { plan: ok({ items: [] }), review: ok({ items: [] }) },
     { today: ok(todayData({ minutesGoal: null, tasksGoal: null })) },
+    // #82c AC23: one weekly challenge. "XP" and "challenge" are allowed only
+    // inside the dashboard-challenge card; the rest of the page has none.
+    {
+      challenges: ok({
+        challenges: [
+          {
+            key: 'weekly_verified_passes',
+            kind: 'weekly',
+            version: 1,
+            xp: 25,
+            periodStart: '2026-12-12',
+            periodEnd: '2026-12-19',
+            progress: 1,
+            target: 2,
+            completed: false,
+          },
+        ],
+      }),
+    },
   ];
   for (const locale of ['en', 'ar'])
     for (const state of states) {
@@ -1325,14 +1346,25 @@ test('AC20 and AC28: no XP, challenge, placement, glyphs, emoji or raw template 
       const t = habitsText[locale as 'en' | 'ar'];
       const text = textOf(withoutDialog(html)).split(t.timerNote).join(' ');
       const where = `${locale} ${JSON.stringify(Object.keys(state))}`;
+      const challenge = 'challenges' in state;
+      const outside = challenge
+        ? withoutDialog(html).replace(byClass(html, 'dashboard-challenge'), '')
+        : withoutDialog(html);
+      assert.ok(
+        !challenge || outside.length < withoutDialog(html).length,
+        `${where}: the challenge card renders`,
+      );
+      const rest = textOf(outside).split(t.timerNote).join(' ');
+      assert.doesNotMatch(rest, /\bXP\b|challenge/i, where);
+      assert.doesNotMatch(rest, /تحدي الأسبوع/, where);
       assert.doesNotMatch(
         text,
-        /\bXP\b|challenge|placement|proficient|Real Tasks|Active Min/i,
+        /placement|proficient|Real Tasks|Active Min/i,
         where,
       );
       assert.doesNotMatch(
         text,
-        /تحدي الأسبوع|هل تتقن|مهام حقيقية|نقاط خبرة/,
+        /هل تتقن|مهام حقيقية|نقاط خبرة|تحديد المستوى/,
         where,
       );
       assert.doesNotMatch(text, /[✓✔→←⌘✕]|\p{Extended_Pictographic}/u, where);
@@ -1416,6 +1448,34 @@ test('AC23, AC24 and AC27: one h1, one h2 per card in grid order, and every card
   for (const title of [GOAL, PROGRESS, NEXT, 'This week', 'Notifications'])
     card(broken, title);
   hero(broken);
+  // #82c AC23: with a weekly challenge, its h2 comes after Track progress.
+  const withChallenge = await render({
+    challenges: ok({
+      challenges: [
+        {
+          key: 'weekly_verified_passes',
+          kind: 'weekly',
+          version: 1,
+          xp: 25,
+          periodStart: '2026-12-12',
+          periodEnd: '2026-12-19',
+          progress: 1,
+          target: 2,
+          completed: false,
+        },
+      ],
+    }),
+  });
+  assert.deepEqual(headings(withChallenge), [
+    'h1 Welcome — ready for your next step?',
+    'h2 JavaScript',
+    'h2 Daily goal',
+    'h2 Track progress: Core and Full',
+    'h2 Weekly challenge',
+    'h2 Next up',
+    'h2 This week',
+    'h2 Notifications',
+  ]);
   const ar = headings(await render({ locale: 'ar' }));
   assert.deepEqual(ar.slice(2, 5), [
     'h2 هدفك اليومي',
@@ -1440,6 +1500,7 @@ test('page: signed out returns first; one Promise.all adds getStudyToday; the he
     .filter(Boolean)
     .sort();
   assert.deepEqual(api, [
+    'getChallenges',
     'getNotificationPreferences',
     'getNotifications',
     'getPlan',
@@ -1456,6 +1517,7 @@ test('page: signed out returns first; one Promise.all adds getStudyToday; the he
   ].find((m) => m[2]!.includes('getPlan('));
   assert.ok(all, 'the data Promise.all');
   assert.match(all[2]!, /\bgetStudyToday\(\)/);
+  assert.match(all[2]!, /\bgetChallenges\(\)/);
   const out = page.search(
     /if \(!signedIn\)\s*return\s*\(?\s*<DashboardSignedOut\b/,
   );
@@ -1484,6 +1546,7 @@ test('page: signed out returns first; one Promise.all adds getStudyToday; the he
     'hero',
     'notifications',
     'locale',
+    'challenges',
   ])
     assert.match(view, new RegExp(`\\b${prop}=\\{`), prop);
   assert.match(view, /notifications=\{\s*<NotificationsCard\b/);

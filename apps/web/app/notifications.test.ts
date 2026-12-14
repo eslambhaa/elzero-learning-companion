@@ -439,7 +439,12 @@ test('AC2: preferences, notices and saved preferences load in the existing Promi
     ),
   ].find((m) => m[2].includes('getPlan('));
   assert.ok(all, 'the data Promise.all');
-  const names = all[1].split(',').map((s) => s.trim());
+  // A long destructuring is printed one name per line with a trailing comma
+  // (#82c adds `challenges`), so empty entries are dropped.
+  const names = all[1]
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
   const calls = all[2]
     .split(/,\s*(?=\w+\()/)
     .map((s) => s.trim().replace(/,$/, ''));
