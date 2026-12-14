@@ -11,7 +11,7 @@ import {
 
 // One labelled HTML or CSS field with a line-number gutter (#35). Tab
 // indents; Esc, then Tab, moves focus on, so the field never traps the
-// keyboard (WCAG 2.1.2). The code stays in this browser.
+// keyboard (WCAG 2.1.2). Learner code runs only in the sandboxed preview.
 export function CodeEditorField({
   label,
   value,

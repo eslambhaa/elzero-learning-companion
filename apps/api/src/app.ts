@@ -6,6 +6,8 @@ import Fastify, {
 import type {
   AssignmentStore,
   AssignmentSubmission,
+  CodeDraft,
+  CodeDraftStore,
   ContentAdminStore,
   GradingJobStore,
   HabitsStore,
@@ -36,6 +38,8 @@ import type {
 } from '@elzero/database';
 import {
   assignmentResponseSchema,
+  codeDraftPutSchema,
+  codeDraftResponseSchema,
   healthResponseSchema,
   idempotencyKeySchema,
   lessonIdSchema,
@@ -69,6 +73,7 @@ import { authenticate, type AuthConfig } from './auth.js';
 import { createComparisonLimit } from './comparison-limit.js';
 import {
   createWriteLimit,
+  DRAFT_WRITES_PER_WINDOW,
   PLACEMENT_WRITES_PER_WINDOW,
   PROGRESS_WRITES_PER_WINDOW,
   SUBMISSIONS_PER_WINDOW,
@@ -104,6 +109,7 @@ export type AppOptions = {
   lessonProgress?: LessonProgressStore | null;
   lessons?: LessonStore | null;
   notes?: LessonNoteStore | null;
+  drafts?: CodeDraftStore | null;
   assignments?: AssignmentStore | null;
   progress?: ProgressStore | null;
   placement?: PlacementAttemptStore | null;
@@ -167,6 +173,15 @@ function noteResponse(note: LessonNote) {
   };
 }
 
+function draftResponse(draft: CodeDraft) {
+  return {
+    html: draft.html,
+    css: draft.css,
+    version: draft.version,
+    updatedAt: draft.updatedAt?.toISOString() ?? null,
+  };
+}
+
 function preferencesResponse(row: Preferences | null) {
   return preferencesResponseSchema.parse({
     locale: row?.locale ?? null,
@@ -224,6 +239,7 @@ export function createApp({
   lessonProgress = null,
   lessons = null,
   notes = null,
+  drafts = null,
   assignments = null,
   progress = null,
   placement = null,
@@ -315,6 +331,9 @@ export function createApp({
   });
   const placementLimit = createWriteLimit({
     maxPerWindow: PLACEMENT_WRITES_PER_WINDOW,
+  });
+  const draftLimit = createWriteLimit({
+    maxPerWindow: DRAFT_WRITES_PER_WINDOW,
   });
   const admitWrite = (
     limit: ReturnType<typeof createWriteLimit>,
@@ -925,6 +944,126 @@ export function createApp({
             });
           } catch {
             return noteFailed(request, reply);
+          }
+        },
+      });
+      // The verified token user's private HTML/CSS editor draft for an
+      // assignment (#126). Like notes, a locked stage is refused and an
+      // unknown one is served. The draft is inert text: it is stored and
+      // returned, never parsed, rendered or run, and never reaches a log.
+      const draftFailed = (request: FastifyRequest, reply: FastifyReply) => {
+        // The key, user, draft and token stay out of the log.
+        request.log.error(
+          { category: 'code_draft_failed' },
+          'code draft failed',
+        );
+        return problem(
+          request,
+          reply,
+          500,
+          'internal_error',
+          'Something went wrong.',
+        );
+      };
+      const draftsUnavailable = (
+        request: FastifyRequest,
+        reply: FastifyReply,
+      ) =>
+        problem(
+          request,
+          reply,
+          503,
+          'service_unavailable',
+          'Code drafts are not configured.',
+        );
+      const draftRefused = (
+        request: FastifyRequest,
+        reply: FastifyReply,
+        outcome: 'locked' | 'not_found',
+      ) =>
+        outcome === 'locked'
+          ? problem(
+              request,
+              reply,
+              403,
+              'stage_locked',
+              'Complete the earlier stages first.',
+            )
+          : problem(
+              request,
+              reply,
+              404,
+              'assignment_not_found',
+              'Assignment not found.',
+            );
+      v1.get('/assignments/:id/draft', async (request, reply) => {
+        const { id } = request.params as { id: string };
+        if (!drafts) return draftsUnavailable(request, reply);
+        try {
+          const userId = request.userId;
+          if (!userId) throw new Error('Unauthenticated draft request.');
+          const result = await drafts.get(userId, id);
+          if (result.outcome !== 'ok')
+            return draftRefused(request, reply, result.outcome);
+          return codeDraftResponseSchema.parse({
+            draft: draftResponse(result.draft),
+          });
+        } catch {
+          return draftFailed(request, reply);
+        }
+      });
+      // Saves only when baseVersion matches the stored version. Otherwise a
+      // 409 draft_conflict carries the server's draft and nothing is written.
+      v1.put('/assignments/:id/draft', {
+        // Two fields of 50,000 characters stay well under 1 MiB, even escaped.
+        bodyLimit: 1048576,
+        // An empty, malformed, non-JSON or oversized body is invalid.
+        errorHandler: (error, request, reply) =>
+          error.code?.startsWith('FST_ERR_CTP_')
+            ? problem(
+                request,
+                reply,
+                400,
+                'invalid_request',
+                'The request is invalid.',
+                [{ path: 'body', code: 'invalid_type' }],
+              )
+            : draftFailed(request, reply),
+        handler: async (request, reply) => {
+          const { id } = request.params as { id: string };
+          const body = codeDraftPutSchema.safeParse(request.body);
+          if (!body.success)
+            return problem(
+              request,
+              reply,
+              400,
+              'invalid_request',
+              'The request is invalid.',
+              issuesAt('body', body),
+            );
+          if (!drafts) return draftsUnavailable(request, reply);
+          const limited = admitWrite(draftLimit, request, reply);
+          if (limited) return limited;
+          try {
+            const userId = request.userId;
+            if (!userId) throw new Error('Unauthenticated draft request.');
+            const result = await drafts.save(userId, id, body.data);
+            if (result.outcome === 'conflict')
+              return problem(
+                request,
+                reply,
+                409,
+                'draft_conflict',
+                'The draft was changed on another device.',
+                { draft: draftResponse(result.draft) },
+              );
+            if (result.outcome !== 'ok')
+              return draftRefused(request, reply, result.outcome);
+            return codeDraftResponseSchema.parse({
+              draft: draftResponse(result.draft),
+            });
+          } catch {
+            return draftFailed(request, reply);
           }
         },
       });

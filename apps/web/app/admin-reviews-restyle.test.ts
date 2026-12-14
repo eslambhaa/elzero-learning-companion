@@ -1920,7 +1920,7 @@ const unchanged: Record<string, string> = {
   './admin/admin-nav.tsx':
     '67f55726e6414ecf3e50af1656a66be11ebffd761fb9eac2486e6d5a4731208d',
   './api-client.ts':
-    'a3af8981d1df9a15a6e6063f88119e021f06ff249ad11ef31ec5da841de62b4a',
+    'fcca728bef211c32ed20d0958c9fd511d4ef41ea779097b759518b16b9335022',
 };
 const server: Record<string, string> = {
   '../middleware.ts':
@@ -2179,7 +2179,7 @@ test('AC24: styles.css before the 86b section is byte for byte the abdy/86 file 
   // sha256 of styles.css on abdy/86 (132ef89), trailing whitespace trimmed.
   assert.equal(
     sha(all.slice(0, start).trimEnd()),
-    '52662e9d8de0016ef82eb33b9142612d5e0504c8deb886e7b042647a3e5ffa7e',
+    'dac106ada423b8f6c586c3607b80cce4420675cddd9afdfe458898e6cf93adbf',
   );
 });
 

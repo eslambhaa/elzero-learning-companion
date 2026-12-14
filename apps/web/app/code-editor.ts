@@ -2,8 +2,9 @@ import { assignmentKeySchema, gradingLimits } from '@elzero/shared';
 import { contentBytes } from './check-runner';
 
 // #35 (35a): the small HTML/CSS code editor in the assignment check runner.
-// Pure logic only. Learner code stays in this browser: it is shown in the
-// sandboxed preview and kept as a local draft, and never sent to the API.
+// Pure logic only. Learner code runs only in this browser, in the sandboxed
+// preview. A local copy of the draft is kept here until the learner's account
+// has it (#126, code-draft-sync.ts); the server stores it as inert text.
 
 export const indentUnit = '  ';
 
@@ -124,10 +125,18 @@ export function previewState(html: string, css: string): PreviewState {
   return 'ready';
 }
 
-// The browser draft, kept per learner and assignment on this device only.
-export type CodeDraft = { html: string; css: string; savedAt: string };
+// The local copy of the draft, kept per learner and assignment until the
+// server accepts it (#126). baseVersion is the last version the server
+// confirmed; a draft written before #126 has none and reads as null.
+export type CodeDraft = {
+  html: string;
+  css: string;
+  savedAt: string;
+  baseVersion: number | null;
+};
 export type DraftStatus = 'restored' | 'saved' | 'unsaved' | 'off';
 type DraftStorage = Pick<Storage, 'getItem' | 'setItem'>;
+type DraftContent = { html: string; css: string; baseVersion?: number | null };
 
 export function codeDraftKey(scope: string | null, assignmentKey: string) {
   if (!scope || !assignmentKeySchema.safeParse(assignmentKey).success)
@@ -145,12 +154,11 @@ export function initialDraftStatus(scope: string | null): DraftStatus | null {
 // A debounced draft write that can also be flushed at once, so the last
 // edits survive pagehide, unmount and client navigation.
 export function createDraftWriter(
-  write: (key: string, draft: { html: string; css: string }) => boolean,
+  write: (key: string, draft: DraftContent) => boolean,
   report: (saved: boolean) => void,
   delayMs: number,
 ) {
-  let pending: { key: string; draft: { html: string; css: string } } | null =
-    null;
+  let pending: { key: string; draft: DraftContent } | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const stop = () => {
     if (timer !== undefined) clearTimeout(timer);
@@ -165,7 +173,7 @@ export function createDraftWriter(
     if (notify) report(saved);
   };
   return {
-    schedule(key: string, draft: { html: string; css: string }) {
+    schedule(key: string, draft: DraftContent) {
       stop();
       pending = { key, draft };
       timer = setTimeout(() => flush(), delayMs);
@@ -185,14 +193,25 @@ export function parseCodeDraft(raw: string | null): CodeDraft | null {
     const value: unknown = JSON.parse(raw);
     if (typeof value !== 'object' || value === null || Array.isArray(value))
       return null;
-    const { html, css, savedAt } = value as Record<string, unknown>;
+    const { html, css, savedAt, baseVersion } = value as Record<
+      string,
+      unknown
+    >;
     if (
       typeof html !== 'string' ||
       typeof css !== 'string' ||
       typeof savedAt !== 'string'
     )
       return null;
-    return { html, css, savedAt };
+    if (baseVersion === undefined || baseVersion === null)
+      return { html, css, savedAt, baseVersion: null };
+    if (
+      typeof baseVersion !== 'number' ||
+      !Number.isInteger(baseVersion) ||
+      baseVersion < 0
+    )
+      return null;
+    return { html, css, savedAt, baseVersion };
   } catch {
     return null;
   }
@@ -212,19 +231,35 @@ export function readCodeDraft(storage: DraftStorage, key: string | null) {
 export function writeCodeDraft(
   storage: DraftStorage,
   key: string | null,
-  draft: { html: string; css: string },
+  draft: DraftContent,
 ) {
   if (!key) return false;
   try {
-    const value: CodeDraft = {
+    const value = {
       html: draft.html,
       css: draft.css,
       savedAt: new Date().toISOString(),
+      ...(typeof draft.baseVersion === 'number' && {
+        baseVersion: draft.baseVersion,
+      }),
     };
     storage.setItem(key, JSON.stringify(value));
     return true;
   } catch {
     return false;
+  }
+}
+
+// Removes the local copy once the server has its content. Never throws.
+export function removeCodeDraft(
+  storage: Pick<Storage, 'removeItem'>,
+  key: string | null,
+) {
+  if (!key) return;
+  try {
+    storage.removeItem(key);
+  } catch {
+    // Nothing to clean up.
   }
 }
 

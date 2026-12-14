@@ -13,6 +13,7 @@ import {
   submittedOnText,
   type SubmitState,
 } from './assignment-copy';
+import type { CodeDraftResult } from '../../code-draft-sync';
 import { CheckRunner, type CheckActions } from './check-runner';
 import { SubmissionForm } from './submission-form';
 
@@ -211,6 +212,7 @@ export function AssignmentView({
   timeZone,
   scope,
   assignmentKey,
+  draft,
   actions,
 }: {
   locale: Locale;
@@ -218,6 +220,8 @@ export function AssignmentView({
   timeZone: string | null;
   scope: string | null;
   assignmentKey: string;
+  // The learner's draft in their account (#126), loaded with the page.
+  draft?: CodeDraftResult;
   actions: AssignmentActions;
 }) {
   const t = assignmentText[locale];
@@ -258,7 +262,13 @@ export function AssignmentView({
           submissionId={latestSubmission?.id ?? null}
           assignmentKey={assignmentKey}
           scope={scope}
-          actions={{ start: actions.start, report: actions.report }}
+          draft={draft}
+          actions={{
+            start: actions.start,
+            report: actions.report,
+            loadDraft: actions.loadDraft,
+            saveDraft: actions.saveDraft,
+          }}
         />
       </div>
     </section>

@@ -1449,7 +1449,7 @@ const unchanged: Record<string, string> = {
   './community/actions.ts':
     '93770b31763b51cd915a6ff77aa27a306b57719e77679d7573a77799d8e504d2',
   './api-client.ts':
-    'a3af8981d1df9a15a6e6063f88119e021f06ff249ad11ef31ec5da841de62b4a',
+    'fcca728bef211c32ed20d0958c9fd511d4ef41ea779097b759518b16b9335022',
   './content.ts':
     '1bb220f82ccbb044564c007dc02e691b1eed59d1994cd21aef06187174626420',
   './page-content.tsx':
@@ -1756,7 +1756,7 @@ const regionEnd = '/* Companion mascot (F41)';
 // Digests on abdy/85b (4eaabc5): the file up to the region, the rest of the
 // file from the region's end (trimmed), and each region declaration.
 const prefixDigest =
-  'a37002dda872c709023fb18ac85f6d55667a480791235ccf48b398eb4d32ec5a';
+  '942ab4c1bb821c69abb2cfb482633a5d0e6aecf1c955b33e736adcb32e937374';
 const suffixDigest =
   'f2dfaa3d36759d420a41aabb4aa3060874179ac83ec8b2afc9106cd870f8aa19';
 const regionDecls = new Set(

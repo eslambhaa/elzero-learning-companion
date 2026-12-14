@@ -4,6 +4,7 @@ import { Banner, Button, Card, StatusBadge } from '@elzero/ui';
 import {
   checksFor,
   gradingLimits,
+  type CodeDraft as ServerDraft,
   type StoredCheckCriterion,
 } from '@elzero/shared';
 import type {
@@ -35,16 +36,34 @@ import {
   previewDelayMs,
   previewState,
   readCodeDraft,
+  removeCodeDraft,
   writeCodeDraft,
   type DraftStatus,
 } from '../../code-editor';
+import {
+  codeDraftRestore,
+  codeDraftSyncStatus,
+  codeDraftSyncText,
+  createCodeDraftSync,
+  type CodeDraftContent,
+  type CodeDraftResult,
+  type CodeDraftSync,
+  type CodeDraftSyncState,
+  type CodeDraftSyncStatus,
+} from '../../code-draft-sync';
 import type { Locale } from '../../preferences';
 import { CodeEditorField } from './code-editor';
 
-// The server actions in ./actions, passed down by the page.
+// The server actions in ./actions, passed down by the page. The draft
+// actions (#126) keep the learner's draft in their account.
 export type CheckActions = {
   start: (input: unknown) => Promise<ApiCheckResult>;
   report: (id: unknown, report: unknown) => Promise<ApiCheckResult>;
+  loadDraft?: (assignmentKey: unknown) => Promise<CodeDraftResult>;
+  saveDraft?: (
+    assignmentKey: unknown,
+    body: unknown,
+  ) => Promise<CodeDraftResult>;
 };
 
 const text = {
@@ -135,21 +154,102 @@ const tones: Record<CheckView, 'neutral' | 'info'> = {
   needs_review: 'info',
 };
 
+type SyncText = (typeof codeDraftSyncText)[Locale];
+
+// Two drafts side by side, read-only, until the learner keeps one of them.
+// Nothing is overwritten before that choice.
+function CodeDraftConflict({
+  t,
+  fields,
+  mine,
+  theirs,
+  heading,
+  onResolve,
+}: {
+  t: SyncText;
+  fields: { html: string; css: string };
+  mine: CodeDraftContent;
+  theirs: CodeDraftContent;
+  heading: React.Ref<HTMLHeadingElement>;
+  onResolve: (choice: 'mine' | 'theirs') => void;
+}) {
+  const id = React.useId();
+  const versions = [
+    { key: 'mine', title: t.thisDevice, draft: mine },
+    { key: 'other', title: t.otherDevice, draft: theirs },
+  ];
+  return (
+    <div
+      className="code-draft-conflict"
+      role="group"
+      aria-labelledby={`${id}-title`}
+    >
+      <h3 id={`${id}-title`} ref={heading} tabIndex={-1}>
+        {t.conflictTitle}
+      </h3>
+      <p>{t.conflictBody}</p>
+      <div className="code-draft-versions">
+        {versions.map(({ key, title, draft }) => (
+          <div key={key} className="code-draft-version">
+            <h4 id={`${id}-${key}`}>{title}</h4>
+            {(['html', 'css'] as const).map((field) => (
+              <div key={field} className="code-draft-part">
+                <p id={`${id}-${key}-${field}`} className="code-draft-label">
+                  {fields[field]}
+                </p>
+                <div
+                  className="code-draft-text"
+                  role="region"
+                  aria-labelledby={`${id}-${key} ${id}-${key}-${field}`}
+                  tabIndex={0}
+                  dir="ltr"
+                >
+                  {draft[field] || t.empty}
+                </div>
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+      <div className="code-draft-choices">
+        <button
+          className="code-draft-choice code-draft-choice-primary"
+          type="button"
+          onClick={() => onResolve('mine')}
+        >
+          {t.keepMine}
+        </button>
+        <button
+          className="code-draft-choice"
+          type="button"
+          onClick={() => onResolve('theirs')}
+        >
+          {t.keepTheirs}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function CheckRunner({
   locale,
   submissionId,
   assignmentKey,
   scope,
+  draft: loadedDraft,
   actions,
 }: {
   locale: Locale;
   submissionId: string | null;
   assignmentKey: string;
   scope: string | null;
+  // The learner's draft in their account, as the page loaded it (#126).
+  draft?: CodeDraftResult;
   actions: CheckActions;
 }) {
   const t = text[locale];
   const e = codeEditorText[locale];
+  const s = codeDraftSyncText[locale];
   // The assignment's own criteria (#109), else the generic set. They drive
   // the run, the frame message check and the labels.
   const criteria = React.useMemo(
@@ -161,12 +261,21 @@ export function CheckRunner({
   const [css, setCss] = React.useState('');
   // The preview follows the fields once typing pauses.
   const [shown, setShown] = React.useState({ html: '', css: '' });
-  // The browser draft: per learner and assignment, on this device only.
+  // The draft (#126) is kept in the learner's account. Until the server has
+  // the latest content, a local copy is kept per learner and assignment.
   const draftKey = codeDraftKey(scope, assignmentKey);
   const [draft, setDraft] = React.useState<DraftStatus | null>(() =>
     initialDraftStatus(scope),
   );
   const edited = React.useRef(false);
+  const sync = React.useRef<CodeDraftSync | null>(null);
+  const [synced, setSynced] = React.useState<CodeDraftSyncState | null>(null);
+  // The fields were filled from the account; shown until the next edit.
+  const [restored, setRestored] = React.useState(false);
+  const [touched, setTouched] = React.useState(false);
+  // This device's draft while the conflict view is open.
+  const [mine, setMine] = React.useState<CodeDraftContent | null>(null);
+  const conflictHeading = React.useRef<HTMLHeadingElement>(null);
   const [view, setView] = React.useState<CheckView>('idle');
   const [results, setResults] = React.useState<CheckResult[] | null>(null);
   // The criteria the server stored for the finished job, with its labels.
@@ -293,16 +402,6 @@ export function CheckRunner({
     return () => clearTimeout(timer);
   }, [html, css]);
 
-  React.useEffect(() => {
-    if (!draftKey || !submissionId) return;
-    const storage = browserStorage();
-    const found = storage ? readCodeDraft(storage, draftKey) : null;
-    if (!found || edited.current) return;
-    setHtml(found.html);
-    setCss(found.css);
-    setDraft('restored');
-  }, [draftKey, submissionId]);
-
   // Writes wait for a pause in typing, but a pending write is flushed on
   // pagehide and on unmount, so the last edits are not lost.
   const writer = React.useMemo(
@@ -318,13 +417,133 @@ export function CheckRunner({
     [],
   );
 
+  // Restores the draft once the editor shows: from the account, from the
+  // local copy (then saved), or the conflict view when both changed. When
+  // the account could not be read, the local copy fills the fields and saves
+  // use its base version; the server's version check keeps that safe.
+  React.useEffect(() => {
+    if (!draftKey || !submissionId) return;
+    let live = true;
+    const removeLocal = () => {
+      writer.cancel();
+      const storage = browserStorage();
+      if (storage) removeCodeDraft(storage, draftKey);
+    };
+    const fill = (content: CodeDraftContent) => {
+      if (edited.current) return;
+      setHtml(content.html);
+      setCss(content.css);
+    };
+    const start = (server: ServerDraft | null) => {
+      if (!live) return;
+      const storage = browserStorage();
+      const local = storage ? readCodeDraft(storage, draftKey) : null;
+      const save = actions.saveDraft;
+      const created = createCodeDraftSync({
+        baseVersion: server ? server.version : (local?.baseVersion ?? 0),
+        confirmed: server,
+        content: !server && local ? local : null,
+        save: (body) =>
+          save
+            ? save(assignmentKey, body)
+            : Promise.resolve<CodeDraftResult>({ status: 'unavailable' }),
+        removeLocal,
+        onChange: () => setSynced(created.state()),
+      });
+      sync.current = created;
+      if (!server) {
+        if (local) fill(local);
+        setSynced(created.state());
+        return;
+      }
+      switch (codeDraftRestore(local, server)) {
+        case 'server':
+          fill(server);
+          setRestored(true);
+          break;
+        case 'clear':
+          removeLocal();
+          fill(server);
+          if (server.version > 0) setRestored(true);
+          break;
+        case 'sync':
+          // Saved after the usual pause; a remount before then (React's
+          // development double effects) cancels it, so it is sent once.
+          fill(local!);
+          created.edit(local!);
+          break;
+        case 'conflict':
+          fill(local!);
+          created.edit(local!);
+          setMine({ html: local!.html, css: local!.css });
+          created.openConflict(server);
+          break;
+      }
+      setSynced(created.state());
+    };
+    const settled = (result: CodeDraftResult | undefined) =>
+      start(result?.status === 'ok' ? result.draft : null);
+    if (loadedDraft) settled(loadedDraft);
+    else if (actions.loadDraft)
+      void actions
+        .loadDraft(assignmentKey)
+        .catch(() => undefined)
+        .then(settled);
+    else settled(undefined);
+    return () => {
+      live = false;
+      sync.current?.dispose();
+      sync.current = null;
+    };
+    // Runs once per editor; later loads would override the learner's edits.
+  }, [draftKey, submissionId]);
+
   React.useEffect(() => {
     if (!draftKey || !edited.current) {
       writer.cancel();
       return;
     }
-    writer.schedule(draftKey, { html, css });
+    const current = sync.current;
+    if (!current) {
+      writer.schedule(draftKey, { html, css });
+      return;
+    }
+    current.edit({ html, css });
+    const state = current.state();
+    setSynced(state);
+    if (!state.unsynced) {
+      writer.cancel();
+      const storage = browserStorage();
+      if (storage) removeCodeDraft(storage, draftKey);
+      return;
+    }
+    writer.schedule(draftKey, { html, css, baseVersion: state.baseVersion });
   }, [html, css, draftKey, writer]);
+
+  // Back online: send what is kept locally.
+  React.useEffect(() => {
+    const onOnline = () => sync.current?.retry();
+    window.addEventListener('online', onOnline);
+    return () => window.removeEventListener('online', onOnline);
+  }, []);
+
+  const conflict = synced?.conflict ?? null;
+  React.useEffect(() => {
+    if (conflict) conflictHeading.current?.focus();
+  }, [conflict]);
+
+  const resolve = (choice: 'mine' | 'theirs') => {
+    const current = sync.current;
+    if (!current) return;
+    const taken = current.resolve(choice);
+    setMine(null);
+    if (taken) {
+      setHtml(taken.html);
+      setCss(taken.css);
+      setShown({ html: taken.html, css: taken.css });
+    }
+    setSynced(current.state());
+  };
 
   React.useEffect(() => {
     const onPageHide = () => writer.flush();
@@ -337,8 +556,26 @@ export function CheckRunner({
 
   const edit = (set: (value: string) => void) => (value: string) => {
     edited.current = true;
+    setTouched(true);
+    setRestored(false);
     set(value);
   };
+
+  // The account status replaces the device-only one for a signed-in
+  // learner. Nothing shows before the first edit when there is no draft.
+  const syncStatus: CodeDraftSyncStatus | null = !synced
+    ? null
+    : restored && !synced.unsynced && !conflict
+      ? 'restored'
+      : !touched && synced.baseVersion === 0 && !synced.unsynced && !conflict
+        ? null
+        : codeDraftSyncStatus({
+            conflict: conflict !== null,
+            syncing: synced.saving,
+            unsynced: synced.unsynced,
+            html,
+            css,
+          });
 
   const preview = previewState(shown.html, shown.css);
   const previewDoc = React.useMemo(
@@ -358,6 +595,9 @@ export function CheckRunner({
     );
 
   const running = view === 'running';
+  // The fields are read-only during a run and while the conflict view is
+  // open, so nothing is overwritten before the learner chooses.
+  const locked = running || conflict !== null;
   return (
     <Card className="check-runner" aria-busy={running}>
       <div className="check-runner-head">
@@ -376,28 +616,43 @@ export function CheckRunner({
           label={t.html}
           value={html}
           onChange={edit(setHtml)}
-          readOnly={running}
+          readOnly={locked}
           describedBy={hintId}
         />
         <CodeEditorField
           label={t.css}
           value={css}
           onChange={edit(setCss)}
-          readOnly={running}
+          readOnly={locked}
           describedBy={hintId}
         />
       </div>
+      {conflict && mine && (
+        <CodeDraftConflict
+          t={s}
+          fields={{ html: t.html, css: t.css }}
+          mine={mine}
+          theirs={conflict}
+          heading={conflictHeading}
+          onResolve={resolve}
+        />
+      )}
       <div className="code-editor-notes">
         <p id={hintId} className="code-editor-hint">
           {e.tabHint}
         </p>
+        {draftKey && <p className="code-draft-hint">{s.hint}</p>}
         <p
           className="code-editor-status"
-          data-state={draft ?? undefined}
+          data-state={syncStatus ?? draft ?? undefined}
           role="status"
           aria-live="polite"
         >
-          {draft ? e[draftStatusText[draft]] : null}
+          {syncStatus
+            ? s[syncStatus]
+            : draft && !synced
+              ? e[draftStatusText[draft]]
+              : null}
         </p>
       </div>
       <section
