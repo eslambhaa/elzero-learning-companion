@@ -178,7 +178,7 @@ test('invalid, malformed and oversized requests leave no draft or audit event', 
     assert.deepEqual(
       (
         await db.client.query(
-          'select action from content_admin.audit order by occurred_at, id',
+          'select action from content_admin.audit order by seq',
         )
       ).rows,
       [{ action: 'grant' }, { action: 'grant' }],
@@ -385,7 +385,7 @@ test('privilege revocation applies to later requests, and storage failures hide 
   try {
     const audit = (
       await db.client.query(
-        'select action, operator_name, target_user_id from content_admin.audit where target_user_id = $1 order by occurred_at, id',
+        'select action, operator_name, target_user_id from content_admin.audit where target_user_id = $1 order by seq',
         [db.userB],
       )
     ).rows;

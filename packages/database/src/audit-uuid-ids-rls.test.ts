@@ -14,8 +14,10 @@ import { migrationsFolder } from './migrations.js';
 // 0030_audit_uuid_ids turns the id of the four audit tables
 // (content_admin.audit, public.manual_review_audit,
 // manual_review_private.reviewer_audit, admin_private.audit_events) from
-// bigint identity into uuid default gen_random_uuid(), in place. The database
-// is migrated to 0029, rows of every kind are written (with ties on time),
+// bigint identity into uuid default gen_random_uuid(), in place; the old
+// numeric id stays as the hidden ordering column seq (round 2, fix-r2). The
+// database is migrated to 0029, rows of every kind are written (with ties on
+// time),
 // the catalog, rows, content_admin.detail output and the audit feed are
 // recorded, hostile default privileges are set (as in analytics-rls.test.ts)
 // and 0030 is applied alone.
@@ -150,12 +152,17 @@ const triggers = async (d = database) =>
       [tables],
     )
   ).rows.map((r) => String(r.entry));
-// Every row of a table without its id, as sorted JSON text (a multiset).
-const rowsOf = async (table: string, d = database) =>
+// Every row of a table without its uuid id, as sorted JSON text (a
+// multiset). Before 0030 the numeric id is listed as seq, the name it has
+// after 0030, so the two can be compared directly.
+const rowsOf = async (table: string, d = database, before0030 = false) =>
   (
     await query(
       d,
-      `select (to_jsonb(t) - 'id')::text j from ${table} t order by 1`,
+      before0030
+        ? `select ((to_jsonb(t) - 'id') || jsonb_build_object('seq', t.id))::text j
+             from ${table} t order by 1`
+        : `select (to_jsonb(t) - 'id')::text j from ${table} t order by 1`,
     )
   ).rows.map((r) => String(r.j));
 const functionDef = async (signature: string, d = database) =>
@@ -167,12 +174,12 @@ const functionDef = async (signature: string, d = database) =>
       [signature],
     )
   ).rows[0] as { def: string | null; acl: string | null };
-const identitySequences = async (d = database) =>
+const identitySequences = async (column: 'id' | 'seq', d = database) =>
   (
     await query(
       d,
-      `select t, pg_get_serial_sequence(t, 'id') s from unnest($1::text[]) t`,
-      [tables],
+      `select t, pg_get_serial_sequence(t, $2) s from unnest($1::text[]) t`,
+      [tables, column],
     )
   ).rows
     .map((r) => r.s)
@@ -358,26 +365,31 @@ const feedRows = async (d = database) =>
       d,
     )
   ).rows;
-// Feed rows without their id; inside a run of equal (occurred_at, src) the
-// order is the id's, so those runs are compared as sorted sets.
-const feedWithoutIds = (rows: Row[]) => {
-  const runs: string[][] = [];
-  let key = '';
-  for (const row of rows) {
+// Feed rows without their id, in feed order. Inside a run of equal
+// (occurred_at, src) the order is the numeric id's before 0030 and seq's
+// (the same numbers) after it, so the whole list is compared in order.
+const feedWithoutIds = (rows: Row[]) =>
+  rows.map((row) => {
     const rest: Row = { ...row };
     delete rest.id;
-    const next = `${new Date(row.occurred_at as string).toISOString()} ${row.src}`;
-    if (next !== key) runs.push([]);
-    key = next;
-    runs[runs.length - 1].push(
-      JSON.stringify({
-        ...rest,
-        occurred_at: new Date(row.occurred_at as string).toISOString(),
-      }),
-    );
-  }
-  return runs.map((run) => run.sort());
-};
+    return JSON.stringify({
+      ...rest,
+      occurred_at: new Date(row.occurred_at as string).toISOString(),
+    });
+  });
+// The seq of every audit row, by `${src}-${id}` (the owner reads the tables).
+const seqs = async (d = database) =>
+  new Map(
+    (
+      await query(
+        d,
+        `select '4-' || id seq_key, seq from public.manual_review_audit
+         union all select '3-' || id, seq from admin_private.audit_events
+         union all select '2-' || id, seq from content_admin.audit
+         union all select '1-' || id, seq from manual_review_private.reviewer_audit`,
+      )
+    ).rows.map((r) => [String(r.seq_key), Number(r.seq)]),
+  );
 
 const in2030 = (row: Row) =>
   new Date(row.occurred_at as string).getUTCFullYear() === 2030;
@@ -388,10 +400,11 @@ type Recorded = {
   triggers: string[];
   rows: Record<string, string[]>;
   detailEvents: unknown;
-  feed: string[][];
+  feed: string[];
   detail: { def: string | null; acl: string | null };
   feedDef: { def: string | null; acl: string | null };
   sequences: string[];
+  maxIds: Record<string, number>;
 };
 let recorded: Recorded;
 
@@ -404,7 +417,13 @@ before(async () => {
   }
   seed = await writeRows(database);
   const rows: Record<string, string[]> = {};
-  for (const table of tables) rows[table] = await rowsOf(table);
+  const maxIds: Record<string, number> = {};
+  for (const table of tables) {
+    rows[table] = await rowsOf(table, database, true);
+    maxIds[table] = Number(
+      (await q(`select max(id)::bigint m from ${table}`)).rows[0].m,
+    );
+  }
   recorded = {
     catalog: await catalog(),
     indexes: await indexes(),
@@ -414,7 +433,8 @@ before(async () => {
     feed: feedWithoutIds((await feedRows()).filter(in2030)),
     detail: await functionDef(detailSignature),
     feedDef: await functionDef(oldFeedSignature),
-    sequences: await identitySequences(),
+    sequences: await identitySequences('id'),
+    maxIds,
   };
   await database.client.exec(`
     alter default privileges grant all on schemas to anon, authenticated, elzero_api, service_role;
@@ -486,6 +506,13 @@ test('AC2: 0030 follows the migration conventions and names the four tables and 
   );
   assert.doesNotMatch(sql, /\bdrop\s+(table|policy|trigger|index)\b/i);
   assert.doesNotMatch(sql, /\blegacy_id\b/i, 'no legacy id column');
+  assert.doesNotMatch(sql, /\bdrop\s+identity\b/i, 'the identity is kept');
+  assert.doesNotMatch(sql, /\bset\s+data\s+type\b/i, 'no type rewrite');
+  for (const table of tables)
+    assert.ok(
+      sql.includes(`alter table ${table} rename column id to seq;`),
+      `${table}: id renamed to seq`,
+    );
 });
 
 // --- AC3-AC4: the id column ------------------------------------------------------------
@@ -516,31 +543,102 @@ test('AC3: each id is uuid, not null, the primary key, defaults to gen_random_uu
   }
 });
 
-test('AC3: no identity sequence remains in the audit schemas or owned by the tables', async () => {
+test('AC3: seq is the old id: bigint identity with its sequence, unique, not the key', async () => {
   assert.equal(
     recorded.sequences.length,
     4,
     'four identity sequences before 0030',
   );
-  assert.deepEqual(await identitySequences(), [], 'no sequence owned by an id');
+  for (const [table, name] of [
+    ['content_admin.audit', 'audit'],
+    ['public.manual_review_audit', 'manual_review_audit'],
+    ['manual_review_private.reviewer_audit', 'reviewer_audit'],
+    ['admin_private.audit_events', 'audit_events'],
+  ]) {
+    const { rows } = await q(
+      `select format_type(a.atttypid, a.atttypmod) type, a.attnotnull "notnull",
+              a.attidentity identity,
+              (select array_agg(c.conname::text order by c.conname) from pg_constraint c
+                where c.conrelid = a.attrelid and c.conkey = array[a.attnum]
+                  and c.contype in ('p', 'u')) keys
+         from pg_attribute a
+        where a.attrelid = $1::regclass and a.attname = 'seq'`,
+      [table],
+    );
+    assert.deepEqual(
+      rows[0],
+      {
+        type: 'bigint',
+        notnull: true,
+        identity: 'a',
+        keys: [`${name}_seq_key`],
+      },
+      table,
+    );
+    const pk = await q(
+      `select c.conname::text n from pg_constraint c
+        where c.conrelid = $1::regclass and c.contype = 'p'`,
+      [table],
+    );
+    assert.deepEqual(pk.rows, [{ n: `${name}_pkey` }], `${table} key name`);
+  }
+  assert.deepEqual(
+    await identitySequences('seq'),
+    recorded.sequences,
+    'the identity sequences are kept and now belong to seq',
+  );
+  assert.deepEqual(await identitySequences('id'), [], 'id has no sequence');
   const { rows } = await q(
     `select c.oid::regclass::text s from pg_class c
        join pg_namespace n on n.oid = c.relnamespace
       where c.relkind = 'S'
-        and n.nspname in ('content_admin', 'manual_review_private', 'admin_private')`,
+        and n.nspname in ('content_admin', 'manual_review_private', 'admin_private', 'public')
+        and c.relname ~ '(audit|audit_events|reviewer_audit|manual_review_audit)_(id|seq)_seq$'
+      order by 1`,
   );
-  assert.deepEqual(rows, [], 'no sequence in the three schemas');
-  const owned = await q(
-    `select d.objid::regclass::text s from pg_depend d
-       join pg_class c on c.oid = d.objid
-      where c.relkind = 'S' and d.refobjid = any($1::regclass[])`,
-    [tables],
+  assert.deepEqual(
+    rows.map((r) => String(r.s)).sort(),
+    recorded.sequences.map((s) => s.replace(/^public\./, '')).sort(),
+    'no new sequence',
   );
-  assert.deepEqual(owned.rows, [], 'no sequence depends on the four tables');
-  for (const s of recorded.sequences) {
-    const { rows: left } = await q('select to_regclass($1) r', [s]);
-    assert.equal(left[0].r, null, `${s} is gone`);
-  }
+  // The sequences continue after the old numbers; seq is never supplied.
+  const target = await newUser();
+  const next = {
+    'content_admin.audit': await q(
+      `insert into content_admin.audit (action, operator_name, target_user_id, target_role)
+       values ('grant', 'eslam_owner', $1, 'publisher') returning seq`,
+      [target],
+    ),
+    'public.manual_review_audit': await q(
+      `insert into public.manual_review_audit (review_id, action, to_state)
+       values ($1, 'created', 'review_needed') returning seq`,
+      [seed.reviewId],
+    ),
+    'manual_review_private.reviewer_audit': await q(
+      `insert into manual_review_private.reviewer_audit (action, operator_name, target_user_id)
+       values ('grant', 'eslam_owner', $1) returning seq`,
+      [target],
+    ),
+    'admin_private.audit_events': await q(
+      `insert into admin_private.audit_events (action, operator_name, target_user_id, role)
+       values ('role.grant', 'eslam_owner', $1, 'editor') returning seq`,
+      [target],
+    ),
+  };
+  for (const [table, result] of Object.entries(next))
+    assert.ok(
+      Number(result.rows[0].seq) > recorded.maxIds[table],
+      `${table} seq continues after the old ids`,
+    );
+  await assert.rejects(
+    q(
+      `insert into admin_private.audit_events (seq, action, operator_name, target_user_id, role)
+       values (1, 'role.grant', 'eslam_owner', $1, 'editor')`,
+      [target],
+    ),
+    /seq/,
+    'seq stays generated always',
+  );
 });
 
 test('AC4: an insert without an id gets a uuid; the owner may supply its own uuid', async () => {
@@ -631,7 +729,7 @@ test('AC4: no client role can insert into any of the four tables, with or withou
 const year = (column: string) =>
   `${column} >= '2030-01-01T00:00:00Z' and ${column} < '2031-01-01T00:00:00Z'`;
 
-test('AC5: every table keeps its row count and every non-id column; ids are non-null and distinct', async () => {
+test('AC5: every table keeps its row count and every non-id column, seq holds the old id; ids are non-null and distinct', async () => {
   for (const table of tables) {
     const before0030 = recorded.rows[table];
     assert.ok(before0030.length >= 2, `${table} was seeded`);
@@ -639,7 +737,9 @@ test('AC5: every table keeps its row count and every non-id column; ids are non-
       `select (to_jsonb(t) - 'id')::text j, t.id::text id from ${table} t`,
     );
     // Rows written by other tests in this file come later; compare the
-    // seeded rows only (all have a 2030 time or predate the tests).
+    // seeded rows only (all have a 2030 time or predate the tests). Each
+    // recorded row lists its old numeric id as seq, so this also checks that
+    // seq holds exactly the old id of every row.
     const now = rows
       .map((r) => String(r.j))
       .filter((j) => before0030.includes(j))
@@ -671,8 +771,8 @@ test('AC6: content_admin.detail returns the same events in the same order after 
   assert.deepEqual((await detail()).data?.events, events);
 });
 
-test('AC7: the audit feed returns the same events in the same order after 0030, ids aside', async () => {
-  assert.ok(recorded.feed.flat().length >= 15, 'the seeded events');
+test('AC7: the audit feed returns the same events in the same order after 0030, ties included, ids aside', async () => {
+  assert.ok(recorded.feed.length >= 15, 'the seeded events');
   assert.deepEqual(
     feedWithoutIds((await feedRows()).filter(in2030)),
     recorded.feed,
@@ -681,40 +781,57 @@ test('AC7: the audit feed returns the same events in the same order after 0030, 
 
 // --- AC8-AC11: guards, grants and RLS ---------------------------------------------------
 
-test('AC8: outside the two functions and the identity sequences the catalog is unchanged', async () => {
+test('AC8: outside the two functions and the new seq columns the catalog is unchanged', async () => {
   const changed = (entry: string) =>
     entry.startsWith('fn content_admin.detail(') ||
     entry.startsWith('fn admin_private.audit_feed(');
-  // regclass text leaves out the schema of objects in public.
-  const sequence = (entry: string) =>
-    recorded.sequences
-      .map((s) => s.replace(/^public\./, ''))
-      .some(
-        (s) => entry.startsWith(`rel ${s} `) || entry.startsWith(`col ${s}.`),
-      );
   const now = await catalog();
+  // regclass text leaves out the schema of objects in public.
   assert.deepEqual(
-    now.filter((e) => !recorded.catalog.includes(e) && !changed(e)),
-    [],
-    'nothing added or changed',
+    now.filter((e) => !recorded.catalog.includes(e) && !changed(e)).sort(),
+    [
+      'col admin_private.audit_events.seq -',
+      'col content_admin.audit.seq -',
+      'col manual_review_audit.seq -',
+      'col manual_review_private.reviewer_audit.seq -',
+    ],
+    'only the seq columns are added, with no column privilege',
   );
   assert.deepEqual(
-    recorded.catalog.filter(
-      (e) => !now.includes(e) && !changed(e) && !sequence(e),
-    ),
+    recorded.catalog.filter((e) => !now.includes(e) && !changed(e)),
     [],
-    'nothing removed or changed',
+    'nothing removed or changed (the identity sequences included)',
   );
   assert.ok(
-    recorded.catalog.filter(sequence).length >= 4 &&
-      recorded.catalog.filter(sequence).every((e) => !now.includes(e)),
-    'only the identity sequences are removed',
+    recorded.catalog.filter((e) =>
+      recorded.sequences
+        .map((s) => s.replace(/^public\./, ''))
+        .some((s) => e.startsWith(`rel ${s} `)),
+    ).length === 4,
+    'the four identity sequences are in the catalog before and after',
   );
 });
 
-test('AC8: the index names and column lists on the four tables are unchanged', async () => {
+test('AC8: index names are kept: the old id indexes now list seq, the key is on id, seq is unique', async () => {
   assert.ok(recorded.indexes.length >= 10, 'the audit indexes');
-  assert.deepEqual(await indexes(), recorded.indexes);
+  const expected = [
+    ...recorded.indexes.map((entry) =>
+      / USING btree \(id\)$/.test(entry) && /_pkey /.test(entry)
+        ? entry
+        : entry.replace(/\bid\b/g, 'seq'),
+    ),
+    'admin_private.audit_events_seq_key CREATE UNIQUE INDEX audit_events_seq_key ON admin_private.audit_events USING btree (seq)',
+    'content_admin.audit_seq_key CREATE UNIQUE INDEX audit_seq_key ON content_admin.audit USING btree (seq)',
+    'manual_review_audit_seq_key CREATE UNIQUE INDEX manual_review_audit_seq_key ON public.manual_review_audit USING btree (seq)',
+    'manual_review_private.reviewer_audit_seq_key CREATE UNIQUE INDEX reviewer_audit_seq_key ON manual_review_private.reviewer_audit USING btree (seq)',
+  ];
+  assert.equal(
+    recorded.indexes.filter((e) => /_pkey .* USING btree \(id\)$/.test(e))
+      .length,
+    4,
+    'four primary keys on id before 0030',
+  );
+  assert.deepEqual((await indexes()).sort(), expected.sort());
 });
 
 test('AC9: content_admin.detail differs from 0029 only in its events order; its ACL is unchanged', async () => {
@@ -727,7 +844,7 @@ test('AC9: content_admin.detail differs from 0029 only in its events order; its 
   const now = await functionDef(detailSignature);
   assert.equal(
     now.def,
-    old.replace('order by id)', 'order by occurred_at, id)'),
+    old.replace('order by id)', 'order by occurred_at, seq)'),
   );
   assert.equal(now.acl, recorded.detail.acl);
   const { rows } = await q(
@@ -743,7 +860,50 @@ test('AC9: content_admin.detail differs from 0029 only in its events order; its 
   });
 });
 
-test('AC10: audit_feed exists once with a uuid cursor id and returns id uuid; its body is the 0027 one', async () => {
+// The exact edits 0030 makes to the 0027 audit_feed: the two types, the
+// cursor row's seq looked up in the table before_src names (refused as
+// admin_invalid when absent), seq in each source, and seq in place of id in
+// the cursor comparison and the order. Nothing else.
+const feedEdits: [string, string][] = [
+  ['before_id bigint', 'before_id uuid'],
+  ['TABLE(src integer, id bigint,', 'TABLE(src integer, id uuid,'],
+  [
+    '  wanted integer := greatest(1, least(100, coalesce(page_size, 50)));\n',
+    '  wanted integer := greatest(1, least(100, coalesce(page_size, 50)));\n  before_seq bigint;\n',
+  ],
+  [
+    "    raise exception 'admin_invalid';\n  end if;\n",
+    "    raise exception 'admin_invalid';\n  end if;\n" +
+      '  if before_at is not null then\n' +
+      '    before_seq := case before_src\n' +
+      '      when 4 then (select m.seq from public.manual_review_audit m where m.id = before_id)\n' +
+      '      when 3 then (select e.seq from admin_private.audit_events e where e.id = before_id)\n' +
+      '      when 2 then (select a.seq from content_admin.audit a where a.id = before_id)\n' +
+      '      when 1 then (select r.seq from manual_review_private.reviewer_audit r where r.id = before_id)\n' +
+      '    end;\n' +
+      '    if before_seq is null then\n' +
+      "      raise exception 'admin_invalid';\n" +
+      '    end if;\n' +
+      '  end if;\n',
+  ],
+  [
+    'select 4 as src, m.id, m.at as occurred_at,',
+    'select 4 as src, m.id, m.seq, m.at as occurred_at,',
+  ],
+  ['select 3, e.id, e.occurred_at,', 'select 3, e.id, e.seq, e.occurred_at,'],
+  ['select 2, a.id, a.occurred_at,', 'select 2, a.id, a.seq, a.occurred_at,'],
+  ['select 1, r.id, r.at,', 'select 1, r.id, r.seq, r.at,'],
+  [
+    'or (f.occurred_at, f.src, f.id) < (before_at, before_src, before_id)',
+    'or (f.occurred_at, f.src, f.seq) < (before_at, before_src, before_seq)',
+  ],
+  [
+    'order by f.occurred_at desc, f.src desc, f.id desc',
+    'order by f.occurred_at desc, f.src desc, f.seq desc',
+  ],
+];
+
+test('AC10: audit_feed exists once with a uuid cursor id and returns id uuid; its body is the 0027 one plus the seq edits', async () => {
   const { rows } = await q(
     `select to_regprocedure($1) old, to_regprocedure($2) new,
             (select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
@@ -757,16 +917,17 @@ test('AC10: audit_feed exists once with a uuid cursor id and returns id uuid; it
   assert.equal(
     rows[0].result,
     'TABLE(src integer, id uuid, occurred_at timestamp with time zone, action text, actor_id uuid, by_operator boolean, target_user_id uuid, role text, content_version_id uuid, reason text, review_id uuid, xp_ledger_id uuid, xp_delta integer, rubric_version integer)',
+    'seq is not returned',
   );
   const old = recorded.feedDef.def ?? '';
   assert.ok(old.includes('before_id bigint'), '0027 body recorded');
+  let expected = old;
+  for (const [from, to] of feedEdits) {
+    assert.equal(expected.split(from).length, 2, `once: ${from}`);
+    expected = expected.replace(from, to);
+  }
   const now = await functionDef(feedSignature);
-  assert.equal(
-    now.def,
-    old
-      .replace('before_id bigint', 'before_id uuid')
-      .replace('TABLE(src integer, id bigint,', 'TABLE(src integer, id uuid,'),
-  );
+  assert.equal(now.def, expected);
 });
 
 test('AC10: only elzero_api can execute audit_feed', async () => {
@@ -881,16 +1042,36 @@ const feedPage = async (
     await asApi(() =>
       q('select * from admin_private.audit_feed($1, $2, $3, $4, $5)', [
         seed.admin,
-        cursor?.[0] ?? '2041-01-01T00:00:00Z',
-        cursor?.[1] ?? 9,
-        cursor?.[2] ?? 'ffffffff-ffff-ffff-ffff-ffffffffffff',
+        cursor?.[0] ?? null,
+        cursor?.[1] ?? null,
+        cursor?.[2] ?? null,
         size,
       ]),
     )
   ).rows as unknown as FeedRow[];
 const iso = (value: Date | string) => new Date(value).toISOString();
+// Pages of `size` from the newest event, until the page reaches an event
+// older than the window (rows of other tests are newer or older).
+const pageThrough = async (
+  inWindow: (r: FeedRow) => boolean,
+  older: (r: FeedRow) => boolean,
+  size: number,
+) => {
+  const paged: FeedRow[] = [];
+  let cursor: [string, number, string] | null = null;
+  for (let guard = 0; guard < 200; guard++) {
+    const page = await feedPage(cursor, size);
+    assert.ok(page.length <= size);
+    paged.push(...page.filter(inWindow));
+    if (page.length < size || page.some(older)) break;
+    const last = page[page.length - 1];
+    assert.match(String(last.id), uuidText);
+    cursor = [iso(last.occurred_at), last.src, String(last.id)];
+  }
+  return paged;
+};
 
-test('AC13: paging by 2 returns every event once, ordered by (time, source, id) descending with uuid order', async () => {
+test('AC13: paging by 2 returns every event once, ordered by (time, source, seq) descending', async () => {
   // Nine events in 2040: ties on time across sources and on (time, source).
   const t = (s: number) =>
     new Date(Date.UTC(2040, 0, 1, 0, 0, s)).toISOString();
@@ -930,31 +1111,136 @@ test('AC13: paging by 2 returns every event once, ordered by (time, source, id) 
   await put[4](3);
   const inWindow = (r: FeedRow) =>
     new Date(r.occurred_at).getUTCFullYear() === 2040;
+  const older = (r: FeedRow) => new Date(r.occurred_at).getUTCFullYear() < 2040;
   const all = (await feedPage(null, 100)).filter(inWindow);
   assert.equal(all.length, 9);
+  const seq = await seqs();
+  const seqOf = (r: FeedRow) => seq.get(`${r.src}-${r.id}`) ?? NaN;
+  assert.ok(
+    all.every((r) => Number.isFinite(seqOf(r))),
+    'every row has a seq',
+  );
   const expected = [...all].sort(
     (x, y) =>
       new Date(y.occurred_at).getTime() - new Date(x.occurred_at).getTime() ||
       y.src - x.src ||
-      (y.id < x.id ? -1 : y.id > x.id ? 1 : 0),
+      seqOf(y) - seqOf(x),
   );
-  assert.deepEqual(all, expected, 'newest first, then source, then uuid');
-  const paged: FeedRow[] = [];
-  let cursor: [string, number, string] | null = null;
-  for (let guard = 0; guard < 20; guard++) {
-    const page = await feedPage(cursor, 2);
-    assert.ok(page.length <= 2);
-    paged.push(...page.filter(inWindow));
-    if (page.length < 2 || !page.every(inWindow)) break;
-    const last = page[page.length - 1];
-    assert.match(String(last.id), uuidText);
-    cursor = [iso(last.occurred_at), last.src, String(last.id)];
-  }
+  assert.deepEqual(all, expected, 'newest first, then source, then seq');
+  // The three source-3 events at second 5 come out newest written first.
+  assert.deepEqual(
+    all.filter((r) => r.src === 3).map(seqOf),
+    all
+      .filter((r) => r.src === 3)
+      .map(seqOf)
+      .sort((x, y) => y - x),
+  );
+  const paged = await pageThrough(inWindow, older, 2);
   assert.deepEqual(
     paged.map((r) => `${r.src}-${r.id}`),
     expected.map((r) => `${r.src}-${r.id}`),
     'every event once, in order',
   );
+});
+
+test('AC13: rows written in one transaction keep their written order in content_admin.detail and audit_feed', async () => {
+  // Everything below shares one transaction time (now()), so only seq tells
+  // the rows apart: eight content events of one import and eight admin events
+  // plus three review events in one second, each written in a known order.
+  const fixture = await content(
+    database,
+    `same-tx-${randomUUID().slice(0, 8)}`,
+  );
+  const importId = (
+    await q(
+      `insert into content_admin.imports (track_id, label, snapshot)
+       values ($1, 'same-transaction', '{}'::jsonb) returning id`,
+      [fixture.track],
+    )
+  ).rows[0].id as string;
+  const revisions = Array.from({ length: 6 }, () => randomUUID());
+  const reasons = Array.from(
+    { length: 8 },
+    (_, n) => `Same transaction event ${n + 1}`,
+  );
+  const when = new Date(Date.UTC(2045, 0, 1, 0, 0, 0)).toISOString();
+  await database.client.transaction(async (tx) => {
+    const tq = (text: string, params: unknown[] = []) => tx.query(text, params);
+    await tq(
+      `insert into content_admin.audit (action, actor_id, import_id, occurred_at)
+       values ('import', $1, $2, now())`,
+      [seed.editor, importId],
+    );
+    for (const revision of revisions)
+      await tq(
+        `insert into content_admin.audit (action, actor_id, import_id, baseline_revision, occurred_at)
+         values ('review', $1, $2, $3, now())`,
+        [seed.editor, importId, revision],
+      );
+    await tq(
+      `insert into content_admin.audit (action, actor_id, import_id, occurred_at)
+       values ('publish', $1, $2, now())`,
+      [seed.editor, importId],
+    );
+    for (const reason of reasons)
+      await tq(
+        `insert into admin_private.audit_events (action, actor_id, target_user_id, role, reason, occurred_at)
+         values ('role.grant', $1, $2, 'editor', $3, $4)`,
+        [seed.admin, seed.learner, reason, when],
+      );
+    for (const action of ['created', 'claimed', 'scored'])
+      await tq(
+        `insert into public.manual_review_audit (review_id, action, to_state, at)
+         values ($1, $2, 'in_review', $3)`,
+        [seed.reviewId, action, when],
+      );
+  });
+  const times = await q(
+    `select count(distinct occurred_at)::int n from content_admin.audit where import_id = $1`,
+    [importId],
+  );
+  assert.equal(times.rows[0].n, 1, 'the content events share one time');
+  const events = (
+    (
+      await asApi(() =>
+        q('select content_admin.detail($1, $2) r', [seed.editor, importId]),
+      )
+    ).rows[0].r as { data: { events: Row[] } }
+  ).data.events;
+  assert.deepEqual(
+    events.map((e) => [e.action, e.baselineRevision]),
+    [
+      ['import', null],
+      ...revisions.map((r) => ['review', r]),
+      ['publish', null],
+    ],
+    'detail lists the events in the order they were written',
+  );
+  // The feed, newest first: source 4 before source 3 at the same time, each
+  // newest written first; the same when paged by 3.
+  const inWindow = (r: FeedRow) =>
+    new Date(r.occurred_at).getUTCFullYear() === 2045;
+  const older = (r: FeedRow) => new Date(r.occurred_at).getUTCFullYear() < 2045;
+  const all = (await feedPage(null, 100)).filter(inWindow) as (FeedRow & {
+    action: string;
+    reason: string | null;
+  })[];
+  assert.deepEqual(
+    all.map((r) => (r.src === 3 ? r.reason : r.action)),
+    [
+      'review.scored',
+      'review.claimed',
+      'review.created',
+      ...[...reasons].reverse(),
+    ],
+    'the feed lists them newest written first',
+  );
+  for (const size of [1, 2, 3])
+    assert.deepEqual(
+      (await pageThrough(inWindow, older, size)).map((r) => `${r.src}-${r.id}`),
+      all.map((r) => `${r.src}-${r.id}`),
+      `pages of ${size}: every event once, in order`,
+    );
 });
 
 type Store = {
@@ -1007,13 +1293,50 @@ test('AC13/AC15: the store pages by 2 to the end; event ids are <src>-<uuid> and
   );
 });
 
-test('AC14: the store accepts a lowercase uuid cursor id and refuses any other id as invalid', async () => {
+test('AC14: the store accepts a lowercase uuid cursor id of a real row and refuses any other id as invalid', async () => {
   const s = store();
   const now = new Date().toISOString();
-  const ok = await asApi(() =>
-    s.auditFeed(seed.admin, encode({ at: now, src: 3, id: randomUUID() }), 10),
+  const real = String(
+    (
+      await q(
+        `select id::text id from admin_private.audit_events
+          where action = 'certificate.revoke' limit 1`,
+      )
+    ).rows[0].id,
   );
-  assert.ok(Array.isArray(ok.events));
+  assert.match(real, uuidText);
+  const ok = await asApi(() =>
+    s.auditFeed(seed.admin, encode({ at: now, src: 3, id: real }), 10),
+  );
+  assert.ok(ok.events.length > 0);
+  // A well-formed uuid that names no row of the cursor's source is refused
+  // like a malformed cursor (audit_feed raises admin_invalid), so a page can
+  // never start at an unknown place.
+  for (const [src, id] of [
+    [3, randomUUID()],
+    [2, real],
+    [1, real],
+    [4, real],
+  ] as const) {
+    const error = await asApi(() =>
+      s.auditFeed(seed.admin, encode({ at: now, src, id }), 10),
+    ).then(
+      () => assert.fail(`expected invalid for ${src}-${id}`),
+      (e: unknown) => e as Error & { code?: string },
+    );
+    assert.equal(error.code, 'invalid', `${src}-${id}`);
+  }
+  await assert.rejects(
+    asApi(() =>
+      q('select * from admin_private.audit_feed($1, $2, 3, $3, 10)', [
+        seed.admin,
+        now,
+        randomUUID(),
+      ]),
+    ),
+    /admin_invalid/,
+    'the function refuses an unknown cursor row',
+  );
   for (const id of [
     1,
     42,
@@ -1102,10 +1425,53 @@ test('AC16: rows written by the operator and workflow functions get uuid ids', a
 
 // --- Down path (docs): the documented rollback runs -------------------------------------
 
-test('down path: the documented rollback restores bigint identity ids and the 0027 feed', async () => {
+// The down path script of docs/environments.md "Audit ids migration", with
+// the two functions pasted where its comments say.
+const downScript = () => {
+  const root = join(migrationsFolder, '..', '..', '..');
+  const environments = readFileSync(
+    join(root, 'docs', 'environments.md'),
+    'utf8',
+  );
+  const section = environments.slice(
+    environments.search(/^#+ .*Audit ids migration/im),
+  );
+  const script = /```sql\n(begin;\n[\s\S]*?\ncommit;)\n```/.exec(section)?.[1];
+  assert.ok(script, 'the down path script');
+  const source = (file: string) =>
+    readFileSync(`${migrationsFolder}/${file}`, 'utf8');
+  const between = (text: string, start: string) => {
+    const from = text.indexOf(start);
+    assert.ok(from >= 0, start);
+    return text.slice(from, text.indexOf('\n$$;', from) + 4);
+  };
+  const detailLine =
+    '-- here: the content_admin.detail function of 0007_content_admin.sql, as create or replace function';
+  const feedLine =
+    '-- here: the admin_private.audit_feed function of 0027_admin_actions.sql, unchanged';
+  assert.ok(script.includes(detailLine) && script.includes(feedLine));
+  const detailBody = between(
+    source('0007_content_admin.sql'),
+    'create function content_admin.detail(',
+  ).replace('create function', 'create or replace function');
+  const feedBody = between(
+    source('0027_admin_actions.sql'),
+    'create function admin_private.audit_feed(',
+  );
+  // Function replacers: a replacement string would read $$ as $.
+  return script
+    .replace(detailLine, () => detailBody)
+    .replace(feedLine, () => feedBody);
+};
+
+test('down path: the documented rollback gives back the old numeric ids, the 0029 catalog and the 0027 feed', async () => {
   const full = await upTo(30);
   const d = await createTestDatabase(full).finally(() =>
     rm(full, { force: true, recursive: true }),
+  );
+  const previous = await upTo(29);
+  const reference = await createTestDatabase(previous).finally(() =>
+    rm(previous, { force: true, recursive: true }),
   );
   try {
     const dq = (text: string) => d.client.exec(text);
@@ -1121,55 +1487,41 @@ test('down path: the documented rollback restores bigint identity ids and the 00
     for (const table of tables)
       assert.equal(await typeOf(table), 'uuid', `${table} after 0030`);
     await writeRows(d);
-    const counts = async () =>
+    const numbers = async (column: string) =>
       Promise.all(
         tables.map(async (t) =>
-          Number(
-            (await query(d, `select count(*)::int n from ${t}`)).rows[0].n,
-          ),
+          (
+            await query(d, `select ${column}::bigint n from ${t} order by 1`)
+          ).rows.map((r) => Number(r.n)),
         ),
       );
-    const before = await counts();
-    for (const table of tables)
-      await dq(`
-        create sequence tmp_audit_ids;
-        alter table ${table} alter column id drop default;
-        alter table ${table} alter column id set data type bigint using nextval('tmp_audit_ids');
-        alter table ${table} alter column id add generated always as identity;
-        select setval(pg_get_serial_sequence('${table}', 'id'), (select coalesce(max(id), 0) + 1 from ${table}), false);
-        drop sequence tmp_audit_ids;
-      `);
-    const source = (file: string) =>
-      readFileSync(`${migrationsFolder}/${file}`, 'utf8');
-    const between = (text: string, start: string) => {
-      const from = text.indexOf(start);
-      assert.ok(from >= 0, start);
-      return text.slice(from, text.indexOf('\n$$;', from) + 4);
-    };
-    await dq(
-      between(
-        source('0007_content_admin.sql'),
-        'create function content_admin.detail(',
-      ).replace('create function', 'create or replace function'),
-    );
-    await dq(
-      `drop function ${feedSignature.replace('timestamp with time zone', 'timestamptz')}`,
-    );
-    await dq(
-      between(
-        source('0027_admin_actions.sql'),
-        'create function admin_private.audit_feed(',
-      ),
-    );
-    await dq(`
-      revoke all on function admin_private.audit_feed(uuid, timestamptz, integer, bigint, integer)
-        from public, anon, authenticated, service_role, elzero_api;
-      grant execute on function admin_private.audit_feed(uuid, timestamptz, integer, bigint, integer)
-        to elzero_api;
-    `);
+    const before = await numbers('seq');
+    const record = () =>
+      query(
+        d,
+        'select count(*)::int n from drizzle.__drizzle_migrations where created_at = 1766275200000',
+      );
+    assert.equal((await record()).rows[0].n, 1, 'the 0030 record');
+    await dq(downScript());
+    assert.equal((await record()).rows[0].n, 0, 'the 0030 record is gone');
     for (const table of tables)
       assert.equal(await typeOf(table), 'bigint', `${table} rolled back`);
-    assert.deepEqual(await counts(), before, 'rows kept');
+    assert.deepEqual(await numbers('id'), before, 'the old numbers come back');
+    assert.deepEqual(
+      await catalog(d),
+      await catalog(reference),
+      'the catalog is the 0029 one',
+    );
+    assert.deepEqual(
+      await indexes(d),
+      await indexes(reference),
+      'the indexes are the 0029 ones',
+    );
+    assert.deepEqual(
+      await identitySequences('id', d),
+      await identitySequences('id', reference),
+      'the identity sequences are the 0029 ones',
+    );
     const { rows } = await query(d, 'select to_regprocedure($1) p', [
       oldFeedSignature,
     ]);
@@ -1184,6 +1536,10 @@ test('down path: the documented rollback restores bigint identity ids and the 00
       String(inserted.rows[0].id),
       /^\d+$/,
       'new inserts get bigint ids',
+    );
+    assert.ok(
+      Number(inserted.rows[0].id) > Math.max(...before[3]),
+      'after the old numbers',
     );
     const admins = await query(
       d,
@@ -1205,6 +1561,7 @@ test('down path: the documented rollback restores bigint identity ids and the 00
     );
   } finally {
     await d.close();
+    await reference.close();
   }
 });
 
@@ -1226,7 +1583,12 @@ test('AC21: docs describe the audit ids migration after the analytics one, with 
   const text = environments.slice(section);
   assert.match(text, /0030_audit_uuid_ids/);
   assert.match(text, /audit_feed\(uuid, timestamptz, integer, uuid, integer\)/);
-  assert.match(text, /add generated always as identity/i, 'the down path');
+  assert.match(text, /rename column seq to id/i, 'the down path');
+  assert.match(
+    text,
+    /delete from drizzle\.__drizzle_migrations where created_at = 1766275200000;/,
+    'the exact migration record delete',
+  );
   const architecture = readFileSync(
     join(root, 'docs', 'architecture.md'),
     'utf8',

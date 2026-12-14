@@ -166,7 +166,7 @@ const audit = async (target: string, d = database) =>
       d,
       `select action, actor_id, operator_name, target_user_id, role, reason,
               xp_ledger_id, xp_delta, certificate_id, rubric_version, occurred_at
-         from ${S}.audit_events where target_user_id = $1 order by occurred_at, id`,
+         from ${S}.audit_events where target_user_id = $1 order by seq`,
       [target],
     )
   ).rows;
@@ -959,7 +959,7 @@ const rubricEvents = async (version?: number) =>
       `select action, actor_id, operator_name, target_user_id, role, reason,
               xp_ledger_id, xp_delta, certificate_id, rubric_version
          from ${S}.audit_events where action = 'rubric.approve'
-          and ($1::int is null or rubric_version = $1) order by occurred_at, id`,
+          and ($1::int is null or rubric_version = $1) order by seq`,
       [version ?? null],
     )
   ).rows;
@@ -1415,9 +1415,11 @@ test('AC16: paging stays gap-free with all four sources interleaved, the new act
           `select * from ${S}.audit_feed($1, $2, $3, $4, $5)`,
           [
             a,
-            cursor?.[0] ?? '2031-01-01T00:00:00Z',
-            cursor?.[1] ?? 9,
-            cursor?.[2] ?? 'ffffffff-ffff-ffff-ffff-ffffffffffff',
+            // #115 round 2: a cursor must name a real event (its seq is
+            // looked up), so the first page starts with no cursor.
+            cursor?.[0] ?? null,
+            cursor?.[1] ?? null,
+            cursor?.[2] ?? null,
             size,
           ],
           d,

@@ -136,7 +136,7 @@ async function finalized(reviewer: string, scores: object = good) {
 const audit = async (reviewId: string) =>
   (
     await q<{ action: string; from_state: string | null; to_state: string }>(
-      'select action, from_state, to_state from public.manual_review_audit where review_id = $1 order by at, id',
+      'select action, from_state, to_state from public.manual_review_audit where review_id = $1 order by at, seq',
       [reviewId],
     )
   ).rows;

@@ -482,16 +482,18 @@ To reverse it, first remove `GET /v1/admin/analytics` (deploy the previous API),
 
 ### Audit ids migration
 
-Migration `0030_audit_uuid_ids` (#115) must follow `0029_analytics`; if main moves, renumber it. It changes the `id` of the four audit tables, `content_admin.audit` (0007), `public.manual_review_audit` and `manual_review_private.reviewer_audit` (0017) and `admin_private.audit_events` (0025), from `bigint generated always as identity` to `uuid default gen_random_uuid()`, in place. Dropping the identity also drops its sequence. Every existing row is kept with every other column unchanged and gets its own new uuid; the old numbers are not kept anywhere, so back the tables up first. Postgres rebuilds the primary key and each index on `id` with the same name and column list. Two functions change: `content_admin.detail(uuid, uuid)` orders an import's events by `occurred_at`, then `id`, and `admin_private.audit_feed(uuid, timestamptz, integer, bigint, integer)` is replaced by `admin_private.audit_feed(uuid, timestamptz, integer, uuid, integer)`, which returns `id uuid` and is otherwise the 0027 function, granted again only to `elzero_api`. No grant, policy, RLS flag, trigger or other function changes, and it adds no environment variable. The migration runs in one transaction, so a failure changes nothing. It is security-sensitive and goes to the owner for review before merge; the team never applies it.
+Migration `0030_audit_uuid_ids` (#115) must follow `0029_analytics`; if main moves, renumber it. It gives the four audit tables, `content_admin.audit` (0007), `public.manual_review_audit` and `manual_review_private.reviewer_audit` (0017) and `admin_private.audit_events` (0025), a uuid `id`, in place. For each table the old `id` column (`bigint generated always as identity`) is renamed to `seq`: it keeps its values, its identity and its sequence, and every index that listed `id` now lists `seq` under the same name. A new column `id uuid not null default gen_random_uuid()` gives every existing row its own uuid. The primary key keeps its name (`<table>_pkey`) and moves to `id`; `seq` stays unique (`<table>_seq_key`). Every row is kept with every other column unchanged, and the old numbers stay in `seq`.
 
-On the wire an audit event id becomes `<source>-<uuid>` (it was `<source>-<number>`), and the cursor of `GET /v1/admin/audit` carries a uuid. A cursor issued before the change is refused with `400`, which `/admin/audit` shows as the "expired" state; open the page again from the menu. Every audit list orders by time first; two events of one source in the same microsecond are ordered by their random id, which keeps paging stable.
+`seq` is a hidden ordering column. It never leaves the database: no API response, shared schema or web page shows it, and event ids and cursors use the uuid. Several audit rows written in one transaction share one time, and `seq` keeps them in the order they were written. Two functions change: `content_admin.detail(uuid, uuid)` orders an import's events by `occurred_at`, then `seq`, and `admin_private.audit_feed(uuid, timestamptz, integer, bigint, integer)` is replaced by `admin_private.audit_feed(uuid, timestamptz, integer, uuid, integer)`, which returns `id uuid` (not `seq`), finds the `seq` of the cursor's event in the table its source names, and pages and orders by `(occurred_at, source, seq)`, newest first. A cursor whose event is not in that table is refused as `admin_invalid`, like a malformed cursor in 0027, and the API answers `400`. Otherwise it is the 0027 function, granted again only to `elzero_api`. No grant, policy, RLS flag, trigger or other function changes, and it adds no environment variable. The migration runs in one transaction, so a failure changes nothing. It is security-sensitive and goes to the owner for review before merge; the team never applies it.
+
+On the wire an audit event id becomes `<source>-<uuid>` (it was `<source>-<number>`), and the cursor of `GET /v1/admin/audit` carries a uuid. A cursor issued before the change is refused with `400`, which `/admin/audit` shows as the "expired" state; open the page again from the menu. The same happens in the rare case that a review is deleted (its audit rows go with it) while an admin holds a cursor on one of its events.
 
 Deploy window: Render (API) and Vercel (web) deploy the merge by themselves. Between that deploy and the migration, only `/admin/audit` shows an error; every other page keeps working. Apply the migration within a few minutes after merging, at a quiet time.
 
 Owner steps:
 
 1. Pick a quiet time when no admin is working.
-2. Back up the four tables: Supabase dashboard, **SQL Editor**, run each line on its own and click **Download CSV** for each result:
+2. Back up the four tables (recommended, even though the old numbers are kept in `seq`): Supabase dashboard, **SQL Editor**, run each line on its own and click **Download CSV** for each result:
    `select * from content_admin.audit;`
    `select * from public.manual_review_audit;`
    `select * from manual_review_private.reviewer_audit;`
@@ -508,13 +510,13 @@ Owner steps:
 Checks (the four counts of step 3 must be the same as before):
 
 ```sql
-select table_schema, table_name, data_type, column_default, is_identity
+select table_schema, table_name, column_name, data_type, column_default, is_identity
 from information_schema.columns
-where column_name = 'id'
+where column_name in ('id', 'seq')
   and (table_schema, table_name) in (('content_admin', 'audit'),
     ('public', 'manual_review_audit'), ('manual_review_private', 'reviewer_audit'),
     ('admin_private', 'audit_events'))
-order by 1, 2;
+order by 1, 2, 3;
 
 select r.role, has_function_privilege(r.role,
   'admin_private.audit_feed(uuid, timestamptz, integer, uuid, integer)', 'EXECUTE') as can_execute
@@ -523,17 +525,41 @@ from (values ('anon'), ('authenticated'), ('service_role'), ('elzero_api')) as r
 select to_regprocedure('admin_private.audit_feed(uuid, timestamptz, integer, bigint, integer)');
 ```
 
-The first query returns four rows, all `uuid` with default `gen_random_uuid()` and `is_identity` `NO`. Only `elzero_api` may show `true`. The last query returns null (the bigint feed is gone). The `audit_feed(..., bigint, ...)` checks in the admin roles, review queue and admin actions sections above describe the database before 0030; after it the fourth argument is `uuid`. `pnpm test:local-rls` passes on a local stack after `pnpm local:migrate`.
+The first query returns eight rows: for each table `id` is `uuid` with default `gen_random_uuid()` and `is_identity` `NO`, and `seq` is `bigint` with `is_identity` `YES`. Only `elzero_api` may show `true`. The last query returns null (the bigint feed is gone). The `audit_feed(..., bigint, ...)` checks in the admin roles, review queue and admin actions sections above describe the database before 0030; after it the fourth argument is `uuid`. `pnpm test:local-rls` passes on a local stack after `pnpm local:migrate`.
 
-To reverse it, first deploy the previous API and web. Then, from the owner connection, for each of the four tables (`<t>` is the table name):
+To reverse it, first deploy the previous API and web. Then, from the owner connection, run this as one script (it gives every row its old number back as `id`):
 
 ```sql
-create sequence tmp_audit_ids;
-alter table <t> alter column id drop default;
-alter table <t> alter column id set data type bigint using nextval('tmp_audit_ids');
-alter table <t> alter column id add generated always as identity;
-select setval(pg_get_serial_sequence('<t>', 'id'), (select coalesce(max(id), 0) + 1 from <t>), false);
-drop sequence tmp_audit_ids;
+begin;
+alter table content_admin.audit drop constraint audit_pkey;
+alter table content_admin.audit drop column id;
+alter table content_admin.audit drop constraint audit_seq_key;
+alter table content_admin.audit rename column seq to id;
+alter table content_admin.audit add constraint audit_pkey primary key (id);
+alter table public.manual_review_audit drop constraint manual_review_audit_pkey;
+alter table public.manual_review_audit drop column id;
+alter table public.manual_review_audit drop constraint manual_review_audit_seq_key;
+alter table public.manual_review_audit rename column seq to id;
+alter table public.manual_review_audit add constraint manual_review_audit_pkey primary key (id);
+alter table manual_review_private.reviewer_audit drop constraint reviewer_audit_pkey;
+alter table manual_review_private.reviewer_audit drop column id;
+alter table manual_review_private.reviewer_audit drop constraint reviewer_audit_seq_key;
+alter table manual_review_private.reviewer_audit rename column seq to id;
+alter table manual_review_private.reviewer_audit add constraint reviewer_audit_pkey primary key (id);
+alter table admin_private.audit_events drop constraint audit_events_pkey;
+alter table admin_private.audit_events drop column id;
+alter table admin_private.audit_events drop constraint audit_events_seq_key;
+alter table admin_private.audit_events rename column seq to id;
+alter table admin_private.audit_events add constraint audit_events_pkey primary key (id);
+-- here: the content_admin.detail function of 0007_content_admin.sql, as create or replace function
+drop function admin_private.audit_feed(uuid, timestamptz, integer, uuid, integer);
+-- here: the admin_private.audit_feed function of 0027_admin_actions.sql, unchanged
+revoke all on function admin_private.audit_feed(uuid, timestamptz, integer, bigint, integer)
+  from public, anon, authenticated, service_role, elzero_api;
+grant execute on function admin_private.audit_feed(uuid, timestamptz, integer, bigint, integer)
+  to elzero_api;
+delete from drizzle.__drizzle_migrations where created_at = 1766275200000;
+commit;
 ```
 
-Then recreate `content_admin.detail` from `0007_content_admin.sql` (as `create or replace function`), run `drop function admin_private.audit_feed(uuid, timestamptz, integer, uuid, integer);`, recreate `admin_private.audit_feed` from `0027_admin_actions.sql` with its revoke and grant (only `elzero_api` executes it), and delete the 0030 record (journal entry 30; the table has no name column, so match its time): `delete from drizzle.__drizzle_migrations where created_at = 1766275200000;`. Rows keep every column but get new numbers; the old numbers are only in the CSV backup.
+Paste the two functions where the comments say, copied whole from `create ... function` to its closing `$$;`. The last delete removes the 0030 record (journal entry 30; the table has no name column, so it matches the migration's time). Afterwards every table is as it was at 0029: the same columns, numeric identity ids with their old numbers and sequences, the same index and key names, and the 0007 and 0027 functions.

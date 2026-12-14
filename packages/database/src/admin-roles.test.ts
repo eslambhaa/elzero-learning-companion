@@ -149,7 +149,7 @@ const events = async (target: string, d = database) =>
     await query(
       d,
       `select action, actor_id, operator_name, target_user_id, role, reason, occurred_at
-         from ${S}.audit_events where target_user_id = $1 order by occurred_at, id`,
+         from ${S}.audit_events where target_user_id = $1 order by seq`,
       [target],
     )
   ).rows;
@@ -213,9 +213,25 @@ const claim = (reviewer: string, review: string) =>
 
 // --- AC3: operator_set_role -------------------------------------------------------
 
-// #115: ids are uuids; lowercase text order is Postgres' uuid order.
-const byId = (x: { id: string | number }, y: { id: string | number }) =>
-  String(y.id) < String(x.id) ? -1 : String(y.id) > String(x.id) ? 1 : 0;
+// #115 round 2: inside one (time, source) the feed orders by seq, the old
+// numeric id (the written order), newest written first. seq never leaves the
+// database, so the tests read it as the owner.
+const feedSeqSql = `select '4-' || id k, seq from public.manual_review_audit
+  union all select '3-' || id, seq from admin_private.audit_events
+  union all select '2-' || id, seq from content_admin.audit
+  union all select '1-' || id, seq from manual_review_private.reviewer_audit`;
+const bySeq = (rows: Record<string, unknown>[]) => {
+  const seq = new Map(rows.map((r) => [String(r.k), Number(r.seq)]));
+  const of = (x: { src: number; id: string | number }) => {
+    const value = seq.get(`${x.src}-${x.id}`);
+    assert.ok(value !== undefined, `seq of ${x.src}-${x.id}`);
+    return value;
+  };
+  return (
+    x: { src: number; id: string | number },
+    y: { src: number; id: string | number },
+  ) => of(y) - of(x);
+};
 
 test('AC3: operator_set_role grants all five roles, each in its own table, with an operator audit row', async () => {
   const target = await user();
@@ -918,7 +934,7 @@ test('AC10: audit_feed merges the three logs with mapped actions, newest first, 
       },
       4,
     );
-    // Same instant, same source: id breaks the tie.
+    // Same instant, same source: seq (the written order) breaks the tie.
     push(
       {
         src: 3,
@@ -975,8 +991,9 @@ test('AC10: audit_feed merges the three logs with mapped actions, newest first, 
       7,
     );
 
+    const bySeqOf = bySeq((await query(d, feedSeqSql)).rows);
     const order = (x: Expected, y: Expected) =>
-      time(y.at) - time(x.at) || y.src - x.src || byId(x, y);
+      time(y.at) - time(x.at) || y.src - x.src || bySeqOf(x, y);
     expected.sort(order);
     const norm = (r: FeedRow) => ({
       src: Number(r.src),
