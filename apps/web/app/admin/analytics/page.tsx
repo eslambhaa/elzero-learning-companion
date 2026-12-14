@@ -4,6 +4,7 @@ import { getPreferences } from '../../server-preferences';
 import { ActionsRefusal, refusalOf } from '../actions-refusal';
 import { AdminNav } from '../admin-nav';
 import { adminAnalyticsCopy } from '../analytics-copy';
+import { adminCopy } from '../copy';
 import { AnalyticsView, weekOptions } from './analytics-view';
 
 export async function generateMetadata() {
@@ -42,8 +43,12 @@ export default async function AdminAnalytics({
       ? result.error
       : null);
   return (
-    <div className="admin-page">
-      <header>
+    <div className="admin-page admin-content">
+      <header className="admin-header">
+        <div className="eyebrow">
+          <span aria-hidden="true" />
+          {adminCopy[locale].eyebrow}
+        </div>
         <h1>{t.title}</h1>
       </header>
       {me.ok && (

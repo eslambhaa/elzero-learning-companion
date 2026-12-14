@@ -1702,12 +1702,6 @@ const otherAdmin: Record<string, string> = {
     '8031560ec9ad7b7854d07b7ccd9fac0b45eab5981cdcbc2e976494ce38e2c843',
   './admin/analytics-copy.ts':
     'a3775b10c7f91170a84a0c6b4b0b145e6b17a4a8a46c44a2acfdebdfb73dcbe5',
-  './admin/analytics/analytics-view.tsx':
-    '371b4b40e61af66db67de27ffcd8338521758d8ea7244684ea67fb540660a4ba',
-  './admin/analytics/loading.tsx':
-    'eb0907d78d30e5c9668ac0b9b2f79fab68cce93c07a8e560cc5bd2c4b549bd9d',
-  './admin/analytics/page.tsx':
-    '0b3023546826f3209be6037632e4238de3cce1941a27431d94154bbd59bb6d74',
   './admin/certificates/actions.ts':
     '7ac3c35984d36f5c337939349c7acda49cb655f5ab256a98f33b1f3c3780c6b4',
   './admin/reviews-copy.ts':
@@ -1789,6 +1783,7 @@ const header86 =
 const header85c =
   '/* Community restyle (85c of #85), from the Figma Community frames.';
 const header85b = '/* Certificate and verification restyle (#85b)';
+const header86e = '/* Analytics restyle (86e of #86),';
 const css = () => read('./styles.css');
 const withoutComments = (text: string) => text.replace(/\/\*[\s\S]*?\*\//g, '');
 function section86() {
@@ -1796,7 +1791,8 @@ function section86() {
   const start = all.indexOf(header86);
   assert.ok(start >= 0, `styles.css has a section "${header86}"`);
   assert.equal(all.indexOf(header86, start + 1), -1, 'only one 86a section');
-  const text = all.slice(start);
+  const end = all.indexOf(header86e, start);
+  const text = end < 0 ? all.slice(start) : all.slice(start, end);
   return { all, start, text, rules: withoutComments(text) };
 }
 type Rule = { selectors: string[]; body: string; at: string };

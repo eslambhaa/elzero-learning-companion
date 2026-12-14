@@ -7928,3 +7928,56 @@ html[data-reduced-motion='true'] .mascot-launcher .ui-mascot {
     font-size: 0.875rem;
   }
 }
+
+/* Analytics restyle (86e of #86), from the 86a, 86b, 86c and 86d admin card and table language.
+   The page has no Figma frame. The weeks card and the four figure cards take the
+   86a card look; the three tables take the 86b table look. Row headers read as
+   plain body cells, and the activation Total row is a tonal footer. */
+
+.admin-content .admin-weeks-card,
+.admin-content .admin-overview-card,
+.admin-content .admin-activation-card,
+.admin-content .admin-retention-card,
+.admin-content .admin-stages-card {
+  min-inline-size: 0;
+}
+
+.admin-content .admin-weeks-card .admin-form button {
+  min-block-size: 2.75rem;
+}
+
+.admin-content .admin-activation-card tbody th,
+.admin-content .admin-retention-card tbody th,
+.admin-content .admin-stages-card tbody th {
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.admin-content .admin-activation-card tbody tr:last-child th,
+.admin-content .admin-retention-card tbody tr:last-child th,
+.admin-content .admin-stages-card tbody tr:last-child th {
+  border-block-end: 0;
+}
+
+.admin-content .admin-activation-card tfoot tr {
+  border-block-start: 1px solid var(--border);
+  border-block-end: 0;
+  background: var(--surface-container-low);
+}
+
+.admin-content .admin-activation-card tfoot th,
+.admin-content .admin-activation-card tfoot td {
+  border-block-end: 0;
+  background: var(--surface-container-low);
+  color: var(--text);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+@media (max-width: 44.9375rem) {
+  .admin-content .admin-activation-card tfoot th {
+    padding-inline: 0;
+  }
+}

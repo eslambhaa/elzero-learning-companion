@@ -1556,6 +1556,7 @@ test('AC31: the changed sources log nothing, fetch nothing new, use no storage a
 const header85c =
   '/* Community restyle (85c of #85), from the Figma Community frames.';
 const header85b = '/* Certificate and verification restyle (#85b)';
+const header86e = '/* Analytics restyle (86e of #86),';
 const css = () => read('./styles.css');
 const withoutComments = (text: string) => text.replace(/\/\*[\s\S]*?\*\//g, '');
 function section85c() {
@@ -1563,7 +1564,8 @@ function section85c() {
   const start = all.indexOf(header85c);
   assert.ok(start >= 0, `styles.css has a section "${header85c}"`);
   assert.equal(all.indexOf(header85c, start + 1), -1, 'only one 85c section');
-  const text = all.slice(start);
+  const end = all.indexOf(header86e, start);
+  const text = end < 0 ? all.slice(start) : all.slice(start, end);
   return { all, start, text, rules: withoutComments(text) };
 }
 type Rule = { selectors: string[]; body: string; at: string };

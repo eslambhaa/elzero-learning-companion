@@ -2049,6 +2049,7 @@ const header86a =
 const header85c =
   '/* Community restyle (85c of #85), from the Figma Community frames.';
 const header85b = '/* Certificate and verification restyle (#85b)';
+const header86e = '/* Analytics restyle (86e of #86),';
 const css = () => read('./styles.css');
 const withoutComments = (text: string) => text.replace(/\/\*[\s\S]*?\*\//g, '');
 function section86b() {
@@ -2056,7 +2057,8 @@ function section86b() {
   const start = all.indexOf(header86b);
   assert.ok(start >= 0, `styles.css has a section "${header86b}"`);
   assert.equal(all.indexOf(header86b, start + 1), -1, 'only one 86b section');
-  const text = all.slice(start);
+  const end = all.indexOf(header86e, start);
+  const text = end < 0 ? all.slice(start) : all.slice(start, end);
   return { all, start, text, rules: withoutComments(text) };
 }
 type Rule = { selectors: string[]; body: string; at: string };

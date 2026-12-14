@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { analyticsConfig, type AnalyticsResponse } from '@elzero/shared';
-import { Button } from '@elzero/ui';
+import { AppIcon, Button, Card } from '@elzero/ui';
 import type { AnalyticsError } from '../../api-client';
 import type { Locale } from '../../preferences';
 import { fill } from '../actions-copy';
@@ -38,31 +38,41 @@ export function AnalyticsView({
     maximumFractionDigits: 1,
   });
   const day = new Intl.DateTimeFormat(tag, {
-    dateStyle: 'medium',
+    dateStyle: 'long',
     timeZone: 'UTC',
   });
   const moment = new Intl.DateTimeFormat(tag, {
-    dateStyle: 'medium',
+    dateStyle: 'long',
     timeStyle: 'short',
     timeZone: 'UTC',
   });
 
   const form = (
-    <form className="analytics-weeks" action="/admin/analytics" method="get">
-      <div className="field">
-        <label htmlFor="analytics-weeks">{t.weeks.label}</label>
-        <select id="analytics-weeks" name="weeks" defaultValue={String(weeks)}>
-          {weekOptions.map((option) => (
-            <option key={option} value={String(option)}>
-              {fill(option > 10 ? t.weeks.optionMany : t.weeks.optionFew, {
-                weeks: number.format(option),
-              })}
-            </option>
-          ))}
-        </select>
-      </div>
-      <Button type="submit">{t.weeks.submit}</Button>
-    </form>
+    <Card className="admin-card admin-weeks-card">
+      <form
+        className="analytics-weeks admin-form"
+        action="/admin/analytics"
+        method="get"
+      >
+        <div className="field">
+          <label htmlFor="analytics-weeks">{t.weeks.label}</label>
+          <select
+            id="analytics-weeks"
+            name="weeks"
+            defaultValue={String(weeks)}
+          >
+            {weekOptions.map((option) => (
+              <option key={option} value={String(option)}>
+                {fill(option > 10 ? t.weeks.optionMany : t.weeks.optionFew, {
+                  weeks: number.format(option),
+                })}
+              </option>
+            ))}
+          </select>
+        </div>
+        <Button type="submit">{t.weeks.submit}</Button>
+      </form>
+    </Card>
   );
 
   if (error || !report) {
@@ -176,8 +186,14 @@ export function AnalyticsView({
   return (
     <>
       {form}
-      <section className="admin-card" aria-labelledby="analytics-overview">
-        <h2 id="analytics-overview">{t.overview.heading}</h2>
+      <Card
+        className="admin-card admin-overview-card"
+        aria-labelledby="analytics-overview"
+      >
+        <div className="admin-card-head">
+          <AppIcon name="info" />
+          <h2 id="analytics-overview">{t.overview.heading}</h2>
+        </div>
         <p>
           {generatedBefore}
           <time dateTime={report.generatedAt}>
@@ -221,10 +237,16 @@ export function AnalyticsView({
             <dd>{fill(t.overview.notShown, { min })}</dd>
           </div>
         </dl>
-      </section>
+      </Card>
 
-      <section className="admin-card" aria-labelledby="analytics-activation">
-        <h2 id="analytics-activation">{a.heading}</h2>
+      <Card
+        className="admin-card admin-activation-card"
+        aria-labelledby="analytics-activation"
+      >
+        <div className="admin-card-head">
+          <AppIcon name="progress" />
+          <h2 id="analytics-activation">{a.heading}</h2>
+        </div>
         <p>{a.definition}</p>
         {report.activation.cohorts.length === 0 ? (
           <p>{fill(a.empty, { weeks: shownWeeks })}</p>
@@ -273,10 +295,16 @@ export function AnalyticsView({
             <p>{a.onboardingNote}</p>
           </>
         )}
-      </section>
+      </Card>
 
-      <section className="admin-card" aria-labelledby="analytics-retention">
-        <h2 id="analytics-retention">{r.heading}</h2>
+      <Card
+        className="admin-card admin-retention-card"
+        aria-labelledby="analytics-retention"
+      >
+        <div className="admin-card-head">
+          <AppIcon name="planner" />
+          <h2 id="analytics-retention">{r.heading}</h2>
+        </div>
         {report.retention.cohorts.length === 0 ? (
           <p>{fill(r.empty, { weeks: shownWeeks })}</p>
         ) : (
@@ -343,10 +371,16 @@ export function AnalyticsView({
             </p>
           </>
         )}
-      </section>
+      </Card>
 
-      <section className="admin-card" aria-labelledby="analytics-stages">
-        <h2 id="analytics-stages">{s.heading}</h2>
+      <Card
+        className="admin-card admin-stages-card"
+        aria-labelledby="analytics-stages"
+      >
+        <div className="admin-card-head">
+          <AppIcon name="roadmap" />
+          <h2 id="analytics-stages">{s.heading}</h2>
+        </div>
         {report.version === null ? (
           <>
             <p>{s.noVersion}</p>
@@ -408,7 +442,7 @@ export function AnalyticsView({
             {excludedLine}
           </>
         )}
-      </section>
+      </Card>
     </>
   );
 }
