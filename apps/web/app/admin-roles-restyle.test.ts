@@ -1982,10 +1982,13 @@ const server: Record<string, string> = {
     '7d910667cf994c6ca03d1a8eba3208897433c063d0fb15b8268787b5a5427d47',
   '../../api/src/admin-roles.ts':
     'b2e1193b5b51665fe0ab20321dc81ea9e5176d8e4b93eae0ba0daa0d6fc51d11',
+  // Re-taken for #115 (uuid audit ids): the feed call casts the cursor id
+  // to uuid.
   '../../../packages/database/src/admin-roles.ts':
-    '8ceb88755cb9c9f443214237faea39b580c7d357e4c5987ab716471318650c14',
+    '84ff5462e594f162566060f47ff25524330732a96419289892d8b424ca67e475',
+  // Re-taken for #115 (uuid audit ids): event and cursor ids are uuids.
   '../../../packages/shared/src/admin-roles.ts':
-    '014c2461e65bf4d01150f3b40ee25818cc00a777ece34554967a96061eba62c7',
+    'c8fe79982d8124cb104ed66879a65b08695d7027703a852689138991b778998e',
 };
 
 test('AC5/AC27: the server action, the roles and admin copy, the sub-navigation and refusal, the reason field and the API client are unchanged', () => {

@@ -1319,7 +1319,10 @@ test('AC11: the admin store maps review events to review.* with reviewId and a n
       ['review.finalized', 'review.scored', 'review.claimed', 'review.created'],
     );
     for (const e of reviewEvents) {
-      assert.match(String(e.id), /^4-\d+$/);
+      assert.match(
+        String(e.id),
+        /^4-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
+      );
       assert.equal(e.reviewId, review);
       assert.equal(e.targetUserId, null);
       assert.equal(e.role, null);

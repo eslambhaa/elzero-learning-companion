@@ -493,7 +493,7 @@ test('AC2: 0030 follows the migration conventions and names the four tables and 
 test('AC3: each id is uuid, not null, the primary key, defaults to gen_random_uuid() and is no identity', async () => {
   for (const table of tables) {
     const { rows } = await q(
-      `select format_type(a.atttypid, a.atttypmod) type, a.attnotnull notnull,
+      `select format_type(a.atttypid, a.atttypmod) type, a.attnotnull "notnull",
               a.attidentity identity, pg_get_expr(d.adbin, d.adrelid) def,
               exists (select 1 from pg_constraint c where c.conrelid = a.attrelid
                 and c.contype = 'p' and c.conkey = array[a.attnum]) pk
@@ -685,10 +685,13 @@ test('AC8: outside the two functions and the identity sequences the catalog is u
   const changed = (entry: string) =>
     entry.startsWith('fn content_admin.detail(') ||
     entry.startsWith('fn admin_private.audit_feed(');
+  // regclass text leaves out the schema of objects in public.
   const sequence = (entry: string) =>
-    recorded.sequences.some(
-      (s) => entry.startsWith(`rel ${s} `) || entry.startsWith(`col ${s}.`),
-    );
+    recorded.sequences
+      .map((s) => s.replace(/^public\./, ''))
+      .some(
+        (s) => entry.startsWith(`rel ${s} `) || entry.startsWith(`col ${s}.`),
+      );
   const now = await catalog();
   assert.deepEqual(
     now.filter((e) => !recorded.catalog.includes(e) && !changed(e)),

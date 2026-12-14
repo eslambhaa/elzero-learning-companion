@@ -149,7 +149,7 @@ const events = async (target: string, d = database) =>
     await query(
       d,
       `select action, actor_id, operator_name, target_user_id, role, reason, occurred_at
-         from ${S}.audit_events where target_user_id = $1 order by id`,
+         from ${S}.audit_events where target_user_id = $1 order by occurred_at, id`,
       [target],
     )
   ).rows;
@@ -1310,7 +1310,11 @@ test('store: auditFeed returns shaped events and pages with an opaque base64url 
     // 4 grants by the admin plus the bootstrap grant by the owner.
     assert.equal(all.length, 5);
     assert.equal(new Set(all.map((e) => e.id)).size, 5, 'no duplicates');
-    for (const e of all) assert.match(e.id, /^3-\d+$/);
+    for (const e of all)
+      assert.match(
+        e.id,
+        /^3-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
+      );
     const byUser = all.filter((e) => e.actor.kind === 'user');
     assert.equal(byUser.length, 4);
     for (const e of byUser) {

@@ -479,3 +479,61 @@ Only `elzero_api` may show `true`, and only for the first three functions; the l
 Then check the admin page: as an admin, open `/admin/analytics` in Arabic and English, in light and dark, and at 320px wide; the three tables read without horizontal scrolling and the weeks selector changes the figures. As a signed-in non-admin, the page shows "Only admins can use this page." and no figure.
 
 To reverse it, first remove `GET /v1/admin/analytics` (deploy the previous API), then from the owner connection run `drop schema analytics_private cascade;` and remove journal entry 29 (`0029_analytics`). No learner data is lost: the schema holds only functions.
+
+### Audit ids migration
+
+Migration `0030_audit_uuid_ids` (#115) must follow `0029_analytics`; if main moves, renumber it. It changes the `id` of the four audit tables, `content_admin.audit` (0007), `public.manual_review_audit` and `manual_review_private.reviewer_audit` (0017) and `admin_private.audit_events` (0025), from `bigint generated always as identity` to `uuid default gen_random_uuid()`, in place. Dropping the identity also drops its sequence. Every existing row is kept with every other column unchanged and gets its own new uuid; the old numbers are not kept anywhere, so back the tables up first. Postgres rebuilds the primary key and each index on `id` with the same name and column list. Two functions change: `content_admin.detail(uuid, uuid)` orders an import's events by `occurred_at`, then `id`, and `admin_private.audit_feed(uuid, timestamptz, integer, bigint, integer)` is replaced by `admin_private.audit_feed(uuid, timestamptz, integer, uuid, integer)`, which returns `id uuid` and is otherwise the 0027 function, granted again only to `elzero_api`. No grant, policy, RLS flag, trigger or other function changes, and it adds no environment variable. The migration runs in one transaction, so a failure changes nothing. It is security-sensitive and goes to the owner for review before merge; the team never applies it.
+
+On the wire an audit event id becomes `<source>-<uuid>` (it was `<source>-<number>`), and the cursor of `GET /v1/admin/audit` carries a uuid. A cursor issued before the change is refused with `400`, which `/admin/audit` shows as the "expired" state; open the page again from the menu. Every audit list orders by time first; two events of one source in the same microsecond are ordered by their random id, which keeps paging stable.
+
+Deploy window: Render (API) and Vercel (web) deploy the merge by themselves. Between that deploy and the migration, only `/admin/audit` shows an error; every other page keeps working. Apply the migration within a few minutes after merging, at a quiet time.
+
+Owner steps:
+
+1. Pick a quiet time when no admin is working.
+2. Back up the four tables: Supabase dashboard, **SQL Editor**, run each line on its own and click **Download CSV** for each result:
+   `select * from content_admin.audit;`
+   `select * from public.manual_review_audit;`
+   `select * from manual_review_private.reviewer_audit;`
+   `select * from admin_private.audit_events;`
+3. Write down the row counts:
+   `select (select count(*) from content_admin.audit) a, (select count(*) from public.manual_review_audit) b, (select count(*) from manual_review_private.reviewer_audit) c, (select count(*) from admin_private.audit_events) d;`
+4. In the project folder, get the merged code: `git checkout main && git pull`, then `pnpm install --frozen-lockfile`.
+5. Apply it with the owner connection, as in [deploy](deploy.md) (session pooler, port 5432). Type your own connection string where shown and never paste it into chat or a file in the repo:
+   `MIGRATION_DATABASE_URL='<your owner connection string>' pnpm --filter @elzero/database db:migrate`
+   It prints `Migrations applied.` On `Migrations failed`, nothing changed; send the team the error text without the connection string.
+6. Run the checks below.
+7. As an admin, open **Admin**, **Audit**: the events show, and **Show older** works when it appears.
+
+Checks (the four counts of step 3 must be the same as before):
+
+```sql
+select table_schema, table_name, data_type, column_default, is_identity
+from information_schema.columns
+where column_name = 'id'
+  and (table_schema, table_name) in (('content_admin', 'audit'),
+    ('public', 'manual_review_audit'), ('manual_review_private', 'reviewer_audit'),
+    ('admin_private', 'audit_events'))
+order by 1, 2;
+
+select r.role, has_function_privilege(r.role,
+  'admin_private.audit_feed(uuid, timestamptz, integer, uuid, integer)', 'EXECUTE') as can_execute
+from (values ('anon'), ('authenticated'), ('service_role'), ('elzero_api')) as r(role);
+
+select to_regprocedure('admin_private.audit_feed(uuid, timestamptz, integer, bigint, integer)');
+```
+
+The first query returns four rows, all `uuid` with default `gen_random_uuid()` and `is_identity` `NO`. Only `elzero_api` may show `true`. The last query returns null (the bigint feed is gone). The `audit_feed(..., bigint, ...)` checks in the admin roles, review queue and admin actions sections above describe the database before 0030; after it the fourth argument is `uuid`. `pnpm test:local-rls` passes on a local stack after `pnpm local:migrate`.
+
+To reverse it, first deploy the previous API and web. Then, from the owner connection, for each of the four tables (`<t>` is the table name):
+
+```sql
+create sequence tmp_audit_ids;
+alter table <t> alter column id drop default;
+alter table <t> alter column id set data type bigint using nextval('tmp_audit_ids');
+alter table <t> alter column id add generated always as identity;
+select setval(pg_get_serial_sequence('<t>', 'id'), (select coalesce(max(id), 0) + 1 from <t>), false);
+drop sequence tmp_audit_ids;
+```
+
+Then recreate `content_admin.detail` from `0007_content_admin.sql` (as `create or replace function`), run `drop function admin_private.audit_feed(uuid, timestamptz, integer, uuid, integer);`, recreate `admin_private.audit_feed` from `0027_admin_actions.sql` with its revoke and grant (only `elzero_api` executes it), and delete the `0030_audit_uuid_ids` row from `drizzle.__drizzle_migrations` (journal entry 30). Rows keep every column but get new numbers; the old numbers are only in the CSV backup.
