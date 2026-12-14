@@ -2,52 +2,44 @@ import {
   getEta,
   getProgress,
   getReviewQueue,
+  getRoadmap,
   getWeeklySummary,
 } from '../api-client';
-import { EtaCard, ReviewBlock, WeeklyCard } from '../habits-blocks';
-import { certificateText } from '../certificate/certificate-text';
-import { habitsText } from '../habits-view';
-import { MilestoneCelebration } from '../milestone-celebration';
-import { PageContent, pageMetadata } from '../page-content';
+import { pageMetadata } from '../page-content';
+import { stageSummaries } from '../roadmap/stage-catalog';
 import { getPreferences } from '../server-preferences';
 import { getSignedIn } from '../supabase-server';
+import { ProgressSignedOut, ProgressView } from './progress-view';
 export async function generateMetadata() {
   return pageMetadata('progress');
 }
+// Every request is read-only. The stage catalog is read here, on the server,
+// so only plain summaries reach the view.
 export default async function Progress() {
   const [{ locale }, signedIn] = await Promise.all([
     getPreferences(),
     getSignedIn(),
   ]);
-  if (!signedIn)
-    return (
-      <PageContent page="progress">
-        <p className="hint">{habitsText[locale].signIn}</p>
-      </PageContent>
-    );
-  const [week, eta, review, progress] = await Promise.all([
+  if (!signedIn) return <ProgressSignedOut locale={locale} />;
+  const [week, eta, review, progress, roadmap] = await Promise.all([
     getWeeklySummary(),
     getEta(),
     getReviewQueue(),
     getProgress(),
+    getRoadmap(),
   ]);
+  const summaries = roadmap.ok
+    ? stageSummaries(roadmap.data.stages.map((stage) => stage.key))
+    : {};
   return (
-    <PageContent page="progress">
-      <MilestoneCelebration
-        percent={progress.ok ? progress.data.completion.full.percent : null}
-        curriculum={progress.ok ? (progress.data.version?.label ?? null) : null}
-        locale={locale}
-      />
-      <div className="habits-grid">
-        <WeeklyCard result={week} locale={locale} />
-        <EtaCard result={eta} locale={locale} />
-        <ReviewBlock result={review} locale={locale} />
-      </div>
-      <p className="certificate-entry">
-        <a href="/certificate" className="certificate-link">
-          {certificateText[locale].fromProgress}
-        </a>
-      </p>
-    </PageContent>
+    <ProgressView
+      locale={locale}
+      week={week}
+      eta={eta}
+      review={review}
+      progress={progress}
+      roadmap={roadmap}
+      summaries={summaries}
+    />
   );
 }

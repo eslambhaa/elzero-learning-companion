@@ -1,12 +1,6 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import {
-  Banner,
-  Card,
-  ProgressBar,
-  ProgressRing,
-  StatusBadge,
-} from '@elzero/ui';
+import { Card, ProgressRing, StatusBadge } from '@elzero/ui';
 import {
   communityConfig,
   type PlanResponse,
@@ -40,12 +34,12 @@ import {
   StageTile,
   TargetIcon,
 } from '../roadmap/roadmap-icons';
+import { CardFailed, CardHead, TrackCard } from '../track-cards';
 import {
   dashboardText,
   heroLineLabel,
   minutesParts,
   streakLabel,
-  unclassifiedLabel,
 } from './dashboard-copy';
 import { ReleaseHistoryDialog } from './release-history';
 
@@ -55,7 +49,6 @@ import { ReleaseHistoryDialog } from './release-history';
 // failed request never blanks another card. The dashboard makes no writes.
 
 type Text = (typeof dashboardText)['en'];
-type Failure = { ok: false; error: string };
 type Hero = { stageKnown: boolean; firstLessonKey: string | null };
 type PlanItem = PlanResponse['items'][number];
 
@@ -85,39 +78,6 @@ function Header({ locale, returning }: { locale: Locale; returning: boolean }) {
 /** The dashboard header with the generic greeting (loading and signed out). */
 export function DashboardHeader({ locale }: { locale: Locale }) {
   return <Header locale={locale} returning={false} />;
-}
-
-/** A card head: icon and h2 at the start, an optional action at the end. */
-function CardHead({
-  id,
-  icon,
-  title,
-  children,
-}: {
-  id: string;
-  icon: ReactNode;
-  title: string;
-  children?: ReactNode;
-}) {
-  return (
-    <div className="habits-card-head dashboard-card-head">
-      <div className="habits-card-title">
-        {icon}
-        <h2 id={id}>{title}</h2>
-      </div>
-      {children}
-    </div>
-  );
-}
-
-/** The sign-in hint or the error banner for a failed card. */
-function CardFailed({ result, locale }: { result: Failure; locale: Locale }) {
-  const t = habitsText[locale];
-  return result.error === 'unauthenticated' ? (
-    <p className="hint">{t.signIn}</p>
-  ) : (
-    <Banner tone="warning">{t.error}</Banner>
-  );
 }
 
 function ReleaseBanner({
@@ -372,69 +332,6 @@ function GoalCard({
       </div>
       <p className="hint">{h.timerNote}</p>
     </Card>
-  );
-}
-
-type Breakdown = ProgressResponse['completion']['full'];
-
-function TrackCard({
-  title,
-  breakdown,
-  released,
-  unclassified,
-  community,
-  locale,
-}: {
-  title: string;
-  breakdown: Breakdown | null;
-  released: boolean;
-  unclassified: number;
-  community: boolean;
-  locale: Locale;
-}) {
-  const t = dashboardText[locale];
-  const percent =
-    breakdown?.percent === null || breakdown?.percent === undefined
-      ? null
-      : Math.floor(breakdown.percent);
-  return (
-    <div className="dashboard-track">
-      <div className="dashboard-track-head">
-        <h3>{title}</h3>
-        {released && percent !== null && (
-          <span className="dashboard-track-percent">
-            <bdi dir="ltr">{percent}%</bdi>
-          </span>
-        )}
-      </div>
-      {!released ? (
-        <p className="hint">{t.noRelease}</p>
-      ) : !breakdown ? (
-        <>
-          <p className="hint">{t.notAvailable}</p>
-          {unclassified > 0 && (
-            <p className="hint">{unclassifiedLabel(locale, unclassified)}</p>
-          )}
-        </>
-      ) : percent === null ? (
-        <p className="hint">{t.noRequired}</p>
-      ) : (
-        <>
-          <ProgressBar value={percent} label={`${title}: ${percent}%`} />
-          <p className="hint">
-            <bdi dir="ltr">
-              {breakdown.completed} / {breakdown.required}
-            </bdi>
-            {t.required}
-          </p>
-          {community && (
-            <Link className="dashboard-text-link" href="/community">
-              {t.community}
-            </Link>
-          )}
-        </>
-      )}
-    </div>
   );
 }
 

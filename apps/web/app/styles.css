@@ -2194,7 +2194,8 @@ html[data-reduced-motion='true'] *::after {
     display: block;
     padding-inline: 0;
   }
-  .admin-table thead {
+  .admin-table thead,
+  .progress-table thead {
     position: absolute;
     inline-size: 1px;
     block-size: 1px;
@@ -2204,14 +2205,20 @@ html[data-reduced-motion='true'] *::after {
   .admin-table,
   .admin-table tbody,
   .admin-table tr,
-  .admin-table td {
+  .admin-table td,
+  .progress-table,
+  .progress-table tbody,
+  .progress-table tr,
+  .progress-table td {
     display: block;
   }
-  .admin-table tr {
+  .admin-table tr,
+  .progress-table tr {
     padding-block: 0.5rem;
     border-block-end: 1px solid var(--border);
   }
-  .admin-table td {
+  .admin-table td,
+  .progress-table td {
     display: grid;
     grid-template-columns: minmax(6.5rem, 35%) minmax(0, 1fr);
     gap: 0.5rem;
@@ -2219,7 +2226,8 @@ html[data-reduced-motion='true'] *::after {
     padding-inline: 0;
     border: 0;
   }
-  .admin-table td::before {
+  .admin-table td::before,
+  .progress-table td::before {
     content: attr(data-label);
     color: var(--muted);
     font-size: 0.875rem;
@@ -2233,7 +2241,8 @@ html[data-reduced-motion='true'] *::after {
     content: none;
   }
   /* A row header is the card's first line, full width and unlabelled. */
-  .admin-table tbody th[scope='row'] {
+  .admin-table tbody th[scope='row'],
+  .progress-table tbody th[scope='row'] {
     display: block;
     padding-inline: 0;
     border: 0;
@@ -5193,4 +5202,251 @@ html[data-reduced-motion='true'] .mascot-launcher .ui-mascot {
 }
 .dashboard-placeholder-hero {
   border-radius: 28px;
+}
+
+/* Progress (#82b), from the Figma Progress frames. A header with the release,
+   four summary cards, the required-items breakdown beside the evidence, and
+   the stages table. Existing variables, logical properties and the shape
+   scale only. Below 720px both tables use the admin card list above. */
+.page-content.progress-page {
+  max-inline-size: none;
+}
+.progress-page p {
+  max-inline-size: none;
+}
+.progress-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+}
+.progress-header-text {
+  flex: 1 1 28rem;
+  min-inline-size: 0;
+}
+.progress-header h1 {
+  margin-block: 0.25rem 0.5rem;
+  font-size: clamp(1.5rem, 1.1rem + 1.6vw, 2.125rem);
+  overflow-wrap: anywhere;
+}
+.progress-page .progress-description {
+  max-inline-size: 48rem;
+  margin: 0;
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+.progress-release-chip {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+  max-inline-size: 100%;
+  padding-block: 0.25rem;
+  padding-inline: 0.75rem;
+  border-radius: 8px;
+  background: var(--surface-container-high);
+  color: var(--text);
+  font-size: 0.8125rem;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.progress-summary {
+  display: grid;
+  gap: 0.75rem;
+  margin-block-start: 1.25rem;
+}
+.progress-stats {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+@media (min-width: 600px) {
+  .progress-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1100px) {
+  .progress-stats {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.progress-stats .dashboard-track {
+  align-content: start;
+  min-block-size: 7.875rem;
+  padding: 1.25rem;
+  border-radius: 16px;
+  background: var(--surface);
+}
+.progress-stats .dashboard-track-head {
+  flex-direction: column;
+  align-items: start;
+  gap: 0.25rem;
+}
+.progress-stats .dashboard-track-head h3 {
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.progress-stats .dashboard-track-percent {
+  font-size: 1.75rem;
+  font-weight: 750;
+  line-height: 1.2;
+}
+.progress-track-neutral .dashboard-track-percent {
+  color: var(--text);
+}
+.progress-placeholder {
+  min-block-size: 7.875rem;
+  border-radius: 16px;
+  background: var(--surface-container);
+}
+.progress-details {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+  align-items: start;
+  margin-block-start: 1.25rem;
+}
+@media (min-width: 1100px) {
+  .progress-details {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 27.5rem);
+  }
+}
+.progress-card,
+.progress-page .habits-grid > .habits-card {
+  border: 1px solid var(--border);
+  border-radius: 16px;
+}
+.progress-card h2 {
+  margin: 0;
+}
+.progress-stages {
+  margin-block-start: 1.25rem;
+}
+.progress-page .habits-grid {
+  margin-block-start: 1.25rem;
+}
+.progress-page .certificate-entry {
+  margin-block-start: 1.25rem;
+}
+.progress-stages-note {
+  flex: 0 1 26rem;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.progress-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem 1rem;
+  margin: 0;
+}
+@media (max-width: 360px) {
+  .progress-facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.progress-facts dt {
+  color: var(--muted);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+.progress-facts dd {
+  margin: 0;
+  color: var(--text);
+  font-size: 1.25rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.progress-access {
+  display: grid;
+  gap: 0.5rem;
+  padding: 1rem;
+  border-radius: 12px;
+  background: var(--surface-container-low);
+}
+.progress-access .progress-facts {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+}
+.progress-muted {
+  color: var(--muted);
+}
+.progress-table {
+  inline-size: 100%;
+  border-collapse: collapse;
+}
+.progress-table-wrap {
+  overflow-x: auto;
+}
+.progress-stage-course {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-inline-size: 0;
+}
+.progress-stage-tile {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: 42px;
+  block-size: 42px;
+  border-radius: 12px;
+  background: var(--surface-container-high);
+  color: var(--text);
+}
+.progress-stage-link {
+  display: inline-flex;
+  align-items: center;
+  min-inline-size: 0;
+  min-block-size: 2.75rem;
+  color: var(--text);
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.progress-stage-link:hover {
+  color: var(--accent);
+}
+.progress-page a:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+@media (min-width: 720px) {
+  .progress-table-wrap {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+  }
+  .progress-table th,
+  .progress-table td {
+    padding-block: 0.75rem;
+    padding-inline: 1rem;
+    border-block-end: 1px solid var(--border);
+    text-align: start;
+    vertical-align: middle;
+  }
+  .progress-table thead th {
+    background: var(--surface-container);
+    color: var(--muted);
+    font-size: 0.875rem;
+    font-weight: 650;
+  }
+  .progress-table tbody tr:last-child > * {
+    border-block-end: 0;
+  }
+  .progress-stage-table tbody th[scope='row'] {
+    min-inline-size: 12rem;
+  }
+}
+.progress-signed-out {
+  display: grid;
+  justify-items: start;
+  gap: 0.75rem;
+  margin-block-start: 1.25rem;
+  padding: 1.25rem;
+  border-radius: 16px;
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+}
+.progress-signed-out p {
+  margin: 0;
+  color: inherit;
 }

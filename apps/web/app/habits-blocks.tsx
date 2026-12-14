@@ -9,7 +9,7 @@ import type { ApiResult } from './api-preferences';
 import { etaLabel, fill, habitsText } from './habits-view';
 import { lessonHref } from './lesson-player';
 import type { Locale } from './preferences';
-import { CalendarIcon } from './roadmap/roadmap-icons';
+import { CalendarIcon, ClockIcon, RefreshIcon } from './roadmap/roadmap-icons';
 
 type Props<T> = { result: ApiResult<T>; locale: Locale };
 
@@ -37,7 +37,12 @@ export function ReviewBlock({
   const items = result.ok ? result.data.items.slice(0, limit) : [];
   return (
     <Card className="habits-card" aria-labelledby="habits-review-title">
-      <h2 id="habits-review-title">{t.reviewTitle}</h2>
+      <div className="habits-card-head">
+        <div className="habits-card-title">
+          <RefreshIcon />
+          <h2 id="habits-review-title">{t.reviewTitle}</h2>
+        </div>
+      </div>
       {!result.ok ? (
         <Failed result={result} locale={locale} />
       ) : items.length === 0 ? (
@@ -127,7 +132,12 @@ export function EtaCard({ result, locale }: Props<EtaResponse>) {
   const t = habitsText[locale];
   return (
     <Card className="habits-card" aria-labelledby="habits-eta-title">
-      <h2 id="habits-eta-title">{t.etaTitle}</h2>
+      <div className="habits-card-head">
+        <div className="habits-card-title">
+          <ClockIcon />
+          <h2 id="habits-eta-title">{t.etaTitle}</h2>
+        </div>
+      </div>
       {result.ok ? (
         <p>{etaLabel(result.data, locale)}</p>
       ) : (
