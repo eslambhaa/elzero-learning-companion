@@ -367,6 +367,7 @@ type Props = {
   rewards?: Result<RewardsResponse>;
   streak?: Result<StreakResponse>;
   timeZone?: string | null;
+  timeZoneFailed?: boolean;
   stageNames?: Record<string, string>;
 };
 async function render(props: Props = {}) {
@@ -1531,6 +1532,56 @@ test('AC16: the rules at ruleVersion 1, with 12:00 and the saved zone line', asy
     assert.ok(textOf(invalid).includes(t[locale].utcZone));
     assert.doesNotMatch(box, /<button\b/);
   }
+});
+
+test('AC16 follow-up: a saved UTC or GMT zone is named, and a failed read never claims no zone is saved', async () => {
+  const unread = {
+    en: 'Your time zone setting could not be read right now.',
+    ar: 'تعذّرت قراءة إعداد منطقتك الزمنية الآن.',
+  };
+  const zoneLine = {
+    en: 'Days follow your saved time zone: UTC.',
+    ar: 'تُحسب الأيام حسب منطقتك الزمنية المحفوظة: UTC.',
+  };
+  const items = (html: string) =>
+    [
+      ...byClass(html, 'achievements-streak-rules').matchAll(
+        /<li\b[^>]*>([\s\S]*?)<\/li>/g,
+      ),
+    ].map((m) => textOf(m[1]!));
+  for (const locale of ['en', 'ar'] as const) {
+    for (const timeZone of ['UTC', 'Etc/UTC', 'GMT']) {
+      const box = await streakBox(locale, ok(streakData()), timeZone);
+      assert.deepEqual(
+        items(box),
+        [...t[locale].rules, zoneLine[locale]],
+        `${locale} ${timeZone}`,
+      );
+      assert.ok(
+        !textOf(box).includes(t[locale].utcZone),
+        `${locale} ${timeZone}`,
+      );
+      assert.match(box, /<bdi dir="ltr">UTC<\/bdi>/);
+    }
+    const failed = card(
+      await render({
+        locale,
+        streak: ok(streakData()),
+        timeZone: null,
+        timeZoneFailed: true,
+      }),
+      t[locale].streak,
+    );
+    assert.deepEqual(items(failed), [...t[locale].rules, unread[locale]]);
+    assert.ok(!textOf(failed).includes(t[locale].utcZone), `${locale}: unread`);
+    const missing = card(
+      await render({ locale, timeZone: null, timeZoneFailed: false }),
+      t[locale].streak,
+    );
+    assert.ok(textOf(missing).includes(t[locale].utcZone), `${locale}: none`);
+  }
+  const page = read('./achievements/page.tsx');
+  assert.match(page, /timeZoneFailed=\{\s*!\s*\w+\.ok\s*\}/);
 });
 
 test('AC16: another ruleVersion hides the rules but keeps the chip and the list', async () => {

@@ -31,6 +31,12 @@ export const plannerText = {
     defaultsBefore: 'Where a daily goal is not saved, the plan assumes ',
     defaultsMiddle: ' and about ',
     defaultsAfter: ' per task.',
+    defaultTasksBefore:
+      'Your daily tasks goal is not saved, so the plan assumes ',
+    defaultTasksAfter: '.',
+    defaultMinutesBefore:
+      'Your daily minutes goal is not saved, so the plan assumes about ',
+    defaultMinutesAfter: ' per task.',
     weekly:
       'A weekly schedule is not available yet; this plan is for today only.',
     openLesson: 'Open lesson',
@@ -38,6 +44,7 @@ export const plannerText = {
     limitBefore: 'Showing the newest ',
     limitAfter: ' flagged lessons.',
     utc: 'Dates follow UTC because no valid time zone is saved.',
+    utcUnread: 'Dates follow UTC because your time zone could not be read.',
     weekBefore: 'Summary of the last ',
     focusRow: 'Focus time (estimate)',
     lessonsRow: 'Lessons you marked complete',
@@ -69,12 +76,18 @@ export const plannerText = {
     defaultsBefore: 'حين لا يكون هدف يومي محفوظًا، تفترض الخطة ',
     defaultsMiddle: ' وحوالي ',
     defaultsAfter: ' لكل مهمة.',
+    defaultTasksBefore: 'هدف المهام اليومي غير محفوظ، لذا تفترض الخطة ',
+    defaultTasksAfter: '.',
+    defaultMinutesBefore:
+      'هدف الدقائق اليومي غير محفوظ، لذا تفترض الخطة حوالي ',
+    defaultMinutesAfter: ' لكل مهمة.',
     weekly: 'جدول الأسبوع غير متاح بعد؛ هذه الخطة لليوم فقط.',
     openLesson: 'افتح الدرس',
     flagged: 'أُضيف للمراجعة في ',
     limitBefore: 'يظهر هنا آخر ',
     limitAfter: ' من الدروس المحددة للمراجعة.',
     utc: 'التواريخ بتوقيت UTC لأنه لا توجد منطقة زمنية صالحة محفوظة.',
+    utcUnread: 'التواريخ بتوقيت UTC لأنه تعذّرت قراءة منطقتك الزمنية.',
     weekBefore: 'ملخص آخر ',
     focusRow: 'وقت التركيز (تقديري)',
     lessonsRow: 'دروس أقررت بإكمالها',
@@ -88,15 +101,52 @@ export const plannerText = {
 /** The Intl tag: Arabic-Indic digits in Arabic, Latin in English. */
 export const localeTag = (locale: Locale) => (locale === 'ar' ? 'ar-EG' : 'en');
 
+// One formatter per locale (and zone), built on first use: the timer island
+// re-renders every second while a session runs.
+const numberFormats = new Map<string, Intl.NumberFormat>();
+const dateFormats = new Map<string, Intl.DateTimeFormat>();
+
+function cached<T>(map: Map<string, T>, key: string, make: () => T): T {
+  let value = map.get(key);
+  if (value === undefined) {
+    value = make();
+    map.set(key, value);
+  }
+  return value;
+}
+
 /** A whole number in the locale's digits, e.g. 20 → "20" / "٢٠". */
 export const formatNumber = (locale: Locale, n: number) =>
-  new Intl.NumberFormat(localeTag(locale)).format(n);
+  cached(
+    numberFormats,
+    `${locale}|whole`,
+    () => new Intl.NumberFormat(localeTag(locale)),
+  ).format(n);
 
 /** A pace with at most one decimal, e.g. 2.5 → "2.5" / "٢٫٥". */
 export const formatPace = (locale: Locale, n: number) =>
-  new Intl.NumberFormat(localeTag(locale), {
-    maximumFractionDigits: 1,
-  }).format(n);
+  cached(
+    numberFormats,
+    `${locale}|pace`,
+    () =>
+      new Intl.NumberFormat(localeTag(locale), {
+        maximumFractionDigits: 1,
+      }),
+  ).format(n);
+
+/** A long date ("December 14, 2026") in the given zone. */
+const longDate = (locale: Locale, timeZone: string) =>
+  cached(
+    dateFormats,
+    `${locale}|${timeZone}`,
+    () =>
+      new Intl.DateTimeFormat(localeTag(locale), {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+        timeZone,
+      }),
+  );
 
 const bdi = (text: string) => createElement('bdi', null, text);
 const join = (...parts: ReactNode[]) => createElement(Fragment, null, ...parts);
@@ -255,12 +305,9 @@ export function planItemText(
 /** A calendar date ('YYYY-MM-DD') read from its own parts, never shifted. */
 export function calendarDateText(locale: Locale, date: string): string {
   const [year, month, day] = date.split('-').map(Number);
-  return new Intl.DateTimeFormat(localeTag(locale), {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'UTC',
-  }).format(new Date(Date.UTC(year!, month! - 1, day!)));
+  return longDate(locale, 'UTC').format(
+    new Date(Date.UTC(year!, month! - 1, day!)),
+  );
 }
 
 /** The day a lesson was flagged, in the saved zone (UTC when none). */
@@ -269,10 +316,5 @@ export function flaggedDateText(
   iso: string,
   timeZone: string | null,
 ): string {
-  return new Intl.DateTimeFormat(localeTag(locale), {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    timeZone: resolveTimeZone(timeZone),
-  }).format(new Date(iso));
+  return longDate(locale, resolveTimeZone(timeZone)).format(new Date(iso));
 }

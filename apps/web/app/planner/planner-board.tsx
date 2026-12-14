@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { Card, StatusBadge } from '@elzero/ui';
 import {
   habitsConfig,
-  resolveTimeZone,
+  timeZoneSchema,
   type EtaResponse,
   type PlanResponse,
   type ReviewQueueResponse,
@@ -55,6 +55,9 @@ const reviewId = 'planner-review-title';
 const weekId = 'planner-week-title';
 const has = (record: Record<string, number>, key: string) =>
   Object.prototype.hasOwnProperty.call(record, key);
+/** True only when a valid zone is actually saved (UTC and GMT included). */
+const savedZone = (timeZone: string | null) =>
+  timeZone !== null && timeZoneSchema.safeParse(timeZone).success;
 
 /** The finish estimate: weeks only, never a calendar date. */
 function EtaBlock({ locale, eta }: { locale: Locale; eta: Eta }) {
@@ -169,9 +172,8 @@ function PlanCard({
   today: Today;
 }) {
   const t = plannerText[locale];
-  const defaults =
-    today.ok &&
-    (today.data.minutesGoal === null || today.data.tasksGoal === null);
+  const noTasks = today.ok && today.data.tasksGoal === null;
+  const noMinutes = today.ok && today.data.minutesGoal === null;
   return (
     <Card
       tone="outlined"
@@ -200,7 +202,7 @@ function PlanCard({
               ))}
             </ul>
           )}
-          {defaults && (
+          {noTasks && noMinutes ? (
             <p className="hint">
               {t.defaultsBefore}
               {tasksText(locale, habitsConfig.planDefaultItems)}
@@ -208,7 +210,19 @@ function PlanCard({
               {minutesText(locale, habitsConfig.planDefaultItemMinutes)}
               {t.defaultsAfter}
             </p>
-          )}
+          ) : noTasks ? (
+            <p className="hint">
+              {t.defaultTasksBefore}
+              {tasksText(locale, habitsConfig.planDefaultItems)}
+              {t.defaultTasksAfter}
+            </p>
+          ) : noMinutes ? (
+            <p className="hint">
+              {t.defaultMinutesBefore}
+              {minutesText(locale, habitsConfig.planDefaultItemMinutes)}
+              {t.defaultMinutesAfter}
+            </p>
+          ) : null}
         </>
       )}
       <p className="hint">{t.weekly}</p>
@@ -220,10 +234,12 @@ function ReviewCard({
   locale,
   review,
   timeZone,
+  timeZoneFailed,
 }: {
   locale: Locale;
   review: Review;
   timeZone: string | null;
+  timeZoneFailed: boolean;
 }) {
   const t = plannerText[locale];
   const items = review.ok ? review.data.items : [];
@@ -283,8 +299,10 @@ function ReviewCard({
               {t.limitAfter}
             </p>
           )}
-          {resolveTimeZone(timeZone) === 'UTC' && (
-            <p className="hint">{t.utc}</p>
+          {timeZoneFailed ? (
+            <p className="hint">{t.utcUnread}</p>
+          ) : (
+            !savedZone(timeZone) && <p className="hint">{t.utc}</p>
           )}
         </>
       )}
@@ -357,6 +375,7 @@ export function PlannerBoard({
   review,
   week,
   timeZone,
+  timeZoneFailed = false,
   timer,
 }: {
   locale: Locale;
@@ -365,7 +384,10 @@ export function PlannerBoard({
   plan: Plan;
   review: Review;
   week: Week;
+  /** The saved zone, or null when none is saved or the read failed. */
   timeZone: string | null;
+  /** True when the saved preferences could not be read. */
+  timeZoneFailed?: boolean;
   timer: ReactNode;
 }) {
   return (
@@ -377,7 +399,12 @@ export function PlannerBoard({
           <PlanCard locale={locale} plan={plan} today={today} />
         </div>
         <div className="planner-side">
-          <ReviewCard locale={locale} review={review} timeZone={timeZone} />
+          <ReviewCard
+            locale={locale}
+            review={review}
+            timeZone={timeZone}
+            timeZoneFailed={timeZoneFailed}
+          />
           <WeekCard locale={locale} week={week} />
         </div>
       </div>

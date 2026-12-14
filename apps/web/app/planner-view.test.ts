@@ -403,6 +403,7 @@ type BoardProps = {
   review?: Result<ReviewQueueResponse>;
   week?: Result<WeeklySummaryResponse>;
   timeZone?: string | null;
+  timeZoneFailed?: boolean;
 };
 async function renderBoard(props: BoardProps = {}) {
   const Board = await exported<React.FC<Record<string, unknown>>>(
@@ -1472,14 +1473,16 @@ test('AC14: the defaults line shows only when today is ok and a goal is not save
       );
     assert.equal(await has(ok(todayData())), false, `${locale}: both set`);
     assert.equal(await has(ok(noGoals())), true, `${locale}: none set`);
+    // Round 2: with one goal missing, only that goal's default is named
+    // (see the AC14 follow-up test below).
     assert.equal(
       await has(ok(todayData({ minutesGoal: null }))),
-      true,
+      false,
       `${locale}: minutes not set`,
     );
     assert.equal(
       await has(ok(todayData({ tasksGoal: null }))),
-      true,
+      false,
       `${locale}: tasks not set`,
     );
     for (const error of ['failed', 'unauthenticated', 'unavailable'])
@@ -1490,6 +1493,47 @@ test('AC14: the defaults line shows only when today is ok and a goal is not save
   assert.match(ar, /<bdi>٢٠<\/bdi>/);
   assert.equal(habitsConfig.planDefaultItems, 3);
   assert.equal(habitsConfig.planDefaultItemMinutes, 20);
+});
+
+test('AC14 follow-up: with one goal missing, the line names only the default in use', async () => {
+  const only = {
+    en: {
+      tasks: 'Your daily tasks goal is not saved, so the plan assumes 3 tasks.',
+      minutes:
+        'Your daily minutes goal is not saved, so the plan assumes about 20 min per task.',
+    },
+    ar: {
+      tasks: 'هدف المهام اليومي غير محفوظ، لذا تفترض الخطة ٣ مهام.',
+      minutes:
+        'هدف الدقائق اليومي غير محفوظ، لذا تفترض الخطة حوالي ٢٠ دقيقة لكل مهمة.',
+    },
+  };
+  for (const locale of ['en', 'ar'] as const) {
+    const of = async (today: Result<StudyTodayResponse>) =>
+      lines(planBox(await renderBoard({ locale, today })));
+    const tasks = await of(ok(todayData({ tasksGoal: null })));
+    assert.ok(tasks.includes(only[locale].tasks), `${locale}: tasks line`);
+    assert.ok(!tasks.includes(only[locale].minutes), `${locale}: no minutes`);
+    assert.ok(!tasks.includes(t[locale].defaults), `${locale}: not both`);
+    const minutes = await of(ok(todayData({ minutesGoal: null })));
+    assert.ok(minutes.includes(only[locale].minutes), `${locale}: minutes`);
+    assert.ok(!minutes.includes(only[locale].tasks), `${locale}: no tasks`);
+    assert.ok(!minutes.includes(t[locale].defaults), `${locale}: not both`);
+    const both = await of(ok(noGoals()));
+    assert.ok(both.includes(t[locale].defaults), `${locale}: both line`);
+    assert.ok(!both.includes(only[locale].tasks), `${locale}: one line only`);
+    assert.ok(!both.includes(only[locale].minutes), `${locale}: one line only`);
+    const set = await of(ok(todayData()));
+    for (const line of [only[locale].tasks, only[locale].minutes])
+      assert.ok(!set.includes(line), `${locale}: both goals set`);
+  }
+  const ar = planBox(
+    await renderBoard({
+      locale: 'ar',
+      today: ok(todayData({ tasksGoal: null })),
+    }),
+  );
+  assert.match(ar, /<bdi>٣<\/bdi>/);
 });
 
 test('AC15 and AC16: empty, failed, and the weekly-schedule line last in every state', async () => {
@@ -1678,6 +1722,83 @@ test('AC18 and AC19: the flag date follows the saved zone, else UTC with a note,
       'December 14, 2026',
     ),
   );
+});
+
+test('AC19 follow-up: a saved UTC or GMT zone shows no "not saved" note; a failed read never claims it is unsaved', async () => {
+  const unread = {
+    en: 'Dates follow UTC because your time zone could not be read.',
+    ar: 'التواريخ بتوقيت UTC لأنه تعذّرت قراءة منطقتك الزمنية.',
+  };
+  for (const locale of ['en', 'ar'] as const) {
+    for (const timeZone of ['UTC', 'Etc/UTC', 'GMT']) {
+      const box = reviewBox(await renderBoard({ locale, timeZone }));
+      assert.ok(!lines(box).includes(t[locale].utc), `${locale} ${timeZone}`);
+      assert.ok(!lines(box).includes(unread[locale]), `${locale} ${timeZone}`);
+      const first = allByClass(box, 'planner-review-item')[0]!;
+      assert.equal(
+        lines(first).find((l) => l.startsWith(t[locale].flagged)),
+        locale === 'en'
+          ? 'Flagged on December 13, 2026'
+          : 'أُضيف للمراجعة في ١٣ ديسمبر ٢٠٢٦',
+        `${locale} ${timeZone}: the date in UTC`,
+      );
+    }
+    const failedRead = reviewBox(
+      await renderBoard({ locale, timeZone: null, timeZoneFailed: true }),
+    );
+    assert.ok(!lines(failedRead).includes(t[locale].utc), `${locale}: unread`);
+    assert.ok(
+      !textOf(failedRead).includes(
+        locale === 'en' ? 'no valid time zone is saved' : 'محفوظة',
+      ),
+      `${locale}: never "not saved"`,
+    );
+    assert.ok(lines(failedRead).includes(unread[locale]), `${locale}: unread`);
+    const failedEmpty = reviewBox(
+      await renderBoard({
+        locale,
+        review: ok(reviewData([])),
+        timeZone: null,
+        timeZoneFailed: true,
+      }),
+    );
+    assert.ok(!lines(failedEmpty).includes(unread[locale]), 'empty: no note');
+    const missing = reviewBox(
+      await renderBoard({ locale, timeZone: null, timeZoneFailed: false }),
+    );
+    assert.ok(lines(missing).includes(t[locale].utc), `${locale}: missing`);
+  }
+  const page = read('./planner/page.tsx');
+  assert.match(page, /timeZoneFailed=\{\s*!\s*\w+\.ok\s*\}/);
+});
+
+test('N3 follow-up: the planner formatters are built once per locale and zone', async () => {
+  const copy = read('./planner/planner-copy.ts');
+  assert.match(copy, /new Map<string, Intl\.NumberFormat>\(\)/);
+  assert.match(copy, /new Map<string, Intl\.DateTimeFormat>\(\)/);
+  const formatNumber = await helper('formatNumber');
+  const flaggedDateText = await helper('flaggedDateText');
+  const calendarDateText = await helper('calendarDateText');
+  const formatPace = await helper('formatPace');
+  for (let i = 0; i < 2; i += 1) {
+    assert.equal(formatNumber('ar', 20), '٢٠');
+    assert.equal(formatNumber('en', 1240), '1,240');
+    assert.equal(formatPace('ar', 2.5), '٢٫٥');
+    assert.equal(formatPace('en', 2.25), '2.3');
+    assert.equal(
+      plain(flaggedDateText('en', '2026-12-13T22:30:00Z', 'Africa/Cairo')),
+      'December 14, 2026',
+    );
+    assert.equal(
+      plain(flaggedDateText('en', '2026-12-13T22:30:00Z', 'africa/cairo')),
+      'December 14, 2026',
+    );
+    assert.equal(
+      plain(flaggedDateText('en', '2026-12-13T22:30:00Z', null)),
+      'December 13, 2026',
+    );
+    assert.equal(plain(calendarDateText('ar', '2026-12-14')), '١٤ ديسمبر ٢٠٢٦');
+  }
 });
 
 test('AC19: the limit note shows at exactly 20 items, not at 19', async () => {

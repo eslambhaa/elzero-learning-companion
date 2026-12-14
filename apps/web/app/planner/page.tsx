@@ -43,6 +43,7 @@ export default async function Planner() {
       review={review}
       week={week}
       timeZone={saved.ok ? saved.data.timeZone : null}
+      timeZoneFailed={!saved.ok}
       timer={
         <PlannerView
           locale={locale}
