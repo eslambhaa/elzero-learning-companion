@@ -1,10 +1,10 @@
 'use client';
 import { useActionState, useId, useState } from 'react';
-import { unstable_rethrow } from 'next/navigation';
 import { Button, ModalDialog } from '@elzero/ui';
 import type { Locale } from '../../preferences';
 import { PlayIcon } from '../../roadmap/roadmap-icons';
 import { momentText, placementText, type StartState } from './placement-copy';
+import { settle } from './settle-action';
 
 /** The start outcome line, the content of the form's live region. */
 export function StartOutcome({
@@ -66,12 +66,12 @@ export function StartForm({
       try {
         result = await call;
       } catch {
-        await call.catch(unstable_rethrow); // lets Next's redirect through
-        result = {
+        // Next's redirect goes on up; any other throw becomes an outcome.
+        result = await settle(call, {
           status: 'error',
           error: 'unavailable',
           retryEligibleAt: null,
-        };
+        });
       }
       setOpen(false);
       return { result, round: previous.round + 1 };

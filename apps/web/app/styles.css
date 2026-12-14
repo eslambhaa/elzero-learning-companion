@@ -5746,7 +5746,7 @@ html[data-reduced-motion='true'] .mascot-launcher .ui-mascot {
   flex: none;
   inline-size: 7px;
   block-size: 7px;
-  border-radius: 50%;
+  border-radius: 9999px;
   background: var(--accent);
 }
 .placement-title {

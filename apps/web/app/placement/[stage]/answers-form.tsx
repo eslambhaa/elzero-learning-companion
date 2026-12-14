@@ -1,6 +1,5 @@
 'use client';
 import { useActionState, useId, useRef, useState } from 'react';
-import { unstable_rethrow } from 'next/navigation';
 import { Banner, Button, Card, ModalDialog } from '@elzero/ui';
 import type { PlacementQuestionsResponse } from '@elzero/shared';
 import type { Locale } from '../../preferences';
@@ -9,6 +8,7 @@ import {
   questionCount,
   type SubmitState,
 } from './placement-copy';
+import { settle } from './settle-action';
 
 type Question = PlacementQuestionsResponse['questions'][number];
 
@@ -83,8 +83,12 @@ export function AnswersForm({
       try {
         result = await call;
       } catch {
-        await call.catch(unstable_rethrow); // lets Next's redirect through
-        result = { status: 'error', error: 'unavailable', values: typed };
+        // Next's redirect is rethrown; any other throw keeps the answers.
+        result = await settle(call, {
+          status: 'error',
+          error: 'unavailable',
+          values: typed,
+        });
       }
       return { result, round: previous.round + 1 };
     },
