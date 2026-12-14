@@ -1708,12 +1708,6 @@ const otherAdmin: Record<string, string> = {
     'eb0907d78d30e5c9668ac0b9b2f79fab68cce93c07a8e560cc5bd2c4b549bd9d',
   './admin/analytics/page.tsx':
     '0b3023546826f3209be6037632e4238de3cce1941a27431d94154bbd59bb6d74',
-  './admin/audit/audit-view.tsx':
-    '5fe6678fe71eaba441739682fac93d2895e0f457a7a615c5ad0876c4839b3f35',
-  './admin/audit/loading.tsx':
-    '948424e51584188ce9ff690e00869aa5077927cfad31d3a0ff334aa38620e77a',
-  './admin/audit/page.tsx':
-    '4ef1e77430a9baba4ac7fe83be45dbf568cf22900c9c46e2089065161121b761',
   './admin/certificates/actions.ts':
     '7ac3c35984d36f5c337939349c7acda49cb655f5ab256a98f33b1f3c3780c6b4',
   './admin/certificates/certificates-view.tsx':
@@ -1740,12 +1734,6 @@ const otherAdmin: Record<string, string> = {
     '7c3ffac3a384d6f48f3a9da37aa48b014c9367e3ef0cafef44c92fbb3b697383',
   './admin/roles/actions.ts':
     '091300acb1ec0202e27342277b684da42d93623cf8ad01d6b5343a39a567d2dd',
-  './admin/roles/loading.tsx':
-    'd9659e88d946b2a76476a0ad0b8c62b6a88192c6ec6726f2e948d1dd4b2501b5',
-  './admin/roles/page.tsx':
-    'daa711b8944490a13678b935800b88ed5153e1a824cbe4dc04e3d1f069097a7e',
-  './admin/roles/roles-view.tsx':
-    '61300a0c35cd9c1b0b3433478df6bf7e7edee41d4f39abf191d1c21d8b29b704',
   './admin/rubrics/loading.tsx':
     'f46800f45e31e43d8398c6ee3a4bd4d149ca055d7f60c39c2d1c86ebf8ea4b87',
   './admin/rubrics/page.tsx':
