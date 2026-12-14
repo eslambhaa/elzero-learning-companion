@@ -4504,33 +4504,6 @@ html[data-reduced-motion='true'] .mascot-launcher .ui-mascot {
   outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
-.certificate-status {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-}
-.certificate-status .ui-status-badge {
-  gap: 0.25rem;
-}
-.certificate-facts {
-  display: grid;
-  gap: 0.75rem;
-  margin: 0;
-}
-.certificate-facts > div {
-  display: grid;
-  gap: 0.15rem;
-}
-.certificate-facts dt {
-  color: var(--muted);
-  font-size: 0.875rem;
-  font-weight: 600;
-}
-.certificate-facts dd {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
 .certificate-code-row {
   display: flex;
   flex-wrap: wrap;
@@ -4552,9 +4525,6 @@ html[data-reduced-motion='true'] .mascot-launcher .ui-mascot {
   margin: 0;
   color: var(--danger);
   font-size: 0.875rem;
-}
-.certificate-link {
-  justify-self: start;
 }
 .certificate-note {
   padding-block: 0.5rem;
@@ -4610,6 +4580,10 @@ html[data-reduced-motion='true'] .mascot-launcher .ui-mascot {
   min-inline-size: 0;
 }
 .certificate-layout .certificate-side {
+  display: grid;
+  gap: 1rem;
+}
+.certificate-side .certificate-card {
   max-inline-size: none;
   margin-block-start: 0;
 }
@@ -4631,23 +4605,33 @@ html[data-reduced-motion='true'] .mascot-launcher .ui-mascot {
   margin: 0;
 }
 .certificate-document-brand {
-  display: inline-flex;
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 0.75rem;
+  gap: 1rem;
   font-weight: 750;
 }
 .certificate-document .brand-mark {
-  inline-size: 2.75rem;
-  block-size: 2.75rem;
+  inline-size: 4.5rem;
+  block-size: 4.5rem;
   border-radius: 50%;
   background: var(--accent);
   color: var(--surface);
-  box-shadow: 0 0 0 0.3rem var(--accent-soft);
+  box-shadow: 0 0 0 0.5rem var(--accent-soft);
+  font-size: 1.5rem;
+  font-weight: 800;
+}
+.certificate-document-brand > span:last-child {
+  color: var(--success);
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
 }
 .certificate-document-title {
-  font-size: clamp(1.5rem, 3.2vw, 2.25rem);
+  font-size: clamp(1.375rem, 2.6vw, 1.75rem);
   line-height: 1.25;
-  color: var(--accent);
+  color: var(--text);
 }
 .certificate-document-presented,
 .certificate-document-verify {
@@ -4661,8 +4645,11 @@ html[data-reduced-motion='true'] .mascot-launcher .ui-mascot {
 }
 .certificate-document-name {
   max-inline-size: 100%;
-  font-size: clamp(1.75rem, 4.5vw, 2.75rem);
-  font-weight: 800;
+  padding-inline: 1.5rem;
+  padding-block-end: 0.35rem;
+  border-block-end: 2px solid var(--border);
+  font-size: clamp(1.5rem, 3.4vw, 1.875rem);
+  font-weight: 900;
   line-height: 1.25;
   overflow-wrap: anywhere;
 }
@@ -4698,16 +4685,14 @@ html[data-reduced-motion='true'] .mascot-launcher .ui-mascot {
 }
 .certificate-download {
   display: grid;
-  gap: 0.5rem;
-  padding-block-start: 0.75rem;
-  border-block-start: 1px solid var(--border);
+  gap: 0.75rem;
 }
 .certificate-download-title {
   margin: 0;
-  font-size: 1rem;
+  font-size: 1.05rem;
 }
 .certificate-download .ui-button {
-  justify-self: start;
+  inline-size: 100%;
   min-block-size: 2.75rem;
 }
 @media (min-width: 1050px) {
@@ -6804,4 +6789,170 @@ html[data-reduced-motion='true'] .mascot-launcher .ui-mascot {
   .settings-field select {
     min-block-size: 44px;
   }
+}
+
+/* Certificate and verification restyle (#85b), from the Figma Certificate frames.
+   Bordered cards with an icon and title head; label/value rows with the label
+   at the inline start and the value or status chip at the inline end; a
+   divider and a tonal privacy line with a lock icon; pill actions, outlined
+   or filled. The summary card and the public result card are tonal, as the
+   Figma verifier preview. Existing variables, logical properties and the
+   shape scale only; no motion. */
+.certificate-card {
+  box-sizing: border-box;
+  min-inline-size: 0;
+  padding: clamp(1rem, 3vw, 1.4rem);
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  background: var(--surface);
+  box-shadow: none;
+}
+.certificate-card.certificate-summary,
+.certificate-card.certificate-verify[aria-labelledby='certificate-verify-result'] {
+  background: var(--surface-container-low);
+}
+.certificate-card .certificate-heading {
+  font-size: 1.05rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.certificate-heading > svg {
+  flex: none;
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+  color: var(--accent);
+}
+.certificate-locked .certificate-heading,
+.certificate-eligible .certificate-heading {
+  gap: 0.75rem;
+  font-size: 1.125rem;
+}
+.certificate-icon-tile {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  inline-size: 3rem;
+  block-size: 3rem;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.certificate-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  min-inline-size: 0;
+}
+.certificate-row.certificate-row-stacked {
+  display: grid;
+  justify-content: normal;
+}
+.certificate-row-label {
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.certificate-row-value {
+  min-inline-size: 0;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.certificate-percent strong {
+  font-size: 1.5rem;
+  font-weight: 800;
+}
+.certificate-row .ui-status-badge {
+  gap: 0.25rem;
+}
+.certificate-code-row .mono {
+  min-inline-size: 0;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.certificate-divider {
+  margin: 0;
+  border: 0;
+  border-block-start: 1px solid var(--border);
+}
+.certificate-privacy {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+.certificate-privacy > svg {
+  flex: none;
+  margin-block-start: 0.15rem;
+}
+.certificate-action {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  justify-self: start;
+  max-inline-size: 100%;
+  min-block-size: 2.75rem;
+  padding-block: 0.5rem;
+  padding-inline: 1.25rem;
+  border: 1px solid var(--outline);
+  border-radius: 9999px;
+  color: var(--accent);
+  font-weight: 650;
+  text-align: center;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.certificate-action:hover {
+  background: var(--surface-container);
+}
+.certificate-action.certificate-action-primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--surface);
+}
+.certificate-action.certificate-action-primary:hover {
+  border-color: var(--accent-hover);
+  background: var(--accent-hover);
+}
+.certificate-card .ui-button,
+.certificate-modal .ui-button {
+  min-block-size: 2.75rem;
+}
+.certificate-form input {
+  box-sizing: border-box;
+  inline-size: 100%;
+  max-inline-size: 28rem;
+  min-block-size: 2.75rem;
+  padding-block: 0.5rem;
+  padding-inline: 0.75rem;
+  border: 1px solid var(--outline);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: inherit;
+}
+.certificate-form input[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+.certificate-signed-out {
+  display: grid;
+  justify-items: start;
+  gap: 0.75rem;
+  max-inline-size: 42rem;
+  margin-block-start: 1rem;
+  padding: clamp(1rem, 3vw, 1.4rem);
+  border-radius: 1rem;
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+}
+.certificate-signed-out p {
+  margin: 0;
+}
+.certificate-signed-out .certificate-note {
+  justify-self: stretch;
+  color: var(--text);
 }
