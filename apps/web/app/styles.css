@@ -5514,3 +5514,189 @@ html[data-reduced-motion='true'] .mascot-launcher .ui-mascot {
   margin: 0;
   color: inherit;
 }
+
+/* Assignment (#83a), from the Figma Assignment frames. A header with the
+   course chip, the title, the submission status at the inline end and the
+   source link; then the submit card and the check runner in the main column
+   beside the "Your submission" card. Below 1100px one column in DOM order
+   (status first). Existing variables, logical properties and the shape scale
+   only; the check runner keeps its own rules. */
+.page-content.assignment-page {
+  max-inline-size: none;
+}
+/* Not the check runner's own paragraphs: it keeps its look. */
+.assignment-page > p,
+.assignment-header p,
+.assignment-grid > .habits-card p,
+.assignment-signed-out p,
+.assignment-failure p {
+  max-inline-size: none;
+}
+.assignment-title {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 800;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+@media (min-width: 720px) {
+  .assignment-title {
+    font-size: 2rem;
+  }
+}
+.assignment-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem 1.5rem;
+}
+@media (min-width: 720px) {
+  .assignment-header {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'chips chips'
+      'title status'
+      'source source';
+  }
+  .assignment-header > .assignment-chips {
+    grid-area: chips;
+  }
+  .assignment-header > .assignment-title {
+    grid-area: title;
+  }
+  .assignment-header > .assignment-status {
+    grid-area: status;
+    align-self: end;
+  }
+  .assignment-header > .assignment-source {
+    grid-area: source;
+  }
+}
+.assignment-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  min-inline-size: 0;
+}
+.assignment-chips .ui-status-badge,
+.assignment-status .ui-status-badge {
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+}
+.assignment-page .assignment-status {
+  margin: 0;
+}
+.assignment-source {
+  display: grid;
+  justify-items: start;
+  gap: 0.375rem;
+  min-inline-size: 0;
+}
+.assignment-source .hint,
+.assignment-status-card .hint,
+.assignment-submit .hint {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.assignment-source .dashboard-pill {
+  flex-wrap: wrap;
+  max-inline-size: 100%;
+  margin-block-end: 0.25rem;
+  overflow-wrap: anywhere;
+}
+.assignment-page .dashboard-pill,
+.assignment-submit .ui-button {
+  min-block-size: 2.75rem;
+}
+.assignment-failure {
+  display: grid;
+  justify-items: start;
+  gap: 0.75rem;
+  margin-block-start: 1.25rem;
+}
+.assignment-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+  align-items: start;
+  margin-block-start: 1.5rem;
+}
+@media (min-width: 1100px) {
+  .assignment-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 27.5rem);
+    grid-template-areas:
+      'submit status'
+      'check status';
+  }
+  .assignment-grid > .assignment-status-card {
+    grid-area: status;
+  }
+  .assignment-grid > .assignment-submit {
+    grid-area: submit;
+  }
+  .assignment-grid > .check-runner {
+    grid-area: check;
+  }
+}
+.assignment-grid > .check-runner {
+  min-inline-size: 0;
+  margin-block-start: 0;
+}
+.assignment-grid > .habits-card {
+  min-inline-size: 0;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+}
+.assignment-status-card {
+  overflow-wrap: anywhere;
+}
+.assignment-status-card h2,
+.assignment-submit h2 {
+  font-size: 1.125rem;
+  font-weight: 750;
+}
+.assignment-facts {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+}
+.assignment-facts dt {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.assignment-facts dd {
+  margin: 0;
+  color: var(--text);
+  font-weight: 600;
+}
+.assignment-facts a {
+  color: var(--accent);
+}
+.assignment-form {
+  display: grid;
+  gap: 0.75rem;
+  min-inline-size: 0;
+}
+.assignment-form .field input {
+  inline-size: 100%;
+  min-block-size: 2.75rem;
+  padding-inline: 0.75rem;
+  border-radius: 8px;
+}
+.assignment-form .ui-button {
+  justify-self: start;
+}
+.assignment-form .ui-button[aria-disabled='true'] {
+  opacity: 0.75;
+  cursor: progress;
+}
+.assignment-outcome {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+/* The live region stays mounted; empty, it takes no extra gap. */
+.assignment-outcome:empty {
+  margin-block-start: -0.75rem;
+}
+.assignment-error {
+  color: var(--danger);
+}
