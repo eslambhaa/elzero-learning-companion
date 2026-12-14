@@ -372,7 +372,7 @@ const quizNoteAr =
   'نتائج الاختبارات لا تُسجَّل بعد، لذلك لا يُحسب أي اختبار مكتملًا.';
 const evidenceNoteEn =
   'Elzero scores and GitHub links are never verified automatically.';
-const evidenceNoteAr = 'لا نوثّق درجات الزيرو أو روابط GitHub تلقائيًا.';
+const evidenceNoteAr = 'لا نوثّق درجات Elzero أو روابط GitHub تلقائيًا.';
 const stagesNoteEn =
   'Per-stage status and scores are not shown until verified evidence exists.';
 const stagesNoteAr = 'لا نعرض حالة أو درجة لكل مرحلة قبل توفر أدلة موثّقة.';
@@ -1972,5 +1972,79 @@ test('AC30: focus rings use 3px var(--focus); stage links are 44px tall on narro
           where,
         );
     }
+  }
+});
+
+// --- Round 2 (review 82b round 1) -----------------------------------------------
+
+/** Top-level children of an HTML fragment: elements plus non-blank text runs. */
+function topLevelChildren(fragment: string): number {
+  const voids =
+    /^(area|br|col|embed|hr|img|input|link|meta|source|track|wbr)$/i;
+  let depth = 0;
+  let count = 0;
+  for (const part of fragment.split(/(<[^>]+>)/)) {
+    if (!part) continue;
+    if (!part.startsWith('<')) {
+      if (depth === 0 && part.trim() !== '') count += 1;
+      continue;
+    }
+    if (part.startsWith('</')) {
+      depth -= 1;
+      continue;
+    }
+    if (part.startsWith('<!')) continue;
+    const name = part.match(/^<([\w-]+)/)?.[1] ?? '';
+    if (depth === 0) count += 1;
+    if (!part.endsWith('/>') && !voids.test(name)) depth += 1;
+  }
+  return count;
+}
+
+test('AC27 and AC28: every td of both progress tables has exactly one child, so the narrow grid cell has one item', async () => {
+  for (const locale of ['en', 'ar'] as const) {
+    const html = await render({ locale });
+    const stageRows = bodyRows(stageTable(html));
+    assert.ok(stageRows.length > 0, 'stage rows');
+    const required = stageRows.map((row) => row[2]!);
+    assert.ok(
+      required.some((cell) => /<bdi\b/.test(cell.inner)),
+      'a stated count is rendered',
+    );
+    for (const cell of required)
+      assert.equal(
+        topLevelChildren(cell.inner),
+        1,
+        `Required items cell: ${cell.inner}`,
+      );
+    const breakdown = bodyRows(table(byClass(html, 'progress-breakdown')));
+    assert.ok(breakdown.length > 0, 'breakdown rows');
+    for (const row of [...stageRows, ...breakdown])
+      for (const cell of row.filter((c) => c.tag === 'td'))
+        assert.equal(
+          topLevelChildren(cell.inner),
+          1,
+          `${attr(cell.attrs, 'data-label')}: ${cell.inner}`,
+        );
+  }
+});
+
+test('AC27: progress table cells are start-aligned at every width, not only from 720px', () => {
+  const base = progressRules.filter(
+    (rule) =>
+      rule.media === null &&
+      rule.selectors.includes('.progress-table th') &&
+      rule.selectors.includes('.progress-table tbody td'),
+  );
+  assert.ok(
+    declared(base, 'text-align', (v) => v === 'start'),
+    'text-align: start outside any media query',
+  );
+  for (const width of [360, 700, 1440]) {
+    assert.equal(value('.progress-table th', 'text-align', width), 'start');
+    assert.equal(
+      value('.progress-table tbody td', 'text-align', width),
+      'start',
+    );
   }
 });

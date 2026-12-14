@@ -331,12 +331,13 @@ function StatedCounts({
     summary.assignmentCount === null
   )
     return <>{t.notAvailable}</>;
+  // One element, so the narrow-screen grid cell has a single item.
   return (
-    <>
+    <span>
       <bdi>{countLabel(locale, 'lesson', summary.lessonCount)}</bdi>
       {' • '}
       <bdi>{countLabel(locale, 'assignment', summary.assignmentCount)}</bdi>
-    </>
+    </span>
   );
 }
 
@@ -377,6 +378,7 @@ function StageTable({
                   <Link
                     className="progress-stage-link"
                     href={continueHref(stage.key)}
+                    prefetch={false}
                   >
                     <bdi>{stageTitle(stage, locale) || stage.key}</bdi>
                   </Link>

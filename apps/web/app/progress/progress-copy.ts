@@ -80,7 +80,7 @@ export const progressText = {
     githubUrl: 'تسليمات برابط GitHub',
     verified: 'سجلات موثّقة',
     unverified: 'سجلات غير موثّقة',
-    evidenceNote: 'لا نوثّق درجات الزيرو أو روابط GitHub تلقائيًا.',
+    evidenceNote: 'لا نوثّق درجات Elzero أو روابط GitHub تلقائيًا.',
     stagesTitle: 'المراحل والعناصر المطلوبة',
     stagesNote: 'لا نعرض حالة أو درجة لكل مرحلة قبل توفر أدلة موثّقة.',
     accessTotals: 'حالة الوصول للمراحل (إجمالي)',

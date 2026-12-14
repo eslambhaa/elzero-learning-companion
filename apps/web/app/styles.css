@@ -5375,6 +5375,13 @@ html[data-reduced-motion='true'] .mascot-launcher .ui-mascot {
   inline-size: 100%;
   border-collapse: collapse;
 }
+/* Start-aligned at every width: below 720px the user-agent th rule would
+   otherwise centre the row headers in the card list. */
+.progress-table th,
+.progress-table tbody td {
+  text-align: start;
+  vertical-align: middle;
+}
 .progress-table-wrap {
   overflow-x: auto;
 }
@@ -5391,8 +5398,8 @@ html[data-reduced-motion='true'] .mascot-launcher .ui-mascot {
   inline-size: 42px;
   block-size: 42px;
   border-radius: 12px;
-  background: var(--surface-container-high);
-  color: var(--text);
+  background: var(--stage-color, var(--accent));
+  color: var(--surface);
 }
 .progress-stage-link {
   display: inline-flex;
@@ -5420,8 +5427,6 @@ html[data-reduced-motion='true'] .mascot-launcher .ui-mascot {
     padding-block: 0.75rem;
     padding-inline: 1rem;
     border-block-end: 1px solid var(--border);
-    text-align: start;
-    vertical-align: middle;
   }
   .progress-table thead th {
     background: var(--surface-container);
