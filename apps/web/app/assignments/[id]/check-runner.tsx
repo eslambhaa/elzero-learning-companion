@@ -1,13 +1,18 @@
 'use client';
 import React from 'react';
 import { Banner, Button, Card, StatusBadge } from '@elzero/ui';
-import { checksFor, gradingLimits } from '@elzero/shared';
+import {
+  checksFor,
+  gradingLimits,
+  type StoredCheckCriterion,
+} from '@elzero/shared';
 import type {
   CheckError,
   CheckResult as ApiCheckResult,
 } from '../../api-client';
 import {
   checkDocument,
+  checkRows,
   checkSandbox,
   checkTimeoutMs,
   checkView,
@@ -151,10 +156,6 @@ export function CheckRunner({
     () => checksFor(assignmentKey),
     [assignmentKey],
   );
-  const labels = React.useMemo(
-    () => new Map(criteria.map((c) => [c.id, c])),
-    [criteria],
-  );
   const hintId = React.useId();
   const [html, setHtml] = React.useState('');
   const [css, setCss] = React.useState('');
@@ -168,6 +169,8 @@ export function CheckRunner({
   const edited = React.useRef(false);
   const [view, setView] = React.useState<CheckView>('idle');
   const [results, setResults] = React.useState<CheckResult[] | null>(null);
+  // The criteria the server stored for the finished job, with its labels.
+  const [stored, setStored] = React.useState<StoredCheckCriterion[]>([]);
   const [error, setError] = React.useState<CheckError | null>(null);
   const [doc, setDoc] = React.useState<string | null>(null);
   const frame = React.useRef<HTMLIFrameElement>(null);
@@ -191,6 +194,7 @@ export function CheckRunner({
   const settle = React.useCallback((result: ApiCheckResult) => {
     setDoc(null);
     runningJob.current = null;
+    setStored(result.ok ? result.data.job.criteria : []);
     if (!result.ok) {
       setError(result.error);
       setView(jobId.current ? 'pending' : 'idle');
@@ -245,6 +249,7 @@ export function CheckRunner({
     if (!submissionId || view === 'running' || view === 'needs_review') return;
     setError(null);
     setResults(null);
+    setStored([]);
     if (contentBytes(html, css) > gradingLimits.maxSubmissionBytes) {
       setError('tooLarge');
       return;
@@ -435,17 +440,18 @@ export function CheckRunner({
         {results && (view === 'passed' || view === 'failed') && (
           <section aria-label={t.results}>
             <ul className="check-runner-results">
-              {results.map(({ id, passed }) => {
-                const criterion = labels.get(id);
-                return (
-                  <li key={id}>
-                    <span>{criterion ? criterion[locale] : id}</span>
-                    <StatusBadge tone={passed ? 'success' : 'warning'}>
-                      {passed ? t.met : t.notMet}
-                    </StatusBadge>
-                  </li>
-                );
-              })}
+              {checkRows(
+                stored.length > 0 ? stored : results,
+                criteria,
+                locale,
+              ).map(({ id, label, passed }) => (
+                <li key={id}>
+                  <span>{label}</span>
+                  <StatusBadge tone={passed ? 'success' : 'warning'}>
+                    {passed ? t.met : t.notMet}
+                  </StatusBadge>
+                </li>
+              ))}
             </ul>
           </section>
         )}

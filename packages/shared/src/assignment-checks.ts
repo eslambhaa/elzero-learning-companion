@@ -7,7 +7,8 @@
 // Kinds:
 // - element-count: tag, min?, max?, within? (count of tag elements, or of tag
 //   descendants of at least one within element, in [min, max]).
-// - element-text: tag (at least one tag element has non-blank text).
+// - element-text: tag, match? (at least one tag element has non-blank text;
+//   with match 'first', only the first tag element counts; default 'any').
 // - attribute: tag, attribute, every, nonEmpty (every or at least one tag
 //   element has the attribute; with nonEmpty its trimmed value is not empty).
 // - any-element: tags (at least one element with one of these tags).
@@ -18,6 +19,12 @@
 // One id names one criterion: the same id in two definitions, or a reused
 // generic id, must have identical labels and check, so the server can find a
 // label by id alone.
+//
+// Criterion ids are append-only: once released, never rename an id and never
+// reuse an id with a new meaning. Stored check jobs keep their ids, so a
+// changed meaning would relabel old results. Removing a criterion is allowed
+// (reads of stored jobs accept any well-formed id, only new reports are
+// checked against the catalog), but its id must never be reused.
 //
 // To add a definition, add an entry to `definitions` below with the
 // assignment key (an html or css assignment itemKey from the content
@@ -53,7 +60,13 @@ const checkKindSchema = z.discriminatedUnion('kind', [
       within: tagSchema.optional(),
     })
     .strict(),
-  z.object({ kind: z.literal('element-text'), tag: tagSchema }).strict(),
+  z
+    .object({
+      kind: z.literal('element-text'),
+      tag: tagSchema,
+      match: z.enum(['first', 'any']).optional(),
+    })
+    .strict(),
   z
     .object({
       kind: z.literal('attribute'),
@@ -101,13 +114,12 @@ export const checkSchema = checkKindSchema.superRefine((check, ctx) => {
 });
 export type Check = z.infer<typeof checkSchema>;
 
+// The format of every criterion id, in the catalog and in stored jobs.
+export const criterionIdPattern = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+
 export const checkCriterionSchema = z
   .object({
-    id: z
-      .string()
-      .min(1)
-      .max(60)
-      .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/),
+    id: z.string().min(1).max(60).regex(criterionIdPattern),
     en: z.string().min(1).max(200),
     ar: z.string().min(1).max(200),
     check: checkSchema,
@@ -140,7 +152,8 @@ export const genericCheckCriteria: readonly CheckCriterion[] = z
       id: 'has-title',
       en: 'The page has a title',
       ar: 'للصفحة عنوان (title)',
-      check: { kind: 'element-text', tag: 'title' },
+      // Only the first title counts, as in #20 (the document's title).
+      check: { kind: 'element-text', tag: 'title', match: 'first' },
     },
     {
       id: 'has-h1',

@@ -200,6 +200,27 @@ test('reviewerWorkSchema accepts the working view with and without check data', 
     review: { ...reviewerRow, reason: 'appeal', originalReviewId: jobId },
     check: null,
   });
+  // #109 r2: a stored criterion id that left the catalog still reads.
+  ok('reviewerWorkSchema', {
+    ...work,
+    check: {
+      attemptCount: 3,
+      criteria: [
+        { id: 'retired-criterion', label: 'An old label', passed: true },
+      ],
+    },
+  });
+  bad(
+    'reviewerWorkSchema',
+    {
+      ...work,
+      check: {
+        attemptCount: 3,
+        criteria: [{ id: 'Not An Id', label: 'x', passed: true }],
+      },
+    },
+    'stored id format',
+  );
 });
 
 test('reviewerWorkSchema is strict and never carries a learner id', () => {
@@ -236,10 +257,10 @@ test('reviewerWorkSchema is strict and never carries a learner id', () => {
       ...work,
       check: {
         attemptCount: 3,
-        criteria: [{ id: 'not-a-check', label: 'x', passed: true }],
+        criteria: [{ id: 'has-title', label: 'x', passed: 'yes' }],
       },
     },
-    'criteria follow gradingCriterionSchema',
+    'criteria follow storedCheckCriterionSchema',
   );
   bad(
     'reviewerWorkSchema',

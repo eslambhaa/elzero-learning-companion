@@ -356,7 +356,10 @@ test('AC3: genericCheckCriteria re-expresses the 6 #20 criteria with the same id
   assert.deepEqual(
     genericCheckCriteria.map(({ id, check }) => ({ id, check })),
     [
-      { id: 'has-title', check: { kind: 'element-text', tag: 'title' } },
+      {
+        id: 'has-title',
+        check: { kind: 'element-text', tag: 'title', match: 'first' },
+      },
       {
         id: 'has-h1',
         check: { kind: 'element-count', tag: 'h1', min: 1, max: 1 },
@@ -590,4 +593,104 @@ test('AC14: docs/grading-worker.md first-slice note names the per-assignment cat
   assert.match(note, /fallback/i);
   assert.match(note, /generic/i);
   assert.match(note, /unverified/i);
+});
+
+// --- Round 2 (fix-r2.md) -------------------------------------------------------
+
+test('r2: element-text takes an optional match of first or any', () => {
+  const { accepts, rejects } = ok(checkSchema);
+  accepts({ kind: 'element-text', tag: 'title', match: 'first' });
+  accepts({ kind: 'element-text', tag: 'h2', match: 'any' });
+  accepts({ kind: 'element-text', tag: 'h2' });
+  rejects({ kind: 'element-text', tag: 'h2', match: 'last' });
+  rejects({ kind: 'element-text', tag: 'h2', match: '' });
+  rejects({ kind: 'element-text', tag: 'h2', match: true });
+  rejects({ kind: 'element-count', tag: 'h2', min: 1, match: 'first' });
+});
+
+test('r2: the generic has-title counts only the first title', () => {
+  assert.deepEqual(checkCriterionById('has-title')?.check, {
+    kind: 'element-text',
+    tag: 'title',
+    match: 'first',
+  });
+});
+
+const stored = (id: string) => ({ id, label: `${id} label`, passed: true });
+const storedJob = (ids: string[]) => ({
+  id: '11111111-1111-4111-8111-111111111111',
+  submissionId: '22222222-2222-4222-8222-222222222222',
+  status: 'failed',
+  attemptCount: 1,
+  resultSource: 'browser',
+  verificationStatus: 'unverified',
+  verified: false,
+  criteria: ids.map(stored),
+});
+
+test('r2: a stored job with a criterion id outside the catalog still reads back', () => {
+  const { checkJobSchema, checkJobResponseSchema } = shared;
+  assert.equal(checkCriterionById('retired-criterion'), undefined);
+  const job = storedJob(['has-title', 'retired-criterion']);
+  assert.deepEqual(checkJobSchema.parse(job), job);
+  assert.deepEqual(checkJobResponseSchema.parse({ job }), { job });
+  // The stored shape stays strict and keeps the id format.
+  const { rejects } = ok(checkJobSchema);
+  for (const id of ['Has-Title', 'has title', '', 'a'.repeat(101), '__proto__'])
+    rejects(storedJob([id]));
+  rejects({
+    ...storedJob([]),
+    criteria: [{ ...stored('has-title'), extra: 1 }],
+  });
+  rejects({
+    ...storedJob([]),
+    criteria: [{ ...stored('has-title'), label: '' }],
+  });
+});
+
+test('r2: the reviewer work view reads a stored check with a criterion id outside the catalog', () => {
+  const { storedCheckCriterionSchema } = shared;
+  assert.ok(
+    storedCheckCriterionSchema.safeParse(stored('retired-one')).success,
+  );
+  assert.equal(
+    storedCheckCriterionSchema.safeParse(stored('Retired One')).success,
+    false,
+  );
+});
+
+test('r2: a report with a criterion id outside the catalog is still rejected', () => {
+  assert.equal(
+    gradingReportSchema.safeParse({
+      outcome: 'failed',
+      criteria: [stored('has-title'), stored('retired-criterion')],
+    }).success,
+    false,
+  );
+  assert.ok(
+    gradingReportSchema.safeParse({
+      outcome: 'failed',
+      criteria: [stored('has-title')],
+    }).success,
+  );
+});
+
+test('r2: the comment says criterion ids are append-only', () => {
+  const source = readFileSync(
+    new URL('./assignment-checks.ts', import.meta.url),
+    'utf8',
+  );
+  const block = /(?:^[ \t]*\/\/.*\n)+/m.exec(source)?.[0] ?? '';
+  assert.match(block, /append-only/i);
+  assert.match(block, /never rename/i);
+  assert.match(block, /reuse/i);
+});
+
+test('r2: docs give the append-only rule and the release order', () => {
+  const doc = readFileSync(
+    new URL('../../../docs/grading-worker.md', import.meta.url),
+    'utf8',
+  );
+  assert.match(doc, /append-only/i);
+  assert.match(doc, /Render[^\n]*before[^\n]*Vercel/);
 });

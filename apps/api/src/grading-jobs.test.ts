@@ -388,3 +388,27 @@ test('#109 AC12: a passed example-definition job stays unverified browser feedba
   assert.equal(row.result_source, 'browser');
   assert.equal(row.verification_status, 'unverified');
 });
+
+test('#109 r2: a stored job whose criterion id left the catalog still reads back (GET)', async () => {
+  await reset();
+  const user = await learnerC();
+  const { job } = (await create(user)).json();
+  await report(user, job.id, { outcome: 'running' });
+  await report(user, job.id, {
+    outcome: 'failed',
+    criteria: [{ id: 'has-title', label: 'x', passed: false }],
+  });
+  assert.equal(shared.checkCriterionById('retired-criterion'), undefined);
+  const stored = [
+    { id: 'has-title', label: 'The page has a title', passed: false },
+    { id: 'retired-criterion', label: 'An old catalog label', passed: true },
+  ];
+  await database.client.query(
+    'update public.assignment_check_jobs set criteria = $1::jsonb where id = $2',
+    [JSON.stringify(stored), job.id],
+  );
+  const read = await call('GET', user, `/v1/check-jobs/${job.id}`);
+  assert.equal(read.statusCode, 200);
+  assert.deepEqual(read.json().job.criteria, stored);
+  assert.equal(read.json().job.verified, false);
+});

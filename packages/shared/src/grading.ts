@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { gradingLimits } from './grading-limits.js';
 import {
   checkCriterionById,
+  criterionIdPattern,
   genericCheckCriteria,
 } from './assignment-checks.js';
 
@@ -31,6 +32,19 @@ export const gradingCriterionSchema = z
   })
   .strict();
 export type GradingCriterion = z.infer<typeof gradingCriterionSchema>;
+
+// A criterion result as stored on a check job and read back. Same shape as
+// gradingCriterionSchema but without the catalog check: a stored id may have
+// left the catalog since (ids are append-only, see ./assignment-checks.ts),
+// and reading that job must not fail. Only new reports are checked.
+export const storedCheckCriterionSchema = z
+  .object({
+    id: z.string().min(1).max(100).regex(criterionIdPattern),
+    label: z.string().min(1).max(300),
+    passed: z.boolean(),
+  })
+  .strict();
+export type StoredCheckCriterion = z.infer<typeof storedCheckCriterionSchema>;
 
 // What the learner's browser reports about a check run. needs_review and
 // error_retryable are decided by the database, never by the client.
@@ -75,7 +89,7 @@ export const checkJobSchema = z.object({
   resultSource: z.literal('browser'),
   verificationStatus: z.literal('unverified'),
   verified: z.literal(false),
-  criteria: z.array(gradingCriterionSchema).max(50),
+  criteria: z.array(storedCheckCriterionSchema).max(50),
 });
 export type CheckJob = z.infer<typeof checkJobSchema>;
 

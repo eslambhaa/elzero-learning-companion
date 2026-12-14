@@ -1939,8 +1939,9 @@ const server: Record<string, string> = {
   // to uuid.
   '../../../packages/database/src/admin-roles.ts':
     '84ff5462e594f162566060f47ff25524330732a96419289892d8b424ca67e475',
+  // Re-taken for #109 round 2: stored check criteria are read leniently.
   '../../../packages/shared/src/review-queue.ts':
-    '539de5ea67dea7ae1332c479a177da8e42103d1fc68a70a67190466d4ec54a25',
+    'e09ee7253a6ef326a5b66d48c332ff0b3169855f5f9b77564aca164604f4df80',
   '../../../packages/shared/src/manual-review.ts':
     'af601bd775d5f049cc3cd91411e83d4573a772deed00c062885e6f842718458c',
   // Re-taken for #115 (uuid audit ids): event and cursor ids are uuids.

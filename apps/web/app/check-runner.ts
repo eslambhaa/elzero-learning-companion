@@ -52,7 +52,8 @@ const interpreterScript = `(function (criteria) {
   }
   function elementText(c) {
     var els = tags(d, c.tag);
-    for (var i = 0; i < els.length; i++)
+    var n = c.match === 'first' ? Math.min(els.length, 1) : els.length;
+    for (var i = 0; i < n; i++)
       if (trimmed(els[i].textContent)) return true;
     return false;
   }
@@ -222,6 +223,23 @@ export function readCheckMessage(
     found.set(id, passed);
   }
   return criteria.map(({ id }) => ({ id, passed: found.get(id) === true }));
+}
+
+// One row of the result list. A criterion of the run shows its own label in
+// the page locale; any other id (one that left the catalog since the job was
+// stored) still shows, with the server's stored label, else its id.
+export type CheckRow = { id: string; label: string; passed: boolean };
+export function checkRows(
+  rows: readonly { id: string; passed: boolean; label?: string }[],
+  criteria: readonly CheckCriterion[],
+  locale: 'en' | 'ar',
+): CheckRow[] {
+  const byId = new Map(criteria.map((c) => [c.id, c]));
+  return rows.map(({ id, passed, label }) => ({
+    id,
+    label: byId.get(id)?.[locale] ?? label ?? id,
+    passed,
+  }));
 }
 
 export type CheckView =

@@ -495,3 +495,27 @@ test('#109 AC12: a passed example-definition job changes no submission, progress
   assert.equal(row.verification_status, 'unverified');
   assert.deepEqual(await snapshot(), before);
 });
+
+test('#109 r2: a stored job whose criterion id left the catalog still reads back', async () => {
+  await reset();
+  const created = await createOk(database.userA);
+  await store.reportResult(database.userA, created.job.id, {
+    outcome: 'running',
+  });
+  await store.reportResult(database.userA, created.job.id, {
+    outcome: 'failed',
+    criteria: [{ id: 'has-title', label: 'x', passed: false }],
+  });
+  assert.equal(shared.checkCriterionById('retired-criterion'), undefined);
+  const stored = [
+    { id: 'has-title', label: 'The page has a title', passed: false },
+    { id: 'retired-criterion', label: 'An old catalog label', passed: true },
+  ];
+  await database.client.query(
+    'update public.assignment_check_jobs set criteria = $1::jsonb where id = $2',
+    [JSON.stringify(stored), created.job.id],
+  );
+  const read = await store.getJob(database.userA, created.job.id);
+  assert.equal(read.outcome, 'ok');
+  assert.deepEqual(read.outcome === 'ok' && read.job.criteria, stored);
+});

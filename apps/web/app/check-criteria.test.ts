@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import * as shared from '@elzero/shared';
+import * as runner from './check-runner.js';
 import { checkDocument, readCheckMessage } from './check-runner.js';
 
 // #109: per-task browser check criteria. Spec: .abdy/jobs/109/spec.md.
@@ -515,6 +516,13 @@ const fixtures: [string, FakeDocument, string[]][] = [
     ['has-title'],
   ],
   [
+    'blank first title, text in the second',
+    page([h('main'), h('h1', {}, 'Hi')], {
+      head: [h('title', {}, ' '), h('title', {}, 'Visible')],
+    }),
+    ['has-title'],
+  ],
+  [
     'no title',
     page([h('main'), h('h1', {}, 'Hi')], { head: [] }),
     ['has-title'],
@@ -731,4 +739,70 @@ test('AC13: CheckRunner takes its criteria from checksFor and uses them everywhe
   // The report still sends the id as the label; the server replaces it.
   assert.match(tsx, /label:\s*key/);
   assert.match(tsx, /every\(\(r\) => r\.passed\)/);
+});
+
+// --- Round 2 (fix-r2.md) -------------------------------------------------------
+
+test('r2: element-text with match first counts only the first element', () => {
+  const first = { kind: 'element-text', tag: 'h2', match: 'first' } as Check;
+  const any = { kind: 'element-text', tag: 'h2', match: 'any' } as Check;
+  const plain = { kind: 'element-text', tag: 'h2' } as Check;
+  const blankThenText = () => page([h('h2', {}, ' '), h('h2', {}, 'B')]);
+  const textThenBlank = () => page([h('h2', {}, 'A'), h('h2', {}, ' ')]);
+  expectEach([
+    ['first: blank then text', first, blankThenText(), false],
+    ['first: text then blank', first, textThenBlank(), true],
+    ['first: none', first, page([]), false],
+    ['any: blank then text', any, blankThenText(), true],
+    ['default: blank then text', plain, blankThenText(), true],
+    ['any: all blank', any, page([h('h2', {}, ' '), h('h2')]), false],
+  ]);
+});
+
+test('r2: has-title is false for <title> </title><title>Visible</title>', () => {
+  const titles = [h('title', {}, ' '), h('title', {}, 'Visible')];
+  for (const criteria of [genericCheckCriteria, example()]) {
+    const message = runChecker(
+      criteria as Criterion[],
+      page([h('main'), h('h1', {}, 'A')], { head: titles }),
+    );
+    assert.deepEqual(
+      (message.results as { id: string; passed: boolean }[]).find(
+        (r) => r.id === 'has-title',
+      ),
+      { id: 'has-title', passed: false },
+    );
+  }
+});
+
+test('r2: checkRows renders an id outside the run criteria with the server label', () => {
+  const { checkRows } = runner;
+  const criteria = example();
+  const title = criteria.find((c) => c.id === 'has-title');
+  assert.ok(title);
+  const rows = [
+    { id: 'has-title', label: 'The page has a title', passed: true },
+    { id: 'retired-criterion', label: 'An old catalog label', passed: false },
+    { id: 'no-label', passed: true },
+  ];
+  assert.deepEqual(checkRows(rows, criteria, 'ar'), [
+    { id: 'has-title', label: title.ar, passed: true },
+    { id: 'retired-criterion', label: 'An old catalog label', passed: false },
+    { id: 'no-label', label: 'no-label', passed: true },
+  ]);
+  assert.deepEqual(checkRows(rows, criteria, 'en')[0], {
+    id: 'has-title',
+    label: title.en,
+    passed: true,
+  });
+  assert.deepEqual(checkRows([], criteria, 'en'), []);
+});
+
+test('r2: CheckRunner shows the server job criteria through checkRows', () => {
+  const tsx = readFileSync(
+    new URL('./assignments/[id]/check-runner.tsx', import.meta.url),
+    'utf8',
+  );
+  assert.match(tsx, /checkRows\(/);
+  assert.match(tsx, /data\.job\.criteria/);
 });
