@@ -9,7 +9,7 @@ import {
   type XpReversalBody,
   type XpReversalResponse,
 } from '@elzero/shared';
-import { Button, ModalDialog } from '@elzero/ui';
+import { AppIcon, Button, Card, ModalDialog } from '@elzero/ui';
 import {
   useEffect,
   useId,
@@ -52,11 +52,11 @@ function formats(locale: Locale) {
     number: new Intl.NumberFormat(tag),
     signed: new Intl.NumberFormat(tag, { signDisplay: 'exceptZero' }),
     date: new Intl.DateTimeFormat(tag, {
-      dateStyle: 'medium',
+      dateStyle: 'long',
       timeZone: 'UTC',
     }),
     time: new Intl.DateTimeFormat(tag, {
-      dateStyle: 'medium',
+      dateStyle: 'long',
       timeStyle: 'short',
       timeZone: 'UTC',
     }),
@@ -77,8 +77,14 @@ function ConfigSection({
   const id = useId();
   const f = formats(locale);
   return (
-    <section className="admin-card" aria-labelledby={`${id}-title`}>
-      <h2 id={`${id}-title`}>{c.title}</h2>
+    <Card
+      className="admin-card admin-config-card"
+      aria-labelledby={`${id}-title`}
+    >
+      <div className="admin-card-head">
+        <AppIcon name="settings" />
+        <h2 id={`${id}-title`}>{c.title}</h2>
+      </div>
       {!config ? (
         <p className="alert" role="alert">
           {c.unavailable} <a href="">{t.reload}</a>
@@ -189,7 +195,7 @@ function ConfigSection({
           </div>
         </>
       )}
-    </section>
+    </Card>
   );
 }
 
@@ -401,8 +407,14 @@ export function RewardsView({
     <>
       <ConfigSection locale={locale} config={config} />
 
-      <section className="admin-card" aria-labelledby={`${id}-lookup`}>
-        <h2 id={`${id}-lookup`}>{l.title}</h2>
+      <Card
+        className="admin-card admin-xp-card"
+        aria-labelledby={`${id}-lookup`}
+      >
+        <div className="admin-card-head">
+          <AppIcon name="progress" />
+          <h2 id={`${id}-lookup`}>{l.title}</h2>
+        </div>
         <form
           className="admin-form admin-role-form"
           onSubmit={lookup}
@@ -458,7 +470,7 @@ export function RewardsView({
             <h3 id={`${id}-ledger`} ref={ledgerRef} tabIndex={-1}>
               {l.ledgerTitle}
             </h3>
-            <dl className="admin-review-facts">
+            <dl className="admin-facts admin-review-facts">
               <div>
                 <dt>{l.learner}</dt>
                 <dd>
@@ -556,7 +568,7 @@ export function RewardsView({
             {ledger.more && <p className="hint">{l.more}</p>}
           </div>
         )}
-      </section>
+      </Card>
 
       <ModalDialog
         open={pending !== null}

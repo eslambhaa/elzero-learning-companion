@@ -1710,12 +1710,6 @@ const otherAdmin: Record<string, string> = {
     '0b3023546826f3209be6037632e4238de3cce1941a27431d94154bbd59bb6d74',
   './admin/certificates/actions.ts':
     '7ac3c35984d36f5c337939349c7acda49cb655f5ab256a98f33b1f3c3780c6b4',
-  './admin/certificates/certificates-view.tsx':
-    '7f652dd4e5a9eacccd2606a50649414be4f6a99379c0e740a04b9e0502be77a1',
-  './admin/certificates/loading.tsx':
-    '69c1f449a40dc52ab402d039b404e33d3bdd0645a48c48897d780159b2d05bea',
-  './admin/certificates/page.tsx':
-    '0c639b5e09839ded8fc687023836a3d02ffe10aaff10f86083b48dab396ba6a9',
   './admin/reviews-copy.ts':
     'c0523cb906974dcfd09f06e693ce0c78f51edc689bbf5a171e9d5704c3af30ca',
   './admin/reviews/actions.ts':
@@ -1724,22 +1718,10 @@ const otherAdmin: Record<string, string> = {
     '277befdd65dbfe70cd4df1e035abc26f73bfa9cfd6264c3f11e76f6e20bc7fe8',
   './admin/rewards/actions.ts':
     '3c2b3b618ab7fdca63f10a39acc9c6dc6394194eb1fc57d518c9c6675c1e9a0b',
-  './admin/rewards/loading.tsx':
-    'fc01bf418f2df692830eb22119fe8e1e373442c3224c4b4df380ca306de1e4fb',
-  './admin/rewards/page.tsx':
-    '4621a89edf717ee4cd012baefa200c6b6a9e6d68f85b994a774019d2d37a3b2d',
-  './admin/rewards/rewards-view.tsx':
-    '785406219fc1dc13be6eb89fd73d032b37dfb70974c72191d1d61a7a82fe8857',
   './admin/roles-copy.ts':
     '7c3ffac3a384d6f48f3a9da37aa48b014c9367e3ef0cafef44c92fbb3b697383',
   './admin/roles/actions.ts':
     '091300acb1ec0202e27342277b684da42d93623cf8ad01d6b5343a39a567d2dd',
-  './admin/rubrics/loading.tsx':
-    'f46800f45e31e43d8398c6ee3a4bd4d149ca055d7f60c39c2d1c86ebf8ea4b87',
-  './admin/rubrics/page.tsx':
-    '1947394011192245ab8574edd9176db8d8238a52aaf41ca456fcfe45b3d07945',
-  './admin/rubrics/rubrics-view.tsx':
-    '8cf0c2e5664d06d3b9e53f851c9be88f18b23f0e9f9132b592aa81627075898d',
 };
 
 test('AC2/AC31: actions.ts, admin-nav.tsx, the refusal and reason pieces, api-client, content, page-content and shell are unchanged', () => {

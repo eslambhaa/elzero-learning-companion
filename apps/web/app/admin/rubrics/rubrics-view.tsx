@@ -1,4 +1,5 @@
 import type { RubricVersion, RubricVersionsResponse } from '@elzero/shared';
+import { AppIcon, Card } from '@elzero/ui';
 import type { Locale } from '../../preferences';
 import { adminActionsCopy, fill } from '../actions-copy';
 import { adminReviewsCopy } from '../reviews-copy';
@@ -27,7 +28,7 @@ export function RubricsView({
   const tag = locale === 'ar' ? 'ar-EG' : 'en';
   const number = new Intl.NumberFormat(tag);
   const date = new Intl.DateTimeFormat(tag, {
-    dateStyle: 'medium',
+    dateStyle: 'long',
     timeZone: 'UTC',
   });
   const versions = [...rubrics.versions].sort((a, b) => b.version - a.version);
@@ -77,13 +78,16 @@ export function RubricsView({
           (a, b) => a.position - b.position,
         );
         return (
-          <section
+          <Card
             key={version.version}
-            className="admin-card"
+            className="admin-card admin-rubric-card"
             aria-labelledby={headingId}
           >
-            <h2 id={headingId}>{name}</h2>
-            <dl className="admin-review-facts">
+            <div className="admin-card-head">
+              <AppIcon name="tune" />
+              <h2 id={headingId}>{name}</h2>
+            </div>
+            <dl className="admin-facts admin-review-facts">
               <div>
                 <dt>{r.statusLabel}</dt>
                 <dd>{r.statuses[version.status]}</dd>
@@ -140,7 +144,7 @@ export function RubricsView({
                 {fill(r.notApprovable, { total: number.format(version.total) })}
               </p>
             )}
-          </section>
+          </Card>
         );
       })}
     </>

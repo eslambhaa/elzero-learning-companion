@@ -3,6 +3,7 @@ import { getPreferences } from '../../server-preferences';
 import { adminActionsCopy } from '../actions-copy';
 import { ActionsRefusal, refusalOf } from '../actions-refusal';
 import { AdminNav } from '../admin-nav';
+import { adminCopy } from '../copy';
 import { lookupXpAction, reverseXpAction } from './actions';
 import { RewardsView } from './rewards-view';
 
@@ -23,10 +24,14 @@ export default async function AdminRewards() {
   const t = adminActionsCopy[locale].rewards;
   const refusal = refusalOf(me);
   return (
-    <div className="admin-page">
-      <header>
+    <div className="admin-page admin-content">
+      <header className="admin-header">
+        <div className="eyebrow">
+          <span aria-hidden="true" />
+          {adminCopy[locale].eyebrow}
+        </div>
         <h1>{t.title}</h1>
-        {!refusal && <p>{t.intro}</p>}
+        {!refusal && <p className="admin-header-intro">{t.intro}</p>}
       </header>
       {me.ok && (
         <AdminNav locale={locale} roles={me.data.roles} current="rewards" />

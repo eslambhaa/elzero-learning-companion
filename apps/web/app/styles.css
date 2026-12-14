@@ -7844,3 +7844,87 @@ html[data-reduced-motion='true'] .mascot-launcher .ui-mascot {
     font-size: 0.875rem;
   }
 }
+
+/* Rewards, certificates and rubrics restyle (86d of #86), from the 86a, 86b and 86c admin card and table language.
+   The configuration, XP, certificate and rubric cards reuse the 86a card head, the 86b
+   fact tiles and table look and the 86c stacked rows; this section only adds what those
+   rules do not cover. */
+.admin-content .admin-config-card,
+.admin-content .admin-xp-card,
+.admin-content .admin-cert-lookup-card,
+.admin-content .admin-cert-card,
+.admin-content .admin-rubric-card {
+  min-inline-size: 0;
+}
+
+/* The ledger heading, fact tiles, table and hint keep an even gap. */
+.admin-content .admin-xp-card .admin-ledger {
+  display: grid;
+  gap: 0.75rem;
+  min-inline-size: 0;
+  margin: 0;
+}
+
+/* Revoke keeps its own width at the inline start of the card. */
+.admin-content .admin-cert-card > button {
+  justify-self: start;
+}
+
+/* The rubric Total row is a tonal footer under the criteria. */
+.admin-content .admin-rubric-card tfoot tr {
+  border-block-start: 1px solid var(--border);
+  border-block-end: 0;
+  background: var(--surface-container-low);
+}
+
+.admin-content .admin-rubric-card tfoot th,
+.admin-content .admin-rubric-card tfoot td {
+  border-block-end: 0;
+  background: var(--surface-container-low);
+  color: var(--text);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+/* Below 1100px each ledger row stacks into a bordered row, as the 86c feed. */
+@media (max-width: 68.6875rem) {
+  .admin-content .admin-xp-card thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .admin-content .admin-xp-card table,
+  .admin-content .admin-xp-card tbody,
+  .admin-content .admin-xp-card tr,
+  .admin-content .admin-xp-card td {
+    display: block;
+  }
+
+  .admin-content .admin-xp-card tr {
+    padding-block: 0.5rem;
+    padding-inline: 1rem;
+    border-block-end: 1px solid var(--border);
+  }
+
+  .admin-content .admin-xp-card tbody tr:last-child {
+    border-block-end: 0;
+  }
+
+  .admin-content .admin-xp-card td {
+    display: grid;
+    grid-template-columns: minmax(6.5rem, 35%) minmax(0, 1fr);
+    gap: 0.5rem;
+    padding-block: 0.25rem;
+    padding-inline: 0;
+    border: 0;
+  }
+
+  .admin-content .admin-xp-card td::before {
+    content: attr(data-label);
+    color: var(--muted);
+    font-size: 0.875rem;
+  }
+}
