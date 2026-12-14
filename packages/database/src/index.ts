@@ -365,8 +365,10 @@ export {
 } from './habits.js';
 export {
   createStreakStore,
+  recordVerifiedActivity,
   type StreakRecordResult,
   type StreakStore,
+  type VerifiedActivityResult,
 } from './streak.js';
 export {
   awardXp,

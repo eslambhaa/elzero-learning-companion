@@ -1928,11 +1928,11 @@ const server: Record<string, string> = {
   '../../api/src/review-queue.ts':
     'bc2bef6646279b67044ed03c1deef6e641631357c0b3a2615a2f3abb37d078f0',
   '../../api/src/manual-review.ts':
-    '08383d461f9c2bc5ef27c4e302da923cb38a307309b4ab97dcdaa6af529b5718',
+    'bc44c87cfa2d1741422013ff683a8cc7edb64bf35842ac0433fdac1e399ea587',
   '../../api/src/admin-roles.ts':
     'b2e1193b5b51665fe0ab20321dc81ea9e5176d8e4b93eae0ba0daa0d6fc51d11',
   '../../../packages/database/src/manual-review.ts':
-    '759e415ea466a37c5f5d3bd1b62894cbea92ee58a087952e121ffcfdb267333b',
+    '75afc36601f5eda225cfbbbebf547e7be6368dccdf275041142ec63c61bb4ccd',
   '../../../packages/database/src/review-queue.ts':
     '2187e27acd1e92fcf96ab23eeb2631a81e29c147b818b3cef102ab45573cba11',
   // Re-taken for #115 (uuid audit ids): the feed call casts the cursor id

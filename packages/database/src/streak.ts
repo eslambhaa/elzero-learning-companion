@@ -3,9 +3,10 @@ import {
   localDateTime,
   resolveTimeZone,
   streakConfig,
+  type StreakKind,
   type StreakResponse,
 } from '@elzero/shared';
-import type { Database } from './index.js';
+import { createPreferenceStore, type Database } from './index.js';
 
 export type StreakRecordResult =
   'attributed' | 'grace' | 'duplicate' | 'ignored';
@@ -62,4 +63,26 @@ export function createStreakStore(
       };
     },
   };
+}
+
+export type VerifiedActivityResult = StreakRecordResult | 'failed';
+
+// Best-effort hook for server-verified events (#118; later #117 and #119).
+// Reads the learner's saved time zone (missing or unknown -> UTC) and records
+// the activity. It never throws and never logs; the caller logs a 'failed'.
+// Call it with the root db after the business transaction has committed,
+// never with a transaction handle.
+export async function recordVerifiedActivity(
+  db: Database,
+  input: { userId: string; kind: StreakKind; ref: string; occurredAt: Date },
+): Promise<VerifiedActivityResult> {
+  try {
+    const saved = await createPreferenceStore(db).get(input.userId);
+    return await createStreakStore(db).recordActivity({
+      ...input,
+      timeZone: saved?.timeZone ?? null,
+    });
+  } catch {
+    return 'failed';
+  }
 }
