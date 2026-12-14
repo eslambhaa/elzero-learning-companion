@@ -100,6 +100,7 @@ import {
   type SavedPreferences,
 } from './api-preferences';
 import type { NoteResult } from './note-sync';
+import { cache } from 'react';
 import { createSupabaseServerClient } from './supabase-server';
 
 // Server-only: calls the API with the learner's Supabase access token. Every
@@ -108,7 +109,9 @@ const timeoutMs = 3000;
 // Admin writes (content and roles) wait longer: see docs/deploy.md.
 const adminWriteTimeoutMs = 10000;
 
-async function sessionToken() {
+// One session lookup per server request: the dashboard's parallel calls share
+// it through React's cache().
+const sessionToken = cache(async (): Promise<string | null> => {
   const supabase = await createSupabaseServerClient();
   if (!supabase) return null;
   try {
@@ -117,7 +120,7 @@ async function sessionToken() {
   } catch {
     return null;
   }
-}
+});
 
 async function preferencesRequest(
   init: { method: 'GET' } | { method: 'PATCH'; body: object },
