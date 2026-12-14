@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { getAdminMe, getAuditFeed } from '../../api-client';
 import { getPreferences } from '../../server-preferences';
 import { AdminNav, AdminRefusal } from '../admin-nav';
+import { adminCopy } from '../copy';
 import { adminRolesCopy } from '../roles-copy';
 import { AuditView } from './audit-view';
 
@@ -31,10 +32,14 @@ export default async function AdminAudit({
   const expired =
     cursor !== null && feed?.ok === false && feed.error === 'invalid_request';
   return (
-    <div className="admin-page">
-      <header>
+    <div className="admin-page admin-content">
+      <header className="admin-header">
+        <div className="eyebrow">
+          <span aria-hidden="true" />
+          {adminCopy[locale].eyebrow}
+        </div>
         <h1>{t.auditPage.title}</h1>
-        {admin && <p>{t.auditPage.intro}</p>}
+        {admin && <p className="admin-header-intro">{t.auditPage.intro}</p>}
       </header>
       {me.ok && (
         <AdminNav locale={locale} roles={me.data.roles} current="audit" />
@@ -62,7 +67,9 @@ export default async function AdminAudit({
             expired={expired}
           />
           {!feed?.ok && cursor !== null && !expired && (
-            <Link href="/admin/audit">{t.auditPage.newest}</Link>
+            <Link href="/admin/audit" className="admin-back">
+              {t.auditPage.newest}
+            </Link>
           )}
         </>
       )}

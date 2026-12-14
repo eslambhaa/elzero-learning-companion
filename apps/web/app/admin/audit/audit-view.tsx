@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import type { AuditEvent, AuditFeedResponse } from '@elzero/shared';
+import { AppIcon, Card } from '@elzero/ui';
 import type { Locale } from '../../preferences';
 import { fill } from '../actions-copy';
 import { adminRolesCopy } from '../roles-copy';
@@ -42,7 +43,7 @@ export function AuditView({
       </p>
     );
   const times = new Intl.DateTimeFormat(locale === 'ar' ? 'ar-EG' : 'en', {
-    dateStyle: 'medium',
+    dateStyle: 'long',
     timeStyle: 'medium',
     timeZone: 'UTC',
   });
@@ -109,7 +110,14 @@ export function AuditView({
       none
     );
   return (
-    <section className="admin-card">
+    <Card
+      className="admin-card admin-feed-card"
+      aria-labelledby="admin-feed-title"
+    >
+      <div className="admin-card-head">
+        <AppIcon name="info" />
+        <h2 id="admin-feed-title">{a.caption}</h2>
+      </div>
       {feed.events.length === 0 ? (
         <p>{a.empty}</p>
       ) : (
@@ -170,6 +178,6 @@ export function AuditView({
           )}
         </p>
       )}
-    </section>
+    </Card>
   );
 }

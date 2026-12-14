@@ -9,7 +9,7 @@ import {
   type RoleChangeBody,
   type RoleHolder,
 } from '@elzero/shared';
-import { Button, ModalDialog } from '@elzero/ui';
+import { AppIcon, Button, Card, ModalDialog } from '@elzero/ui';
 import {
   useEffect,
   useId,
@@ -149,7 +149,7 @@ export function RolesView({
   }, [dialogErrors]);
 
   const dates = new Intl.DateTimeFormat(locale === 'ar' ? 'ar-EG' : 'en', {
-    dateStyle: 'medium',
+    dateStyle: 'long',
     timeZone: 'UTC',
   });
 
@@ -262,8 +262,14 @@ export function RolesView({
 
   return (
     <>
-      <section className="admin-card" aria-labelledby={`${id}-holders`}>
-        <h2 id={`${id}-holders`}>{p.holdersTitle}</h2>
+      <Card
+        className="admin-card admin-holders-card"
+        aria-labelledby={`${id}-holders`}
+      >
+        <div className="admin-card-head">
+          <AppIcon name="user" />
+          <h2 id={`${id}-holders`}>{p.holdersTitle}</h2>
+        </div>
         {holders.length === 0 ? (
           <p>{p.noHolders}</p>
         ) : (
@@ -322,10 +328,16 @@ export function RolesView({
             </table>
           </div>
         )}
-      </section>
+      </Card>
 
-      <section className="admin-card" aria-labelledby={`${id}-change`}>
-        <h2 id={`${id}-change`}>{p.changeTitle}</h2>
+      <Card
+        className="admin-card admin-role-card"
+        aria-labelledby={`${id}-change`}
+      >
+        <div className="admin-card-head">
+          <AppIcon name="lock" />
+          <h2 id={`${id}-change`}>{p.changeTitle}</h2>
+        </div>
         <form
           ref={formRef}
           className="admin-form admin-role-form"
@@ -463,7 +475,7 @@ export function RolesView({
         >
           {message?.text ?? ''}
         </p>
-      </section>
+      </Card>
 
       <ModalDialog
         open={pending !== null}
