@@ -1,13 +1,20 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { continueHref, habitsText } from './habits-view.js';
+import { continueHref } from './habits-view.js';
 
-test('AC6: the course-level continue target opens the roadmap, not a guessed lesson', () => {
-  assert.equal(continueHref(), '/roadmap');
-  assert.doesNotMatch(continueHref(), /lesson/);
+// #82 Q1: the plan is course level, so the continue target is the course's
+// stage page, never a guessed lesson.
+test('AC6 and #82 Q1: the continue target is the stage page of the course', () => {
+  assert.equal(continueHref('javascript'), '/roadmap/javascript');
+  assert.equal(continueHref('command-line'), '/roadmap/command-line');
+  assert.doesNotMatch(continueHref('javascript'), /\/learn\//);
 });
 
-test('AC6/AC8: the continue label says it opens the roadmap in both languages', () => {
-  assert.match(habitsText.en.continueCta, /roadmap/i);
-  assert.match(habitsText.ar.continueCta, /خارطة التعلم/);
+test('#82 Q1: the course key is encoded as one path segment', () => {
+  assert.equal(continueHref('node js'), '/roadmap/node%20js');
+  assert.equal(
+    continueHref('a/b?c#d'),
+    `/roadmap/${encodeURIComponent('a/b?c#d')}`,
+  );
+  assert.equal(continueHref('a/b?c#d').split('/').length, 3);
 });

@@ -12,7 +12,7 @@ import {
   notificationMessages,
   notificationsConfig,
 } from '@elzero/shared';
-import { habitsText, dashboardBlocks } from './habits-view';
+import { habitsText, nextUpOrder } from './habits-view';
 
 // #38 (38b) AC1-AC26, AC28: the notifications card on the Dashboard.
 // Owner defaults: Q1 the unread count comes from the list, Q2 the card shows
@@ -410,35 +410,24 @@ async function actions() {
 
 // --- AC1-AC2: placement and data on the Dashboard -------------------------------
 
-test('AC1: the card is the last child of .habits-grid, outside dashboardBlocks(), and not on the signed-out page', () => {
+// #82 moved the grid into dashboard/dashboard-view.tsx: the page builds the
+// card and passes it to DashboardView, which renders it as the last grid
+// item (checked by rendering in dashboard-view.test.ts, AC23-AC24).
+test('AC1: the page builds the card for DashboardView, and not on the signed-out page', () => {
   const page = source('./dashboard/page.tsx');
   assert.match(
     page,
     /import \{[^}]*\bNotificationsCard\b[^}]*\} from '\.\/notifications-card'|import NotificationsCard from '\.\/notifications-card'/,
   );
-  const grid = page.match(/<div className="habits-grid">([\s\S]*?)<\/div>/);
-  assert.ok(grid, '.habits-grid');
-  const inside = grid[1];
-  const blocks = inside.indexOf('dashboardBlocks(');
-  const cardAt = inside.indexOf('<NotificationsCard');
-  assert.ok(blocks >= 0, 'dashboardBlocks() still renders the B031 blocks');
-  assert.ok(cardAt > blocks, 'card comes after the dashboardBlocks() map');
-  assert.doesNotMatch(
-    inside.slice(cardAt).replace(/<NotificationsCard[\s\S]*?\/>/, ''),
-    /<[A-Za-z]/,
-    'nothing after the card inside the grid',
-  );
+  assert.match(page, /notifications=\{\s*<NotificationsCard\b/);
+  assert.equal((page.match(/<NotificationsCard\b/g) ?? []).length, 1);
   // Signed-out returns before any notification call or the card.
   const signedOut = page.indexOf('if (!signedIn) return');
   assert.ok(signedOut >= 0);
   assert.ok(signedOut < page.indexOf('getNotifications('));
   assert.ok(signedOut < page.indexOf('<NotificationsCard'));
-  // B031 order is unchanged.
-  assert.deepEqual(dashboardBlocks({ returning: true }), [
-    'continue',
-    'review',
-    'weekly',
-  ]);
+  // The Next up order replaces the B031 block order (#82 AC16).
+  assert.deepEqual(nextUpOrder({ returning: true }), ['review', 'plan']);
   assert.doesNotMatch(source('./habits-view.ts'), /notification/i);
 });
 
