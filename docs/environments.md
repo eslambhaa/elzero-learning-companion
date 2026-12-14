@@ -563,3 +563,51 @@ commit;
 ```
 
 Paste the two functions where the comments say, copied whole from `create ... function` to its closing `$$;`. The last delete removes the 0030 record (journal entry 30; the table has no name column, so it matches the migration's time). Afterwards every table is as it was at 0029: the same columns, numeric identity ids with their old numbers and sequences, the same index and key names, and the 0007 and 0027 functions.
+
+### Idempotency key retention migration
+
+Migration `0031_idempotency_key_retention` (#101) must follow `0030_audit_uuid_ids`; if main moves, renumber it. It bounds the two idempotency key tables, `lesson_progress_private.idempotency_keys` (0009) and `assignment_private.idempotency_keys` (0011). A stored key is honoured for 24 hours from its `created_at`, and at most the newest 100 keys are kept per learner in each table. There is no cron job: `lesson_progress_private.record_completion(uuid, uuid, text)` and `assignment_private.record_submission(uuid, text, text, text)` are replaced with `create or replace` (same signature, owner, `security definer`, `search_path = ''` and grant: only `elzero_api` executes them), and right before storing a key each one deletes the caller's own expired keys and the caller's keys beyond the newest 99 others. The current request's key is never evicted by its own call; it goes only when it has expired, and is then stored again. Invalid, `not_found` and stage-refused requests delete nothing, and no learner's write touches another learner's keys. An expired or evicted key is a new request: marking a lesson complete returns the same body as before, and submitting a link records a new attempt with a new id (the earlier attempt is kept). When it is applied, the migration also deletes, once, every learner's expired keys and keys beyond the newest 100. Only key rows are deleted: `lesson_progress` and `assignment_submissions` rows stay as they are. No table, index, policy, RLS flag, grant or other function changes, and it adds no environment variable. The migration runs in one transaction, so a failure changes nothing. It is security-sensitive and goes to the owner for review before merge; the team never applies it.
+
+There is no deploy window: the API and web do not change, so apply it any time after merging.
+
+Owner steps:
+
+1. Supabase dashboard, **SQL Editor**: write down the row counts:
+   `select (select count(*) from public.lesson_progress) a, (select count(*) from public.assignment_submissions) b, (select count(*) from lesson_progress_private.idempotency_keys) c, (select count(*) from assignment_private.idempotency_keys) d;`
+2. In the project folder, get the merged code: `git checkout main && git pull`, then `pnpm install --frozen-lockfile`.
+3. Apply it with the owner connection, as in [deploy](deploy.md) (session pooler, port 5432). Type your own connection string where shown and never paste it into chat or a file in the repo:
+   `MIGRATION_DATABASE_URL='<your owner connection string>' pnpm --filter @elzero/database db:migrate`
+   It prints `Migrations applied.` On `Migrations failed`, nothing changed; send the team the error text without the connection string.
+4. Run the checks below.
+5. As a test learner, mark a lesson complete twice: both times show the same result.
+
+Checks (run step 1 again: `a` and `b` are the same as before; `c` and `d` may be lower):
+
+```sql
+select user_id, count(*) from lesson_progress_private.idempotency_keys group by 1 having count(*) > 100;
+select user_id, count(*) from assignment_private.idempotency_keys group by 1 having count(*) > 100;
+
+select (select count(*) from lesson_progress_private.idempotency_keys
+          where created_at <= now() - interval '24 hours') lessons,
+       (select count(*) from assignment_private.idempotency_keys
+          where created_at <= now() - interval '24 hours') submissions;
+
+select r.role,
+  has_function_privilege(r.role, 'lesson_progress_private.record_completion(uuid, uuid, text)', 'EXECUTE') as completion,
+  has_function_privilege(r.role, 'assignment_private.record_submission(uuid, text, text, text)', 'EXECUTE') as submission
+from (values ('anon'), ('authenticated'), ('service_role'), ('elzero_api')) as r(role);
+```
+
+The first two queries return no rows, the third returns `0` and `0`, and in the last only `elzero_api` shows `true`. `pnpm test:local-rls` passes on a local stack after `pnpm local:migrate`.
+
+To reverse it, from the owner connection, `create or replace` both functions with their old bodies and delete the migration record, as one script:
+
+```sql
+begin;
+-- here: the lesson_progress_private.record_completion function of 0009_lesson_progress.sql, as create or replace function
+-- here: the assignment_private.record_submission function of 0011_assignment_submissions.sql, as create or replace function
+delete from drizzle.__drizzle_migrations where created_at = 1766361600000;
+commit;
+```
+
+Paste the two functions where the comments say, copied whole from `create function` to its closing `$$;`, with `create` changed to `create or replace`; that keeps their owner and grant. The last delete removes the 0031 record (journal entry 31). Deleted keys do not come back; a replay of one is a new request, as after 0031. No app deploy is needed.
