@@ -5524,7 +5524,12 @@ html[data-reduced-motion='true'] .mascot-launcher .ui-mascot {
 .page-content.assignment-page {
   max-inline-size: none;
 }
-.assignment-page p {
+/* Not the check runner's own paragraphs: it keeps its look. */
+.assignment-page > p,
+.assignment-header p,
+.assignment-grid > .habits-card p,
+.assignment-signed-out p,
+.assignment-failure p {
   max-inline-size: none;
 }
 .assignment-title {
@@ -5679,6 +5684,10 @@ html[data-reduced-motion='true'] .mascot-launcher .ui-mascot {
 }
 .assignment-form .ui-button {
   justify-self: start;
+}
+.assignment-form .ui-button[aria-disabled='true'] {
+  opacity: 0.75;
+  cursor: progress;
 }
 .assignment-outcome {
   margin: 0;

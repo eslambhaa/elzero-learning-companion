@@ -10,6 +10,20 @@ import {
   type SubmitState,
 } from './assignment-copy';
 
+/** An outcome line. The GitHub link prefix in it reads left to right in
+ *  both languages, so in Arabic it is not reordered into "./https://…". */
+export function OutcomeMessage({ message }: { message: string }) {
+  const [before, after] = message.split(githubPrefix);
+  if (after === undefined) return <>{message}</>;
+  return (
+    <>
+      {before}
+      <bdi dir="ltr">{githubPrefix}</bdi>
+      {after}
+    </>
+  );
+}
+
 /** The bound server action: the route's assignment key is already applied. */
 export type SubmitAction = (
   previous: SubmitState,
@@ -47,7 +61,15 @@ export function SubmissionForm({
       )
         key.current = crypto.randomUUID();
       form.set('key', key.current);
-      const result = await submit(previous.result, form);
+      // A request that throws (offline, server unreachable) may or may not
+      // have reached the API: show the honest "not saved yet" line and keep
+      // the key, so a retry with the same link cannot save it twice.
+      let result: SubmitState;
+      try {
+        result = await submit(previous.result, form);
+      } catch {
+        result = { status: 'error', error: 'unavailable', value };
+      }
       last.current = {
         error: result.status === 'error' ? result.error : null,
         value,
@@ -78,7 +100,16 @@ export function SubmissionForm({
     >
       <h2 id={`${id}-title`}>{t.form.title}</h2>
       <Banner tone="info">{t.form.notice}</Banner>
-      <form action={formAction} className="assignment-form" noValidate>
+      <form
+        action={formAction}
+        className="assignment-form"
+        noValidate
+        onSubmit={(event) => {
+          // One request at a time. The button stays focusable while pending
+          // (aria-disabled, not disabled), so keyboard focus is never lost.
+          if (pending) event.preventDefault();
+        }}
+      >
         <div className="field">
           <label htmlFor={`${id}-url`}>{t.form.label}</label>
           <input
@@ -113,11 +144,11 @@ export function SubmissionForm({
           role="status"
           aria-live="polite"
         >
-          {message}
+          <OutcomeMessage message={message} />
         </p>
         <Button
           type="submit"
-          disabled={pending}
+          aria-disabled={pending || undefined}
           aria-busy={pending || undefined}
         >
           {hasSubmission ? t.form.submitAgain : t.form.submit}

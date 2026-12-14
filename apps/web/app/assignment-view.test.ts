@@ -1404,6 +1404,63 @@ test('AC14: the form shows outcomes in a live region, keeps the value and refocu
   assert.match(form, /\bkey=\{/, 'a remount key on the field');
 });
 
+test('AC19: the invalid-link outcome keeps https://github.com/ in <bdi dir="ltr"> in both languages', async () => {
+  const FORM = './assignments/[id]/submission-form';
+  const Outcome = await exported<(props: { message: string }) => ReactElement>(
+    FORM,
+    'OutcomeMessage',
+  );
+  const { assignmentText } = (await load(COPY)) as {
+    assignmentText: Record<'ar' | 'en', { outcomes: Record<string, string> }>;
+  };
+  for (const locale of ['ar', 'en'] as const) {
+    const message = assignmentText[locale].outcomes.invalid!;
+    assert.ok(
+      message.includes('https://github.com/'),
+      `${locale} names the prefix`,
+    );
+    const html = wrap(createElement(Outcome, { message }));
+    assert.match(
+      html,
+      /<bdi dir="ltr">https:\/\/github\.com\/<\/bdi>/,
+      `${locale}: prefix isolated`,
+    );
+    assert.equal(
+      (html.match(/https:\/\/github\.com\//g) ?? []).length,
+      1,
+      `${locale}: prefix once`,
+    );
+    assert.equal(textOf(html.replace(/<[^>]+>/g, '')), textOf(message));
+  }
+  // The Arabic line reads "…بـ <bdi dir="ltr">https://github.com/</bdi>.":
+  // the full stop stays outside the isolated URL.
+  const ar = wrap(
+    createElement(Outcome, { message: assignmentText.ar.outcomes.invalid! }),
+  );
+  assert.match(ar, /بـ <bdi dir="ltr">https:\/\/github\.com\/<\/bdi>\.$/);
+  // Lines without the prefix render as they are.
+  const saved = assignmentText.ar.outcomes.saved!;
+  assert.equal(wrap(createElement(Outcome, { message: saved })), saved);
+  const form = read('./assignments/[id]/submission-form.tsx');
+  const region = form.slice(form.indexOf('role="status"'));
+  assert.match(
+    region.slice(0, region.indexOf('</p>')),
+    /<OutcomeMessage message=\{message\} \/>/,
+    'the live region renders the outcome through OutcomeMessage',
+  );
+});
+
+test('AC13 and AC18: a thrown request shows "unavailable" and keeps the key; focus stays while pending', () => {
+  const form = read('./assignments/[id]/submission-form.tsx');
+  assert.match(
+    form,
+    /try \{\s*result = await submit\([^)]*\);\s*\} catch \{\s*result = \{ status: 'error', error: 'unavailable', value \};/,
+  );
+  assert.doesNotMatch(form, /\bdisabled=\{pending\}/, 'no native disabled');
+  assert.match(form, /aria-disabled=\{pending/);
+  assert.match(form, /if \(pending\) event\.preventDefault\(\)/);
+});
+
 // --- AC 15: check runner ---------------------------------------------------
 
 test('AC15: the view feeds the runner the latest submission id, or null', async () => {
