@@ -570,7 +570,7 @@ test('AC14: GET /admin/audit passes review events with reviewId and a none actor
   const admin = randomUUID();
   const events = [
     {
-      id: '4-9',
+      id: '4-00000000-0000-4000-8000-000000000009',
       occurredAt: '2026-12-12T10:00:02.000Z',
       action: 'review.claimed',
       actor: { kind: 'user', userId: randomUUID() },
@@ -584,7 +584,7 @@ test('AC14: GET /admin/audit passes review events with reviewId and a none actor
       rubricVersion: null,
     },
     {
-      id: '4-8',
+      id: '4-00000000-0000-4000-8000-000000000008',
       occurredAt: '2026-12-12T10:00:01.000Z',
       action: 'review.created',
       actor: { kind: 'none' },

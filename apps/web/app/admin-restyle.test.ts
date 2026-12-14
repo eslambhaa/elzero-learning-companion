@@ -1688,12 +1688,15 @@ const server: Record<string, string> = {
     'b2e1193b5b51665fe0ab20321dc81ea9e5176d8e4b93eae0ba0daa0d6fc51d11',
   '../../../packages/database/src/content-admin.ts':
     '70d31891c7a165b60b949fda0c67996f46a49cdef865c24862c1715999805b5e',
+  // Re-taken for #115 (uuid audit ids): the feed call casts the cursor id
+  // to uuid.
   '../../../packages/database/src/admin-roles.ts':
-    '8ceb88755cb9c9f443214237faea39b580c7d357e4c5987ab716471318650c14',
+    '84ff5462e594f162566060f47ff25524330732a96419289892d8b424ca67e475',
   '../../../packages/shared/src/content-admin.ts':
     '245f5775321a4f04f69b827807ed5c7118eb86f4b1e68524a2ad2de9be1ed4d2',
+  // Re-taken for #115 (uuid audit ids): event and cursor ids are uuids.
   '../../../packages/shared/src/admin-roles.ts':
-    '014c2461e65bf4d01150f3b40ee25818cc00a777ece34554967a96061eba62c7',
+    'c8fe79982d8124cb104ed66879a65b08695d7027703a852689138991b778998e',
 };
 // Every other file under admin/ (the other pages, views, copy and actions),
 // as on abdy/85c (ac23d1b). Parts 86b-86e restyle them, not 86a.

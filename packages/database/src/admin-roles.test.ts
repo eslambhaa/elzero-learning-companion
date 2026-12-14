@@ -127,7 +127,7 @@ type FeedRow = {
 };
 const feed = async (
   actor: string,
-  cursor: [string | Date, number, number | string] | null,
+  cursor: [string | Date, number, string] | null,
   size: number,
   d = database,
 ) =>
@@ -149,7 +149,7 @@ const events = async (target: string, d = database) =>
     await query(
       d,
       `select action, actor_id, operator_name, target_user_id, role, reason, occurred_at
-         from ${S}.audit_events where target_user_id = $1 order by id`,
+         from ${S}.audit_events where target_user_id = $1 order by seq`,
       [target],
     )
   ).rows;
@@ -212,6 +212,26 @@ const claim = (reviewer: string, review: string) =>
   ]);
 
 // --- AC3: operator_set_role -------------------------------------------------------
+
+// #115 round 2: inside one (time, source) the feed orders by seq, the old
+// numeric id (the written order), newest written first. seq never leaves the
+// database, so the tests read it as the owner.
+const feedSeqSql = `select '4-' || id k, seq from public.manual_review_audit
+  union all select '3-' || id, seq from admin_private.audit_events
+  union all select '2-' || id, seq from content_admin.audit
+  union all select '1-' || id, seq from manual_review_private.reviewer_audit`;
+const bySeq = (rows: Record<string, unknown>[]) => {
+  const seq = new Map(rows.map((r) => [String(r.k), Number(r.seq)]));
+  const of = (x: { src: number; id: string | number }) => {
+    const value = seq.get(`${x.src}-${x.id}`);
+    assert.ok(value !== undefined, `seq of ${x.src}-${x.id}`);
+    return value;
+  };
+  return (
+    x: { src: number; id: string | number },
+    y: { src: number; id: string | number },
+  ) => of(y) - of(x);
+};
 
 test('AC3: operator_set_role grants all five roles, each in its own table, with an operator audit row', async () => {
   const target = await user();
@@ -914,7 +934,7 @@ test('AC10: audit_feed merges the three logs with mapped actions, newest first, 
       },
       4,
     );
-    // Same instant, same source: id breaks the tie.
+    // Same instant, same source: seq (the written order) breaks the tie.
     push(
       {
         src: 3,
@@ -971,8 +991,9 @@ test('AC10: audit_feed merges the three logs with mapped actions, newest first, 
       7,
     );
 
+    const bySeqOf = bySeq((await query(d, feedSeqSql)).rows);
     const order = (x: Expected, y: Expected) =>
-      time(y.at) - time(x.at) || y.src - x.src || Number(y.id) - Number(x.id);
+      time(y.at) - time(x.at) || y.src - x.src || bySeqOf(x, y);
     expected.sort(order);
     const norm = (r: FeedRow) => ({
       src: Number(r.src),
@@ -1306,7 +1327,11 @@ test('store: auditFeed returns shaped events and pages with an opaque base64url 
     // 4 grants by the admin plus the bootstrap grant by the owner.
     assert.equal(all.length, 5);
     assert.equal(new Set(all.map((e) => e.id)).size, 5, 'no duplicates');
-    for (const e of all) assert.match(e.id, /^3-\d+$/);
+    for (const e of all)
+      assert.match(
+        e.id,
+        /^3-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
+      );
     const byUser = all.filter((e) => e.actor.kind === 'user');
     assert.equal(byUser.length, 4);
     for (const e of byUser) {
@@ -1413,22 +1438,35 @@ test('store: a malformed or tampered cursor is invalid', async () => {
   const a = await admin();
   const encode = (value: unknown) =>
     Buffer.from(JSON.stringify(value)).toString('base64url');
+  // #115: the cursor id is a lowercase uuid (0030).
+  const id = randomUUID();
   for (const cursor of [
     'not base64 !!',
     encode('text'),
-    encode({ at: 'yesterday', src: 3, id: 1 }),
-    encode({ at: new Date().toISOString(), src: 9, id: 1 }),
-    encode({ at: new Date().toISOString(), src: 3, id: -1 }),
+    encode({ at: 'yesterday', src: 3, id }),
+    encode({ at: new Date().toISOString(), src: 9, id }),
     encode({ at: new Date().toISOString(), src: 3 }),
-    encode({ at: new Date().toISOString(), src: 3, id: 1, extra: true }),
+    encode({ at: new Date().toISOString(), src: 3, id, extra: true }),
     // Valid shapes outside Postgres' ranges: no year 0000, no impossible
-    // date, id over bigint.
-    encode({ at: '0000-01-01T00:00:00Z', src: 3, id: 1 }),
-    encode({ at: '2026-02-30T00:00:00Z', src: 3, id: 1 }),
-    encode({ at: '2026-02-29T00:00:00Z', src: 3, id: 1 }),
-    encode({ at: '2026-04-31T00:00:00Z', src: 3, id: 1 }),
+    // date.
+    encode({ at: '0000-01-01T00:00:00Z', src: 3, id }),
+    encode({ at: '2026-02-30T00:00:00Z', src: 3, id }),
+    encode({ at: '2026-02-29T00:00:00Z', src: 3, id }),
+    encode({ at: '2026-04-31T00:00:00Z', src: 3, id }),
+    // #115 AC14: the old numeric ids and anything but a lowercase uuid.
+    encode({ at: new Date().toISOString(), src: 3, id: 1 }),
+    encode({ at: new Date().toISOString(), src: 3, id: -1 }),
+    encode({ at: new Date().toISOString(), src: 3, id: '42' }),
     encode({ at: new Date().toISOString(), src: 3, id: '9999999999999999999' }),
-    encode({ at: new Date().toISOString(), src: 3, id: '9223372036854775808' }),
+    encode({ at: new Date().toISOString(), src: 3, id: id.toUpperCase() }),
+    encode({ at: new Date().toISOString(), src: 3, id: `{${id}}` }),
+    encode({
+      at: new Date().toISOString(),
+      src: 3,
+      id: id.replaceAll('-', ''),
+    }),
+    encode({ at: new Date().toISOString(), src: 3, id: 'not-a-uuid' }),
+    encode({ at: new Date().toISOString(), src: 3, id: null }),
   ])
     await storeFails(
       asApi(() => s.auditFeed(a, cursor, 10)),

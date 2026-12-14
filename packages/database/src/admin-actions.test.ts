@@ -166,7 +166,7 @@ const audit = async (target: string, d = database) =>
       d,
       `select action, actor_id, operator_name, target_user_id, role, reason,
               xp_ledger_id, xp_delta, certificate_id, rubric_version, occurred_at
-         from ${S}.audit_events where target_user_id = $1 order by id`,
+         from ${S}.audit_events where target_user_id = $1 order by seq`,
       [target],
     )
   ).rows;
@@ -959,7 +959,7 @@ const rubricEvents = async (version?: number) =>
       `select action, actor_id, operator_name, target_user_id, role, reason,
               xp_ledger_id, xp_delta, certificate_id, rubric_version
          from ${S}.audit_events where action = 'rubric.approve'
-          and ($1::int is null or rubric_version = $1) order by id`,
+          and ($1::int is null or rubric_version = $1) order by seq`,
       [version ?? null],
     )
   ).rows;
@@ -1191,14 +1191,15 @@ type FeedRow = Record<string, unknown> & {
   action: string;
 };
 
+// #115: from 0030 the cursor id argument and the returned id are uuid.
 test('AC16: audit_feed keeps its arguments and adds xp_ledger_id, xp_delta and rubric_version as the last columns', async () => {
   const { rows } = await q(
     `select pg_get_function_result(
-       to_regprocedure('admin_private.audit_feed(uuid, timestamptz, integer, bigint, integer)')) r`,
+       to_regprocedure('admin_private.audit_feed(uuid, timestamptz, integer, uuid, integer)')) r`,
   );
   assert.match(
     String(rows[0].r ?? ''),
-    /^TABLE\(src integer, id bigint, occurred_at timestamp with time zone, action text, actor_id uuid, by_operator boolean, target_user_id uuid, role text, content_version_id uuid, reason text, review_id uuid, xp_ledger_id uuid, xp_delta integer, rubric_version integer\)$/,
+    /^TABLE\(src integer, id uuid, occurred_at timestamp with time zone, action text, actor_id uuid, by_operator boolean, target_user_id uuid, role text, content_version_id uuid, reason text, review_id uuid, xp_ledger_id uuid, xp_delta integer, rubric_version integer\)$/,
   );
 });
 
@@ -1414,9 +1415,11 @@ test('AC16: paging stays gap-free with all four sources interleaved, the new act
           `select * from ${S}.audit_feed($1, $2, $3, $4, $5)`,
           [
             a,
-            cursor?.[0] ?? '2031-01-01T00:00:00Z',
-            cursor?.[1] ?? 9,
-            cursor?.[2] ?? '9000000000000000000',
+            // #115 round 2: a cursor must name a real event (its seq is
+            // looked up), so the first page starts with no cursor.
+            cursor?.[0] ?? null,
+            cursor?.[1] ?? null,
+            cursor?.[2] ?? null,
             size,
           ],
           d,

@@ -883,7 +883,8 @@ test('AC17: the new reviews sources never log, show emails, use hex colours or p
 // --- /admin/audit ------------------------------------------------------------------------------
 
 const reviewEvent = (n: number, action: string, actor: Json) => ({
-  id: `4-${n}`,
+  // #115: event ids are `${src}-${uuid}`.
+  id: `4-00000000-0000-4000-8000-${String(n).padStart(12, '0')}`,
   occurredAt: `2026-12-12T10:00:0${n}.000Z`,
   action,
   actor,
@@ -894,7 +895,8 @@ const reviewEvent = (n: number, action: string, actor: Json) => ({
   reviewId: reviewA,
 });
 const roleEvent = {
-  id: '3-7',
+  // #115: event ids are `${src}-${uuid}`.
+  id: '3-00000000-0000-4000-8000-000000000007',
   occurredAt: '2026-12-10T09:30:00.000Z',
   action: 'role.grant',
   actor: { kind: 'user', userId: me },

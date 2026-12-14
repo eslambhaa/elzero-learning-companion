@@ -107,8 +107,13 @@ export type AdminAuditAction = z.infer<typeof adminAuditActionSchema>;
 
 export const auditEventSchema = z
   .object({
-    // `${src}-${id}`: unique across the four merged logs.
-    id: z.string().regex(/^[1-4]-\d{1,19}$/),
+    // `${src}-${uuid}`: unique across the four merged logs. The uuid is
+    // lowercase, as Postgres prints it.
+    id: z
+      .string()
+      .regex(
+        /^[1-4]-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
+      ),
     occurredAt: z.string().datetime(),
     action: adminAuditActionSchema,
     actor: z.discriminatedUnion('kind', [
@@ -156,14 +161,12 @@ export const auditFeedQuerySchema = z
   })
   .passthrough();
 
-// The largest Postgres bigint, the type of every audit event id.
-const bigintMax = 9223372036854775807n;
-
 // The opaque audit cursor, decoded: the (occurred_at, src, id) key of the
 // last event of a page. The time keeps microseconds. Every value that passes
-// is also a valid Postgres timestamptz and bigint, so a tampered cursor is a
+// is also a valid Postgres timestamptz and uuid, so a tampered cursor is a
 // 400 and never a database error: the date exists, the year is 0001 or later
-// (Postgres has no year 0000) and the id fits a bigint.
+// (Postgres has no year 0000) and the id is a lowercase uuid, as Postgres
+// prints it (migration 0030).
 export const adminAuditCursorSchema = z
   .object({
     at: z
@@ -180,12 +183,8 @@ export const adminAuditCursorSchema = z
         );
       }),
     src: z.number().int().min(1).max(4),
-    id: z.union([
-      z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
-      z
-        .string()
-        .regex(/^[1-9]\d{0,18}$/)
-        .refine((value) => BigInt(value) <= bigintMax),
-    ]),
+    id: z
+      .string()
+      .regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/),
   })
   .strict();

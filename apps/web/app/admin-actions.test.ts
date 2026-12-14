@@ -789,7 +789,8 @@ const base = {
 const events = [
   {
     ...base,
-    id: '3-9',
+    // #115: event ids are `${src}-${uuid}`.
+    id: '3-00000000-0000-4000-8000-000000000009',
     occurredAt: '2026-12-12T10:00:09.000Z',
     action: 'xp.reverse',
     actor: { kind: 'user', userId: me },
@@ -800,7 +801,7 @@ const events = [
   },
   {
     ...base,
-    id: '3-8',
+    id: '3-00000000-0000-4000-8000-000000000008',
     occurredAt: '2026-12-12T10:00:08.000Z',
     action: 'certificate.revoke',
     actor: { kind: 'operator' },
@@ -809,7 +810,7 @@ const events = [
   },
   {
     ...base,
-    id: '3-7',
+    id: '3-00000000-0000-4000-8000-000000000007',
     occurredAt: '2026-12-12T10:00:07.000Z',
     action: 'rubric.approve',
     actor: { kind: 'operator' },

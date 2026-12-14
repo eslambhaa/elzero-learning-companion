@@ -1935,14 +1935,17 @@ const server: Record<string, string> = {
     '75afc36601f5eda225cfbbbebf547e7be6368dccdf275041142ec63c61bb4ccd',
   '../../../packages/database/src/review-queue.ts':
     '2187e27acd1e92fcf96ab23eeb2631a81e29c147b818b3cef102ab45573cba11',
+  // Re-taken for #115 (uuid audit ids): the feed call casts the cursor id
+  // to uuid.
   '../../../packages/database/src/admin-roles.ts':
-    '8ceb88755cb9c9f443214237faea39b580c7d357e4c5987ab716471318650c14',
+    '84ff5462e594f162566060f47ff25524330732a96419289892d8b424ca67e475',
   '../../../packages/shared/src/review-queue.ts':
     '539de5ea67dea7ae1332c479a177da8e42103d1fc68a70a67190466d4ec54a25',
   '../../../packages/shared/src/manual-review.ts':
     'af601bd775d5f049cc3cd91411e83d4573a772deed00c062885e6f842718458c',
+  // Re-taken for #115 (uuid audit ids): event and cursor ids are uuids.
   '../../../packages/shared/src/admin-roles.ts':
-    '014c2461e65bf4d01150f3b40ee25818cc00a777ece34554967a96061eba62c7',
+    'c8fe79982d8124cb104ed66879a65b08695d7027703a852689138991b778998e',
 };
 
 test('AC5/AC26: the reviews actions, refusal and copy, the admin copy, the sub-navigation and the API client are unchanged', () => {

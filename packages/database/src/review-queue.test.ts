@@ -191,7 +191,7 @@ async function world(d: Db) {
     (
       await q(
         `select action, actor from public.manual_review_audit
-          where review_id = $1 order by at, id`,
+          where review_id = $1 order by at, seq`,
         [review],
       )
     ).rows.map((r) => [r.action, r.actor]);
@@ -238,6 +238,26 @@ async function fresh(fn: (w: World) => Promise<void>) {
 }
 
 // --- AC3: the review list ----------------------------------------------------------
+
+// #115 round 2: inside one (time, source) the feed orders by seq, the old
+// numeric id (the written order), newest written first. seq never leaves the
+// database, so the tests read it as the owner.
+const feedSeqSql = `select '4-' || id k, seq from public.manual_review_audit
+  union all select '3-' || id, seq from admin_private.audit_events
+  union all select '2-' || id, seq from content_admin.audit
+  union all select '1-' || id, seq from manual_review_private.reviewer_audit`;
+const bySeq = (rows: Record<string, unknown>[]) => {
+  const seq = new Map(rows.map((r) => [String(r.k), Number(r.seq)]));
+  const of = (x: { src: number; id: string | number }) => {
+    const value = seq.get(`${x.src}-${x.id}`);
+    assert.ok(value !== undefined, `seq of ${x.src}-${x.id}`);
+    return value;
+  };
+  return (
+    x: { src: number; id: string | number },
+    y: { src: number; id: string | number },
+  ) => of(y) - of(x);
+};
 
 test('AC3: review_queue refuses a non-reviewer, a revoked reviewer and a null actor', async () => {
   const nobody = await w.user();
@@ -1148,7 +1168,7 @@ test('AC11: audit_feed adds review.* events with review_id, keeps a null actor n
       reviewed,
       3,
     );
-    // Same instant and source: id breaks the tie.
+    // Same instant and source: seq (the written order) breaks the tie.
     fromReview(
       await reviewLog(reviewed, 'scored', reviewerA, 4),
       'scored',
@@ -1208,9 +1228,9 @@ test('AC11: audit_feed adds review.* events with review_id, keeps a null actor n
     await f.q('delete from auth.users where id = $1', [gone]);
     fromReview(goneId, 'claimed', null, appealed, 7);
 
+    const bySeqOf = bySeq((await f.q(feedSeqSql)).rows);
     expected.sort(
-      (x, y) =>
-        time(y.at) - time(x.at) || y.src - x.src || Number(y.id) - Number(x.id),
+      (x, y) => time(y.at) - time(x.at) || y.src - x.src || bySeqOf(x, y),
     );
     const norm = (r: FeedRow) => ({
       src: Number(r.src),
@@ -1316,7 +1336,10 @@ test('AC11: the admin store maps review events to review.* with reviewId and a n
       ['review.finalized', 'review.scored', 'review.claimed', 'review.created'],
     );
     for (const e of reviewEvents) {
-      assert.match(String(e.id), /^4-\d+$/);
+      assert.match(
+        String(e.id),
+        /^4-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
+      );
       assert.equal(e.reviewId, review);
       assert.equal(e.targetUserId, null);
       assert.equal(e.role, null);

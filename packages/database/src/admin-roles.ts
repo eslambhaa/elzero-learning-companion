@@ -206,7 +206,7 @@ export function createAdminRoleStore(db: Database): AdminRoleStore {
           rubricVersion: sql<number | null>`f.rubric_version`,
         })
         .from(
-          sql`admin_private.audit_feed(${actor}::uuid, ${after?.at ?? null}::timestamptz, ${after?.src ?? null}::integer, ${after?.id ?? null}::bigint, ${size}::integer) as f`,
+          sql`admin_private.audit_feed(${actor}::uuid, ${after?.at ?? null}::timestamptz, ${after?.src ?? null}::integer, ${after?.id ?? null}::uuid, ${size}::integer) as f`,
         ),
     );
   return {

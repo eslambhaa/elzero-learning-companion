@@ -127,7 +127,8 @@ const roles = async (holders: Holder[] | null, locale: Locale = 'en') =>
   );
 type Feed = { events: Record<string, unknown>[]; nextCursor: string | null };
 const userEvent = {
-  id: '3-7',
+  // #115: event ids are `${src}-${uuid}`.
+  id: '3-00000000-0000-4000-8000-000000000007',
   occurredAt: grantedAt,
   action: 'role.grant',
   actor: { kind: 'user', userId: adminId },
@@ -137,7 +138,7 @@ const userEvent = {
   reason: reasonText,
 };
 const ownerEvent = {
-  id: '3-1',
+  id: '3-00000000-0000-4000-8000-000000000001',
   occurredAt: '2026-12-01T08:00:00.000Z',
   action: 'role.grant',
   actor: { kind: 'operator' },
@@ -147,7 +148,7 @@ const ownerEvent = {
   reason: null,
 };
 const contentEvent = {
-  id: '2-4',
+  id: '2-00000000-0000-4000-8000-000000000004',
   occurredAt: '2026-12-05T12:00:00.000Z',
   action: 'content.publish',
   actor: { kind: 'user', userId },
