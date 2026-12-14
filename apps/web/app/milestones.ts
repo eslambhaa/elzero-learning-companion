@@ -7,6 +7,9 @@ export const MILESTONE_CONFIG = {
 
 export const milestoneStorageKey = 'elzero-milestones-seen';
 export const mascotStorageKey = 'elzero-mascot-hidden';
+// Dispatched on window after the settings page changes the study buddy, so
+// the shell re-reads the key without a reload.
+export const mascotChangeEvent = 'elzero-mascot-change';
 
 export type SeenMilestones = Record<string, number[]>;
 
