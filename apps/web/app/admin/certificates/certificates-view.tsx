@@ -9,7 +9,7 @@ import {
   type CertificateRevocationBody,
   type CertificateRevocationResponse,
 } from '@elzero/shared';
-import { Button, ModalDialog } from '@elzero/ui';
+import { AppIcon, Button, Card, ModalDialog } from '@elzero/ui';
 import {
   useEffect,
   useId,
@@ -68,7 +68,7 @@ export function CertificatesView({
   const id = useId();
   const tag = locale === 'ar' ? 'ar-EG' : 'en';
   const date = new Intl.DateTimeFormat(tag, {
-    dateStyle: 'medium',
+    dateStyle: 'long',
     timeZone: 'UTC',
   });
   const [mode, setMode] = useState<Mode>('userId');
@@ -283,8 +283,14 @@ export function CertificatesView({
 
   return (
     <>
-      <section className="admin-card" aria-labelledby={`${id}-lookup`}>
-        <h2 id={`${id}-lookup`}>{c.lookup.title}</h2>
+      <Card
+        className="admin-card admin-cert-lookup-card"
+        aria-labelledby={`${id}-lookup`}
+      >
+        <div className="admin-card-head">
+          <AppIcon name="search" />
+          <h2 id={`${id}-lookup`}>{c.lookup.title}</h2>
+        </div>
         <form className="admin-form admin-role-form" onSubmit={find} noValidate>
           <fieldset className="admin-choice">
             <legend>{c.lookup.legend}</legend>
@@ -361,14 +367,20 @@ export function CertificatesView({
         >
           {message?.text ?? ''}
         </p>
-      </section>
+      </Card>
 
       {found && (
-        <section className="admin-card" aria-labelledby={`${id}-card`}>
-          <h2 id={`${id}-card`} ref={cardRef} tabIndex={-1}>
-            {k.title}
-          </h2>
-          <dl className="admin-review-facts">
+        <Card
+          className="admin-card admin-cert-card"
+          aria-labelledby={`${id}-card`}
+        >
+          <div className="admin-card-head">
+            <AppIcon name="info" />
+            <h2 id={`${id}-card`} ref={cardRef} tabIndex={-1}>
+              {k.title}
+            </h2>
+          </div>
+          <dl className="admin-facts admin-review-facts">
             <div>
               <dt>{k.status}</dt>
               <dd>
@@ -399,7 +411,7 @@ export function CertificatesView({
             </Button>
           )}
           {own && found.status === 'active' && <p className="hint">{k.own}</p>}
-        </section>
+        </Card>
       )}
 
       <ModalDialog
