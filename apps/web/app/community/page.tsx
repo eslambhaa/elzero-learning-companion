@@ -1,4 +1,4 @@
-import { Banner } from '@elzero/ui';
+import { AppIcon, Banner, Card } from '@elzero/ui';
 import { getCommunity, getFriends, getLeaderboard } from '../api-client';
 import { PageContent, pageMetadata } from '../page-content';
 import { getPreferences } from '../server-preferences';
@@ -31,14 +31,41 @@ export default async function Community() {
   ]);
   const t = communityText[locale];
   const body = async () => {
-    if (!signedIn) return <p className="hint">{t.signIn}</p>;
+    if (!signedIn)
+      return (
+        <div className="community-signed-out">
+          <p>{t.signIn}</p>
+          <a
+            href="/login?next=%2Fcommunity"
+            className="community-action community-action-primary"
+          >
+            {t.signInLink}
+          </a>
+        </div>
+      );
     const status = await getCommunity();
     if (!status.ok || !status.data)
       return <Banner tone="warning">{t.error}</Banner>;
     // Below 50% Full Track the API omits invitation_eligible: no invite UI.
     // A member always keeps the withdraw control.
     if (!status.data.invitation_eligible && !status.data.joined)
-      return <p className="hint">{t.locked}</p>;
+      return (
+        <Card
+          className="community-card community-locked"
+          aria-labelledby="community-locked-title"
+        >
+          <div className="community-card-head">
+            <span className="community-icon-tile">
+              <AppIcon name="lock" />
+            </span>
+            <h2 id="community-locked-title">{t.lockedTitle}</h2>
+          </div>
+          <p>{t.locked}</p>
+          <a href="/progress" className="community-action">
+            {t.progressLink}
+          </a>
+        </Card>
+      );
     // Members also get their friends; a failed fetch shows only inside the
     // Friends card. The leaderboard is filtered for the caller by the API.
     const [board, friends] = await Promise.all([

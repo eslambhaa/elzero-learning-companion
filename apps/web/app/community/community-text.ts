@@ -29,6 +29,15 @@ export const communityText = {
     pct: 'Full Track %',
     empty: 'Nobody has joined yet.',
     boardError: 'The leaderboard could not be loaded.',
+    signInLink: 'Sign in',
+    loading: 'Loading the community…',
+    lockedTitle: 'The community is not open yet',
+    progressLink: 'See your progress',
+    identityHidden: 'Your name, email and sign-in accounts are never shown.',
+    pseudonymTitle: 'Your pseudonym',
+    you: 'You',
+    gateFrom: 'From',
+    gateTrack: 'of the Full Track',
     friends: {
       title: 'Friends',
       findTitle: 'Find a member',
@@ -79,6 +88,7 @@ export const communityText = {
       reportNote:
         'Moderators review every report. The member is not told who reported them, and nothing happens automatically.',
       submit: 'Send report',
+      scopeNote: 'The community has no study groups or lesson comments.',
     },
     notices: {
       joined: 'You joined the community.',
@@ -145,6 +155,15 @@ export const communityText = {
     pct: 'نسبة المسار الكامل',
     empty: 'لم ينضم أحد بعد.',
     boardError: 'تعذّر تحميل لوحة الصدارة.',
+    signInLink: 'تسجيل الدخول',
+    loading: 'جارٍ تحميل المجتمع…',
+    lockedTitle: 'المجتمع غير متاح لك بعد',
+    progressLink: 'اعرض تقدمك',
+    identityHidden: 'لا يظهر اسمك أو بريدك أو حسابات تسجيل الدخول أبدًا.',
+    pseudonymTitle: 'اسمك المستعار',
+    you: 'أنت',
+    gateFrom: 'من',
+    gateTrack: 'من المسار الكامل',
     friends: {
       title: 'الأصدقاء',
       findTitle: 'ابحث عن عضو',
@@ -193,6 +212,7 @@ export const communityText = {
       reportNote:
         'يراجع المشرفون كل بلاغ. لا يُخبَر العضو بمن أبلغ عنه، ولا يُتخذ أي إجراء تلقائيًا.',
       submit: 'إرسال البلاغ',
+      scopeNote: 'لا يضم المجتمع مجموعات دراسة أو تعليقات على الدروس.',
     },
     notices: {
       joined: 'انضممت إلى المجتمع.',

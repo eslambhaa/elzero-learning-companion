@@ -1,7 +1,8 @@
 'use client';
 import { useEffect, useId, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { Banner, Button, Card } from '@elzero/ui';
+import { AppIcon, Banner, Button, Card } from '@elzero/ui';
+import { communityConfig } from '@elzero/shared';
 import type {
   CommunityStatus,
   FriendsResponse,
@@ -98,6 +99,66 @@ export function CommunityView({
     </div>
   );
 
+  // The learner's own row is marked only for a joined member; an invited
+  // learner's reserved alias is never marked.
+  const isSelf = (rowAlias: string) =>
+    status.joined && rowAlias === status.alias;
+  const board = (
+    <Card
+      className="community-card community-board"
+      aria-labelledby={`${id}-board`}
+    >
+      <div className="community-card-head">
+        <AppIcon name="achievements" />
+        <h2 id={`${id}-board`}>{t.board}</h2>
+        <span className="community-chip">
+          {t.gateFrom}{' '}
+          <bdi>{pct.format(communityConfig.joinThresholdPct / 100)}</bdi>{' '}
+          {t.gateTrack}
+        </span>
+      </div>
+      {!rows ? (
+        <p className="hint">{t.boardError}</p>
+      ) : rows.length === 0 ? (
+        <p className="hint">{t.empty}</p>
+      ) : (
+        <div className="community-table-wrap">
+          <table className="community-table" aria-labelledby={`${id}-board`}>
+            <thead>
+              <tr>
+                <th scope="col">{t.rank}</th>
+                <th scope="col">{t.alias}</th>
+                <th scope="col">{t.pct}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row) => {
+                const self = isSelf(row.alias);
+                return (
+                  <tr
+                    key={row.rank}
+                    className={self ? 'community-row-self' : undefined}
+                  >
+                    <td>
+                      <bdi>{rank.format(row.rank)}</bdi>
+                    </td>
+                    <td>
+                      <bdi dir="ltr">{row.alias}</bdi>
+                      {self && <span className="community-you">{t.you}</span>}
+                    </td>
+                    <td>
+                      <bdi>{pct.format(row.full_track_pct / 100)}</bdi>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Card>
+  );
+
   return (
     <>
       <div className="community-messages" ref={messages} tabIndex={-1}>
@@ -109,37 +170,76 @@ export function CommunityView({
           notice && <Banner tone="success">{t.notices[notice]}</Banner>
         )}
       </div>
-      <div className="habits-grid">
-        {status.joined ? (
-          <Card className="habits-card" aria-labelledby={`${id}-member`}>
-            <h2 id={`${id}-member`}>{t.memberTitle}</h2>
-            <p>
-              {t.memberAs} <bdi dir="ltr">{status.alias}</bdi>
-            </p>
-            <form
-              className="habits-card"
-              onSubmit={(event) => {
-                event.preventDefault();
-                run(actions.alias, 'aliasChanged', alias);
-              }}
-            >
-              {aliasField}
-              <Button type="submit" variant="tonal" disabled={pending}>
-                {t.change}
-              </Button>
-            </form>
-            <p className="hint">{t.withdrawHint}</p>
+      {status.joined ? (
+        <div className="community-layout">
+          <Card
+            className="community-card community-banner"
+            aria-labelledby={`${id}-member`}
+          >
+            <div>
+              <div className="community-card-head">
+                <AppIcon name="user" />
+                <h2 id={`${id}-member`}>
+                  {t.memberAs} <bdi dir="ltr">{status.alias}</bdi>
+                </h2>
+              </div>
+              <p>{t.identityHidden}</p>
+              <p id={`${id}-withdraw-hint`}>{t.withdrawHint}</p>
+            </div>
             <Button
               variant="outlined"
+              className="community-withdraw"
               disabled={pending}
+              aria-describedby={`${id}-withdraw-hint`}
               onClick={() => run(actions.withdraw, 'left')}
             >
               {t.withdraw}
             </Button>
           </Card>
-        ) : (
-          <Card className="habits-card" aria-labelledby={`${id}-invite`}>
-            <h2 id={`${id}-invite`}>{t.inviteTitle}</h2>
+          <div className="community-columns">
+            <div className="community-main">{board}</div>
+            <div className="community-side">
+              <FriendsCard
+                locale={locale}
+                friends={friends}
+                actions={actions}
+                onOutcome={friendOutcome}
+              />
+              <Card
+                className="community-card community-pseudonym"
+                aria-labelledby={`${id}-pseudonym`}
+              >
+                <div className="community-card-head">
+                  <AppIcon name="user" />
+                  <h2 id={`${id}-pseudonym`}>{t.pseudonymTitle}</h2>
+                </div>
+                <form
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    run(actions.alias, 'aliasChanged', alias);
+                  }}
+                >
+                  {aliasField}
+                  <Button type="submit" variant="tonal" disabled={pending}>
+                    {t.change}
+                  </Button>
+                </form>
+              </Card>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div className="community-layout">
+          <Card
+            className="community-card community-invite"
+            aria-labelledby={`${id}-invite`}
+          >
+            <div className="community-card-head">
+              <span className="community-icon-tile">
+                <AppIcon name="community" />
+              </span>
+              <h2 id={`${id}-invite`}>{t.inviteTitle}</h2>
+            </div>
             <p>{t.inviteBody}</p>
             {status.alias && (
               <p>
@@ -147,7 +247,6 @@ export function CommunityView({
               </p>
             )}
             <form
-              className="habits-card"
               onSubmit={(event) => {
                 event.preventDefault();
                 if (consent) run(actions.join, 'joined', alias);
@@ -173,50 +272,9 @@ export function CommunityView({
               </fieldset>
             </form>
           </Card>
-        )}
-        <Card className="habits-card" aria-labelledby={`${id}-board`}>
-          <h2 id={`${id}-board`}>{t.board}</h2>
-          {!rows ? (
-            <p className="hint">{t.boardError}</p>
-          ) : rows.length === 0 ? (
-            <p className="hint">{t.empty}</p>
-          ) : (
-            <div className="community-table-wrap">
-              <table
-                className="community-table"
-                aria-labelledby={`${id}-board`}
-              >
-                <thead>
-                  <tr>
-                    <th scope="col">{t.rank}</th>
-                    <th scope="col">{t.alias}</th>
-                    <th scope="col">{t.pct}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((row) => (
-                    <tr key={row.rank}>
-                      <td>{rank.format(row.rank)}</td>
-                      <td>
-                        <bdi dir="ltr">{row.alias}</bdi>
-                      </td>
-                      <td>{pct.format(row.full_track_pct / 100)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </Card>
-        {status.joined && (
-          <FriendsCard
-            locale={locale}
-            friends={friends}
-            actions={actions}
-            onOutcome={friendOutcome}
-          />
-        )}
-      </div>
+          {board}
+        </div>
+      )}
     </>
   );
 }
