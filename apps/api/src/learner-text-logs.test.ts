@@ -10,13 +10,14 @@ import {
 } from 'jose';
 import { createApp, type AppOptions } from './app.js';
 
-// #39 (39a) AC16, "No notes or answers logged": the three routes that take
+// #39 (39a) AC16, "No notes or answers logged": the routes that take
 // text a learner typed never write it to a log line, on success, on a
 // refusal and when the store fails with an error that repeats the value
 // (as a database error detail can). Each route gets a sentinel:
 //   PUT  /v1/lessons/:id/notes              note body
 //   POST /v1/placement/attempts/:id/submit  placement answer
 //   POST /v1/submissions                    GitHub URL
+//   PUT  /v1/assignments/:id/draft          code draft html and css (#126 AC15)
 // The stores are stubs, so only the API's own logging is under test.
 const issuer = 'https://project-ref.supabase.co/auth/v1';
 const kid = 'test-key';
@@ -24,11 +25,15 @@ const noteSentinel = 'NOTE-SENTINEL-7f3c my private reflection';
 const answerSentinel = 'ANSWER-SENTINEL-91ab the box model has four layers';
 const urlOwner = 'sentinel-owner-4d2e';
 const githubSentinel = `https://github.com/${urlOwner}/sentinel-repo-4d2e`;
+const draftHtmlSentinel = '<p>DRAFT-HTML-SENTINEL-2b9e my markup</p>';
+const draftCssSentinel = '.DRAFT-CSS-SENTINEL-5c1a { color: red; }';
 const sentinels = [
   noteSentinel,
   answerSentinel,
   urlOwner,
   'sentinel-repo-4d2e',
+  'DRAFT-HTML-SENTINEL-2b9e',
+  'DRAFT-CSS-SENTINEL-5c1a',
 ];
 let privateKey: CryptoKey;
 let auth: AppOptions['auth'];
@@ -102,6 +107,25 @@ function appWith(mode: 'ok' | 'fail', log: string[]) {
               })
             : fail(answerSentinel),
       },
+      drafts: {
+        get: async () => ({ outcome: 'not_found' }),
+        save:
+          mode === 'ok'
+            ? async (
+                _user: string,
+                _id: string,
+                body: { html: string; css: string },
+              ) => ({
+                outcome: 'ok',
+                draft: {
+                  html: body.html,
+                  css: body.css,
+                  version: 1,
+                  updatedAt: new Date('2026-06-01T10:00:00Z'),
+                },
+              })
+            : fail(`${draftHtmlSentinel} ${draftCssSentinel}`),
+      },
       assignments: {
         submit:
           mode === 'ok'
@@ -149,6 +173,8 @@ const submission = (app: App, body: unknown) =>
   send(app, 'POST', '/v1/submissions', body, {
     'idempotency-key': `key-${randomUUID()}`,
   });
+const draft = (app: App, body: unknown) =>
+  send(app, 'PUT', '/v1/assignments/html.assignment-01/draft', body);
 const assertClean = (log: string[], label: string) => {
   assert.ok(log.length > 0, `${label}: logs were captured`);
   const logged = log.join('\n');
@@ -222,4 +248,38 @@ test('AC16: a sentinel GitHub URL never reaches a log line', async () => {
   assert.equal(invalid.statusCode, 400);
   assert.ok(!invalid.body.includes(urlOwner), 'no echo on 400');
   assertClean(refused, 'submission refused');
+});
+
+test('#126 AC15: a sentinel code draft (html and css) never reaches a log line', async () => {
+  const body = {
+    html: draftHtmlSentinel,
+    css: draftCssSentinel,
+    baseVersion: 0,
+  };
+  const ok: string[] = [];
+  const saved = await draft(appWith('ok', ok), body);
+  assert.equal(saved.statusCode, 200, saved.body);
+  assertClean(ok, 'draft saved');
+  const failed: string[] = [];
+  const res = await draft(appWith('fail', failed), body);
+  assert.equal(res.statusCode, 500, res.body);
+  assert.ok(!res.body.includes('DRAFT-HTML-SENTINEL'), 'no html echo');
+  assert.ok(!res.body.includes('DRAFT-CSS-SENTINEL'), 'no css echo');
+  assertClean(failed, 'draft store failure');
+  const refused: string[] = [];
+  const invalid = await draft(appWith('ok', refused), {
+    ...body,
+    baseVersion: draftHtmlSentinel,
+  });
+  assert.equal(invalid.statusCode, 400);
+  assert.ok(!invalid.body.includes('DRAFT-HTML-SENTINEL'), 'no echo on 400');
+  assertClean(refused, 'draft refused');
+  const extra: string[] = [];
+  const unknown = await draft(appWith('ok', extra), {
+    ...body,
+    userId: draftCssSentinel,
+  });
+  assert.equal(unknown.statusCode, 400);
+  assert.ok(!unknown.body.includes('DRAFT-CSS-SENTINEL'), 'no echo on 400');
+  assertClean(extra, 'draft with an extra field');
 });

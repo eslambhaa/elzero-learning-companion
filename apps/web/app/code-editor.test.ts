@@ -365,10 +365,15 @@ const savedAt = '2026-12-12T10:00:00.000Z';
 const stored = { html: '<p>Hi</p>', css: 'p{color:red}', savedAt };
 
 test('AC16: only well-formed drafts are read', () => {
-  assert.deepEqual(parseCodeDraft(JSON.stringify(stored)), stored);
+  // #126 AC19: a draft written before #126 has no baseVersion and reads as
+  // baseVersion null.
+  assert.deepEqual(parseCodeDraft(JSON.stringify(stored)), {
+    ...stored,
+    baseVersion: null,
+  });
   assert.deepEqual(
     parseCodeDraft(JSON.stringify({ html: '', css: '', savedAt })),
-    { html: '', css: '', savedAt },
+    { html: '', css: '', savedAt, baseVersion: null },
   );
   for (const raw of [
     null,
@@ -410,7 +415,11 @@ test('AC17: a written draft reads back with an ISO savedAt', () => {
   );
   const raw = storage.items.get(draftKey);
   assert.ok(raw, 'stored under the draft key');
-  assert.deepEqual(parseCodeDraft(raw), JSON.parse(raw));
+  // #126: a write may add baseVersion; without one it reads as null.
+  assert.deepEqual(parseCodeDraft(raw), {
+    baseVersion: null,
+    ...JSON.parse(raw),
+  });
   const read = readCodeDraft(storage, draftKey);
   assert.ok(read);
   assert.equal(read.html, '<p>Hi</p>');
