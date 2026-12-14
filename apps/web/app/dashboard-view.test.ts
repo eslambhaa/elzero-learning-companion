@@ -1259,7 +1259,8 @@ test('AC18: WeeklyCard keeps its data with a calendar icon and the range chip; P
   );
   assert.ok(text.includes(habitsText.en.timerNote));
 
-  const page = read('./progress/page.tsx');
+  // #82b moved the Progress cards into the view.
+  const page = read('./progress/progress-view.tsx');
   assert.match(
     page,
     /import \{[^}]*\bEtaCard\b[^}]*\bReviewBlock\b[^}]*\bWeeklyCard\b[^}]*\} from '\.\.\/habits-blocks'/,
