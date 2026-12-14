@@ -453,6 +453,7 @@ test('AC27: the inventory and the catalog reach only server modules', () => {
           './roadmap/page.tsx',
           './roadmap/[stage]/page.tsx',
           './learn/[lesson]/page.tsx',
+          './dashboard/page.tsx',
         ].includes(path),
         `${path} imports the stage catalog`,
       );
@@ -477,6 +478,37 @@ test('#81 AC23: under app/learn only the lesson page reads the catalog, and noth
     read('./learn/[lesson]/page.tsx'),
     /from\s+'\.\.\/\.\.\/roadmap\/stage-catalog'/,
   );
+});
+
+test('#82 AC30: under app/dashboard only the page reads the catalog and the first lesson; the view is a server module', () => {
+  const dashboard = files('./dashboard');
+  for (const path of [
+    './dashboard/page.tsx',
+    './dashboard/dashboard-view.tsx',
+    './dashboard/dashboard-copy.ts',
+  ])
+    assert.ok(dashboard.includes(path), path);
+  for (const path of dashboard) {
+    const source = read(path);
+    assert.doesNotMatch(source, /inventory|\.json['"]/, path);
+    if (path !== './dashboard/page.tsx')
+      assert.doesNotMatch(source, /stage-catalog|first-lesson/, path);
+  }
+  const page = read('./dashboard/page.tsx');
+  assert.match(page, /from\s+'\.\.\/roadmap\/stage-catalog'/);
+  assert.match(page, /from\s+'\.\.\/roadmap\/first-lesson'/);
+  assert.doesNotMatch(page, /^\s*['"]use client['"]/);
+  assert.doesNotMatch(
+    read('./dashboard/dashboard-view.tsx'),
+    /^\s*['"]use client['"]/,
+  );
+  // first-lesson stays with the server pages that already use it.
+  for (const path of files('.'))
+    if (/from\s+'[./]*(roadmap\/)?first-lesson'/.test(read(path)))
+      assert.ok(
+        !/^\s*['"]use client['"]/.test(read(path)),
+        `${path} is a client module`,
+      );
 });
 
 test('round 2: new-tab links carry a hidden hint, rows name their group, and preview text is direction-isolated', () => {

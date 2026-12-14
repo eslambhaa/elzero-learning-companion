@@ -141,7 +141,7 @@ export function ReleaseHistoryDialog({ locale }: { locale: Locale }) {
     <>
       <button
         ref={opener}
-        className="roadmap-preview-button"
+        className="dashboard-pill dashboard-pill-outlined"
         onClick={() => {
           dialog.current?.showModal();
           void load([null]);

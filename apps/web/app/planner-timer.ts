@@ -2,6 +2,39 @@ import { studyTimerConfig } from '@elzero/shared';
 
 export type PlannerStatus = 'paused' | 'goal_met' | 'behind' | 'on_track';
 
+// The status chip's labels and tones, shared by the planner and the dashboard
+// (#82) so that both show the same words.
+export const plannerStatusText = {
+  en: {
+    paused: 'Paused',
+    goal_met: 'Goal met',
+    behind: 'Behind',
+    on_track: 'On track',
+  },
+  ar: {
+    paused: 'متوقف مؤقتًا',
+    goal_met: 'تحقق الهدف',
+    behind: 'متأخر عن الخطة',
+    on_track: 'على المسار',
+  },
+} satisfies Record<'en' | 'ar', Record<PlannerStatus, string>>;
+
+export const plannerStatusTone: Record<
+  PlannerStatus,
+  'neutral' | 'info' | 'success' | 'warning'
+> = {
+  paused: 'neutral',
+  goal_met: 'success',
+  behind: 'warning',
+  on_track: 'info',
+};
+
+// Shown when neither daily goal is set.
+export const plannerNoPlanText: Record<'en' | 'ar', string> = {
+  en: 'Set your daily minutes and tasks goals during onboarding to track them here.',
+  ar: 'حدّد هدفك اليومي من الدقائق والمهام أثناء الإعداد لتتابعه هنا.',
+};
+
 // Goal met needs both daily targets. Behind means either target is below its
 // share of the day passed so far. A paused timer always shows Paused.
 export function plannerStatus({

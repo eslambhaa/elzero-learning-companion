@@ -2,14 +2,14 @@ import Link from 'next/link';
 import { Banner, Card, StatusBadge } from '@elzero/ui';
 import type {
   EtaResponse,
-  PlanResponse,
   ReviewQueueResponse,
   WeeklySummaryResponse,
 } from '@elzero/shared';
 import type { ApiResult } from './api-preferences';
-import { continueHref, etaLabel, fill, habitsText } from './habits-view';
-import { lessonHref, localizedTitle } from './lesson-player';
+import { etaLabel, fill, habitsText } from './habits-view';
+import { lessonHref } from './lesson-player';
 import type { Locale } from './preferences';
+import { CalendarIcon } from './roadmap/roadmap-icons';
 
 type Props<T> = { result: ApiResult<T>; locale: Locale };
 
@@ -25,76 +25,6 @@ function Failed({
     <p className="hint">{t.signIn}</p>
   ) : (
     <Banner tone="warning">{t.error}</Banner>
-  );
-}
-
-// The first open course is the continue target; the rest is today's
-// suggested plan. Course level only, read-only.
-export function ContinueBlock({
-  result,
-  locale,
-  returning,
-}: Props<PlanResponse> & { returning: boolean }) {
-  const t = habitsText[locale];
-  const first = result.ok ? result.data.items[0] : undefined;
-  return (
-    <Card className="habits-card" aria-labelledby="habits-continue-title">
-      <h2 id="habits-continue-title">{t.continueTitle}</h2>
-      {returning && <p>{t.welcomeBack}</p>}
-      {!result.ok ? (
-        <Failed result={result} locale={locale} />
-      ) : !first ? (
-        <>
-          <p className="hint">{t.planEmpty}</p>
-          <Link className="ui-button ui-button-tonal" href="/roadmap">
-            {t.goToRoadmap}
-          </Link>
-        </>
-      ) : (
-        <>
-          <Link className="ui-button ui-button-filled" href={continueHref()}>
-            {fill(t.continueCta, {
-              course:
-                localizedTitle(
-                  {
-                    titleAr: first.titleAr ?? null,
-                    titleEn: first.titleEn ?? null,
-                  },
-                  locale,
-                ) || first.key,
-            })}
-          </Link>
-          <h3>{t.planTitle}</h3>
-          <ul className="habits-list">
-            {result.data.items.map((item) => (
-              <li key={item.key}>
-                <strong>
-                  {localizedTitle(
-                    {
-                      titleAr: item.titleAr ?? null,
-                      titleEn: item.titleEn ?? null,
-                    },
-                    locale,
-                  ) || item.key}
-                </strong>
-                <span>
-                  {fill(t.planItem, {
-                    tasks: item.tasks ?? 1,
-                    minutes: item.minutes,
-                  })}
-                </span>
-                {item.remaining !== undefined && (
-                  <span className="hint">
-                    {fill(t.planRemaining, { remaining: item.remaining })}
-                  </span>
-                )}
-              </li>
-            ))}
-          </ul>
-          <p className="hint">{t.planHint}</p>
-        </>
-      )}
-    </Card>
   );
 }
 
@@ -129,8 +59,16 @@ export function WeeklyCard({ result, locale }: Props<WeeklySummaryResponse>) {
   const t = habitsText[locale];
   if (!result.ok)
     return (
-      <Card className="habits-card" aria-labelledby="habits-weekly-title">
-        <h2 id="habits-weekly-title">{t.weeklyTitle}</h2>
+      <Card
+        className="habits-card habits-weekly"
+        aria-labelledby="habits-weekly-title"
+      >
+        <div className="habits-card-head">
+          <div className="habits-card-title">
+            <CalendarIcon />
+            <h2 id="habits-weekly-title">{t.weeklyTitle}</h2>
+          </div>
+        </div>
         <Failed result={result} locale={locale} />
       </Card>
     );
@@ -140,9 +78,15 @@ export function WeeklyCard({ result, locale }: Props<WeeklySummaryResponse>) {
     ['githubUrl', t.githubUrl],
   ] as const;
   return (
-    <Card className="habits-card" aria-labelledby="habits-weekly-title">
+    <Card
+      className="habits-card habits-weekly"
+      aria-labelledby="habits-weekly-title"
+    >
       <div className="habits-card-head">
-        <h2 id="habits-weekly-title">{t.weeklyTitle}</h2>
+        <div className="habits-card-title">
+          <CalendarIcon />
+          <h2 id="habits-weekly-title">{t.weeklyTitle}</h2>
+        </div>
         <StatusBadge>{t.weeklyRange}</StatusBadge>
       </div>
       <dl className="habits-stats">

@@ -1,17 +1,20 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { dashboardBlocks, etaLabel } from './habits-view.js';
+import { etaLabel, nextUpOrder } from './habits-view.js';
 
-test('AC6: returning learner sees continue target, review items, weekly card in order', () => {
-  assert.deepEqual(dashboardBlocks({ returning: true }), [
-    'continue',
-    'review',
-    'weekly',
-  ]);
+// #82 AC16: dashboardBlocks() became nextUpOrder(); the B031 AC6 intent (a
+// returning learner sees what they flagged for review first) is kept.
+test('AC6 and #82 AC16: a returning learner sees review rows before the plan', () => {
+  assert.deepEqual(nextUpOrder({ returning: true }), ['review', 'plan']);
 });
 
-test('AC4: weekly card is on Dashboard for non-returning learners too', () => {
-  assert.ok(dashboardBlocks({ returning: false }).includes('weekly'));
+test('#82 AC16: other learners see the plan first, and both sources always appear', () => {
+  assert.deepEqual(nextUpOrder({ returning: false }), ['plan', 'review']);
+  for (const returning of [true, false])
+    assert.deepEqual([...nextUpOrder({ returning })].sort(), [
+      'plan',
+      'review',
+    ]);
 });
 
 test('AC2: ETA label says estimate and shows the pace used', () => {
