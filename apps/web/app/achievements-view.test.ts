@@ -1236,6 +1236,62 @@ test('AC12: ledgerEventText labels each kind and prefixes corrections', async ()
   );
 });
 
+/** The element children directly inside `html` (comments and text skipped). */
+const childElements = (html: string) => {
+  const voids = /^(area|br|col|embed|hr|img|input|link|meta|source|wbr)$/i;
+  const children: string[] = [];
+  let depth = 0;
+  for (const tag of html.matchAll(/<(\/?)([a-z][\w-]*)\b[^>]*?(\/?)>/gi)) {
+    const [, closing, name, selfClosing] = tag;
+    if (closing) depth -= 1;
+    else {
+      if (depth === 0) children.push(name!.toLowerCase());
+      if (!selfClosing && !voids.test(name!)) depth += 1;
+    }
+  }
+  return children;
+};
+
+test('AC12 and AC21: a correction keeps its event and note in one element, so the 320px grid keeps them in the value column', async () => {
+  for (const locale of ['en', 'ar'] as const) {
+    const rows = bodyRows(
+      byClass(await render({ locale }), 'achievements-ledger'),
+    );
+    const reversal = rows.find((cells) =>
+      cells[0]!.text.includes(t[locale].correctionNote),
+    );
+    assert.ok(reversal, 'the default data has a correction row');
+    for (const cells of rows) {
+      const event = cells[0]!;
+      assert.deepEqual(childElements(event.inner), ['div'], event.inner);
+      const wrapper = byClass(event.inner, 'achievements-ledger-event-cell');
+      assert.match(wrapper, /^<div\b/);
+      assert.equal(
+        textOf(wrapper),
+        event.text,
+        'everything sits in the one child',
+      );
+    }
+    const wrapper = byClass(
+      reversal![0]!.inner,
+      'achievements-ledger-event-cell',
+    );
+    assert.ok(hasClass(wrapper, 'achievements-ledger-event'));
+    assert.ok(hasClass(wrapper, 'achievements-ledger-note'));
+    assert.ok(textOf(wrapper).includes(t[locale].correctionNote));
+  }
+  for (const width of [320, 719, 1440]) {
+    assert.equal(
+      value('.achievements-ledger-event-cell', 'display', width),
+      'grid',
+    );
+    assert.equal(
+      value('.achievements-ledger-event-cell', 'min-inline-size', width),
+      '0',
+    );
+  }
+});
+
 test('AC12: XP chips are signed, in <bdi dir="ltr">, success for +, warning for -, neutral for 0', async () => {
   const rewards = ok(rewardsData({ ledger: everyKind() }));
   const expected = {

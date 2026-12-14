@@ -6015,7 +6015,7 @@ html[data-reduced-motion='true'] .mascot-launcher .ui-mascot {
 @media (min-width: 720px) {
   .achievements-header {
     display: flex;
-    align-items: end;
+    align-items: flex-end;
     justify-content: space-between;
     gap: 1.5rem;
   }
@@ -6190,6 +6190,11 @@ html[data-reduced-motion='true'] .mascot-launcher .ui-mascot {
 }
 .achievements-ledger-wrap {
   overflow-x: auto;
+}
+.achievements-ledger-event-cell {
+  display: grid;
+  gap: 0.125rem;
+  min-inline-size: 0;
 }
 .achievements-ledger-event {
   display: block;

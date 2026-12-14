@@ -264,14 +264,18 @@ function LedgerTable({
           {ledger.map((entry) => (
             <tr key={entry.id}>
               <td data-label={columns.event}>
-                <span className="achievements-ledger-event">
-                  {ledgerEventText(locale, entry.eventKind, entry.entryKind)}
-                </span>
-                {entry.entryKind === 'reversal' && (
-                  <span className="achievements-ledger-note">
-                    {t.correctionNote}
+                {/* One child, so the narrow-screen label grid keeps the
+                    correction note in the value column with its event. */}
+                <div className="achievements-ledger-event-cell">
+                  <span className="achievements-ledger-event">
+                    {ledgerEventText(locale, entry.eventKind, entry.entryKind)}
                   </span>
-                )}
+                  {entry.entryKind === 'reversal' && (
+                    <span className="achievements-ledger-note">
+                      {t.correctionNote}
+                    </span>
+                  )}
+                </div>
               </td>
               <td data-label={columns.date}>
                 <time dateTime={entry.createdAt}>
