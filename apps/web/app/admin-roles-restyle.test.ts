@@ -296,8 +296,9 @@ const actions = [
   'certificate.revoke',
   'rubric.approve',
 ] as const;
+// #115: event ids are `${src}-${uuid}` (uuid ids from 0030).
 const event = (n: number, action: string, over: Json = {}): Json => ({
-  id: `${(n % 4) + 1}-${1000 - n}`,
+  id: `${(n % 4) + 1}-00000000-0000-4000-8000-${(1000 - n).toString(16).padStart(12, '0')}`,
   occurredAt: new Date(Date.UTC(2026, 11, 12, 21, 59, 30) - n * 3_600_000)
     .toISOString()
     .replace(/\.\d{3}Z$/, '.000Z'),

@@ -442,7 +442,8 @@ test('rubricVersionsResponseSchema is strict: no operator login on an approval',
 
 const newActions = ['xp.reverse', 'certificate.revoke', 'rubric.approve'];
 const baseEvent = {
-  id: '3-12',
+  // #115: event ids are `${src}-${uuid}`.
+  id: '3-5c1e9b62-3f0a-4d8e-9b71-0a6f2c4d8e13',
   occurredAt: when,
   actor: { kind: 'user', userId },
   targetUserId: null,
@@ -491,7 +492,7 @@ test('auditEventSchema accepts the three new actions with their fields', () => {
   });
   ok('auditEventSchema', {
     ...baseEvent,
-    id: '4-1',
+    id: '4-a7d04e85-12bc-4f39-8e60-b3c9d5f1a2e7',
     action: 'review.claimed',
     reason: null,
     reviewId: ledgerId,
@@ -521,6 +522,10 @@ test('auditEventSchema: xpLedgerId, xpDelta and rubricVersion are required and t
   bad('auditEventSchema', { ...event, rubricVersion: 1.5 }, 'rubricVersion');
   bad('auditEventSchema', { ...event, certificateId: ledgerId }, 'certificate');
   bad('auditEventSchema', { ...event, verificationCode: canonical }, 'code');
-  bad('auditEventSchema', { ...event, id: '5-1' }, 'source 5');
+  bad(
+    'auditEventSchema',
+    { ...event, id: '5-5c1e9b62-3f0a-4d8e-9b71-0a6f2c4d8e13' },
+    'source 5',
+  );
   bad('auditEventSchema', { ...event, action: 'xp.award' }, 'unknown action');
 });

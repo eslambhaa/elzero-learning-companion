@@ -259,7 +259,8 @@ const reviewActions = [
   'review.appeal_assigned',
 ];
 const reviewEvent = {
-  id: '4-12',
+  // #115: event ids are `${src}-${uuid}`.
+  id: '4-5c1e9b62-3f0a-4d8e-9b71-0a6f2c4d8e13',
   occurredAt: when,
   action: 'review.claimed',
   actor: { kind: 'user', userId },
@@ -293,7 +294,7 @@ test('auditEventSchema accepts review events with a user or no recorded actor', 
   });
   ok('auditEventSchema', {
     ...reviewEvent,
-    id: '3-1',
+    id: '3-a7d04e85-12bc-4f39-8e60-b3c9d5f1a2e7',
     action: 'role.grant',
     actor: { kind: 'operator' },
     targetUserId: userId,
@@ -308,8 +309,16 @@ test('auditEventSchema: reviewId is required, a uuid or null; ids run from sourc
   void _omit;
   bad('auditEventSchema', withoutReview, 'missing reviewId');
   bad('auditEventSchema', { ...reviewEvent, reviewId: 'r-1' }, 'reviewId uuid');
-  bad('auditEventSchema', { ...reviewEvent, id: '5-1' }, 'source 5');
-  bad('auditEventSchema', { ...reviewEvent, id: '0-1' }, 'source 0');
+  bad(
+    'auditEventSchema',
+    { ...reviewEvent, id: '5-5c1e9b62-3f0a-4d8e-9b71-0a6f2c4d8e13' },
+    'source 5',
+  );
+  bad(
+    'auditEventSchema',
+    { ...reviewEvent, id: '0-5c1e9b62-3f0a-4d8e-9b71-0a6f2c4d8e13' },
+    'source 0',
+  );
   bad(
     'auditEventSchema',
     { ...reviewEvent, action: 'review.deleted' },
@@ -331,7 +340,9 @@ test('auditEventSchema: reviewId is required, a uuid or null; ids run from sourc
 });
 
 test('adminAuditCursorSchema accepts source 4 and nothing above', () => {
-  ok('adminAuditCursorSchema', { at: when, src: 4, id: 1 });
-  bad('adminAuditCursorSchema', { at: when, src: 5, id: 1 }, 'src 5');
-  bad('adminAuditCursorSchema', { at: when, src: 0, id: 1 }, 'src 0');
+  // #115: the cursor id is a lowercase uuid.
+  const id = '5c1e9b62-3f0a-4d8e-9b71-0a6f2c4d8e13';
+  ok('adminAuditCursorSchema', { at: when, src: 4, id });
+  bad('adminAuditCursorSchema', { at: when, src: 5, id }, 'src 5');
+  bad('adminAuditCursorSchema', { at: when, src: 0, id }, 'src 0');
 });

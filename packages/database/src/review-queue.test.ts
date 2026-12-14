@@ -239,6 +239,10 @@ async function fresh(fn: (w: World) => Promise<void>) {
 
 // --- AC3: the review list ----------------------------------------------------------
 
+// #115: ids are uuids; lowercase text order is Postgres' uuid order.
+const byId = (x: { id: string | number }, y: { id: string | number }) =>
+  String(y.id) < String(x.id) ? -1 : String(y.id) > String(x.id) ? 1 : 0;
+
 test('AC3: review_queue refuses a non-reviewer, a revoked reviewer and a null actor', async () => {
   const nobody = await w.user();
   await assert.rejects(w.queue(nobody), forbidden);
@@ -1209,8 +1213,7 @@ test('AC11: audit_feed adds review.* events with review_id, keeps a null actor n
     fromReview(goneId, 'claimed', null, appealed, 7);
 
     expected.sort(
-      (x, y) =>
-        time(y.at) - time(x.at) || y.src - x.src || Number(y.id) - Number(x.id),
+      (x, y) => time(y.at) - time(x.at) || y.src - x.src || byId(x, y),
     );
     const norm = (r: FeedRow) => ({
       src: Number(r.src),

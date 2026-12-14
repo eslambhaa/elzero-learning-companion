@@ -1191,14 +1191,15 @@ type FeedRow = Record<string, unknown> & {
   action: string;
 };
 
+// #115: from 0030 the cursor id argument and the returned id are uuid.
 test('AC16: audit_feed keeps its arguments and adds xp_ledger_id, xp_delta and rubric_version as the last columns', async () => {
   const { rows } = await q(
     `select pg_get_function_result(
-       to_regprocedure('admin_private.audit_feed(uuid, timestamptz, integer, bigint, integer)')) r`,
+       to_regprocedure('admin_private.audit_feed(uuid, timestamptz, integer, uuid, integer)')) r`,
   );
   assert.match(
     String(rows[0].r ?? ''),
-    /^TABLE\(src integer, id bigint, occurred_at timestamp with time zone, action text, actor_id uuid, by_operator boolean, target_user_id uuid, role text, content_version_id uuid, reason text, review_id uuid, xp_ledger_id uuid, xp_delta integer, rubric_version integer\)$/,
+    /^TABLE\(src integer, id uuid, occurred_at timestamp with time zone, action text, actor_id uuid, by_operator boolean, target_user_id uuid, role text, content_version_id uuid, reason text, review_id uuid, xp_ledger_id uuid, xp_delta integer, rubric_version integer\)$/,
   );
 });
 
@@ -1416,7 +1417,7 @@ test('AC16: paging stays gap-free with all four sources interleaved, the new act
             a,
             cursor?.[0] ?? '2031-01-01T00:00:00Z',
             cursor?.[1] ?? 9,
-            cursor?.[2] ?? '9000000000000000000',
+            cursor?.[2] ?? 'ffffffff-ffff-ffff-ffff-ffffffffffff',
             size,
           ],
           d,

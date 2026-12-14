@@ -201,8 +201,11 @@ test('roleChangeResponseSchema has changed or unchanged and an ISO time or null'
 
 // --- /admin/audit -------------------------------------------------------------------
 
+// #115: audit ids are lowercase uuids from 0030; an event id is `${src}-${uuid}`.
+const auditId = '5c1e9b62-3f0a-4d8e-9b71-0a6f2c4d8e13';
+const otherAuditId = 'a7d04e85-12bc-4f39-8e60-b3c9d5f1a2e7';
 const event = {
-  id: '3-42',
+  id: `3-${auditId}`,
   occurredAt: when,
   action: 'role.grant',
   actor: { kind: 'user', userId },
@@ -234,7 +237,7 @@ test('auditEventSchema accepts the five actions with a user or operator actor', 
   });
   ok('auditEventSchema', {
     ...event,
-    id: '2-7',
+    id: `2-${otherAuditId}`,
     action: 'content.publish',
     targetUserId: null,
     role: null,
@@ -281,25 +284,71 @@ test('auditFeedResponseSchema has events and a nextCursor string or null', () =>
 });
 
 test('adminAuditCursorSchema accepts only keys Postgres can compare', () => {
-  ok('adminAuditCursorSchema', { at: when, src: 3, id: 7 });
+  ok('adminAuditCursorSchema', { at: when, src: 3, id: auditId });
   ok('adminAuditCursorSchema', {
     at: '2026-12-12T10:15:30.123456Z',
     src: 1,
-    id: '9223372036854775807',
+    id: otherAuditId,
   });
-  ok('adminAuditCursorSchema', { at: '0001-01-01T00:00:00Z', src: 2, id: 1 });
+  ok('adminAuditCursorSchema', {
+    at: '0001-01-01T00:00:00Z',
+    src: 2,
+    id: auditId,
+  });
   bad(
     'adminAuditCursorSchema',
-    { at: '0000-01-01T00:00:00Z', src: 3, id: 1 },
+    { at: '0000-01-01T00:00:00Z', src: 3, id: auditId },
     'year 0000',
   );
   for (const day of ['2026-02-30', '2026-02-29', '2026-04-31'])
     bad(
       'adminAuditCursorSchema',
-      { at: `${day}T00:00:00Z`, src: 3, id: 1 },
+      { at: `${day}T00:00:00Z`, src: 3, id: auditId },
       `impossible date ${day}`,
     );
-  ok('adminAuditCursorSchema', { at: '2028-02-29T00:00:00Z', src: 3, id: 1 });
-  for (const id of ['9223372036854775808', '9999999999999999999'])
-    bad('adminAuditCursorSchema', { at: when, src: 3, id }, `id ${id}`);
+  ok('adminAuditCursorSchema', {
+    at: '2028-02-29T00:00:00Z',
+    src: 3,
+    id: auditId,
+  });
+});
+
+// #115 AC17: the event id is `${src}-${lowercase uuid}` and the cursor id is a
+// lowercase uuid string; the old numeric forms are refused.
+test('auditEventSchema: the id is <src 1-4>-<lowercase uuid>', () => {
+  for (const src of [1, 2, 3, 4])
+    ok('auditEventSchema', { ...event, id: `${src}-${auditId}` });
+  for (const id of [
+    '3-42',
+    '3-1',
+    42,
+    `3-${auditId.toUpperCase()}`,
+    `5-${auditId}`,
+    `0-${auditId}`,
+    auditId,
+    `3-${auditId.replaceAll('-', '')}`,
+    `3-{${auditId}}`,
+    `3-${auditId}0`,
+    ` 3-${auditId}`,
+  ])
+    bad('auditEventSchema', { ...event, id }, `id ${String(id)}`);
+});
+
+test('adminAuditCursorSchema: the id is a lowercase uuid string, never a number', () => {
+  ok('adminAuditCursorSchema', { at: when, src: 4, id: auditId });
+  for (const id of [
+    7,
+    1,
+    Number.MAX_SAFE_INTEGER,
+    '7',
+    '9223372036854775807',
+    auditId.toUpperCase(),
+    `3-${auditId}`,
+    auditId.replaceAll('-', ''),
+    'not-a-uuid',
+    '',
+    null,
+  ])
+    bad('adminAuditCursorSchema', { at: when, src: 3, id }, `id ${String(id)}`);
+  bad('adminAuditCursorSchema', { at: when, src: 3 }, 'missing id');
 });

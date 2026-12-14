@@ -127,7 +127,7 @@ type FeedRow = {
 };
 const feed = async (
   actor: string,
-  cursor: [string | Date, number, number | string] | null,
+  cursor: [string | Date, number, string] | null,
   size: number,
   d = database,
 ) =>
@@ -212,6 +212,10 @@ const claim = (reviewer: string, review: string) =>
   ]);
 
 // --- AC3: operator_set_role -------------------------------------------------------
+
+// #115: ids are uuids; lowercase text order is Postgres' uuid order.
+const byId = (x: { id: string | number }, y: { id: string | number }) =>
+  String(y.id) < String(x.id) ? -1 : String(y.id) > String(x.id) ? 1 : 0;
 
 test('AC3: operator_set_role grants all five roles, each in its own table, with an operator audit row', async () => {
   const target = await user();
@@ -972,7 +976,7 @@ test('AC10: audit_feed merges the three logs with mapped actions, newest first, 
     );
 
     const order = (x: Expected, y: Expected) =>
-      time(y.at) - time(x.at) || y.src - x.src || Number(y.id) - Number(x.id);
+      time(y.at) - time(x.at) || y.src - x.src || byId(x, y);
     expected.sort(order);
     const norm = (r: FeedRow) => ({
       src: Number(r.src),
@@ -1413,22 +1417,35 @@ test('store: a malformed or tampered cursor is invalid', async () => {
   const a = await admin();
   const encode = (value: unknown) =>
     Buffer.from(JSON.stringify(value)).toString('base64url');
+  // #115: the cursor id is a lowercase uuid (0030).
+  const id = randomUUID();
   for (const cursor of [
     'not base64 !!',
     encode('text'),
-    encode({ at: 'yesterday', src: 3, id: 1 }),
-    encode({ at: new Date().toISOString(), src: 9, id: 1 }),
-    encode({ at: new Date().toISOString(), src: 3, id: -1 }),
+    encode({ at: 'yesterday', src: 3, id }),
+    encode({ at: new Date().toISOString(), src: 9, id }),
     encode({ at: new Date().toISOString(), src: 3 }),
-    encode({ at: new Date().toISOString(), src: 3, id: 1, extra: true }),
+    encode({ at: new Date().toISOString(), src: 3, id, extra: true }),
     // Valid shapes outside Postgres' ranges: no year 0000, no impossible
-    // date, id over bigint.
-    encode({ at: '0000-01-01T00:00:00Z', src: 3, id: 1 }),
-    encode({ at: '2026-02-30T00:00:00Z', src: 3, id: 1 }),
-    encode({ at: '2026-02-29T00:00:00Z', src: 3, id: 1 }),
-    encode({ at: '2026-04-31T00:00:00Z', src: 3, id: 1 }),
+    // date.
+    encode({ at: '0000-01-01T00:00:00Z', src: 3, id }),
+    encode({ at: '2026-02-30T00:00:00Z', src: 3, id }),
+    encode({ at: '2026-02-29T00:00:00Z', src: 3, id }),
+    encode({ at: '2026-04-31T00:00:00Z', src: 3, id }),
+    // #115 AC14: the old numeric ids and anything but a lowercase uuid.
+    encode({ at: new Date().toISOString(), src: 3, id: 1 }),
+    encode({ at: new Date().toISOString(), src: 3, id: -1 }),
+    encode({ at: new Date().toISOString(), src: 3, id: '42' }),
     encode({ at: new Date().toISOString(), src: 3, id: '9999999999999999999' }),
-    encode({ at: new Date().toISOString(), src: 3, id: '9223372036854775808' }),
+    encode({ at: new Date().toISOString(), src: 3, id: id.toUpperCase() }),
+    encode({ at: new Date().toISOString(), src: 3, id: `{${id}}` }),
+    encode({
+      at: new Date().toISOString(),
+      src: 3,
+      id: id.replaceAll('-', ''),
+    }),
+    encode({ at: new Date().toISOString(), src: 3, id: 'not-a-uuid' }),
+    encode({ at: new Date().toISOString(), src: 3, id: null }),
   ])
     await storeFails(
       asApi(() => s.auditFeed(a, cursor, 10)),

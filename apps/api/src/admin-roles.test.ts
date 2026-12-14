@@ -584,8 +584,11 @@ test('AC14: the 31st change in a minute is 429 with Retry-After and no store cal
 
 // --- GET /admin/audit -----------------------------------------------------------------
 
+// #115: event ids are `${src}-${uuid}` (uuid ids from 0030).
+const auditUuid = (n: number) =>
+  `00000000-0000-4000-8000-${n.toString(16).padStart(12, '0')}`;
 const sampleEvent = (n: number, actor: string): Event => ({
-  id: `3-${n}`,
+  id: `3-${auditUuid(n)}`,
   occurredAt: new Date(Date.UTC(2026, 11, 12, 10, 0, 60 - n)).toISOString(),
   action: 'role.grant',
   actor: { kind: 'user', userId: actor },
@@ -604,7 +607,7 @@ const sampleEvent = (n: number, actor: string): Event => ({
 test('GET /admin/audit returns events and nextCursor; limit defaults to 50 and the cursor passes through', async () => {
   const a = randomUUID();
   const cursor = Buffer.from(
-    JSON.stringify({ at: occurredAt.toISOString(), src: 3, id: 7 }),
+    JSON.stringify({ at: occurredAt.toISOString(), src: 3, id: auditUuid(7) }),
   ).toString('base64url');
   const events = [
     sampleEvent(1, a),

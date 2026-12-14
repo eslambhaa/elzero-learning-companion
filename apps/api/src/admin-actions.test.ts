@@ -1035,7 +1035,7 @@ test('AC19: GET /admin/audit returns the new actions with xpLedgerId, xpDelta an
   const events = [
     {
       ...base,
-      id: '3-3',
+      id: '3-00000000-0000-4000-8000-000000000003',
       occurredAt: occurredAt.toISOString(),
       action: 'xp.reverse',
       targetUserId: learner,
@@ -1045,7 +1045,7 @@ test('AC19: GET /admin/audit returns the new actions with xpLedgerId, xpDelta an
     },
     {
       ...base,
-      id: '3-2',
+      id: '3-00000000-0000-4000-8000-000000000002',
       occurredAt: occurredAt.toISOString(),
       action: 'certificate.revoke',
       targetUserId: learner,
@@ -1053,7 +1053,7 @@ test('AC19: GET /admin/audit returns the new actions with xpLedgerId, xpDelta an
     },
     {
       ...base,
-      id: '3-1',
+      id: '3-00000000-0000-4000-8000-000000000001',
       occurredAt: occurredAt.toISOString(),
       action: 'rubric.approve',
       actor: { kind: 'operator' },
