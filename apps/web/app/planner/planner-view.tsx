@@ -12,7 +12,10 @@ import type { Locale } from '../preferences';
 import {
   displaySeconds,
   formatClock,
+  plannerNoPlanText,
   plannerStatus,
+  plannerStatusText,
+  plannerStatusTone,
   shouldAutoPause,
   type PlannerStatus,
 } from '../planner-timer';
@@ -42,15 +45,8 @@ const text = {
     tasks: 'Tasks completed',
     of: 'of',
     noGoal: 'No goal set',
-    status: {
-      paused: 'Paused',
-      goal_met: 'Goal met',
-      behind: 'Behind',
-      on_track: 'On track',
-      no_plan: 'No plan yet',
-    },
-    noPlan:
-      'Set your daily minutes and tasks goals during onboarding to track them here.',
+    status: { ...plannerStatusText.en, no_plan: 'No plan yet' },
+    noPlan: plannerNoPlanText.en,
     estimate:
       'Study time is an estimate. It is not evidence of learning and earns no XP.',
     autoPause:
@@ -79,14 +75,8 @@ const text = {
     tasks: 'المهام المكتملة',
     of: 'من',
     noGoal: 'لم تحدد هدفًا',
-    status: {
-      paused: 'متوقف مؤقتًا',
-      goal_met: 'تحقق الهدف',
-      behind: 'متأخر عن الخطة',
-      on_track: 'على المسار',
-      no_plan: 'لا توجد خطة بعد',
-    },
-    noPlan: 'حدّد هدفك اليومي من الدقائق والمهام أثناء الإعداد لتتابعه هنا.',
+    status: { ...plannerStatusText.ar, no_plan: 'لا توجد خطة بعد' },
+    noPlan: plannerNoPlanText.ar,
     estimate:
       'وقت المذاكرة تقديري، وليس دليلًا على التعلم ولا يمنح أي نقاط خبرة (XP).',
     autoPause:
@@ -105,13 +95,7 @@ const text = {
 const tones: Record<
   PlannerStatus | 'no_plan',
   'neutral' | 'info' | 'success' | 'warning'
-> = {
-  paused: 'neutral',
-  goal_met: 'success',
-  behind: 'warning',
-  on_track: 'info',
-  no_plan: 'neutral',
-};
+> = { ...plannerStatusTone, no_plan: 'neutral' };
 
 const percent = (value: number, goal: number | null) =>
   goal ? (value * 100) / goal : 0;

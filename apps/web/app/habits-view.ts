@@ -1,24 +1,22 @@
 import type { EtaResponse } from '@elzero/shared';
 import type { Locale } from './preferences';
 
-// The plan is course level, so the continue target opens the roadmap rather
-// than guessing a lesson inside the course.
-export function continueHref(): string {
-  return '/roadmap';
+// The plan is course level, so the continue target is the course's stage
+// page (#82 Q1) rather than a guessed lesson inside the course.
+export function continueHref(key: string): string {
+  return `/roadmap/${encodeURIComponent(key)}`;
 }
 
-export type DashboardBlock = 'continue' | 'review' | 'weekly';
+export type NextUpSource = 'review' | 'plan';
 
-// A returning learner gets a short way back in: where to continue, what they
-// flagged for review, then the week. The weekly card is always shown.
-export function dashboardBlocks({
+// A returning learner gets a short way back in: what they flagged for review
+// first, then the rest of today's plan (#82 AC16, from B031 AC6).
+export function nextUpOrder({
   returning,
 }: {
   returning: boolean;
-}): DashboardBlock[] {
-  return returning
-    ? ['continue', 'review', 'weekly']
-    : ['continue', 'weekly', 'review'];
+}): NextUpSource[] {
+  return returning ? ['review', 'plan'] : ['plan', 'review'];
 }
 
 // Neutral copy only: no guilt wording and no rewards for returning.
@@ -27,12 +25,8 @@ export const habitsText = {
     welcomeBack:
       'Welcome back. Here is a short plan to pick up where you left off.',
     continueTitle: 'Continue learning',
-    continueCta: 'Find {course} in the roadmap',
-    planTitle: 'Suggested for today',
     planItem: '{tasks} tasks, about {minutes} min',
     planRemaining: '{remaining} left in this course',
-    planHint:
-      'A suggestion from your daily goals, by course. Minutes are suggested, not measured. Nothing is saved, and your progress is kept.',
     planEmpty: 'No open course right now. The roadmap shows what unlocks next.',
     goToRoadmap: 'Open the roadmap',
     reviewTitle: 'Review later',
@@ -66,12 +60,8 @@ export const habitsText = {
   ar: {
     welcomeBack: 'أهلًا بعودتك. إليك خطة قصيرة لتكمل من حيث توقفت.',
     continueTitle: 'تابع التعلّم',
-    continueCta: 'اعثر على {course} في خارطة التعلم',
-    planTitle: 'مقترح لليوم',
     planItem: '{tasks} مهام، حوالي {minutes} دقيقة',
     planRemaining: 'متبقٍ {remaining} في هذا المسار',
-    planHint:
-      'اقتراح مبني على أهدافك اليومية لكل مسار. الدقائق مقترحة وليست مقيسة. لا يُحفظ شيء، ويبقى تقدمك كما هو.',
     planEmpty: 'لا يوجد مسار مفتوح الآن. تعرض خارطة التعلم ما يُفتح لاحقًا.',
     goToRoadmap: 'افتح خارطة التعلم',
     reviewTitle: 'مراجعة لاحقًا',

@@ -146,10 +146,16 @@ export function ProgressRing({
   value,
   label,
   size = 56,
+  text,
+  valueText,
 }: {
   value: number;
   label: string;
   size?: number;
+  /** Replaces the default "{n}%" inside the ring, kept left to right. */
+  text?: string;
+  /** The ring's aria-valuetext, when the percent alone does not say it. */
+  valueText?: string;
 }) {
   const v = clamp(value);
   const r = 15.5;
@@ -162,6 +168,7 @@ export function ProgressRing({
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={Math.round(v)}
+      aria-valuetext={valueText}
       style={{ inlineSize: size, blockSize: size }}
     >
       <svg viewBox="0 0 36 36" aria-hidden="true">
@@ -175,7 +182,13 @@ export function ProgressRing({
           strokeDashoffset={c - (v / 100) * c}
         />
       </svg>
-      <span>{Math.round(v)}%</span>
+      {text === undefined ? (
+        <span>{Math.round(v)}%</span>
+      ) : (
+        <span>
+          <bdi dir="ltr">{text}</bdi>
+        </span>
+      )}
     </div>
   );
 }

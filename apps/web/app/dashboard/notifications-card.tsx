@@ -20,6 +20,7 @@ import {
   unreadCount,
 } from '../notifications-view';
 import type { Locale } from '../preferences';
+import { BellIcon } from '../roadmap/roadmap-icons';
 import {
   loadNotificationsAction,
   markAllNotificationsReadAction,
@@ -330,6 +331,7 @@ export function NotificationsCard({
       aria-labelledby="notifications-title"
     >
       <div className="habits-card-head notifications-head">
+        <BellIcon />
         <h2 id="notifications-title">{t.title}</h2>
         {!signedOut && !allDown && unread > 0 && (
           <>
