@@ -485,7 +485,7 @@ test('AC4 and Q1: a key that needs encoding, an unknown stage and title fallback
   );
   const arText = textOf(ar);
   assert.match(arText, /تابع التعلّم • CSS/);
-  assert.match(arText, /2 مهام مقترحة اليوم، حوالي 30 دقيقة/);
+  assert.match(arText, /مهمتان مقترحتان اليوم، حوالي 30 دقيقة/);
   assert.match(arText, /نسخة المسار 2026\.1/);
   assert.equal(linkTo(ar, 'افتح المرحلة')?.href, '/roadmap/css');
   assert.equal(linkTo(ar, 'افتح خارطة التعلم')?.href, '/roadmap');
@@ -708,6 +708,85 @@ test('AC7: one goal unset shows the value with "No goal set", no ring for it and
   );
   assert.match(ar, /لم تحدد هدفًا/);
   assert.match(ar, /المهام المكتملة/);
+});
+
+test('AC7 and AC28 (round 2): the AR minutes-only value isolates only the number, the Arabic word keeps the page direction', async () => {
+  const arCard = async (minutes: number) =>
+    card(
+      await render({
+        locale: 'ar',
+        today: ok(todayData({ minutes, minutesGoal: null })),
+      }),
+      'هدفك اليومي',
+    );
+  const box = await arCard(20);
+  const value = byClass(box, 'dashboard-goal-value');
+  assert.match(value, /<bdi>20<\/bdi> دقيقة/, 'number first, then the word');
+  assert.doesNotMatch(value, /dir="ltr"/, 'no forced LTR around the word');
+  assert.doesNotMatch(
+    value,
+    /<bdi[^>]*>[^<]*دقيقة/,
+    'the Arabic word is not inside a bdi',
+  );
+  assert.match(textOf(box), /20 دقيقة/);
+  assert.match(
+    byClass(await arCard(5), 'dashboard-goal-value'),
+    /<bdi>5<\/bdi> دقائق/,
+  );
+  assert.match(
+    textOf(byClass(await arCard(1), 'dashboard-goal-value')),
+    /^دقيقة واحدة$/,
+  );
+  assert.match(
+    textOf(byClass(await arCard(2), 'dashboard-goal-value')),
+    /^دقيقتان$/,
+  );
+  // The tasks ring text is unchanged.
+  assert.match(box, /1\/2/);
+});
+
+test('round 2: Arabic plural forms for minutes and tasks follow Intl.PluralRules', async () => {
+  const copy = await load('./dashboard/dashboard-copy');
+  const minutesLabel = copy.minutesLabel as (l: string, n: number) => string;
+  const heroLineLabel = copy.heroLineLabel as (
+    l: string,
+    tasks: number,
+    minutes: number,
+  ) => string;
+  const minutes: Array<[number, string]> = [
+    [1, 'دقيقة واحدة'],
+    [2, 'دقيقتان'],
+    [3, '3 دقائق'],
+    [10, '10 دقائق'],
+    [11, '11 دقيقة'],
+    [45, '45 دقيقة'],
+    [100, '100 دقيقة'],
+  ];
+  for (const [n, text] of minutes) assert.equal(minutesLabel('ar', n), text);
+  assert.equal(minutesLabel('en', 20), '20 min');
+  const tasks: Array<[number, string]> = [
+    [1, 'مهمة واحدة مقترحة'],
+    [2, 'مهمتان مقترحتان'],
+    [3, '3 مهام مقترحة'],
+    [10, '10 مهام مقترحة'],
+    [11, '11 مهمة مقترحة'],
+  ];
+  for (const [n, text] of tasks)
+    assert.equal(heroLineLabel('ar', n, 5), `${text} اليوم، حوالي 5 دقائق`);
+  assert.equal(
+    heroLineLabel('en', 3, 45),
+    '3 suggested tasks today, about 45 min',
+  );
+});
+
+test('round 2: card titles are a div around the h2, never a span', async () => {
+  const html = await render();
+  assert.doesNotMatch(
+    html,
+    /<span class="habits-card-title">/,
+    'no h2 inside a span',
+  );
+  assert.match(html, /<div class="habits-card-title">/);
 });
 
 test('AC7: no goals show the planner noPlan text and a link to onboarding', async () => {

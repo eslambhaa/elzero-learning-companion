@@ -14,7 +14,6 @@ export const dashboardText = {
     heroChip: 'Continue learning',
     heroChipNew: 'Suggested first step',
     heroTrack: 'Track',
-    heroLine: '{tasks} suggested tasks today, about {minutes} min',
     heroRemaining: ' • {remaining} left in this course',
     openStage: 'Open stage',
     startFirstLesson: 'Start first lesson',
@@ -27,7 +26,6 @@ export const dashboardText = {
     goalMinutes: 'Study minutes (estimate)',
     goalTasks: 'Tasks completed',
     goalOf: '{value} of {goal}',
-    goalMinutesValue: '{n} min',
     noGoal: 'No goal set',
     setGoal: 'Set your daily goal',
     openPlanner: 'Open planner',
@@ -60,7 +58,6 @@ export const dashboardText = {
     heroChip: 'تابع التعلّم',
     heroChipNew: 'خطوتك الأولى المقترحة',
     heroTrack: 'نسخة المسار',
-    heroLine: '{tasks} مهام مقترحة اليوم، حوالي {minutes} دقيقة',
     heroRemaining: ' • متبقٍ {remaining} في هذا المسار',
     openStage: 'افتح المرحلة',
     startFirstLesson: 'ابدأ أول درس',
@@ -72,7 +69,6 @@ export const dashboardText = {
     goalMinutes: 'دقائق المذاكرة (تقديرية)',
     goalTasks: 'المهام المكتملة',
     goalOf: '{value} من {goal}',
-    goalMinutesValue: '{n} دقيقة',
     noGoal: 'لم تحدد هدفًا',
     setGoal: 'حدّد هدفك اليومي',
     openPlanner: 'افتح المخطط',
@@ -115,6 +111,22 @@ const days: Forms = {
   many: 'يومًا',
   other: 'يوم',
 };
+const minutes: Forms = {
+  zero: 'دقيقة',
+  one: 'دقيقة واحدة',
+  two: 'دقيقتان',
+  few: 'دقائق',
+  many: 'دقيقة',
+  other: 'دقيقة',
+};
+const tasks: Forms = {
+  zero: 'مهمة',
+  one: 'مهمة واحدة',
+  two: 'مهمتان',
+  few: 'مهام',
+  many: 'مهمة',
+  other: 'مهمة',
+};
 const stages: Forms = {
   zero: 'مرحلة',
   one: 'مرحلة واحدة',
@@ -123,6 +135,49 @@ const stages: Forms = {
   many: 'مرحلة',
   other: 'مرحلة',
 };
+
+/**
+ * A minutes value split so the view can isolate the number alone:
+ * "20 min" / "20 دقيقة", or a whole phrase ("دقيقة واحدة", "دقيقتان") with
+ * count null. Number first in reading order in both locales.
+ */
+export function minutesParts(
+  locale: Locale,
+  count: number,
+): { count: number | null; word: string } {
+  if (locale === 'en') return { count, word: 'min' };
+  const category = arabicPlural.select(count);
+  return category === 'one' || category === 'two'
+    ? { count: null, word: minutes[category] }
+    : { count, word: minutes[category] };
+}
+
+/** "20 min" / "20 دقيقة", "3 دقائق", "دقيقة واحدة", "دقيقتان". */
+export function minutesLabel(locale: Locale, count: number): string {
+  return locale === 'en' ? `${count} min` : arabicCount(minutes, count);
+}
+
+/** "3 مهام", "11 مهمة", "مهمة واحدة", "مهمتان" (Arabic only). */
+function tasksLabel(count: number): string {
+  return arabicCount(tasks, count);
+}
+
+/**
+ * "3 suggested tasks today, about 45 min" /
+ * "3 مهام مقترحة اليوم، حوالي 45 دقيقة", with the Arabic count forms (and the
+ * dual adjective for two tasks).
+ */
+export function heroLineLabel(
+  locale: Locale,
+  taskCount: number,
+  minuteCount: number,
+): string {
+  if (locale === 'en')
+    return `${taskCount} suggested tasks today, about ${minuteCount} min`;
+  const suggested =
+    arabicPlural.select(taskCount) === 'two' ? 'مقترحتان' : 'مقترحة';
+  return `${tasksLabel(taskCount)} ${suggested} اليوم، حوالي ${minutesLabel(locale, minuteCount)}`;
+}
 
 /** "4-day streak" / "سلسلة 4 أيام". */
 export function streakLabel(locale: Locale, count: number): string {

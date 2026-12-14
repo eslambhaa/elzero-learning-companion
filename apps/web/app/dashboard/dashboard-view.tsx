@@ -42,6 +42,8 @@ import {
 } from '../roadmap/roadmap-icons';
 import {
   dashboardText,
+  heroLineLabel,
+  minutesParts,
   streakLabel,
   unclassifiedLabel,
 } from './dashboard-copy';
@@ -99,10 +101,10 @@ function CardHead({
 }) {
   return (
     <div className="habits-card-head dashboard-card-head">
-      <span className="habits-card-title">
+      <div className="habits-card-title">
         {icon}
         <h2 id={id}>{title}</h2>
-      </span>
+      </div>
       {children}
     </div>
   );
@@ -222,7 +224,7 @@ function ContinueHero({
         </h2>
       </div>
       <p>
-        {fill(t.heroLine, { tasks: first.tasks ?? 1, minutes: first.minutes })}
+        {heroLineLabel(locale, first.tasks ?? 1, first.minutes)}
         {first.remaining !== undefined &&
           fill(t.heroRemaining, { remaining: first.remaining })}
       </p>
@@ -263,14 +265,18 @@ function GoalBlock({
   value: number;
   goal: number | null;
   label: string;
-  alone: string;
+  alone: { count: number | null; word?: string };
   t: Text;
 }) {
+  // Only the number is isolated, so an Arabic word keeps the page direction
+  // and reads after the number ("20 دقيقة").
   return (
     <div className="dashboard-goal-block">
       {goal === null ? (
         <p className="dashboard-goal-value">
-          <bdi dir="ltr">{alone}</bdi>
+          {alone.count !== null && <bdi>{alone.count}</bdi>}
+          {alone.count !== null && alone.word && ' '}
+          {alone.word}
         </p>
       ) : (
         <ProgressRing
@@ -337,14 +343,14 @@ function GoalCard({
             value={today.data.minutes}
             goal={today.data.minutesGoal}
             label={t.goalMinutes}
-            alone={fill(t.goalMinutesValue, { n: today.data.minutes })}
+            alone={minutesParts(locale, today.data.minutes)}
             t={t}
           />
           <GoalBlock
             value={today.data.tasks}
             goal={today.data.tasksGoal}
             label={t.goalTasks}
-            alone={String(today.data.tasks)}
+            alone={{ count: today.data.tasks }}
             t={t}
           />
         </div>

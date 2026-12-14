@@ -64,10 +64,10 @@ export function WeeklyCard({ result, locale }: Props<WeeklySummaryResponse>) {
         aria-labelledby="habits-weekly-title"
       >
         <div className="habits-card-head">
-          <span className="habits-card-title">
+          <div className="habits-card-title">
             <CalendarIcon />
             <h2 id="habits-weekly-title">{t.weeklyTitle}</h2>
-          </span>
+          </div>
         </div>
         <Failed result={result} locale={locale} />
       </Card>
@@ -83,10 +83,10 @@ export function WeeklyCard({ result, locale }: Props<WeeklySummaryResponse>) {
       aria-labelledby="habits-weekly-title"
     >
       <div className="habits-card-head">
-        <span className="habits-card-title">
+        <div className="habits-card-title">
           <CalendarIcon />
           <h2 id="habits-weekly-title">{t.weeklyTitle}</h2>
-        </span>
+        </div>
         <StatusBadge>{t.weeklyRange}</StatusBadge>
       </div>
       <dl className="habits-stats">

@@ -4158,6 +4158,7 @@ html[data-focus-mode][dir='rtl'] .academy-canvas-frame {
 .habits-stats dt {
   color: var(--muted);
   font-size: 0.875rem;
+  overflow-wrap: anywhere;
 }
 .habits-stats dd {
   margin: 0;
