@@ -16,6 +16,11 @@ import {
   lessonNoteResponseSchema,
   type LessonResponse,
   type RoadmapResponse,
+  assignmentResponseSchema,
+  submissionResponseSchema,
+  type AssignmentResponse,
+  type SubmissionCreate,
+  type SubmissionResponse,
   checkJobResponseSchema,
   studySessionResponseSchema,
   studyTodayResponseSchema,
@@ -199,6 +204,103 @@ export async function getLesson(key: string): Promise<LessonResult> {
     return result.success
       ? { ok: true, data: result.data }
       : { ok: false, error: 'failed' };
+  } catch {
+    return { ok: false, error: 'unavailable' };
+  }
+}
+
+export type AssignmentError =
+  'unauthenticated' | 'notFound' | 'locked' | 'unavailable' | 'failed';
+export type AssignmentResult =
+  | { ok: true; data: AssignmentResponse }
+  | { ok: false; error: AssignmentError };
+
+// An assignment's titles, its source link and the caller's latest submission.
+// Only a locked stage is refused (403); the API never returns the text.
+export async function getAssignment(key: string): Promise<AssignmentResult> {
+  const base = process.env.NEXT_PUBLIC_API_URL;
+  if (!base) return { ok: false, error: 'unavailable' };
+  const token = await sessionToken();
+  if (!token) return { ok: false, error: 'unauthenticated' };
+  try {
+    const response = await fetch(
+      new URL(`/v1/assignments/${encodeURIComponent(key)}`, base),
+      {
+        headers: { authorization: `Bearer ${token}` },
+        cache: 'no-store',
+        signal: AbortSignal.timeout(timeoutMs),
+      },
+    );
+    if (response.status === 404) return { ok: false, error: 'notFound' };
+    if (response.status === 403) return { ok: false, error: 'locked' };
+    if (response.status === 401) return { ok: false, error: 'unauthenticated' };
+    if (response.status === 503) return { ok: false, error: 'unavailable' };
+    if (!response.ok) return { ok: false, error: 'failed' };
+    const result = assignmentResponseSchema.safeParse(await response.json());
+    return result.success
+      ? { ok: true, data: result.data }
+      : { ok: false, error: 'failed' };
+  } catch {
+    return { ok: false, error: 'unavailable' };
+  }
+}
+
+export type SubmissionError =
+  | 'unauthenticated'
+  | 'invalid'
+  | 'locked'
+  | 'accessUnknown'
+  | 'notFound'
+  | 'conflict'
+  | 'rateLimited'
+  | 'unavailable'
+  | 'failed';
+export type SubmissionResult =
+  | { ok: true; data: SubmissionResponse }
+  | { ok: false; error: SubmissionError };
+
+// Records a GitHub link as an unverified submission. The same idempotency key
+// with the same body returns the stored submission; with another body, 409.
+export async function createSubmission(
+  body: SubmissionCreate,
+  key: string,
+): Promise<SubmissionResult> {
+  const base = process.env.NEXT_PUBLIC_API_URL;
+  if (!base) return { ok: false, error: 'unavailable' };
+  const token = await sessionToken();
+  if (!token) return { ok: false, error: 'unauthenticated' };
+  try {
+    const response = await fetch(new URL('/v1/submissions', base), {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${token}`,
+        'content-type': 'application/json',
+        'idempotency-key': key,
+      },
+      body: JSON.stringify(body),
+      cache: 'no-store',
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (response.status === 400) return { ok: false, error: 'invalid' };
+    if (response.status === 401) return { ok: false, error: 'unauthenticated' };
+    if (response.status === 403) {
+      const code = problemDetailsSchema.safeParse(
+        await response.json().catch(() => null),
+      ).data?.code;
+      return {
+        ok: false,
+        error: code === 'stage_access_unknown' ? 'accessUnknown' : 'locked',
+      };
+    }
+    if (response.status === 404) return { ok: false, error: 'notFound' };
+    if (response.status === 409) return { ok: false, error: 'conflict' };
+    if (response.status === 429) return { ok: false, error: 'rateLimited' };
+    if (response.status === 503) return { ok: false, error: 'unavailable' };
+    if (response.status !== 201) return { ok: false, error: 'failed' };
+    const data = submissionResponseSchema.safeParse(
+      await response.json().catch(() => null),
+    ).data;
+    return data ? { ok: true, data } : { ok: false, error: 'failed' };
   } catch {
     return { ok: false, error: 'unavailable' };
   }

@@ -1,28 +1,20 @@
-import { userIdSchema } from '@elzero/shared';
+import { getAssignment, getSavedPreferences } from '../../api-client';
 import { getPreferences } from '../../server-preferences';
 import { getSignedInUserId } from '../../supabase-server';
-import { reportCheck, startCheck } from './actions';
-import { CheckRunner } from './check-runner';
+import { reportCheck, startCheck, submitLink } from './actions';
+import { AssignmentSignedOut, AssignmentView } from './assignment-view';
 
-const text = {
-  en: { title: 'Assignment' },
-  ar: { title: 'التكليف' },
-};
-
-// The full assignment experience is designed in #83. For now this page hosts
-// the browser check runner for a submission (?submission=<id>); the API
-// checks that the submission belongs to the signed-in learner. The route id
-// and the signed-in user scope the learner's local code draft (#35).
+// The assignment page (#83a): the titles, the source link, the learner's
+// latest submission, the GitHub-link form and the browser check runner (#35).
+// The API decides the learner from the session and refuses locked stages.
+// The route id and the signed-in user scope the learner's local code draft.
 export default async function Assignment({
   params,
-  searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ submission?: string | string[] }>;
 }) {
-  const [{ locale }, query, { id }, scope] = await Promise.all([
+  const [{ locale }, { id }, scope] = await Promise.all([
     getPreferences(),
-    searchParams,
     params,
     getSignedInUserId(),
   ]);
@@ -30,19 +22,24 @@ export default async function Assignment({
   try {
     assignmentKey = decodeURIComponent(id);
   } catch {
-    // A malformed escape is kept as-is; it fails the key check, so no draft.
+    // A malformed escape is kept as-is; the API answers not found.
   }
-  const submission = userIdSchema.safeParse(query.submission);
+  if (scope === null)
+    return (
+      <AssignmentSignedOut locale={locale} assignmentKey={assignmentKey} />
+    );
+  const [result, saved] = await Promise.all([
+    getAssignment(assignmentKey),
+    getSavedPreferences(),
+  ]);
   return (
-    <section className="page-content assignment-page">
-      <h1>{text[locale].title}</h1>
-      <CheckRunner
-        locale={locale}
-        submissionId={submission.success ? submission.data : null}
-        assignmentKey={assignmentKey}
-        scope={scope}
-        actions={{ start: startCheck, report: reportCheck }}
-      />
-    </section>
+    <AssignmentView
+      locale={locale}
+      result={result}
+      timeZone={saved.ok ? saved.data.timeZone : null}
+      scope={scope}
+      assignmentKey={assignmentKey}
+      actions={{ start: startCheck, report: reportCheck, submit: submitLink }}
+    />
   );
 }
