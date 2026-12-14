@@ -47,6 +47,7 @@ export const achievementsText = {
     ruleZoneBefore: 'Days follow your saved time zone: ',
     ruleZoneAfter: '.',
     ruleUtc: 'Days follow UTC because no valid time zone is saved.',
+    ruleZoneUnread: 'Your time zone setting could not be read right now.',
     noteTitle: 'Why are there no coins or store?',
     noteBody:
       'Only XP and badges: rewards stay quiet so your focus stays on real learning.',
@@ -95,6 +96,7 @@ export const achievementsText = {
     ruleZoneBefore: 'تُحسب الأيام حسب منطقتك الزمنية المحفوظة: ',
     ruleZoneAfter: '.',
     ruleUtc: 'تُحسب الأيام بتوقيت UTC لأنه لا توجد منطقة زمنية صالحة محفوظة.',
+    ruleZoneUnread: 'تعذّرت قراءة إعداد منطقتك الزمنية الآن.',
     noteTitle: 'لماذا لا توجد عملات أو متجر؟',
     noteBody:
       'XP والشارات فقط: المكافآت هادئة حتى يبقى تركيزك على التعلم الحقيقي.',

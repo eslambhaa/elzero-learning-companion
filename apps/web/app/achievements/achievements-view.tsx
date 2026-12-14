@@ -4,6 +4,7 @@ import { AppIcon, Card, StatusBadge } from '@elzero/ui';
 import {
   resolveTimeZone,
   streakConfig,
+  timeZoneSchema,
   type RewardsResponse,
   type StreakResponse,
 } from '@elzero/shared';
@@ -351,11 +352,16 @@ function StreakChip({
 function StreakRules({
   locale,
   timeZone,
+  timeZoneFailed,
 }: {
   locale: Locale;
   timeZone: string | null;
+  timeZoneFailed: boolean;
 }) {
   const t = achievementsText[locale];
+  // UTC and GMT are valid saved zones; only a missing or invalid one is "not
+  // saved", and a failed read is neither.
+  const saved = timeZone !== null && timeZoneSchema.safeParse(timeZone).success;
   const zone = resolveTimeZone(timeZone);
   const hour = `${String(streakConfig.graceHours).padStart(2, '0')}:00`;
   return (
@@ -368,7 +374,9 @@ function StreakRules({
       </li>
       <li>{t.ruleNoLoss}</li>
       <li>
-        {zone === 'UTC' ? (
+        {timeZoneFailed ? (
+          t.ruleZoneUnread
+        ) : !saved ? (
           t.ruleUtc
         ) : (
           <>
@@ -386,10 +394,12 @@ function StreakCard({
   locale,
   streak,
   timeZone,
+  timeZoneFailed,
 }: {
   locale: Locale;
   streak: Streak;
   timeZone: string | null;
+  timeZoneFailed: boolean;
 }) {
   const t = achievementsText[locale];
   return (
@@ -430,7 +440,11 @@ function StreakCard({
             </div>
           </dl>
           {streak.data.ruleVersion === streakConfig.ruleVersion && (
-            <StreakRules locale={locale} timeZone={timeZone} />
+            <StreakRules
+              locale={locale}
+              timeZone={timeZone}
+              timeZoneFailed={timeZoneFailed}
+            />
           )}
         </>
       )}
@@ -456,12 +470,16 @@ export function AchievementsView({
   rewards,
   streak,
   timeZone,
+  timeZoneFailed = false,
   stageNames,
 }: {
   locale: Locale;
   rewards: Rewards;
   streak: Streak;
+  /** The saved zone, or null when none is saved or the read failed. */
   timeZone: string | null;
+  /** True when the saved preferences could not be read. */
+  timeZoneFailed?: boolean;
   stageNames: Record<string, string>;
 }) {
   return (
@@ -470,7 +488,12 @@ export function AchievementsView({
       <div className="achievements-grid">
         <BadgesCard locale={locale} rewards={rewards} stageNames={stageNames} />
         <div className="achievements-side">
-          <StreakCard locale={locale} streak={streak} timeZone={timeZone} />
+          <StreakCard
+            locale={locale}
+            streak={streak}
+            timeZone={timeZone}
+            timeZoneFailed={timeZoneFailed}
+          />
           <NoteCard locale={locale} />
         </div>
         <LedgerCard locale={locale} rewards={rewards} timeZone={timeZone} />

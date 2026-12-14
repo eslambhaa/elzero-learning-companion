@@ -45,6 +45,7 @@ export default async function Achievements() {
       rewards={rewards}
       streak={streak}
       timeZone={saved.ok ? saved.data.timeZone : null}
+      timeZoneFailed={!saved.ok}
       stageNames={stageNames}
     />
   );

@@ -180,8 +180,6 @@ When it is live, open `https://<render-service>.onrender.com/health`. It should 
 
    Keep "Include files outside the Root Directory" on, so the build can use `packages/shared` and `packages/ui`.
 
-   The functions run in `fra1` (Frankfurt), set in `apps/web/vercel.json`, so they sit next to the Render API.
-
 3. Environment variables (set each for **Production** and **Preview**; both point at the staging API and Supabase project for now):
 
    | Name                                   | Value                                   | Secret                |
