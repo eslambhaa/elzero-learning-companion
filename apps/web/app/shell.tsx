@@ -20,7 +20,7 @@ import {
 } from 'react';
 import { content } from './content';
 import { CourseIcon } from './course-icon';
-import { mascotStorageKey } from './milestones';
+import { mascotChangeEvent, mascotStorageKey } from './milestones';
 import type { Locale, Motion, Theme } from './preferences';
 import { isActiveRoute, isPublicRoute } from './shell-routes';
 import { filterSearch, searchItems } from './shell-search';
@@ -157,13 +157,26 @@ export function Shell({
     return () => query.removeEventListener('change', update);
   }, []);
   useEffect(() => {
-    let hidden = false;
-    try {
-      hidden = window.localStorage.getItem(mascotStorageKey) === '1';
-    } catch {
-      // Blocked storage: show the mascot; hiding lasts for this page only.
-    }
-    setMascot(hidden ? 'hidden' : 'shown');
+    const reread = () => {
+      let hidden = false;
+      try {
+        hidden = window.localStorage.getItem(mascotStorageKey) === '1';
+      } catch {
+        // Blocked storage: show the mascot; hiding lasts for this page only.
+      }
+      setMascot(hidden ? 'hidden' : 'shown');
+    };
+    reread();
+    // The settings page (same tab) and other tabs can change the choice.
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === null || event.key === mascotStorageKey) reread();
+    };
+    window.addEventListener(mascotChangeEvent, reread);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener(mascotChangeEvent, reread);
+      window.removeEventListener('storage', onStorage);
+    };
   }, []);
   useEffect(() => {
     // Keep keyboard focus on the mascot control after hiding or showing it.
@@ -367,6 +380,9 @@ export function Shell({
     );
   };
 
+  // The settings page (#85a).
+  const config = navEntry({ icon: 'settings', href: '/settings' }, s.settings);
+
   return (
     <>
       <a className="skip" href="#main">
@@ -483,7 +499,7 @@ export function Shell({
               </nav>
               <div className="sidebar-bottom">
                 <ul className="nav-group">
-                  <li>{navEntry({ icon: 'settings' }, s.settings)}</li>
+                  <li>{config}</li>
                 </ul>
                 <div
                   className="sidebar-account"
