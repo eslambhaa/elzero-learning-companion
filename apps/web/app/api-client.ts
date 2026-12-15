@@ -1551,7 +1551,10 @@ export type CertificateError =
   | 'certificate_revoked'
   | 'certificate_not_issued'
   | 'certificate_share_stale'
-  | 'certificate_share_changed';
+  | 'certificate_share_changed'
+  // Round 6: a share change whose answer was lost; it may or may not have
+  // gone through.
+  | 'unknown';
 export type CertificateResult<T> =
   { ok: true; data: T } | { ok: false; error: CertificateError };
 const certificateCodes: CertificateError[] = [
@@ -1581,6 +1584,13 @@ async function certificateRequest<T>(
   if (!base) return { ok: false, error: 'unavailable' };
   const token = await sessionToken();
   if (!token) return { ok: false, error: 'unauthenticated' };
+  // Round 6: a share change (PUT) whose answer was lost may still have
+  // committed: a network error or timeout, a server or gateway error other
+  // than the API's own 503 service_unavailable, or a 2xx body that does not
+  // parse. Those are 'unknown', so the view reloads /me instead of keeping
+  // its old state. GET and POST keep their kinds.
+  const lost = (kind: CertificateError): CertificateError =>
+    init.method === 'PUT' ? 'unknown' : kind;
   try {
     const response = await fetch(new URL(certificatePaths[init.method], base), {
       method: init.method,
@@ -1601,14 +1611,21 @@ async function certificateRequest<T>(
       const known = certificateCodes.find((c) => c === code);
       if (known) return { ok: false, error: known };
       const kind = errorKindForStatus(response.status);
-      return { ok: false, error: kind === 'invalid' ? 'failed' : kind };
+      const error = kind === 'invalid' ? 'failed' : kind;
+      return {
+        ok: false,
+        error:
+          response.status >= 500 && code !== 'service_unavailable'
+            ? lost(error)
+            : error,
+      };
     }
     const result = schema.safeParse(await response.json().catch(() => null));
     return result.success && result.data !== undefined
       ? { ok: true, data: result.data }
-      : { ok: false, error: 'failed' };
+      : { ok: false, error: lost('failed') };
   } catch {
-    return { ok: false, error: 'unavailable' };
+    return { ok: false, error: lost('unavailable') };
   }
 }
 export const getCertificate = () =>

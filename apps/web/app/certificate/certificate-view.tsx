@@ -30,7 +30,9 @@ import {
   certificateShareAddress,
   shareSwitchDisabled,
   shownShare,
+  shownShareError,
   type LocalShare,
+  type LocalShareError,
 } from './share';
 
 export type CertificateActions = {
@@ -54,14 +56,19 @@ const shareErrorKeys: CertificateShareErrorKey[] = [
   'certificate_share_changed',
   'rate_limited',
   'unavailable',
+  'unknown',
 ];
 const shareErrorKeyOf = (value: string): CertificateShareErrorKey =>
   shareErrorKeys.find((key) => key === value) ?? 'error';
 // Round 5: the page no longer matches the signed-in account or the stored
 // link. Nothing changed; the view says why and loads a fresh /me.
+// Round 6: 'unknown' (the answer was lost, so the change may or may not have
+// gone through) is a warning too and also loads a fresh /me. No state is
+// guessed.
 const staleShareKeys: CertificateShareErrorKey[] = [
   'certificate_share_stale',
   'certificate_share_changed',
+  'unknown',
 ];
 const refreshShareKeys: CertificateShareErrorKey[] = [
   ...staleShareKeys,
@@ -116,9 +123,12 @@ export function CertificateView({
   const shownMe = useRef(me);
   const [confirmOff, setConfirmOff] = useState(false);
   const [shareNotice, setShareNotice] = useState<'on' | 'off' | null>(null);
-  const [shareError, setShareError] = useState<CertificateShareErrorKey | null>(
+  // Round 6: an error is tied to the /me shown when it came back; a refresh
+  // kind goes once fresh server data arrives (see shownShareError).
+  const [localShareError, setShareError] = useState<LocalShareError | null>(
     null,
   );
+  const shareError = shownShareError(me, localShareError);
   const [linkCopy, setLinkCopy] = useState<'copied' | 'failed' | null>(null);
   // The page origin for the absolute link, read after mount.
   const [origin, setOrigin] = useState<string | null>(null);
@@ -437,14 +447,22 @@ export function CertificateView({
       setShareError(null);
       setShareNotice(null);
       setLinkCopy(null);
-      // A request that never reaches the server rejects; show the Banner
-      // instead of crashing the page. The switch keeps its last state.
+      const showShareError = (kind: CertificateShareErrorKey) =>
+        setShareError({
+          me: shownMe.current,
+          kind,
+          refresh: refreshShareKeys.includes(kind),
+        });
+      // A request whose answer never comes back rejects; show the Banner
+      // instead of crashing the page. Round 6: it may still have reached
+      // the server, so nothing is applied and a fresh /me shows the result.
       let result: Awaited<ReturnType<typeof setShareAction>>;
       try {
         result = await run();
       } catch (error) {
         unstable_rethrow(error);
-        setShareError('unavailable');
+        showShareError('unknown');
+        router.refresh();
         return;
       }
       if (result.share) {
@@ -455,9 +473,10 @@ export function CertificateView({
       }
       // The switch keeps its last confirmed state.
       const kind = shareErrorKeyOf(result.error ?? 'error');
-      setShareError(kind);
+      showShareError(kind);
       // A stale page (another account signed in, or the link changed
-      // elsewhere) applies nothing and reloads /me from the server.
+      // elsewhere) or a lost answer ('unknown') applies nothing and reloads
+      // /me from the server.
       if (refreshShareKeys.includes(kind)) router.refresh();
     });
   // Round 5: every change names the certificate this page shows, and

@@ -1,4 +1,5 @@
 import type { CertificateMeResponse, CertificateShare } from '@elzero/shared';
+import type { CertificateShareErrorKey } from './certificate-text';
 
 // The address of the learner's public share link (#128, 36c). With a bare
 // http(s) origin (no path, query, fragment or credentials) it is absolute,
@@ -43,6 +44,28 @@ export function shownShare(
 ): CertificateShare | undefined {
   if (local && local.me === me) return local.share;
   return me?.state === 'issued' ? me.share : undefined;
+}
+
+// A share error the card shows, tied to the /me the page showed when it came
+// back (round 6). `refresh` marks a kind the view answers with
+// router.refresh(): a stale page, a changed link, no certificate, or a lost
+// answer ('unknown').
+export type LocalShareError = {
+  me: CertificateMeResponse | null;
+  kind: CertificateShareErrorKey;
+  refresh: boolean;
+};
+
+// The share error the card shows, or null. A refresh kind stays while the
+// page still shows the /me it came back over (the refresh is pending) and
+// goes once fresh server data arrives. Every other kind stays until the next
+// change.
+export function shownShareError(
+  me: CertificateMeResponse | null,
+  local: LocalShareError | null,
+): CertificateShareErrorKey | null {
+  if (!local) return null;
+  return local.refresh && local.me !== me ? null : local.kind;
 }
 
 // The switch cannot be used for a revoked certificate whose link is off: it

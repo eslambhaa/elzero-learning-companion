@@ -603,7 +603,7 @@ test('AC21 (round 2): the view derives the card from shownShare, ties a change t
   );
 });
 
-test('spec 7.1 (round 3): a share action that rejects shows the unavailable Banner and keeps the switch', () => {
+test('spec 7.1 (round 3, round 6): a share action that rejects shows the unknown Banner, refreshes and keeps the switch', () => {
   const view = read('./certificate/certificate-view.tsx');
   has(
     view,
@@ -612,8 +612,8 @@ test('spec 7.1 (round 3): a share action that rejects shows the unavailable Bann
   );
   has(
     view,
-    /try \{\s*result = await run\(\);\s*\} catch \(error\) \{\s*unstable_rethrow\(error\);\s*setShareError\('unavailable'\);\s*return;\s*\}/,
-    'run() is wrapped: rethrow Next errors, else the unavailable Banner, no state change',
+    /try \{\s*result = await run\(\);\s*\} catch \(error\) \{\s*unstable_rethrow\(error\);\s*showShareError\('unknown'\);\s*router\.refresh\(\);\s*return;\s*\}/,
+    'run() is wrapped: rethrow Next errors, else the unknown Banner and a fresh /me, no state change',
   );
   const caught = view.slice(view.indexOf('result = await run();'));
   lacks(
@@ -830,21 +830,22 @@ test('AC25: setCertificateShare maps certificate_revoked, certificate_not_issued
       () => json(503, problem('service_unavailable')),
       { ok: false, error: 'unavailable' },
     ],
-    // A body that is not the strict { share } shape is a failure.
+    // A body that is not the strict { share } shape: the write may have
+    // committed, so the outcome is unknown (round 6).
     [
       () => json(200, { share: on, verificationCode: sample }),
-      { ok: false, error: 'failed' },
+      { ok: false, error: 'unknown' },
     ],
     [
       () =>
         json(200, { share: { enabled: true, shareCode: sample, sharedAt } }),
-      { ok: false, error: 'failed' },
+      { ok: false, error: 'unknown' },
     ],
     [
       () => {
         throw new Error('network down');
       },
-      { ok: false, error: 'unavailable' },
+      { ok: false, error: 'unknown' },
     ],
   ];
   for (const [respond, expected] of cases)
@@ -974,6 +975,8 @@ test('AC28: share and shareErrors hold exactly the new keys, the same in both la
         'error',
         'rate_limited',
         'unavailable',
+        // Round 6: a lost answer.
+        'unknown',
       ],
       `${locale} shareErrors`,
     );
@@ -1304,4 +1307,281 @@ test('round 5: the stale and changed messages exist in both languages and claim 
   }
   assert.match(at(en, keys[0]!) as string, /another account/);
   assert.match(at(en, keys[1]!) as string, /another tab or device/);
+});
+
+// --- Round 6: a refresh warning goes with fresh data; a lost answer is unknown ---
+
+type ShownShareError = (me: unknown, local: unknown) => string | null;
+
+test('round 6: shownShareError keeps a refresh warning while the refresh is pending and drops it on fresh data', async () => {
+  const shownShareError = await exported<ShownShareError>(
+    './certificate/share',
+    'shownShareError',
+  );
+  const shown = issued('active', on);
+  assert.equal(shownShareError(shown, null), null, 'no error');
+  for (const kind of [
+    'certificate_share_stale',
+    'certificate_share_changed',
+    'certificate_not_issued',
+    'unknown',
+  ]) {
+    const local = { me: shown, kind, refresh: true };
+    // The page still shows the /me the error came back over: pending.
+    assert.equal(shownShareError(shown, local), kind, `${kind}: pending`);
+    // router.refresh() brings a new /me object, even with the same data.
+    assert.equal(
+      shownShareError(issued('active', on), local),
+      null,
+      `${kind}: same data, fresh object`,
+    );
+    assert.equal(
+      shownShareError(issued('active', off), local),
+      null,
+      `${kind}: changed link`,
+    );
+    assert.equal(
+      shownShareError({ state: 'locked', fullTrackPercent: 10 }, local),
+      null,
+      `${kind}: another account`,
+    );
+    assert.equal(shownShareError(null, local), null, `${kind}: /me failed`);
+  }
+});
+
+test('round 6: shownShareError never drops an unrelated error when fresh data arrives', async () => {
+  const shownShareError = await exported<ShownShareError>(
+    './certificate/share',
+    'shownShareError',
+  );
+  const shown = issued('active', on);
+  for (const kind of [
+    'certificate_revoked',
+    'rate_limited',
+    'unavailable',
+    'invalid_request',
+    'error',
+  ]) {
+    const local = { me: shown, kind, refresh: false };
+    assert.equal(shownShareError(shown, local), kind, `${kind}: same /me`);
+    assert.equal(
+      shownShareError(issued('active', on), local),
+      kind,
+      `${kind}: fresh /me`,
+    );
+    assert.equal(
+      shownShareError(issued('revoked', off), local),
+      kind,
+      `${kind}: changed /me`,
+    );
+  }
+});
+
+test('round 6: the view derives the Banner from shownShareError and ties each error to the shown /me', () => {
+  const view = read('./certificate/certificate-view.tsx');
+  has(
+    view,
+    /import \{[^}]*\bshownShareError\b[^}]*\} from '\.\/share'/,
+    'imports shownShareError',
+  );
+  has(view, /const shareError = shownShareError\(me, localShareError\);/);
+  has(
+    view,
+    /setShareError\(\{\s*me: shownMe\.current,\s*kind,\s*refresh: refreshShareKeys\.includes\(kind\),\s*\}\)/,
+    'an error records the /me it came back over and whether it refreshes',
+  );
+  // The refresh kinds: stale, changed, not issued and unknown.
+  has(
+    view,
+    /const staleShareKeys: CertificateShareErrorKey\[\] = \[\s*'certificate_share_stale',\s*'certificate_share_changed',\s*'unknown',\s*\];/,
+  );
+  has(
+    view,
+    /const refreshShareKeys: CertificateShareErrorKey\[\] = \[\s*\.\.\.staleShareKeys,\s*'certificate_not_issued',\s*\];/,
+  );
+  // No effect clears the error; it is derived, so nothing else is cleared.
+  lacks(view, /useEffect\(\(\) => \{[^}]*setShareError/);
+  // The Banner shows only the derived error.
+  has(view, /\{shareError && \(\s*<Banner/);
+  has(view, /\{t\.shareErrors\[shareError\]\}/);
+});
+
+test('round 6: a share change whose answer is lost is unknown; definite refusals keep their kinds', async () => {
+  const setShare = await exported<(u: unknown) => Promise<unknown>>(
+    './api-client',
+    'setCertificateShare',
+  );
+  const update = {
+    enabled: false,
+    verificationCode: sample,
+    shareCode: shareSample,
+  };
+  const unknown: [string, () => Response | Promise<Response>][] = [
+    [
+      'network error',
+      () => {
+        throw new TypeError('fetch failed');
+      },
+    ],
+    [
+      'timeout',
+      () => {
+        throw new DOMException('The operation timed out.', 'TimeoutError');
+      },
+    ],
+    ['500 internal_error', () => json(500, problem('internal_error'))],
+    ['500 with no body', () => new Response(null, { status: 500 })],
+    ['502 from a gateway', () => new Response('bad gateway', { status: 502 })],
+    ['504 from a gateway', () => new Response(null, { status: 504 })],
+    ['503 that is not the API', () => new Response(null, { status: 503 })],
+    ['200 with no body', () => new Response(null, { status: 200 })],
+    ['200 with another shape', () => json(200, { enabled: false })],
+  ];
+  for (const [label, respond] of unknown)
+    assert.deepEqual(
+      (await withFetch(respond, () => setShare(update))).result,
+      { ok: false, error: 'unknown' },
+      label,
+    );
+  const definite: [string, () => Response | Promise<Response>, string][] = [
+    [
+      'store not configured',
+      () => json(503, problem('service_unavailable')),
+      'unavailable',
+    ],
+    ['400', () => json(400, problem('invalid_request')), 'invalid_request'],
+    ['401', () => json(401, problem('unauthorized')), 'unauthenticated'],
+    ['404 without a code', () => new Response(null, { status: 404 }), 'failed'],
+    [
+      '409 revoked',
+      () => json(409, problem('certificate_revoked')),
+      'certificate_revoked',
+    ],
+    [
+      '409 not issued',
+      () => json(409, problem('certificate_not_issued')),
+      'certificate_not_issued',
+    ],
+    [
+      '409 stale',
+      () => json(409, problem('certificate_share_stale')),
+      'certificate_share_stale',
+    ],
+    [
+      '409 changed',
+      () => json(409, problem('certificate_share_changed')),
+      'certificate_share_changed',
+    ],
+    ['429', () => json(429, problem('rate_limited')), 'rate_limited'],
+  ];
+  for (const [label, respond, error] of definite)
+    assert.deepEqual(
+      (await withFetch(respond, () => setShare(update))).result,
+      { ok: false, error },
+      label,
+    );
+});
+
+test('round 6: getCertificate and issueCertificate keep their kinds for lost answers', async () => {
+  const getCertificate = await exported<() => Promise<unknown>>(
+    './api-client',
+    'getCertificate',
+  );
+  const issueCertificate = await exported<(n: string) => Promise<unknown>>(
+    './api-client',
+    'issueCertificate',
+  );
+  const cases: [string, () => Response | Promise<Response>, string][] = [
+    [
+      'network error',
+      () => {
+        throw new TypeError('fetch failed');
+      },
+      'unavailable',
+    ],
+    ['500', () => json(500, problem('internal_error')), 'failed'],
+    ['502', () => new Response(null, { status: 502 }), 'failed'],
+    ['503', () => json(503, problem('service_unavailable')), 'unavailable'],
+    ['200 with another shape', () => json(200, { state: 'x' }), 'failed'],
+  ];
+  for (const [label, respond, error] of cases) {
+    assert.deepEqual(
+      (await withFetch(respond, () => getCertificate())).result,
+      { ok: false, error },
+      `GET ${label}`,
+    );
+    assert.deepEqual(
+      (await withFetch(respond, () => issueCertificate('Eslam Bahaa'))).result,
+      { ok: false, error },
+      `POST ${label}`,
+    );
+  }
+});
+
+test('round 6: setShareAction passes unknown on, and the view answers it with the warning and a fresh /me', async () => {
+  const action = await exported<
+    (e: unknown, v: unknown, s?: unknown) => Promise<unknown>
+  >('./certificate/actions', 'setShareAction');
+  for (const [enabled, respond] of [
+    [
+      true,
+      () => {
+        throw new TypeError('fetch failed');
+      },
+    ],
+    [false, () => json(500, problem('internal_error'))],
+  ] as const) {
+    const { result } = await withFetch(respond, () =>
+      enabled ? action(true, sample) : action(false, sample, shareSample),
+    );
+    assert.deepEqual(result, { error: 'unknown' }, `enabled ${enabled}`);
+  }
+  // A definite refusal is not unknown.
+  const { result } = await withFetch(
+    () => json(503, problem('service_unavailable')),
+    () => action(true, sample),
+  );
+  assert.deepEqual(result, { error: 'unavailable' });
+  const view = read('./certificate/certificate-view.tsx');
+  // 'unknown' is a known share error kind (not folded into 'error').
+  has(
+    view,
+    /const shareErrorKeys: CertificateShareErrorKey\[\] = \[[^\]]*'unknown',[^\]]*\];/,
+  );
+  // Neither the unknown nor any other error branch guesses a state.
+  const errorBranch = view.slice(
+    view.indexOf('const kind = shareErrorKeyOf('),
+    view.indexOf('});', view.indexOf('const kind = shareErrorKeyOf(')),
+  );
+  assert.ok(errorBranch.length > 0, 'error branch');
+  lacks(errorBranch, /setLocalShare|setShareNotice/, 'nothing applied');
+});
+
+test('round 6: the unknown message exists in both languages, says it refreshes and claims nothing official', async () => {
+  const en = await text('en');
+  const ar = await text('ar');
+  const e = at(en, 'shareErrors.unknown');
+  const a = at(ar, 'shareErrors.unknown');
+  assert.equal(
+    e,
+    'The change may or may not have gone through. The page is refreshing to show the current state.',
+  );
+  assert.equal(
+    a,
+    'قد يكون التغيير تمّ وقد لا يكون. يجري تحديث الصفحة لعرض الحالة الحالية.',
+  );
+  assert.doesNotMatch(
+    e as string,
+    /official|accredit|seal|certified|Elzero Web School/i,
+  );
+  assert.doesNotMatch(
+    a as string,
+    /(?<!غير )رسمي|معتمد|اعتماد|ختم|أكاديمية الزيرو/,
+  );
+  assert.doesNotMatch(a as string, /[A-Za-z]/, 'ar: no Latin');
+  assert.doesNotMatch(
+    `${e}${a}`,
+    /[\u200b-\u200f\u202a-\u202e\u2066-\u2069]/,
+    'no hidden characters',
+  );
 });

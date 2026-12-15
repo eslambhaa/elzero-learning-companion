@@ -1955,7 +1955,7 @@ const unchanged: Record<string, string> = {
   './admin/copy.ts':
     '466d57aa7ef6832afde3bf09530652feb36015427c012af663376a9a8af020ab',
   './api-client.ts':
-    'd13d76f1b196416d9a7d15c9e90937d464944aea079c9ef28c9b6c04dab7f364',
+    '070318d1b82b28732d323c0e0f32650fbbd6d7053ad81469ee1e2af504bd93c2',
   './supabase-server.ts':
     '674fba0ae24ebfb1f0b8b1bbc3638d68bb5d3f97339497564117330804ec4cc2',
   './server-preferences.ts':

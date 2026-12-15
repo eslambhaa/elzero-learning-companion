@@ -107,6 +107,9 @@ export const certificateText = {
         'Your public link changed in another tab or device. Nothing was changed. The page is refreshing to show the current link.',
       rate_limited: 'Too many changes. Wait a minute and try again.',
       unavailable: 'Sharing is not available right now.',
+      // Round 6: the answer was lost (network error, timeout, server error).
+      unknown:
+        'The change may or may not have gone through. The page is refreshing to show the current state.',
       error: 'Something went wrong. Try again.',
     },
     // The public page of a shared link (/certificates/share/[code]).
@@ -238,6 +241,8 @@ export const certificateText = {
         'تغيّر رابطك العام من تبويب أو جهاز آخر. لم يتغيّر شيء، ويجري تحديث الصفحة لعرض الرابط الحالي.',
       rate_limited: 'تغييرات كثيرة. انتظر دقيقة ثم حاول مرة أخرى.',
       unavailable: 'المشاركة غير متاحة حاليًا.',
+      unknown:
+        'قد يكون التغيير تمّ وقد لا يكون. يجري تحديث الصفحة لعرض الحالة الحالية.',
       error: 'حدث خطأ. حاول مرة أخرى.',
     },
     // The public page of a shared link (/certificates/share/[code]).
