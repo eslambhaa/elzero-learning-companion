@@ -202,16 +202,20 @@ const share = (
   respond: (call: Call) => Response | Promise<Response> = () =>
     json(200, active),
 ) => withFetch(respond, () => renderSegment(sharePage, segment));
+/** The redirect target of Next's redirect error; rethrows any other error. */
+function redirectTarget(error: unknown) {
+  const digest = (error as { digest?: unknown }).digest;
+  if (typeof digest !== 'string') throw error;
+  assert.match(digest, /^NEXT_REDIRECT;/);
+  return digest.split(';')[2] ?? '';
+}
 /** The redirect target when rendering throws Next's redirect, else null. */
 async function redirectOf(segment: string) {
   try {
     await share(segment);
     return null;
   } catch (error) {
-    const digest = (error as { digest?: unknown }).digest;
-    if (typeof digest !== 'string') throw error;
-    assert.match(digest as string, /^NEXT_REDIRECT;/);
-    return (digest as string).split(';')[2] ?? '';
+    return redirectTarget(error);
   }
 }
 type Text = {
@@ -355,10 +359,20 @@ test('AC26: a valid but non-canonical segment redirects to the canonical URL bef
   ])
     assert.equal(await redirectOf(segment), canonical, segment);
   assert.equal(await redirectOf(shareSample), null, 'canonical: no redirect');
-  const { calls } = await withFetch(
+  // Round 3 (review): count calls on the stub that renders the page, and
+  // catch the redirect inside it so those calls are not lost.
+  const { result: target, calls } = await withFetch(
     () => json(200, active),
-    async () => redirectOf(shareSample.toUpperCase()),
+    async () => {
+      try {
+        await renderSegment(sharePage, shareSample.toUpperCase());
+        return null;
+      } catch (error) {
+        return redirectTarget(error);
+      }
+    },
   );
+  assert.equal(target, canonical, 'redirects to the canonical URL');
   assert.equal(calls.length, 0, 'no lookup before the redirect');
 });
 

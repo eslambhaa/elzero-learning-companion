@@ -601,6 +601,26 @@ test('AC21 (round 2): the view derives the card from shownShare, ties a change t
   );
 });
 
+test('spec 7.1 (round 3): a share action that rejects shows the unavailable Banner and keeps the switch', () => {
+  const view = read('./certificate/certificate-view.tsx');
+  has(
+    view,
+    /import \{[^}]*\bunstable_rethrow\b[^}]*\} from 'next\/navigation'/,
+    'imports unstable_rethrow',
+  );
+  has(
+    view,
+    /try \{\s*result = await run\(\);\s*\} catch \(error\) \{\s*unstable_rethrow\(error\);\s*setShareError\('unavailable'\);\s*return;\s*\}/,
+    'run() is wrapped: rethrow Next errors, else the unavailable Banner, no state change',
+  );
+  const caught = view.slice(view.indexOf('result = await run();'));
+  lacks(
+    caught.slice(0, caught.indexOf('return;')),
+    /setLocalShare/,
+    'a rejected action does not change the switch',
+  );
+});
+
 test('AC22 (round 2): shareSwitchDisabled is true only for a revoked certificate whose link is off', async () => {
   const disabled = await exported<SwitchDisabled>(
     './certificate/share',

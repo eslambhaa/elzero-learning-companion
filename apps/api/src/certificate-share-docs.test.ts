@@ -183,16 +183,25 @@ test('AC32: README.md names the two share routes', () => {
 
 test('AC32: the local RLS smoke test covers certificate_public_links', () => {
   const smoke = read('scripts/local/rls-smoke.mjs');
+  // Round 3 (review): scope every assertion to the share check itself, so
+  // the header comment or another check cannot satisfy them.
+  const start = smoke.indexOf('async function checkCertificateShareLinks(');
+  assert.ok(start >= 0, 'checkCertificateShareLinks exists');
+  const next = smoke.indexOf('\nasync function ', start + 1);
+  const check = smoke.slice(start, next < 0 ? undefined : next);
   assert.ok(
-    smoke.includes('certificate_public_links'),
+    check.includes('certificate_public_links'),
     'names certificate_public_links',
   );
-  const at = smoke.indexOf('certificate_public_links');
-  const around = smoke.slice(Math.max(0, at - 3000), at + 4000);
-  for (const method of ['POST', 'PATCH', 'DELETE'])
-    assert.ok(around.includes(method), `tries ${method}`);
+  for (const method of ["'POST'", "'PATCH'", "'DELETE'"])
+    assert.ok(check.includes(method), `tries ${method}`);
   assert.ok(
-    smoke.includes('set_share'),
+    check.includes('set_share'),
     'the two-connection enable/revoke case',
+  );
+  assert.match(
+    smoke,
+    /await checkCertificateShareLinks\(owner\)/,
+    'the runner calls the share check',
   );
 });

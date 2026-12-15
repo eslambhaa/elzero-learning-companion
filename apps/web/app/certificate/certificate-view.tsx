@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useId, useRef, useState, useTransition } from 'react';
-import { useRouter } from 'next/navigation';
+import { unstable_rethrow, useRouter } from 'next/navigation';
 import {
   AppIcon,
   Banner,
@@ -425,7 +425,16 @@ export function CertificateView({
       setShareError(null);
       setShareNotice(null);
       setLinkCopy(null);
-      const result = await run();
+      // A request that never reaches the server rejects; show the Banner
+      // instead of crashing the page. The switch keeps its last state.
+      let result: Awaited<ReturnType<typeof setShareAction>>;
+      try {
+        result = await run();
+      } catch (error) {
+        unstable_rethrow(error);
+        setShareError('unavailable');
+        return;
+      }
       if (result.share) {
         focusShareNote.current = shareSwitchDisabled(active, result.share);
         setLocalShare({ me: shownMe.current, share: result.share });
