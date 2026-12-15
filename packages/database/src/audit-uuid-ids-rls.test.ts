@@ -466,11 +466,12 @@ test('AC1: journal has 0030_audit_uuid_ids once, right after 0029_analytics, fol
   const following: Record<number, string> = {
     31: '0031_idempotency_key_retention',
     32: '0032_code_drafts',
+    33: '0033_certificate_public_links',
   };
   const later = entries.filter((e) => e.idx > entry.idx);
   assert.ok(
     later.every((e) => following[e.idx] === e.tag),
-    'only 0031_idempotency_key_retention and 0032_code_drafts come after 0030',
+    'only 0031_idempotency_key_retention, 0032_code_drafts and 0033_certificate_public_links come after 0030',
   );
   assert.equal(
     entries.find((e) => e.idx === 29)?.tag,

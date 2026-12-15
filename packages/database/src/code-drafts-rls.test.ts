@@ -123,8 +123,14 @@ before(async () => {
     alter default privileges grant all on sequences to public, anon, authenticated, elzero_api, service_role;
     alter default privileges grant all on functions to public, anon, authenticated, elzero_api, service_role;
   `);
-  // Apply 0032 (and anything after it) on the 0031 database.
-  await migrate(database.db, { migrationsFolder });
+  // Apply 0032 alone on the 0031 database (later migrations, such as 0033,
+  // have their own tests).
+  const upTo32 = await upTo(32);
+  try {
+    await migrate(database.db, { migrationsFolder: upTo32 });
+  } finally {
+    await rm(upTo32, { force: true, recursive: true });
+  }
 });
 after(() => database.close());
 
@@ -155,24 +161,27 @@ async function attempt(role: string, statement: string, params: unknown[]) {
 
 // --- AC1: journal, file, table ----------------------------------------------
 
-test('AC1: journal has 0032_code_drafts once, last, idx 32, right after 0031_idempotency_key_retention', () => {
+test('AC1: journal has 0032_code_drafts once, idx 32, right after 0031_idempotency_key_retention, followed only by 0033_certificate_public_links', () => {
   const entries = journal();
   const mine = entries.filter((e) => e.tag === tag);
   assert.equal(mine.length, 1, 'one 0032_code_drafts entry');
   const entry = mine[0];
   assert.ok(existsSync(migrationPath), 'SQL file');
   assert.equal(entry.idx, 32, 'idx 32');
-  assert.equal(
-    entry.idx,
-    Math.max(...entries.map((e) => e.idx)),
-    '0032 is the last entry',
+  // Only 0033_certificate_public_links (#128) may follow 0032.
+  const later = entries.filter((e) => e.idx > entry.idx);
+  assert.ok(
+    later.every(
+      (e) => e.idx === 33 && e.tag === '0033_certificate_public_links',
+    ),
+    'only 0033_certificate_public_links comes after 0032',
   );
   assert.equal(
     entries.find((e) => e.idx === 31)?.tag,
     '0031_idempotency_key_retention',
     'stacked on 0031',
   );
-  const others = entries.filter((e) => e !== entry);
+  const others = entries.filter((e) => e !== entry && !later.includes(e));
   assert.ok(
     others.every((e) => Number(e.tag.slice(0, 4)) < 32),
     'no other entry numbered 0032 or later',

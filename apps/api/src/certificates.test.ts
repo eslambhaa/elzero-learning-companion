@@ -252,7 +252,9 @@ test('AC10: codes come from 20 bytes of node:crypto randomBytes', () => {
     'utf8',
   );
   assert.match(src, /from 'node:crypto'/);
-  assert.match(src, /randomBytes\(20\)/);
+  // #128 (36c) moves the encoder into crockfordRandom(byteCount); the
+  // verification code still takes 20 bytes.
+  assert.match(src, /randomBytes\(20\)|crockfordRandom\(20\)/);
   assert.doesNotMatch(src, /Math\.random/);
 });
 
@@ -371,6 +373,8 @@ test('/me: with a certificate the state is issued with ISO dates and the code', 
         issuedAt: issuedAt.toISOString(),
         revokedAt: null,
       },
+      // #128 (36c): an issued body always carries the share link state.
+      share: { enabled: false },
     });
     // The store is read for the token's learner only.
     for (const c of calls) assert.deepEqual(c.args, [me], c.name);

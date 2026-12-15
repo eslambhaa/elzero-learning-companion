@@ -1,0 +1,1017 @@
+import { after, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
+import Module, { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import * as React from 'react';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { AppRouterContext } from 'next/dist/shared/lib/app-router-context.shared-runtime';
+
+// #128 (36c) AC21-AC25, AC28, AC30: the share card on /certificate, the
+// certificateShareAddress helper, setShareAction / setCertificateShare /
+// viewSharedCertificate, the new text keys and the #128 CSS section.
+// Spec: .abdy/jobs/128/spec.md. The public page /certificates/share/[code]
+// and the shared per-visitor limit (AC26, AC27) are in
+// certificate-share-page.test.ts.
+// Contract (beyond the spec text):
+// - CertificateView keeps its props ({ locale, me, actions }); the share
+//   action is either `actions.setShare(enabled)` or setShareAction imported
+//   from ./actions. Both are accepted here.
+// - setShareAction(enabled) resolves to { share } or { error: <kind> }, where
+//   kind is the api-client CertificateError (invalid_request when the input
+//   is not a boolean).
+// - setCertificateShare(enabled) resolves to the usual CertificateResult:
+//   { ok: true, data: { share } } | { ok: false, error }.
+// Modules are loaded lazily, by a computed path, so each test fails on its own
+// while they are missing.
+
+// --- Harness -----------------------------------------------------------------
+
+(globalThis as { React?: unknown }).React = React;
+const ui = fileURLToPath(
+  new URL('../node_modules/@elzero/ui/dist/index.js', import.meta.url),
+);
+const loader = Module as unknown as {
+  _resolveFilename: (request: string, ...rest: unknown[]) => string;
+};
+const resolve = loader._resolveFilename;
+loader._resolveFilename = function (request, ...rest) {
+  return request === '@elzero/ui' ? ui : resolve.call(this, request, ...rest);
+};
+// A fixed session stands in for the Supabase one; null means signed out.
+const sessionValue = 'session-value';
+const session: { value: string | null } = { value: sessionValue };
+const requireHere = createRequire(import.meta.url);
+const supabaseServer = fileURLToPath(
+  new URL('./supabase-server.ts', import.meta.url),
+);
+requireHere.cache[supabaseServer] = {
+  id: supabaseServer,
+  filename: supabaseServer,
+  loaded: true,
+  exports: {
+    createSupabaseServerClient: async () => ({
+      auth: {
+        getSession: async () => ({
+          data: {
+            session: session.value ? { access_token: session.value } : null,
+          },
+        }),
+        getUser: async () => ({ data: { user: null }, error: null }),
+      },
+    }),
+    getSignedIn: async () => session.value !== null,
+    getSignedInUserId: async () => null,
+  },
+} as never;
+const nextHeaders = requireHere.resolve('next/headers');
+requireHere.cache[nextHeaders] = {
+  id: nextHeaders,
+  filename: nextHeaders,
+  loaded: true,
+  exports: {
+    cookies: async () => ({ get: () => undefined, set: () => undefined }),
+    headers: async () => new Headers(),
+  },
+} as never;
+
+type Mod = Record<string, unknown>;
+const load = (path: string) => import(path) as Promise<Mod>;
+async function exported<T>(path: string, name: string): Promise<T> {
+  const mod = await load(path);
+  assert.equal(typeof mod[name], 'function', `${path} exports ${name}`);
+  return mod[name] as T;
+}
+const read = (path: string) =>
+  readFileSync(new URL(path, import.meta.url), 'utf8');
+// Source facts, with short failure messages (no source dump).
+const has = (src: string, re: RegExp, message = String(re)) =>
+  assert.ok(re.test(src), message);
+const lacks = (src: string, re: RegExp, message = `not ${String(re)}`) =>
+  assert.ok(!re.test(src), message);
+const escapeRe = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const plain = (html: string) =>
+  html
+    .replace(/<[^>]+>/g, ' ')
+    .replaceAll('&#x27;', "'")
+    .replaceAll('&quot;', '"')
+    .replaceAll('&amp;', '&')
+    .replace(/\s+/g, ' ');
+const longDate = (iso: string, locale: 'en' | 'ar') =>
+  new Intl.DateTimeFormat(locale === 'ar' ? 'ar-EG' : 'en', {
+    dateStyle: 'long',
+    timeZone: 'UTC',
+  }).format(new Date(iso));
+
+/** The whole element that opens at `start`, nested same-name tags included. */
+function outer(html: string, start: number): string {
+  const tag = html.slice(start).match(/^<([a-zA-Z][\w-]*)/)?.[1];
+  assert.ok(tag, 'no element at index');
+  const re = new RegExp(`<${tag}\\b[^>]*>|</${tag}>`, 'g');
+  re.lastIndex = start;
+  let depth = 0;
+  for (let m = re.exec(html); m; m = re.exec(html)) {
+    if (m[0].startsWith('</')) depth -= 1;
+    else if (!m[0].endsWith('/>')) depth += 1;
+    if (depth === 0) return html.slice(start, m.index + m[0].length);
+  }
+  return html.slice(start);
+}
+const classRe = (name: string) =>
+  new RegExp(
+    `<[a-zA-Z][\\w-]*\\b[^>]*\\bclass="(?:[^"]*\\s)?${escapeRe(name)}(?:\\s[^"]*)?"`,
+    'g',
+  );
+const countClass = (html: string, name: string) =>
+  [...html.matchAll(classRe(name))].length;
+const hasClass = (html: string, name: string) => countClass(html, name) > 0;
+function byClass(html: string, name: string): string {
+  const match = classRe(name).exec(html);
+  assert.ok(match, `no .${name}`);
+  return outer(html, match.index);
+}
+const indexOfClass = (html: string, name: string) =>
+  html.search(new RegExp(classRe(name).source));
+const openTag = (html: string, name: string) => {
+  const match = classRe(name).exec(html);
+  if (!match) return '';
+  return html.slice(match.index).match(/^<[^>]*>/)?.[0] ?? '';
+};
+
+// --- Fixtures ----------------------------------------------------------------
+
+const sample = '0123456789abcdefghjkmnpqrstvwxyz';
+const display = '0123-4567-89AB-CDEF-GHJK-MNPQ-RSTV-WXYZ';
+const shareSample = 'abcdefghjkmnpqrstvwxyz01';
+const issuedAt = '2026-12-10T09:30:00.000Z';
+const revokedAt = '2026-12-11T10:00:00.000Z';
+const sharedAt = '2026-12-12T08:00:00.000Z';
+type Locale = 'en' | 'ar';
+const locales: Locale[] = ['en', 'ar'];
+type Share =
+  { enabled: false } | { enabled: true; shareCode: string; sharedAt: string };
+const off: Share = { enabled: false };
+const on: Share = { enabled: true, shareCode: shareSample, sharedAt };
+const issued = (status: 'active' | 'revoked', share?: Share) => ({
+  state: 'issued' as const,
+  certificate: {
+    verificationCode: sample,
+    printedName: 'Eslam Bahaa',
+    status,
+    issuedAt,
+    revokedAt: status === 'revoked' ? revokedAt : null,
+  },
+  ...(share !== undefined && { share }),
+});
+
+const router = {
+  back: () => undefined,
+  forward: () => undefined,
+  refresh: () => undefined,
+  push: () => undefined,
+  replace: () => undefined,
+  prefetch: () => undefined,
+};
+// Any action name the view uses resolves to a no-op.
+const actions = new Proxy(
+  {},
+  { get: (_target, name) => (name === 'then' ? undefined : async () => null) },
+);
+async function render(me: unknown, locale: Locale = 'en') {
+  const View = await exported<React.FC<Record<string, unknown>>>(
+    './certificate/certificate-view',
+    'CertificateView',
+  );
+  return renderToStaticMarkup(
+    createElement(
+      AppRouterContext.Provider,
+      { value: router as never },
+      createElement(View, { locale, me, actions }),
+    ),
+  )
+    .replace(/<!-- -->/g, '')
+    .replaceAll('&#x27;', "'")
+    .replaceAll('&quot;', '"')
+    .replaceAll('&amp;', '&');
+}
+
+// The new text keys, exactly as in spec §7.3 (dotted keys are nested).
+const newText: [string, string, string][] = [
+  ['shareTitle', 'Public link', 'الرابط العام'],
+  ['shareLabel', 'Share a public link', 'مشاركة رابط عام'],
+  [
+    'shareDescription',
+    'Off by default. Anyone with the link sees the status, your printed name and the issue date. Your verification code works whether the link is on or off.',
+    'مُغلق افتراضيًا. يرى كل من لديه الرابط الحالة واسمك المطبوع وتاريخ الإصدار. يعمل رقم التحقق سواء كان الرابط مفعّلًا أم لا.',
+  ],
+  ['shareLinkLabel', 'Your public link', 'رابطك العام'],
+  ['copyLink', 'Copy link', 'نسخ الرابط'],
+  ['copyLinkLabel', 'Copy public link', 'نسخ الرابط العام'],
+  ['linkCopied', 'Link copied.', 'تم نسخ الرابط.'],
+  ['openLink', 'Open the public page', 'افتح الصفحة العامة'],
+  [
+    'shareOnHint',
+    'Turning the link off stops it at once. Turning it on again makes a new link.',
+    'إيقاف الرابط يوقفه فورًا، وتفعيله من جديد يُنشئ رابطًا جديدًا.',
+  ],
+  ['sharedOn', 'Link made on {date}.', 'أُنشئ الرابط في {date}.'],
+  ['shareNowOn', 'Public link is on.', 'الرابط العام مفعّل.'],
+  ['shareNowOff', 'Public link is off.', 'الرابط العام متوقف.'],
+  [
+    'shareRevoked',
+    'A revoked certificate cannot be shared.',
+    'لا يمكن مشاركة شهادة ملغاة.',
+  ],
+  [
+    'offConfirmTitle',
+    'Turn off the public link?',
+    'هل تريد إيقاف الرابط العام؟',
+  ],
+  [
+    'offConfirmBody',
+    'The current link stops working at once and cannot be restored. If you turn sharing on again, you get a new link.',
+    'سيتوقف الرابط الحالي فورًا ولا يمكن استعادته. إذا فعّلت المشاركة من جديد ستحصل على رابط جديد.',
+  ],
+  ['offConfirm', 'Turn off', 'إيقاف'],
+  [
+    'shareErrors.certificate_revoked',
+    'A revoked certificate cannot be shared.',
+    'لا يمكن مشاركة شهادة ملغاة.',
+  ],
+  [
+    'shareErrors.certificate_not_issued',
+    'Issue your certificate first.',
+    'أصدِر شهادتك أولًا.',
+  ],
+  [
+    'shareErrors.rate_limited',
+    'Too many changes. Wait a minute and try again.',
+    'تغييرات كثيرة. انتظر دقيقة ثم حاول مرة أخرى.',
+  ],
+  [
+    'shareErrors.unavailable',
+    'Sharing is not available right now.',
+    'المشاركة غير متاحة حاليًا.',
+  ],
+  [
+    'shareErrors.error',
+    'Something went wrong. Try again.',
+    'حدث خطأ. حاول مرة أخرى.',
+  ],
+  ['share.metaTitle', 'Shared certificate', 'شهادة مُشارَكة'],
+  [
+    'share.notFound',
+    'This link does not work. It may have been turned off, or it may be wrong.',
+    'هذا الرابط لا يعمل. ربما أُوقف أو أنه غير صحيح.',
+  ],
+  [
+    'share.sharedBy',
+    'Shared by the certificate holder, who can turn this link off at any time.',
+    'شاركها صاحب الشهادة، ويمكنه إيقاف هذا الرابط في أي وقت.',
+  ],
+];
+type Text = Record<string, unknown>;
+async function text(locale: Locale): Promise<Text> {
+  const { certificateText } = await load('./certificate/certificate-text');
+  assert.ok(certificateText, 'certificateText');
+  return (certificateText as Record<Locale, Text>)[locale];
+}
+const at = (t: Text, path: string): unknown =>
+  path
+    .split('.')
+    .reduce<unknown>(
+      (value, key) =>
+        value && typeof value === 'object' ? (value as Text)[key] : undefined,
+      t,
+    );
+const want = (key: string, locale: Locale) => {
+  const row = newText.find(([k]) => k === key);
+  assert.ok(row, `spec key ${key}`);
+  return locale === 'en' ? row[1] : row[2];
+};
+
+// --- AC21: the share card, link off and on ----------------------------------
+
+test('AC21: active with the link off shows one share card after the download card, with an h3, an unchecked switch, its label and description, and no link', async () => {
+  for (const locale of locales) {
+    const html = await render(issued('active', off), locale);
+    assert.equal(countClass(html, 'certificate-share'), 1, `${locale}: one`);
+    const side = byClass(html, 'certificate-side');
+    const downloadAt = indexOfClass(side, 'certificate-download');
+    const shareAt = indexOfClass(side, 'certificate-share');
+    assert.ok(downloadAt > 0, `${locale}: download card in the side`);
+    assert.ok(shareAt > downloadAt, `${locale}: share card after download`);
+    assert.match(openTag(side, 'certificate-share'), /\bcertificate-card\b/);
+    // A sibling card, not inside the download card.
+    assert.equal(
+      hasClass(byClass(side, 'certificate-download'), 'certificate-share'),
+      false,
+    );
+    const card = byClass(side, 'certificate-share');
+    const h3 = card.match(/<h3\b[^>]*>([\s\S]*?)<\/h3>/);
+    assert.ok(h3, `${locale}: h3`);
+    assert.equal(plain(h3[1]!).trim(), want('shareTitle', locale));
+    const switches = [...card.matchAll(/<button\b[^>]*role="switch"[^>]*>/g)];
+    assert.equal(switches.length, 1, `${locale}: one switch`);
+    assert.match(switches[0]![0], /aria-checked="false"/);
+    assert.doesNotMatch(switches[0]![0], /\sdisabled=""/, 'enabled');
+    const page = plain(card);
+    assert.ok(page.includes(want('shareLabel', locale)), `${locale}: label`);
+    assert.ok(
+      page.includes(want('shareDescription', locale)),
+      `${locale}: description`,
+    );
+    assert.doesNotMatch(card, /<a\b/, `${locale}: no link while off`);
+    assert.equal(card.includes('/certificates/share/'), false);
+    assert.equal(html.includes(shareSample), false, 'no share code anywhere');
+  }
+});
+
+test('AC21: active with the link on shows the checked switch, the isolated link, Copy, a polite live region, the open link and the date', async () => {
+  for (const locale of locales) {
+    const html = await render(issued('active', on), locale);
+    assert.equal(countClass(html, 'certificate-share'), 1);
+    const card = byClass(html, 'certificate-share');
+    const switches = [...card.matchAll(/<button\b[^>]*role="switch"[^>]*>/g)];
+    assert.equal(switches.length, 1, `${locale}: one switch`);
+    assert.match(switches[0]![0], /aria-checked="true"/);
+    const path = `/certificates/share/${shareSample}`;
+    // The server render has no origin, so the link reads as the path.
+    const bdi = [...card.matchAll(/<bdi\b([^>]*)>([^<]*)<\/bdi>/g)].filter(
+      (m) => m[2]!.endsWith(path),
+    );
+    assert.equal(bdi.length, 1, `${locale}: the link in one <bdi>`);
+    assert.match(bdi[0]![1]!, /\bdir="ltr"/);
+    assert.match(bdi[0]![1]!, /\bclass="(?:[^"]*\s)?mono(?:\s[^"]*)?"/);
+    const page = plain(card);
+    assert.ok(page.includes(want('shareLinkLabel', locale)), 'link label');
+    const copy = [...card.matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/g)]
+      .filter((m) => !/role="switch"/.test(m[1]!))
+      .filter((m) => plain(m[2]!).trim() === want('copyLink', locale));
+    assert.equal(copy.length, 1, `${locale}: one Copy button`);
+    assert.match(
+      copy[0]![1]!,
+      new RegExp(`aria-label="${escapeRe(want('copyLinkLabel', locale))}"`),
+    );
+    assert.match(card, /aria-live="polite"/, `${locale}: live region`);
+    const open = [...card.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/g)].filter(
+      (m) => plain(m[2]!).trim() === want('openLink', locale),
+    );
+    assert.equal(open.length, 1, `${locale}: the open link`);
+    assert.match(open[0]![1]!, new RegExp(`href="[^"]*${escapeRe(path)}"`));
+    assert.ok(page.includes(want('shareOnHint', locale)), 'on hint');
+    assert.ok(
+      page.includes(
+        want('sharedOn', locale).replace('{date}', longDate(sharedAt, locale)),
+      ),
+      `${locale}: Link made on <date>`,
+    );
+    // The verification code never appears in the card.
+    for (const code of [sample, display, sample.toUpperCase()])
+      assert.equal(card.includes(code), false, `${locale}: ${code}`);
+    assert.equal(page.includes(want('shareRevoked', locale)), false);
+  }
+});
+
+test('AC21: the switch is the @elzero/ui Switch, labelled and described by its own text', async () => {
+  const html = await render(issued('active', off));
+  const card = byClass(html, 'certificate-share');
+  const button = card.match(/<button\b[^>]*role="switch"[^>]*>/)![0];
+  assert.match(button, /\bclass="ui-switch"/);
+  const label = button.match(/aria-labelledby="([^"]+)"/)?.[1];
+  const description = button.match(/aria-describedby="([^"]+)"/)?.[1];
+  assert.ok(label && description, 'labelled and described');
+  assert.ok(
+    card.includes(`id="${label}">${want('shareLabel', 'en')}<`),
+    'label id',
+  );
+  assert.ok(
+    card.includes(`id="${description}">${want('shareDescription', 'en')}<`),
+    'description id',
+  );
+});
+
+// --- AC22: revoked and missing share ----------------------------------------
+
+test('AC22: revoked with the link off disables the switch and says why; still no document or download card', async () => {
+  for (const locale of locales) {
+    const html = await render(issued('revoked', off), locale);
+    for (const name of [
+      'certificate-document',
+      'certificate-download',
+      'certificate-layout',
+    ])
+      assert.equal(hasClass(html, name), false, `${locale}: no .${name}`);
+    assert.equal(countClass(html, 'certificate-share'), 1, `${locale}: card`);
+    const summaryAt = indexOfClass(html, 'certificate-summary');
+    const shareAt = indexOfClass(html, 'certificate-share');
+    assert.ok(summaryAt >= 0 && shareAt > summaryAt, 'after the summary card');
+    // A sibling of the summary card, not inside it.
+    assert.equal(
+      hasClass(byClass(html, 'certificate-summary'), 'certificate-share'),
+      false,
+    );
+    const card = byClass(html, 'certificate-share');
+    const button = card.match(/<button\b[^>]*role="switch"[^>]*>/)?.[0];
+    assert.ok(button, `${locale}: switch`);
+    assert.match(button, /aria-checked="false"/);
+    assert.match(button, /\sdisabled=""/, `${locale}: disabled`);
+    assert.ok(plain(card).includes(want('shareRevoked', locale)));
+    assert.doesNotMatch(card, /<a\b/);
+  }
+});
+
+test('AC22: revoked with the link on keeps the switch enabled so the learner can turn it off', async () => {
+  for (const locale of locales) {
+    const html = await render(issued('revoked', on), locale);
+    assert.equal(hasClass(html, 'certificate-document'), false);
+    assert.equal(hasClass(html, 'certificate-download'), false);
+    const card = byClass(html, 'certificate-share');
+    const button = card.match(/<button\b[^>]*role="switch"[^>]*>/)?.[0];
+    assert.ok(button, `${locale}: switch`);
+    assert.match(button, /aria-checked="true"/);
+    assert.doesNotMatch(button, /\sdisabled=""/, `${locale}: enabled`);
+    assert.ok(card.includes(`/certificates/share/${shareSample}`));
+    assert.equal(card.includes(sample), false, 'no verification code');
+  }
+});
+
+test('AC22: without `share` in /me there is no share card (a web ahead of the API)', async () => {
+  for (const status of ['active', 'revoked'] as const)
+    for (const locale of locales) {
+      const html = await render(issued(status), locale);
+      assert.equal(
+        hasClass(html, 'certificate-share'),
+        false,
+        `${status} ${locale}`,
+      );
+      assert.doesNotMatch(html, /role="switch"/, `${status} ${locale}`);
+    }
+  for (const me of [
+    { state: 'locked', fullTrackPercent: 40 },
+    { state: 'eligible', suggestedName: 'Eslam Bahaa' },
+    null,
+  ])
+    assert.equal(
+      hasClass(await render(me), 'certificate-share'),
+      false,
+      JSON.stringify(me),
+    );
+});
+
+// --- AC23: interaction facts from the source ---------------------------------
+
+/** `src` with every useEffect(...) call removed (balanced parentheses). */
+function withoutEffects(src: string): string {
+  let out = '';
+  let i = 0;
+  for (;;) {
+    const start = src.indexOf('useEffect(', i);
+    if (start < 0) return out + src.slice(i);
+    out += src.slice(i, start);
+    let depth = 0;
+    let j = start + 'useEffect'.length;
+    for (; j < src.length; j++) {
+      if (src[j] === '(') depth++;
+      else if (src[j] === ')' && --depth === 0) break;
+    }
+    i = j + 1;
+  }
+}
+
+test('AC23: turning off goes through a ModalDialog; turning on needs none; the switch is busy while saving', () => {
+  const view = read('./certificate/certificate-view.tsx');
+  const call = (value: boolean) =>
+    new RegExp(
+      `(?:setShareAction|actions\\.setShare)(?:!|\\?\\.)?\\(\\s*${value}\\s*\\)`,
+    );
+  has(view, call(true), 'setShareAction(true)');
+  has(view, call(false), 'setShareAction(false)');
+  has(view, /<ModalDialog[\s\S]*?title=\{t\.offConfirmTitle\}/);
+  has(view, /\bt\.offConfirmBody\b/);
+  has(view, /\bt\.offConfirm\b/);
+  has(view, /<Switch\b[\s\S]*?\bbusy=\{/, 'Switch busy');
+  has(view, /<Switch\b[\s\S]*?\bdisabled=\{/, 'Switch disabled');
+  has(view, /import \{[^}]*\bSwitch\b[^}]*\} from '@elzero\/ui'/);
+  // Only one dialog asks before turning off: setShare(false) is never the
+  // switch's own handler.
+  const switchTag = view.match(/<Switch\b[\s\S]*?\/>/)?.[0] ?? '';
+  assert.ok(switchTag, '<Switch ... />');
+  lacks(switchTag, call(false), 'no direct turn-off');
+  // The view keeps its props (36b/85b pin them).
+  has(
+    view,
+    /export function CertificateView\(\{\s*locale,\s*me,\s*actions,\s*\}/,
+  );
+  // The page or the view wires the server action.
+  assert.ok(
+    /setShareAction/.test(read('./certificate/page.tsx')) ||
+      /import \{[^}]*\bsetShareAction\b[^}]*\} from '\.\/actions'/.test(view),
+    'setShareAction is wired',
+  );
+});
+
+test('AC23: window.location.origin is read only inside an effect, and Copy uses certificateShareAddress', () => {
+  const view = read('./certificate/certificate-view.tsx');
+  lacks(
+    withoutEffects(view),
+    /window\.location/,
+    'no window.location during render or in handlers',
+  );
+  has(
+    view,
+    /import \{[^}]*\bcertificateShareAddress\b[^}]*\} from '\.\/share'/,
+  );
+  has(view, /certificateShareAddress\(/);
+  // The 36a copy of the verification code stays, plus a copy of the link.
+  const writes = [...view.matchAll(/navigator\.clipboard\.writeText\(/g)];
+  assert.ok(writes.length >= 2, 'a second clipboard write for the link');
+  has(view, /await navigator\.clipboard\.writeText\(display\);/);
+  lacks(view, /console\.|localStorage|sessionStorage/);
+});
+
+// --- AC24: certificateShareAddress --------------------------------------------
+
+test('AC24: certificateShareAddress makes the absolute link from a bare origin, else the path', async () => {
+  const address = await exported<(o: string | null, c: string) => string>(
+    './certificate/share',
+    'certificateShareAddress',
+  );
+  const path = `/certificates/share/${shareSample}`;
+  assert.equal(
+    address('https://elc.example', shareSample),
+    `https://elc.example${path}`,
+  );
+  assert.equal(
+    address('http://localhost:3000', shareSample),
+    `http://localhost:3000${path}`,
+  );
+  for (const origin of [
+    null,
+    '',
+    'javascript:alert(1)',
+    'https://a.example/x',
+    'https://u:p@a.example',
+    'https://a.example?x=1',
+    'https://a.example#x',
+    'ftp://a.example',
+    'not a url',
+  ])
+    assert.equal(address(origin, shareSample), path, String(origin));
+  for (const origin of [null, 'https://elc.example', 'https://a.example/x'])
+    assert.doesNotMatch(
+      address(origin, shareSample),
+      /[0-9a-z]{32}/i,
+      'never a 32-character code',
+    );
+});
+
+// --- AC25: the server action and the api-client calls ----------------------------
+
+type Call = { url: string; init: RequestInit };
+const realFetch = globalThis.fetch;
+after(() => {
+  globalThis.fetch = realFetch;
+});
+async function withFetch<T>(
+  respond: (call: Call) => Response | Promise<Response>,
+  run: () => Promise<T>,
+): Promise<{ result: T; calls: Call[] }> {
+  const calls: Call[] = [];
+  globalThis.fetch = (async (url: string | URL, init: RequestInit = {}) => {
+    const call = { url: String(url), init };
+    calls.push(call);
+    return respond(call);
+  }) as typeof fetch;
+  process.env.NEXT_PUBLIC_API_URL = 'http://api.test';
+  process.env.NEXT_PUBLIC_SUPABASE_URL = 'http://supabase.test';
+  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = 'publishable-test';
+  try {
+    return { result: await run(), calls };
+  } finally {
+    globalThis.fetch = realFetch;
+    session.value = sessionValue;
+  }
+}
+const json = (status: number, body: unknown) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json' },
+  });
+const problem = (code: string) => ({ code, message: 'x', requestId: 'r' });
+const onBody = { share: on };
+const offBody = { share: off };
+
+test('AC25: setShareAction refuses anything but a boolean with invalid_request and no API call', async () => {
+  const action = await exported<(v: unknown) => Promise<unknown>>(
+    './certificate/actions',
+    'setShareAction',
+  );
+  for (const value of ['true', 1, 0, null, undefined, {}, [], 'on']) {
+    const { result, calls } = await withFetch(
+      () => json(200, onBody),
+      () => action(value),
+    );
+    assert.deepEqual(result, { error: 'invalid_request' }, String(value));
+    assert.equal(calls.length, 0, `${String(value)}: no API call`);
+  }
+});
+
+test('AC25: setShareAction(true) and (false) send one PUT with a JSON body and the learner token, and return the share', async () => {
+  const action = await exported<(v: unknown) => Promise<unknown>>(
+    './certificate/actions',
+    'setShareAction',
+  );
+  for (const [enabled, body] of [
+    [true, onBody],
+    [false, offBody],
+  ] as const) {
+    const { result, calls } = await withFetch(
+      () => json(200, body),
+      () => action(enabled),
+    );
+    assert.equal(calls.length, 1, `${enabled}: one call`);
+    const [call] = calls;
+    assert.equal(call!.url, 'http://api.test/v1/certificates/me/share');
+    assert.equal(call!.init.method, 'PUT');
+    const headers = new Headers(call!.init.headers);
+    assert.equal(headers.get('authorization'), `Bearer ${sessionValue}`);
+    assert.match(headers.get('content-type') ?? '', /^application\/json/);
+    assert.deepEqual(JSON.parse(String(call!.init.body)), { enabled });
+    assert.equal(call!.init.cache, 'no-store');
+    assert.ok(call!.init.signal, 'timeout signal');
+    assert.deepEqual(result, body, `${enabled}: the share`);
+  }
+});
+
+test('AC25: setCertificateShare maps certificate_revoked, certificate_not_issued, limits, outages and bad bodies', async () => {
+  const setShare = await exported<(e: boolean) => Promise<unknown>>(
+    './api-client',
+    'setCertificateShare',
+  );
+  const cases: [() => Response | Promise<Response>, unknown][] = [
+    [() => json(200, onBody), { ok: true, data: onBody }],
+    [
+      () => json(409, problem('certificate_revoked')),
+      { ok: false, error: 'certificate_revoked' },
+    ],
+    [
+      () => json(409, problem('certificate_not_issued')),
+      { ok: false, error: 'certificate_not_issued' },
+    ],
+    [
+      () => json(429, problem('rate_limited')),
+      { ok: false, error: 'rate_limited' },
+    ],
+    [
+      () => json(400, problem('invalid_request')),
+      { ok: false, error: 'invalid_request' },
+    ],
+    [
+      () => json(503, problem('service_unavailable')),
+      { ok: false, error: 'unavailable' },
+    ],
+    // A body that is not the strict { share } shape is a failure.
+    [
+      () => json(200, { share: on, verificationCode: sample }),
+      { ok: false, error: 'failed' },
+    ],
+    [
+      () =>
+        json(200, { share: { enabled: true, shareCode: sample, sharedAt } }),
+      { ok: false, error: 'failed' },
+    ],
+    [
+      () => {
+        throw new Error('network down');
+      },
+      { ok: false, error: 'unavailable' },
+    ],
+  ];
+  for (const [respond, expected] of cases)
+    assert.deepEqual(
+      (await withFetch(respond, () => setShare(true))).result,
+      expected,
+    );
+  session.value = null;
+  const signedOut = await withFetch(
+    () => json(200, onBody),
+    () => {
+      session.value = null;
+      return setShare(true);
+    },
+  );
+  assert.deepEqual(signedOut.result, { ok: false, error: 'unauthenticated' });
+  assert.equal(signedOut.calls.length, 0, 'no call without a session');
+});
+
+test('AC25: setShareAction passes the API error kinds on', async () => {
+  const action = await exported<(v: unknown) => Promise<unknown>>(
+    './certificate/actions',
+    'setShareAction',
+  );
+  for (const code of [
+    'certificate_revoked',
+    'certificate_not_issued',
+    'rate_limited',
+  ]) {
+    const { result } = await withFetch(
+      () => json(code === 'rate_limited' ? 429 : 409, problem(code)),
+      () => action(true),
+    );
+    assert.deepEqual(result, { error: code }, code);
+  }
+  const { result } = await withFetch(
+    () => json(503, problem('service_unavailable')),
+    () => action(false),
+  );
+  assert.deepEqual(result, { error: 'unavailable' });
+});
+
+test('AC25: viewSharedCertificate calls the public share route without the visitor token', async () => {
+  const view = await exported<(code: string) => Promise<unknown>>(
+    './api-client',
+    'viewSharedCertificate',
+  );
+  const active = { status: 'active', printedName: 'Eslam Bahaa', issuedAt };
+  const { result, calls } = await withFetch(
+    () => json(200, active),
+    () => view(shareSample),
+  );
+  assert.equal(calls.length, 1);
+  assert.equal(
+    calls[0]!.url,
+    `http://api.test/v1/certificates/share/${shareSample}`,
+  );
+  assert.equal(new Headers(calls[0]!.init.headers).has('authorization'), false);
+  assert.equal((calls[0]!.init.method ?? 'GET').toUpperCase(), 'GET');
+  assert.equal(calls[0]!.init.cache, 'no-store');
+  assert.ok(calls[0]!.init.signal, 'timeout signal');
+  assert.deepEqual(result, active);
+  const cases: [() => Response | Promise<Response>, unknown][] = [
+    [
+      () => json(200, { status: 'revoked', revokedAt }),
+      { status: 'revoked', revokedAt },
+    ],
+    [() => json(404, problem('certificate_not_found')), 'not_found'],
+    [() => json(429, problem('rate_limited')), 'rate_limited'],
+    [() => json(503, problem('service_unavailable')), 'unavailable'],
+    [() => json(500, problem('internal_error')), 'unavailable'],
+    [() => json(200, { ...active, verificationCode: sample }), 'unavailable'],
+    [
+      () => {
+        throw new Error('network down');
+      },
+      'unavailable',
+    ],
+  ];
+  for (const [respond, expected] of cases)
+    assert.deepEqual(
+      (await withFetch(respond, () => view(shareSample))).result,
+      expected,
+    );
+});
+
+test('AC25: the api-client share calls log nothing and the PUT goes through certificateRequest', () => {
+  const client = read('./api-client.ts');
+  const from = client.indexOf('// Unofficial Full Track certificate (#36');
+  assert.ok(from >= 0, 'certificate section');
+  const section = client.slice(from);
+  has(section, /export (?:const|async function) setCertificateShare/);
+  has(section, /export async function viewSharedCertificate\(/);
+  has(section, /certificateShareResponseSchema/);
+  has(section, /'certificate_revoked'/);
+  has(section, /'certificate_not_issued'/);
+  has(section, /method: 'PUT'/);
+  lacks(section, /console\./);
+});
+
+// --- AC28: text -----------------------------------------------------------------
+
+test('AC28: every new key holds the spec text in both languages', async () => {
+  assert.equal(newText.length, 24, 'the 24 rows of spec §7.3');
+  for (const locale of locales) {
+    const t = await text(locale);
+    for (const [key, en, ar] of newText)
+      assert.equal(at(t, key), locale === 'en' ? en : ar, `${locale} ${key}`);
+  }
+});
+
+test('AC28: share and shareErrors hold exactly the new keys, the same in both languages', async () => {
+  for (const locale of locales) {
+    const t = await text(locale);
+    assert.deepEqual(
+      Object.keys((t.share ?? {}) as Text).sort(),
+      ['metaTitle', 'notFound', 'sharedBy'],
+      `${locale} share`,
+    );
+    assert.deepEqual(
+      Object.keys((t.shareErrors ?? {}) as Text).sort(),
+      [
+        'certificate_not_issued',
+        'certificate_revoked',
+        'error',
+        'rate_limited',
+        'unavailable',
+      ],
+      `${locale} shareErrors`,
+    );
+  }
+});
+
+test('AC28: the new strings are not empty, claim nothing official, and the Arabic has no English', async () => {
+  const en = await text('en');
+  const ar = await text('ar');
+  for (const [key] of newText) {
+    const e = at(en, key);
+    const a = at(ar, key);
+    assert.ok(typeof e === 'string' && e.trim(), `en ${key}`);
+    assert.ok(typeof a === 'string' && a.trim(), `ar ${key}`);
+    assert.doesNotMatch(
+      e as string,
+      /official|accredit|seal|certified|Elzero Web School/i,
+      `en ${key}`,
+    );
+    assert.doesNotMatch(
+      a as string,
+      /(?<!غير )رسمي|معتمد|اعتماد|ختم|أكاديمية الزيرو/,
+      `ar ${key}`,
+    );
+    assert.doesNotMatch(
+      (a as string).replace('{date}', ''),
+      /[A-Za-z]/,
+      `ar ${key}: no Latin letters`,
+    );
+    assert.match(a as string, /[\u0600-\u06ff]/, `ar ${key}: Arabic`);
+    // {date} placeholders match.
+    assert.equal(
+      (e as string).includes('{date}'),
+      (a as string).includes('{date}'),
+      `${key}: {date}`,
+    );
+  }
+});
+
+// Every key and value of certificateText before #128, as on main 3bcfc9e:
+// sha256 of JSON.stringify of the sorted [dotted path, value] pairs, with the
+// #128 keys left out.
+const newTopKeys = new Set([
+  'shareTitle',
+  'shareLabel',
+  'shareDescription',
+  'shareLinkLabel',
+  'copyLink',
+  'copyLinkLabel',
+  'linkCopied',
+  'openLink',
+  'shareOnHint',
+  'sharedOn',
+  'shareNowOn',
+  'shareNowOff',
+  'shareRevoked',
+  'offConfirmTitle',
+  'offConfirmBody',
+  'offConfirm',
+  'shareErrors',
+  'share',
+]);
+const existingDigest: Record<Locale, { count: number; digest: string }> = {
+  en: {
+    count: 76,
+    digest: '352353e0ce2c17e0fc51d2f418510b4e6f6d6707eb37fbcc0247b40d3f1baf99',
+  },
+  ar: {
+    count: 76,
+    digest: 'b9dc7acb560b63bea78272fdff687c63de8dad404c4acd44c85cab123ed631ce',
+  },
+};
+const pairs = (value: unknown, prefix = ''): [string, string][] =>
+  value && typeof value === 'object'
+    ? Object.entries(value).flatMap(([k, v]) => pairs(v, `${prefix}${k}.`))
+    : [[prefix.slice(0, -1), String(value)]];
+
+test('AC28: publicShows, publicAlways and every other existing key keep their exact text', async () => {
+  for (const locale of locales) {
+    const t = await text(locale);
+    const old = pairs(t)
+      .filter(([path]) => !newTopKeys.has(path.split('.')[0]!))
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+    assert.equal(old.length, existingDigest[locale].count, `${locale} count`);
+    assert.equal(
+      createHash('sha256').update(JSON.stringify(old)).digest('hex'),
+      existingDigest[locale].digest,
+      `${locale}: existing keys unchanged`,
+    );
+    // And the #128 keys are all there.
+    for (const key of newTopKeys) assert.ok(key in t, `${locale} ${key}`);
+  }
+});
+
+// --- AC30: styles, dependencies, hidden characters ---------------------------------
+
+const header128 = '/* Certificate share link (#128, 36c)';
+const header86e = '/* Analytics restyle (86e of #86),';
+const withoutComments = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, '');
+function section() {
+  const all = read('./styles.css');
+  const start = all.indexOf(header128);
+  assert.ok(start >= 0, `styles.css has "${header128}"`);
+  const rest = all.slice(start + header128.length);
+  const next = rest.search(/\n\/\* [^\n]*\(#\d+/);
+  return {
+    all,
+    start,
+    text: next < 0 ? rest : rest.slice(0, next),
+  };
+}
+
+test('AC30: the #128 CSS section exists once, after the 86e section, and styles the share card', () => {
+  const { all, start, text: css } = section();
+  assert.equal(all.split(header128).length, 2, 'one #128 section');
+  const at86e = all.indexOf(header86e);
+  assert.ok(at86e >= 0 && start > at86e, 'appended after the 86e section');
+  const rules = withoutComments(css);
+  assert.match(rules, /\.certificate-share\b/);
+  assert.match(rules, /overflow-wrap:\s*anywhere/, 'the link wraps');
+});
+
+test('AC30: the #128 section uses only :root variables for colour and no literal colour', () => {
+  const { all, text: css } = section();
+  const rules = withoutComments(css);
+  assert.doesNotMatch(rules, /#[0-9a-f]{3,8}\b/i, 'no hex colour');
+  assert.doesNotMatch(rules, /\b(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\(/i);
+  const named =
+    /\b(white|black|red|green|blue|yellow|orange|purple|pink|gray|grey|silver|navy|teal|maroon|olive|lime|aqua|fuchsia|brown|gold|beige|ivory|azure|coral|crimson|indigo|khaki|lavender|magenta|cyan|tan|violet|snow|linen|whitesmoke|ghostwhite)\b/i;
+  for (const m of rules.matchAll(/([a-z-]+)\s*:\s*([^;{}]+)/g)) {
+    if (!/color|background|border|outline|fill|stroke|shadow/.test(m[1]!))
+      continue;
+    assert.doesNotMatch(m[2]!, named, `${m[1]}: ${m[2]}`);
+  }
+  const root = /(?:^|\n):root\s*\{([^}]*)\}/.exec(all)?.[1] ?? '';
+  for (const m of rules.matchAll(/var\(\s*(--[\w-]+)/g))
+    assert.match(root, new RegExp(`${m[1]}\\s*:`), `${m[1]} is in :root`);
+});
+
+test('AC30: the #128 section uses logical properties only', () => {
+  const rules = withoutComments(section().text);
+  const physical =
+    /(?:^|[;{\s])(margin-(?:left|right|top|bottom)|padding-(?:left|right|top|bottom)|border-(?:left|right|top|bottom)(?:-[a-z]+)?|left|right|top|bottom|(?:min-|max-)?(?:width|height))\s*:/;
+  for (const line of rules.split('\n'))
+    assert.doesNotMatch(line, physical, line.trim());
+  assert.doesNotMatch(rules, /float:\s*(left|right)/);
+  assert.doesNotMatch(rules, /text-align:\s*(left|right)/);
+});
+
+test('AC30: no raw bidi or zero-width character in the new and changed web files', () => {
+  const hidden = /[\u061C\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/u;
+  for (const path of [
+    './certificate/share.ts',
+    './certificate/certificate-view.tsx',
+    './certificate/certificate-text.ts',
+    './certificate/actions.ts',
+    './certificate/page.tsx',
+    './certificates/share/[code]/page.tsx',
+    './certificates/share/[code]/loading.tsx',
+    './certificates/verify/verify-view.tsx',
+    './api-client.ts',
+    './shell-routes.ts',
+    './content.ts',
+    './styles.css',
+    './certificate-share.test.ts',
+    './certificate-share-page.test.ts',
+  ]) {
+    assert.ok(existsSync(new URL(path, import.meta.url)), `${path} exists`);
+    const index = [...read(path)].findIndex((ch) => hidden.test(ch));
+    assert.equal(index, -1, `${path}: hidden character at code point ${index}`);
+  }
+});
+
+test('AC30: no new web dependency', () => {
+  const pkg = JSON.parse(read('../package.json')) as {
+    dependencies: Record<string, string>;
+    devDependencies: Record<string, string>;
+  };
+  assert.deepEqual(Object.keys(pkg.dependencies).sort(), [
+    '@elzero/shared',
+    '@elzero/ui',
+    '@supabase/ssr',
+    '@supabase/supabase-js',
+    'next',
+    'react',
+    'react-dom',
+  ]);
+  assert.deepEqual(Object.keys(pkg.devDependencies).sort(), [
+    '@types/react',
+    '@types/react-dom',
+    'tsx',
+  ]);
+  const share = existsSync(new URL('./certificate/share.ts', import.meta.url))
+    ? read('./certificate/share.ts')
+    : '';
+  assert.ok(share, 'certificate/share.ts');
+  for (const m of share.matchAll(/from '([^']+)'/g))
+    assert.match(m[1]!, /^(@elzero\/shared|\.{1,2}\/.*)$/, m[1]);
+  assert.doesNotMatch(share, /console\.|window|document/);
+});

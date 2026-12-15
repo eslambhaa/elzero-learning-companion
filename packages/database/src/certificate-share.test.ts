@@ -1,0 +1,550 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { after, before, test } from 'node:test';
+import * as databasePackage from './index.js';
+import { createTestDatabase } from './testing.js';
+
+// #128 (36c) AC5-AC11: certificates_private.set_share and view_shared
+// (migration 0033), called by elzero_api, and the store additions in
+// packages/database/src/certificates.ts. Spec: .abdy/jobs/128/spec.md §3-§4.
+// Contract: createCertificateStore(db) gains
+//   setShare(userId, enabled, code | null) -> { shareCode, sharedAt } | null
+//   viewShared(code) -> { status: 'active', printedName, issuedAt }
+//                     | { status: 'revoked', revokedAt } | null
+// and get(userId) returns `share: { shareCode, sharedAt } | null`. Known
+// failures throw an error whose `code` is 'invalid' | 'not_found' |
+// 'revoked' | 'code_conflict' (CertificateError). The store is read through
+// the namespace so its absence fails each test on its own.
+type Share = { shareCode: string; sharedAt: Date | string };
+type Store = {
+  get(userId: string): Promise<Record<string, unknown> | null>;
+  setShare(
+    userId: string,
+    enabled: boolean,
+    code: string | null,
+  ): Promise<Share | null>;
+  viewShared(code: string): Promise<Record<string, unknown> | null>;
+  verify(code: string): Promise<Record<string, unknown> | null>;
+};
+
+let database: Awaited<ReturnType<typeof createTestDatabase>>;
+let version = '';
+const q = (text: string, params: unknown[] = []) =>
+  database.client.query<Record<string, unknown>>(text, params);
+// The API connects as elzero_api; fixtures are written as postgres.
+async function api<T>(fn: () => Promise<T>) {
+  await database.client.exec('set session authorization elzero_api');
+  try {
+    return await fn();
+  } finally {
+    await database.client.exec('set session authorization postgres');
+  }
+}
+function store(): Store {
+  const create = (databasePackage as Record<string, unknown>)
+    .createCertificateStore;
+  assert.equal(typeof create, 'function', 'createCertificateStore exported');
+  const made = (create as (db: unknown) => Store)(database.db);
+  for (const name of ['setShare', 'viewShared'] as const)
+    assert.equal(typeof made[name], 'function', `store.${name}`);
+  return made;
+}
+const sqlSet = (actor: unknown, enabled: unknown, code: unknown) =>
+  api(
+    async () =>
+      (
+        await q('select * from certificates_private.set_share($1, $2, $3)', [
+          actor,
+          enabled,
+          code,
+        ])
+      ).rows,
+  );
+const sqlView = (code: unknown) =>
+  api(
+    async () =>
+      (await q('select * from certificates_private.view_shared($1)', [code]))
+        .rows,
+  );
+const sqlVerify = (code: unknown) =>
+  api(
+    async () =>
+      (await q('select * from certificates_private.verify($1)', [code])).rows,
+  );
+const links = async (user?: string) =>
+  (
+    await q(
+      user
+        ? 'select certificate_id, user_id, share_code from public.certificate_public_links where user_id = $1'
+        : 'select certificate_id, user_id, share_code from public.certificate_public_links',
+      user ? [user] : [],
+    )
+  ).rows;
+const messageOf = (error: unknown) =>
+  `${(error as Error).message} ${((error as Error).cause as Error | undefined)?.message ?? ''}`;
+const raises = (pattern: RegExp) => (error: unknown) =>
+  pattern.test(messageOf(error));
+const time = (value: unknown) => new Date(value as string).getTime();
+
+// Sample codes. Share codes: 24 canonical characters; verification codes: 32.
+const shareA = '0123456789abcdefghjkmnpq';
+const shareB = 'rstvwxyz0123456789abcdef';
+const shareC = 'zyxwvtsrqpnmkjhgfedcba98';
+const shareD = 'ghjkmnpqrstvwxyz01234567';
+const shareE = '89abcdefghjkmnpqrstvwxyz';
+let codes = 0;
+// A fresh 32-character verification code per certificate.
+const nextVerification = () =>
+  `${'0123456789abcdefghjkmnpqrstvwxyz'.slice(0, 28)}${(codes++)
+    .toString(32)
+    .padStart(4, '0')
+    .replace(/[ilou]/g, (c) => ({ i: 'w', l: 'x', o: 'y', u: 'z' })[c] ?? c)}`;
+
+async function newUser() {
+  const id = randomUUID();
+  await q('insert into auth.users (id) values ($1)', [id]);
+  return id;
+}
+// A learner with an issued certificate, written as the owner.
+async function learner(name = 'Eslam Bahaa') {
+  const user = await newUser();
+  const code = nextVerification();
+  const id = (
+    await q(
+      `insert into public.certificates (user_id, content_version_id, verification_code, printed_name)
+        values ($1, $2, $3, $4) returning id`,
+      [user, version, code, name],
+    )
+  ).rows[0].id as string;
+  return { user, id, code };
+}
+const revoke = (user: string) =>
+  q(
+    `update public.certificates set status = 'revoked', revoked_at = now()
+      where user_id = $1`,
+    [user],
+  );
+
+before(async () => {
+  database = await createTestDatabase();
+  const track = (
+    await q("insert into public.tracks (key) values ('front-end') returning id")
+  ).rows[0].id;
+  version = (
+    await q(
+      "insert into public.content_versions (track_id, label) values ($1, 'v1') returning id",
+      [track],
+    )
+  ).rows[0].id as string;
+});
+after(() => database.close());
+
+// --- AC5: on, on again, off, off again ---------------------------------------
+
+test('AC5: set_share(actor, true, code) inserts one row with that code, the certificate id and the user id', async () => {
+  const { user, id } = await learner();
+  const before = Date.now();
+  const rows = await sqlSet(user, true, shareA);
+  assert.equal(rows.length, 1);
+  assert.deepEqual(Object.keys(rows[0]).sort(), ['share_code', 'shared_at']);
+  assert.equal(rows[0].share_code, shareA);
+  assert.ok(Math.abs(time(rows[0].shared_at) - before) < 60_000);
+  assert.deepEqual(await links(user), [
+    { certificate_id: id, user_id: user, share_code: shareA },
+  ]);
+});
+
+test('AC5: turning on again with another code returns the first row unchanged; off deletes it; off again is a no-op', async () => {
+  const { user } = await learner();
+  const first = await sqlSet(user, true, shareB);
+  const again = await sqlSet(user, true, shareC);
+  assert.equal(again.length, 1);
+  assert.equal(again[0].share_code, shareB, 'the first code');
+  assert.equal(time(again[0].shared_at), time(first[0].shared_at));
+  assert.equal((await links(user)).length, 1);
+  assert.equal(
+    (
+      await q(
+        'select 1 from public.certificate_public_links where share_code = $1',
+        [shareC],
+      )
+    ).rows.length,
+    0,
+  );
+  assert.deepEqual(await sqlSet(user, false, null), [], 'off returns 0 rows');
+  assert.deepEqual(await links(user), []);
+  assert.deepEqual(await sqlSet(user, false, null), [], 'off again');
+  // When enabled is false, the code is ignored.
+  assert.deepEqual(await sqlSet(user, false, 'not a code'), []);
+  assert.deepEqual(await links(user), []);
+});
+
+// --- AC6: off then on makes a new code -----------------------------------------
+
+test('AC6: off then on returns a new code and the old code then gives 0 rows from view_shared', async () => {
+  const { user } = await learner('Learner Alpha');
+  await sqlSet(user, true, shareD);
+  assert.equal((await sqlView(shareD)).length, 1);
+  await sqlSet(user, false, null);
+  const renewed = await sqlSet(user, true, shareE);
+  assert.equal(renewed[0].share_code, shareE);
+  assert.notEqual(renewed[0].share_code, shareD);
+  assert.deepEqual(await sqlView(shareD), [], 'the old link never comes back');
+  assert.equal((await sqlView(shareE)).length, 1);
+  await sqlSet(user, false, null);
+});
+
+// --- AC7: refusals ---------------------------------------------------------------
+
+test('AC7: set_share with no certificate raises certificates_not_found', async () => {
+  const user = await newUser();
+  for (const enabled of [true, false])
+    await assert.rejects(
+      sqlSet(user, enabled, shareA),
+      raises(/certificates_not_found/),
+      String(enabled),
+    );
+  await assert.rejects(
+    sqlSet(randomUUID(), true, shareA),
+    raises(/certificates_not_found/),
+  );
+});
+
+test('AC7: turning on a revoked certificate with no link raises certificates_revoked and writes nothing', async () => {
+  const { user } = await learner();
+  await revoke(user);
+  await assert.rejects(
+    sqlSet(user, true, shareA.replace('0', 'z')),
+    raises(/certificates_revoked/),
+  );
+  assert.deepEqual(await links(user), []);
+});
+
+test('AC7: for a revoked certificate with a link, turning on returns the link and turning off deletes it', async () => {
+  const { user } = await learner();
+  await sqlSet(user, true, shareC);
+  await revoke(user);
+  const again = await sqlSet(user, true, shareD);
+  assert.equal(again.length, 1);
+  assert.equal(again[0].share_code, shareC, 'the existing link');
+  assert.deepEqual(await sqlSet(user, false, null), []);
+  assert.deepEqual(await links(user), []);
+  await assert.rejects(
+    sqlSet(user, true, shareD),
+    raises(/certificates_revoked/),
+    'no new link once off',
+  );
+});
+
+test('AC7: a null actor or enabled, or a bad code when enabling, raises certificates_invalid', async () => {
+  const { user } = await learner();
+  for (const [actor, enabled, code] of [
+    [null, true, shareA],
+    [null, false, null],
+    [user, null, shareA],
+    [user, true, null],
+    [user, true, shareA.toUpperCase()],
+    [user, true, shareA.slice(1)],
+    [user, true, `${shareA}0`],
+    [user, true, `u${shareA.slice(1)}`],
+    [user, true, '0123456789abcdefghjkmnpqrstvwxyz'],
+    [user, true, ''],
+  ] as const)
+    await assert.rejects(
+      sqlSet(actor, enabled, code),
+      raises(/certificates_invalid/),
+      `${actor} ${enabled} ${code}`,
+    );
+  assert.deepEqual(await links(user), []);
+});
+
+test('AC7: a share code another learner holds raises certificates_code_conflict and writes nothing', async () => {
+  const holder = await learner();
+  const other = await learner();
+  await sqlSet(holder.user, true, shareA.replace('1', 'y'));
+  await assert.rejects(
+    sqlSet(other.user, true, shareA.replace('1', 'y')),
+    raises(/certificates_code_conflict/),
+  );
+  assert.deepEqual(await links(other.user), []);
+  await sqlSet(holder.user, false, null);
+});
+
+// --- AC8: concurrency (single connection here; two connections in rls-smoke) ---
+
+test('AC8: two concurrent enables for one learner leave one row and return the same code', async () => {
+  const { user } = await learner();
+  const results = await api(() =>
+    Promise.all([
+      store().setShare(user, true, shareB.replace('r', 'p')),
+      store().setShare(user, true, shareC.replace('z', 'p')),
+    ]),
+  );
+  assert.ok(results[0] && results[1]);
+  assert.equal(results[0].shareCode, results[1].shareCode);
+  assert.equal((await links(user)).length, 1);
+});
+
+test('AC8: an enable and a revocation end consistent in either order', async () => {
+  // Revoked first: no link and a revoked refusal.
+  const first = await learner();
+  await revoke(first.user);
+  await assert.rejects(
+    api(() => store().setShare(first.user, true, shareD.replace('g', 'p'))),
+    { code: 'revoked' },
+  );
+  assert.deepEqual(await links(first.user), []);
+  // Enabled first: the link stays and shows the revoked shape.
+  const second = await learner();
+  const share = await api(() =>
+    store().setShare(second.user, true, shareE.replace('8', 'p')),
+  );
+  assert.ok(share);
+  await revoke(second.user);
+  const rows = await sqlView(share.shareCode);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].status, 'revoked');
+});
+
+// --- AC9: view_shared ------------------------------------------------------------
+
+test('AC9: view_shared shows status, name and issue date for an active certificate, with null revoked_at', async () => {
+  const { user } = await learner('إسلام بهاء');
+  await sqlSet(user, true, 'mnpqrstvwxyz0123456789ab');
+  const rows = await sqlView('mnpqrstvwxyz0123456789ab');
+  assert.equal(rows.length, 1);
+  assert.deepEqual(Object.keys(rows[0]).sort(), [
+    'issued_at',
+    'printed_name',
+    'revoked_at',
+    'status',
+  ]);
+  assert.equal(rows[0].status, 'active');
+  assert.equal(rows[0].printed_name, 'إسلام بهاء');
+  assert.ok(rows[0].issued_at);
+  assert.equal(rows[0].revoked_at, null);
+});
+
+test('AC9: view_shared withholds name and issue date once revoked and gives the revocation date', async () => {
+  const { user } = await learner('Learner Bravo');
+  await sqlSet(user, true, 'npqrstvwxyz0123456789abc');
+  await revoke(user);
+  const rows = await sqlView('npqrstvwxyz0123456789abc');
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].status, 'revoked');
+  assert.equal(rows[0].printed_name, null);
+  assert.equal(rows[0].issued_at, null);
+  assert.ok(rows[0].revoked_at);
+});
+
+test('AC9: unknown, turned off, verification-length and non-canonical codes give 0 rows; a share code given to verify gives 0 rows', async () => {
+  const { user, code } = await learner();
+  await sqlSet(user, true, 'pqrstvwxyz0123456789abcd');
+  for (const bad of [
+    'qrstvwxyz0123456789abcde',
+    'PQRSTVWXYZ0123456789ABCD',
+    ' pqrstvwxyz0123456789abcd',
+    'pqrstvwxyz0123456789abc',
+    'pqrstvwxyz0123456789abcd0',
+    code,
+    '',
+    null,
+    "pqrstvwxyz0123456789abcd'; delete from public.certificate_public_links; --",
+  ])
+    assert.deepEqual(await sqlView(bad), [], JSON.stringify(bad));
+  assert.deepEqual(
+    await sqlVerify('pqrstvwxyz0123456789abcd'),
+    [],
+    'a share code is not a verification code',
+  );
+  assert.equal((await sqlVerify(code)).length, 1, 'verify by code still works');
+  await sqlSet(user, false, null);
+  assert.deepEqual(await sqlView('pqrstvwxyz0123456789abcd'), [], 'turned off');
+  assert.equal((await sqlVerify(code)).length, 1, 'verify works when off');
+});
+
+// --- AC10: account deletion -------------------------------------------------------
+
+test('AC10: deleting the learner deletes the link and its code then gives 0 rows', async () => {
+  const { user } = await learner();
+  await sqlSet(user, true, 'qrstvwxyz0123456789abcde');
+  assert.equal((await sqlView('qrstvwxyz0123456789abcde')).length, 1);
+  await q('delete from auth.users where id = $1', [user]);
+  assert.deepEqual(await links(user), []);
+  assert.deepEqual(await sqlView('qrstvwxyz0123456789abcde'), []);
+});
+
+// --- AC11: the store -----------------------------------------------------------------
+
+test('AC11: get returns share null when off and { shareCode, sharedAt } when on', async () => {
+  const { user, code } = await learner();
+  const off = await api(() => store().get(user));
+  assert.ok(off);
+  assert.equal(off.verificationCode, code);
+  assert.ok('share' in off, 'get returns a share field');
+  assert.equal(off.share, null);
+  const set = await api(() =>
+    store().setShare(user, true, 'rstvwxyz0123456789abcdef'),
+  );
+  assert.ok(set);
+  assert.deepEqual(Object.keys(set).sort(), ['shareCode', 'sharedAt']);
+  assert.equal(set.shareCode, 'rstvwxyz0123456789abcdef');
+  assert.ok(set.sharedAt instanceof Date, 'sharedAt is a Date');
+  const on = await api(() => store().get(user));
+  const share = on?.share as Share | null;
+  assert.ok(share);
+  assert.deepEqual(Object.keys(share).sort(), ['shareCode', 'sharedAt']);
+  assert.equal(share.shareCode, 'rstvwxyz0123456789abcdef');
+  assert.ok(share.sharedAt instanceof Date);
+  assert.equal(time(share.sharedAt), time(set.sharedAt));
+  // The record carries no ids.
+  assert.deepEqual(Object.keys(on ?? {}).sort(), [
+    'issuedAt',
+    'printedName',
+    'revokedAt',
+    'share',
+    'status',
+    'verificationCode',
+  ]);
+  assert.equal(
+    await api(() => store().setShare(user, false, null)),
+    null,
+    'off resolves to null',
+  );
+  assert.equal((await api(() => store().get(user)))?.share, null);
+  assert.equal(await api(() => store().get(randomUUID())), null);
+});
+
+test("AC11: get reads the link with the learner's own RLS context, never another learner's", async () => {
+  const a = await learner();
+  const b = await learner();
+  await sqlSet(a.user, true, 'stvwxyz0123456789abcdefg');
+  assert.equal(
+    ((await api(() => store().get(a.user)))?.share as Share).shareCode,
+    'stvwxyz0123456789abcdefg',
+  );
+  assert.equal((await api(() => store().get(b.user)))?.share, null);
+  // The share read goes through RLS in the same transaction as the certificate.
+  const src = (await import('node:fs')).readFileSync(
+    new URL('./certificates.ts', import.meta.url),
+    'utf8',
+  );
+  assert.match(src, /certificates_private\.set_share\(/);
+  assert.match(src, /certificates_private\.view_shared\(/);
+  assert.match(src, /shareCodePattern/);
+});
+
+test('AC11: setShare maps not_found, revoked, invalid and code_conflict', async () => {
+  const none = await newUser();
+  await assert.rejects(
+    api(() => store().setShare(none, true, 'tvwxyz0123456789abcdefgh')),
+    { code: 'not_found' },
+  );
+  await assert.rejects(
+    api(() => store().setShare(none, false, null)),
+    {
+      code: 'not_found',
+    },
+  );
+  const revoked = await learner();
+  await revoke(revoked.user);
+  await assert.rejects(
+    api(() => store().setShare(revoked.user, true, 'tvwxyz0123456789abcdefgh')),
+    { code: 'revoked' },
+  );
+  const holder = await learner();
+  const other = await learner();
+  await api(() =>
+    store().setShare(holder.user, true, 'vwxyz0123456789abcdefghj'),
+  );
+  await assert.rejects(
+    api(() => store().setShare(other.user, true, 'vwxyz0123456789abcdefghj')),
+    { code: 'code_conflict' },
+  );
+  for (const bad of [
+    null,
+    'VWXYZ0123456789ABCDEFGHJ',
+    'not-a-code',
+    '0123456789abcdefghjkmnpqrstvwxyz',
+  ])
+    await assert.rejects(
+      api(() => store().setShare(other.user, true, bad)),
+      { code: 'invalid' },
+      String(bad),
+    );
+  assert.deepEqual(await links(other.user), []);
+});
+
+test('AC11: a bad user id throws; a non-canonical code makes no SQL call', async () => {
+  await assert.rejects(
+    api(() => store().setShare('not-a-uuid', true, 'wxyz0123456789abcdefghjk')),
+  );
+  await assert.rejects(api(() => store().setShare('not-a-uuid', false, null)));
+  // A store over a database handle that fails every query: nothing is run.
+  const create = (databasePackage as Record<string, unknown>)
+    .createCertificateStore as (db: unknown) => Store;
+  let queries = 0;
+  const counting = new Proxy(database.db as object, {
+    get(target, name, receiver) {
+      const value = Reflect.get(target, name, receiver);
+      if (typeof value !== 'function') return value;
+      return (...args: unknown[]) => {
+        queries++;
+        return (value as (...a: unknown[]) => unknown).apply(target, args);
+      };
+    },
+  });
+  const counted = create(counting);
+  for (const bad of [
+    'WXYZ0123456789ABCDEFGHJK',
+    ' wxyz0123456789abcdefghjk',
+    'wxyz0123456789abcdefghj',
+    '0123456789abcdefghjkmnpqrstvwxyz',
+    '',
+    'x'.repeat(10_000),
+  ])
+    assert.equal(await counted.viewShared(bad), null, bad);
+  await assert.rejects(counted.setShare(randomUUID(), true, 'nope'), {
+    code: 'invalid',
+  });
+  assert.equal(queries, 0, 'no SQL for a non-canonical code');
+});
+
+test('AC11: viewShared returns the verify shapes', async () => {
+  const active = await learner('Learner Charlie');
+  await sqlSet(active.user, true, 'xyz0123456789abcdefghjkm');
+  const shown = await api(() => store().viewShared('xyz0123456789abcdefghjkm'));
+  assert.ok(shown);
+  assert.deepEqual(Object.keys(shown).sort(), [
+    'issuedAt',
+    'printedName',
+    'status',
+  ]);
+  assert.equal(shown.status, 'active');
+  assert.equal(shown.printedName, 'Learner Charlie');
+  assert.ok(shown.issuedAt instanceof Date);
+  await revoke(active.user);
+  const revoked = await api(() =>
+    store().viewShared('xyz0123456789abcdefghjkm'),
+  );
+  assert.ok(revoked);
+  assert.deepEqual(Object.keys(revoked).sort(), ['revokedAt', 'status']);
+  assert.equal(revoked.status, 'revoked');
+  assert.ok(revoked.revokedAt instanceof Date);
+  assert.equal(
+    await api(() => store().viewShared('yz0123456789abcdefghjkmn')),
+    null,
+  );
+});
+
+test('AC11: store errors carry no user id or database detail', async () => {
+  const user = await newUser();
+  const error = await api(() =>
+    store().setShare(user, true, 'z0123456789abcdefghjkmnp'),
+  ).catch((e: unknown) => e as Error);
+  assert.ok(error instanceof Error);
+  assert.equal((error as Error & { code?: string }).code, 'not_found');
+  assert.equal(error.message.includes(user), false);
+  assert.equal(String(error.stack).includes(user), false);
+  assert.equal(error.message.includes('z0123456789abcdefghjkmnp'), false);
+});
