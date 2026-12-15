@@ -997,16 +997,17 @@ test('R2 B6: a newer confirmed version moves the kept copy to it, without a new 
 
 test('R2 B6: the writer moves a pending write to the new version without restarting its delay', () =>
   withTimers(async () => {
+    const B = { html: 'B', css: '' };
     const written: unknown[] = [];
     const writer = createDraftWriter(
       (key, draft) => (written.push({ key, ...draft }), true),
       () => {},
       500,
     );
-    assert.equal(writer.rebase(3), false, 'nothing pending');
+    assert.equal(writer.rebase(3, B), false, 'nothing pending');
     writer.schedule('k', { html: 'B', css: '', baseVersion: 0 });
     mock.timers.tick(400);
-    assert.equal(writer.rebase(1), true);
+    assert.equal(writer.rebase(1, B), true);
     mock.timers.tick(100);
     assert.deepEqual(written, [
       { key: 'k', html: 'B', css: '', baseVersion: 1 },
@@ -1024,11 +1025,12 @@ function memoryStorage() {
 }
 
 test("R2 B6: a kept copy this tab wrote is rebased; another tab's copy is left", () => {
+  const B = { html: 'B', css: '' };
   const storage = memoryStorage();
   const key = codeDraftKey('user-1', 'html.assignment-01');
   const tab = newDraftOwner();
   writeOwnCodeDraft(storage, key, tab, { html: 'B', css: '', baseVersion: 0 });
-  assert.equal(rebaseOwnCodeDraft(storage, key, tab, 1), true);
+  assert.equal(rebaseOwnCodeDraft(storage, key, tab, 1, B), true);
   assert.equal(readCodeDraft(storage, key)?.baseVersion, 1);
   assert.equal(readCodeDraft(storage, key)?.html, 'B');
   writeOwnCodeDraft(storage, key, newDraftOwner(), {
@@ -1036,7 +1038,7 @@ test("R2 B6: a kept copy this tab wrote is rebased; another tab's copy is left",
     css: '',
     baseVersion: 1,
   });
-  assert.equal(rebaseOwnCodeDraft(storage, key, tab, 2), false);
+  assert.equal(rebaseOwnCodeDraft(storage, key, tab, 2, B), false);
   assert.equal(readCodeDraft(storage, key)?.baseVersion, 1);
 });
 
@@ -1481,6 +1483,7 @@ test('R3 2: each local write gets a random write id, with a fallback', () => {
 });
 
 test("R3 2: two tabs with identical text: neither removes or rebases the other tab's copy", () => {
+  const same = { html: 'same', css: '' };
   const storage = memoryStorage();
   const key = codeDraftKey('user-1', 'html.assignment-01');
   const tabA = newDraftOwner();
@@ -1502,11 +1505,11 @@ test("R3 2: two tabs with identical text: neither removes or rebases the other t
     removeOwnCodeDraft(storage, key, tabA, { html: 'same', css: '' }),
     'notMine',
   );
-  assert.equal(rebaseOwnCodeDraft(storage, key, tabA, 9), false);
+  assert.equal(rebaseOwnCodeDraft(storage, key, tabA, 9, same), false);
   assert.equal(storage.items.get(key!), bRecord, 'untouched');
   assert.equal(readCodeDraft(storage, key)?.baseVersion, 3);
   // Tab B owns it.
-  assert.equal(rebaseOwnCodeDraft(storage, key, tabB, 4), true);
+  assert.equal(rebaseOwnCodeDraft(storage, key, tabB, 4, same), true);
   assert.equal(readCodeDraft(storage, key)?.baseVersion, 4);
   assert.equal(
     removeOwnCodeDraft(storage, key, tabB, { html: 'same', css: '' }),
@@ -1550,6 +1553,7 @@ test("R3 2: a record is removed only while it holds the accepted content or is t
 });
 
 test('R3 2: an old record with no write id stays readable, and only a tab that read it on load owns it', () => {
+  const old = { html: 'old', css: '' };
   const storage = memoryStorage();
   const key = codeDraftKey('user-1', 'html.assignment-01');
   storage.items.set(
@@ -1564,10 +1568,10 @@ test('R3 2: an old record with no write id stays readable, and only a tab that r
     removeOwnCodeDraft(storage, key, stranger, { html: 'old', css: '' }),
     'notMine',
   );
-  assert.equal(rebaseOwnCodeDraft(storage, key, stranger, 2), false);
+  assert.equal(rebaseOwnCodeDraft(storage, key, stranger, 2, old), false);
   const reader = newDraftOwner();
   reader.loaded = { html: 'old', css: '', writeId: null };
-  assert.equal(rebaseOwnCodeDraft(storage, key, reader, 2), true);
+  assert.equal(rebaseOwnCodeDraft(storage, key, reader, 2, old), true);
   const rebased = readCodeDraft(storage, key);
   assert.equal(rebased?.baseVersion, 2);
   assert.ok(rebased?.writeId, "rewritten as this tab's own write");
@@ -2348,4 +2352,190 @@ test('R4 7: the empty error alert stays in the accessibility tree and takes no s
     if (/code-draft-error/.test(selector))
       assert.doesNotMatch(other, /display\s*:\s*none/, selector);
   assert.match(runnerTsx(), /<p className="code-draft-error" role="alert">/);
+});
+
+// #126 round 5: a local copy moves to a newer confirmed version only while it
+// holds the content that version is the base for. When the latest local
+// write failed, the stored copy is older text; moving it would let that text
+// autosave over the account on the next load without a conflict.
+test('R5: an older stored copy of this tab is not rebased; one holding the unsent content is', () => {
+  const storage = memoryStorage();
+  const key = codeDraftKey('user-1', 'html.assignment-01');
+  const tab = newDraftOwner();
+  writeOwnCodeDraft(storage, key, tab, { html: 'A', css: '', baseVersion: 2 });
+  const before = storage.items.get(key!);
+  // The unsent content is B (its local write failed): A stays on base 2.
+  assert.equal(
+    rebaseOwnCodeDraft(storage, key, tab, 6, { html: 'B', css: '' }),
+    false,
+  );
+  assert.equal(storage.items.get(key!), before, 'untouched');
+  // CSS counts too.
+  assert.equal(
+    rebaseOwnCodeDraft(storage, key, tab, 6, { html: 'A', css: 'x' }),
+    false,
+  );
+  assert.equal(readCodeDraft(storage, key)?.baseVersion, 2);
+  // The copy holds the unsent content: it moves.
+  assert.equal(
+    rebaseOwnCodeDraft(storage, key, tab, 6, { html: 'A', css: '' }),
+    true,
+  );
+  const moved = readCodeDraft(storage, key);
+  assert.equal(moved?.baseVersion, 6);
+  assert.equal(moved?.html, 'A');
+  // The write-id rule still holds: matching text written by another tab is
+  // left.
+  writeOwnCodeDraft(storage, key, newDraftOwner(), {
+    html: 'A',
+    css: '',
+    baseVersion: 6,
+  });
+  assert.equal(
+    rebaseOwnCodeDraft(storage, key, tab, 7, { html: 'A', css: '' }),
+    false,
+  );
+  assert.equal(readCodeDraft(storage, key)?.baseVersion, 6);
+});
+
+test('R5: the writer moves a pending write only while it holds the expected content', () =>
+  withTimers(async () => {
+    const written: unknown[] = [];
+    const writer = createDraftWriter(
+      (key, draft) => (written.push({ key, ...draft }), true),
+      () => {},
+      500,
+    );
+    writer.schedule('k', { html: 'A', css: '', baseVersion: 0 });
+    assert.equal(writer.rebase(1, { html: 'B', css: '' }), false);
+    mock.timers.tick(500);
+    assert.deepEqual(written, [
+      { key: 'k', html: 'A', css: '', baseVersion: 0 },
+    ]);
+  }));
+
+test('R5: every rebase call names the unsent content (accept, recovery read, Keep mine)', () =>
+  withTimers(async () => {
+    const fake = fakeSave();
+    const rebased: [number, { html: string; css: string }][] = [];
+    const sync = createCodeDraftSync({
+      baseVersion: 0,
+      save: fake.save,
+      removeLocal: () => {},
+      rebaseLocal: (version, expected) =>
+        void rebased.push([version, { ...expected }]),
+      delayMs: draftSyncDelayMs,
+    });
+    // accept(): the save of A settles while AB is unsent.
+    sync.edit({ html: 'A', css: '' });
+    mock.timers.tick(draftSyncDelayMs);
+    await flush();
+    sync.edit({ html: 'AB', css: '' });
+    fake.settle(ok(fake.calls[0], 1));
+    await flush();
+    assert.deepEqual(rebased, [[1, { html: 'AB', css: '' }]]);
+    // resolve('mine'): AB goes on the server's version 6.
+    mock.timers.tick(draftSyncDelayMs);
+    await flush();
+    fake.settle(conflictOf(serverDraft('other', '', 6)));
+    await flush();
+    sync.edit({ html: 'ABC', css: '' });
+    sync.resolve('mine');
+    assert.deepEqual(rebased[1], [6, { html: 'ABC', css: '' }]);
+    sync.dispose();
+
+    // Recovery read: a save with no answer, then a read of that content on
+    // a newer version, keeps it unconfirmed and rebases with that content.
+    const fake2 = fakeSave();
+    const rebased2: [number, { html: string; css: string }][] = [];
+    const recovered = createCodeDraftSync({
+      baseVersion: 3,
+      content: { html: 'local', css: '' },
+      save: fake2.save,
+      load: fakeLoad([okDraft(serverDraft('B', '', 4))]).load,
+      removeLocal: () => {},
+      rebaseLocal: (version, expected) =>
+        void rebased2.push([version, { ...expected }]),
+      delayMs: 2000,
+      recoverDelaysMs: [3000],
+    });
+    recovered.recover();
+    recovered.edit({ html: 'B', css: '' });
+    mock.timers.tick(2000);
+    await flush();
+    fake2.settle(unavailable);
+    await flush();
+    mock.timers.tick(1000);
+    await flush();
+    await flush();
+    assert.deepEqual(rebased2, [[4, { html: 'B', css: '' }]]);
+    assert.equal(recovered.state().unsynced, true, 'still unconfirmed');
+    recovered.dispose();
+  }));
+
+// The page's rebase, against real storage: this tab wrote A earlier, then
+// its local write of B failed, and "Keep mine" moves the account to the
+// other device's version 6.
+async function keepMineWithStoredCopy(stored: string) {
+  const storage = memoryStorage();
+  const key = codeDraftKey('user-1', 'html.assignment-01');
+  const tab = newDraftOwner();
+  writeOwnCodeDraft(storage, key, tab, {
+    html: stored,
+    css: '',
+    baseVersion: 2,
+  });
+  const writer = createDraftWriter(
+    () => false,
+    () => {},
+    500,
+  );
+  const fake = fakeSave();
+  const sync = createCodeDraftSync({
+    baseVersion: 2,
+    confirmed: { html: 'old', css: '' },
+    save: fake.save,
+    removeLocal: () => {},
+    rebaseLocal: (version, expected) => {
+      if (writer.rebase(version, expected)) return;
+      rebaseOwnCodeDraft(storage, key, tab, version, expected);
+    },
+    delayMs: draftSyncDelayMs,
+  });
+  await openConflict(fake, sync, 'B', serverDraft('other', '', 6));
+  sync.resolve('mine');
+  sync.dispose();
+  return readCodeDraft(storage, key);
+}
+
+test('R5: after a failed local write, Keep mine leaves the older copy on its base, so the next load shows a conflict', () =>
+  withTimers(async () => {
+    const older = await keepMineWithStoredCopy('A');
+    assert.equal(older?.html, 'A');
+    assert.equal(older?.baseVersion, 2, 'not moved to version 6');
+    assert.equal(
+      codeDraftRestore(older, serverDraft('other', '', 6)),
+      'conflict',
+      'no silent autosave of the older text',
+    );
+    // The copy holds the content kept: it moves, and is sent on version 6.
+    const current = await keepMineWithStoredCopy('B');
+    assert.equal(current?.baseVersion, 6);
+    assert.equal(
+      codeDraftRestore(current, serverDraft('other', '', 6)),
+      'sync',
+    );
+  }));
+
+test('R5: the editor passes the unsent content to the pending write and the kept copy', () => {
+  const runner = runnerTsx();
+  assert.match(
+    runner,
+    /const rebaseLocal = \(baseVersion: number, expected: CodeDraftContent\)/,
+  );
+  assert.match(runner, /writer\.rebase\(baseVersion, expected\)/);
+  assert.match(
+    runner,
+    /rebaseOwnCodeDraft\(\s*storage,\s*draftKey,\s*owner\.current,\s*baseVersion,\s*expected,\s*\)/,
+  );
 });

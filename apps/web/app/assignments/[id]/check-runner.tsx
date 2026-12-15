@@ -497,13 +497,21 @@ export function CheckRunner({
       if (removal !== 'failed') writer.cancel();
       return removal;
     };
-    // The confirmed version moved on while newer content is still unsent:
-    // the pending write, or else this tab's kept copy, takes the new base.
-    const rebaseLocal = (baseVersion: number) => {
-      if (writer.rebase(baseVersion)) return;
+    // The confirmed version moved on while `expected` is still unsent: the
+    // pending write, or else this tab's kept copy, takes the new base, only
+    // while it holds that content. An older copy (the latest local write
+    // failed) keeps its old base, so a later load shows a conflict for it.
+    const rebaseLocal = (baseVersion: number, expected: CodeDraftContent) => {
+      if (writer.rebase(baseVersion, expected)) return;
       const storage = browserStorage();
       if (storage)
-        rebaseOwnCodeDraft(storage, draftKey, owner.current, baseVersion);
+        rebaseOwnCodeDraft(
+          storage,
+          draftKey,
+          owner.current,
+          baseVersion,
+          expected,
+        );
     };
     // Every load and save names the account this editor opened with.
     const load = () =>

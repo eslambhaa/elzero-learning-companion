@@ -203,9 +203,10 @@ export function createDraftWriter(
       timer = setTimeout(() => flush(), delayMs);
     },
     // Moves a pending write to a newer confirmed version (#126) without
-    // restarting its delay. False when nothing is pending.
-    rebase(baseVersion: number) {
-      if (!pending) return false;
+    // restarting its delay, only while it holds `expected` (the content the
+    // version is confirmed for). False when nothing such is pending.
+    rebase(baseVersion: number, expected: Content) {
+      if (!pending || !sameText(pending.draft, expected)) return false;
       pending = { key: pending.key, draft: { ...pending.draft, baseVersion } };
       return true;
     },
@@ -386,16 +387,22 @@ export function removeOwnCodeDraft(
 }
 
 // Moves a kept local copy this tab owns to the version the server confirmed
-// since it was written (as a new write of this tab). A copy another tab
-// wrote is left. True when the copy holds the new version.
+// since it was written (as a new write of this tab), only while it holds
+// `expected`, the content that is still unsent on that version. A copy
+// another tab wrote is left, and so is an older copy of this tab's (the
+// latest local write failed): moving that one would let its older text
+// autosave over the account on the next load without a conflict (#126
+// round 5). True when the copy holds the new version.
 export function rebaseOwnCodeDraft(
   storage: DraftStorage,
   key: string | null,
   owner: DraftOwner,
   baseVersion: number,
+  expected: Content,
 ) {
   const stored = readCodeDraft(storage, key);
   if (!stored || !ownsCodeDraft(stored, owner)) return false;
+  if (!sameText(stored, expected)) return false;
   if (stored.baseVersion === baseVersion) return true;
   const wasLoaded = isRecord(stored, owner.loaded);
   const written = writeOwnCodeDraft(storage, key, owner, {

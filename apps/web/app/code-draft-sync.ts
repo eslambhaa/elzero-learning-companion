@@ -191,7 +191,7 @@ export type LocalDraftRemoval = 'removed' | 'notMine' | 'failed';
 // the server accepts the latest content (removeLocal gets that content, so
 // the page can leave a copy another tab wrote since). When the confirmed
 // version moves on while newer content is still unsent, rebaseLocal gets the
-// new version for the local copy. A 429 schedules one retry at Retry-After.
+// new version and that content, so only a local copy holding it moves. A 429 schedules one retry at Retry-After.
 // A save with no answer (unavailable) may still have been stored, so its
 // content stays unconfirmed until a later save settles it. 'accountChanged'
 // stops the sync for good and keeps the local copy.
@@ -218,7 +218,8 @@ export function createCodeDraftSync({
   // that failed).
   load?: () => Promise<CodeDraftResult>;
   removeLocal: (accepted: CodeDraftContent) => LocalDraftRemoval | void;
-  rebaseLocal?: (baseVersion: number) => void;
+  // `expected` is the unsent content the new version is the base for.
+  rebaseLocal?: (baseVersion: number, expected: CodeDraftContent) => void;
   onChange?: () => void;
   delayMs?: number;
   recoverDelaysMs?: readonly number[];
@@ -279,8 +280,8 @@ export function createCodeDraftSync({
     base = draft.version;
     known = held;
     unconfirmed = false;
-    if (unsynced()) {
-      rebaseLocal?.(base);
+    if (latest && unsynced()) {
+      rebaseLocal?.(base, latest);
       schedule();
     } else removeLocal(latest ?? held);
   };
@@ -309,7 +310,7 @@ export function createCodeDraftSync({
       const moved = base !== server.version;
       base = server.version;
       known = { html: server.html, css: server.css };
-      if (moved) rebaseLocal?.(base);
+      if (moved) rebaseLocal?.(base, latest);
       schedule();
     } else open(server);
   };
@@ -452,7 +453,7 @@ export function createCodeDraftSync({
         base = server.version;
         known = { html: server.html, css: server.css };
         unconfirmed = false;
-        if (unsynced()) rebaseLocal?.(base);
+        if (latest && unsynced()) rebaseLocal?.(base, latest);
         else removeLocal(latest ?? known);
         notify();
         void flush();
