@@ -577,3 +577,48 @@ test('round 2: new-tab links carry a hidden hint, rows name their group, and pre
   assert.match(textOf(undated), /Elzero Web School/);
   assert.doesNotMatch(textOf(undated), /retrieved/);
 });
+
+test('AC19 (#83c): the official-test row links to the assessment page for available and absent only', () => {
+  const withQuiz = (key: string, quiz: Stage['quiz']) =>
+    stages.map((entry) => (entry.key === key ? { ...entry, quiz } : entry));
+  const available = {
+    state: 'available' as const,
+    ...evidence,
+    quizUrl: 'https://example.org/quiz',
+  };
+  const absent = { state: 'absent' as const, ...evidence };
+  for (const [locale, label] of [
+    ['en', 'Test details'],
+    ['ar', 'تفاصيل الاختبار'],
+  ] as const) {
+    for (const [key, quiz] of [
+      ['html', available],
+      ['html', absent],
+      ['command-line', available],
+      ['command-line', absent],
+    ] as const) {
+      const where = `${locale} ${key} ${quiz.state}`;
+      const row = aside(render(key, { locale }, withQuiz(key, quiz)));
+      const details = links(row).filter((entry) =>
+        entry.href.startsWith('/assessments/'),
+      );
+      assert.equal(details.length, 1, `${where}: one details link`);
+      const [link] = details as [(typeof details)[number]];
+      assert.equal(link.href, `/assessments/${encodeURIComponent(key)}`, where);
+      assert.equal(link.text, label, where);
+      assert.match(link.attrs, /class="stage-quiz-details"/, where);
+      assert.doesNotMatch(link.attrs, /target=/, `${where}: same tab`);
+      const rowAt = row.indexOf('<div class="stage-quiz">');
+      assert.ok(
+        rowAt >= 0 && rowAt < row.indexOf('/assessments/'),
+        `${where}: inside the official-test row`,
+      );
+    }
+    const unknown = aside(render('html', { locale }));
+    assert.doesNotMatch(
+      unknown,
+      /\/assessments\//,
+      `${locale}: none for unknown`,
+    );
+  }
+});
