@@ -623,7 +623,7 @@ Apply it before you deploy the API and web that use it. If the web goes out firs
 
 Owner steps:
 
-1. Review the PR: the migration (RLS, grants, `save_draft`) and the `GET` and `PUT /v1/assignments/:id/draft` routes. Merge only after your yes, at a quiet time: the deploys start on merge, so go straight on to steps 2 to 4.
+1. Review the PR: the migration (RLS, grants, `save_draft`) and the `GET` and `PUT /v1/assignments/:id/draft` routes. Merge only after your yes.
 2. In the project folder, get the merged code: `git checkout main && git pull`, then `pnpm install --frozen-lockfile`.
 3. Apply it with the owner connection, as in [deploy](deploy.md) (session pooler, port 5432). Type your own connection string where shown and never paste it into chat or a file in the repo:
    `MIGRATION_DATABASE_URL='<your owner connection string>' pnpm --filter @elzero/database db:migrate`
