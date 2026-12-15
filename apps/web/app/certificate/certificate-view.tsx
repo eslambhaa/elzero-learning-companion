@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useId, useRef, useState, useTransition } from 'react';
-import { useRouter } from 'next/navigation';
+import { unstable_rethrow, useRouter } from 'next/navigation';
 import {
   AppIcon,
   Banner,
@@ -8,6 +8,7 @@ import {
   Card,
   ModalDialog,
   StatusBadge,
+  Switch,
 } from '@elzero/ui';
 import {
   PRINTED_NAME_MAX,
@@ -17,12 +18,22 @@ import {
 } from '@elzero/shared';
 import type { Locale } from '../preferences';
 import { CertificateDocument } from './certificate-document';
+import { setShareAction } from './actions';
 import {
   certificateText,
   withDate,
   type CertificateErrorKey,
+  type CertificateShareErrorKey,
 } from './certificate-text';
 import { certificateVerifyAddress, printCertificate } from './print';
+import {
+  certificateShareAddress,
+  shareSwitchDisabled,
+  shownShare,
+  shownShareError,
+  type LocalShare,
+  type LocalShareError,
+} from './share';
 
 export type CertificateActions = {
   // Resolves to an error kind, or null once the certificate is issued.
@@ -38,12 +49,41 @@ const errorKeys: CertificateErrorKey[] = [
 ];
 const errorKeyOf = (value: string): CertificateErrorKey =>
   errorKeys.find((key) => key === value) ?? 'error';
+const shareErrorKeys: CertificateShareErrorKey[] = [
+  'certificate_revoked',
+  'certificate_not_issued',
+  'certificate_share_stale',
+  'certificate_share_changed',
+  'rate_limited',
+  'unavailable',
+  'unknown',
+];
+const shareErrorKeyOf = (value: string): CertificateShareErrorKey =>
+  shareErrorKeys.find((key) => key === value) ?? 'error';
+// Round 5: the page no longer matches the signed-in account or the stored
+// link. Nothing changed; the view says why and loads a fresh /me.
+// Round 6: 'unknown' (the answer was lost, so the change may or may not have
+// gone through) is a warning too and also loads a fresh /me. No state is
+// guessed.
+const staleShareKeys: CertificateShareErrorKey[] = [
+  'certificate_share_stale',
+  'certificate_share_changed',
+  'unknown',
+];
+const refreshShareKeys: CertificateShareErrorKey[] = [
+  ...staleShareKeys,
+  'certificate_not_issued',
+];
 
 // The learner's certificate (#36, 36a): locked below 100% Full Track, a name
 // form and a confirm step when eligible, and the issued summary. The API
 // decides every state; this only shows it and forwards the typed name.
 // #127 (36b): an active certificate also shows the printable document and a
 // Download PDF button that opens the browser's print window.
+// #128 (36c): an issued certificate also has a public link switch (off by
+// default) when /me carries `share`. Turning it off asks first; the view
+// keeps the last confirmed state from the action's answer until a fresh /me
+// arrives (round 2: the card shows right after issuing, without a reload).
 export function CertificateView({
   locale,
   me,
@@ -75,8 +115,29 @@ export function CertificateView({
     certificateVerifyAddress(null),
   );
   const [pending, start] = useTransition();
+  // The public link: undefined when /me has no `share` (no card). A change
+  // made here is tied to the /me shown when it came back; a fresh /me from
+  // router.refresh() replaces it (see shownShare).
+  const [localShare, setLocalShare] = useState<LocalShare | null>(null);
+  const share = shownShare(me, localShare);
+  const shownMe = useRef(me);
+  const [confirmOff, setConfirmOff] = useState(false);
+  const [shareNotice, setShareNotice] = useState<'on' | 'off' | null>(null);
+  // Round 6: an error is tied to the /me shown when it came back; a refresh
+  // kind goes once fresh server data arrives (see shownShareError).
+  const [localShareError, setShareError] = useState<LocalShareError | null>(
+    null,
+  );
+  const shareError = shownShareError(me, localShareError);
+  const [linkCopy, setLinkCopy] = useState<'copied' | 'failed' | null>(null);
+  // The page origin for the absolute link, read after mount.
+  const [origin, setOrigin] = useState<string | null>(null);
+  const [sharing, startSharing] = useTransition();
   const statusHeading = useRef<HTMLHeadingElement>(null);
   const messages = useRef<HTMLDivElement>(null);
+  // The revoked note, which takes focus when a change disables the switch.
+  const shareNote = useRef<HTMLParagraphElement>(null);
+  const focusShareNote = useRef(false);
 
   // After issuing, the page re-renders as issued: focus its status heading.
   useEffect(() => {
@@ -86,7 +147,18 @@ export function CertificateView({
     if (error) messages.current?.focus();
   }, [error]);
   useEffect(() => {
+    shownMe.current = me;
+  }, [me]);
+  // Turning off the link of a revoked certificate disables the switch that
+  // had focus: focus its note instead of the page body.
+  useEffect(() => {
+    if (!focusShareNote.current) return;
+    focusShareNote.current = false;
+    shareNote.current?.focus();
+  }, [share]);
+  useEffect(() => {
     setVerifyAddress(certificateVerifyAddress(window.location.origin));
+    setOrigin(window.location.origin);
   }, []);
 
   const date = (iso: string) =>
@@ -368,7 +440,169 @@ export function CertificateView({
       <p className="hint">{t.deletion}</p>
     </Card>
   );
-  if (!active) return summary;
+  // The public link card (#128, 36c), only when /me carries `share`.
+  const shareOn = share?.enabled === true;
+  const applyShare = (run: () => ReturnType<typeof setShareAction>) =>
+    startSharing(async () => {
+      setShareError(null);
+      setShareNotice(null);
+      setLinkCopy(null);
+      const showShareError = (kind: CertificateShareErrorKey) =>
+        setShareError({
+          me: shownMe.current,
+          kind,
+          refresh: refreshShareKeys.includes(kind),
+        });
+      // A request whose answer never comes back rejects; show the Banner
+      // instead of crashing the page. Round 6: it may still have reached
+      // the server, so nothing is applied and a fresh /me shows the result.
+      let result: Awaited<ReturnType<typeof setShareAction>>;
+      try {
+        result = await run();
+      } catch (error) {
+        unstable_rethrow(error);
+        showShareError('unknown');
+        router.refresh();
+        return;
+      }
+      if (result.share) {
+        focusShareNote.current = shareSwitchDisabled(active, result.share);
+        setLocalShare({ me: shownMe.current, share: result.share });
+        setShareNotice(result.share.enabled ? 'on' : 'off');
+        return;
+      }
+      // The switch keeps its last confirmed state.
+      const kind = shareErrorKeyOf(result.error ?? 'error');
+      showShareError(kind);
+      // A stale page (another account signed in, or the link changed
+      // elsewhere) or a lost answer ('unknown') applies nothing and reloads
+      // /me from the server.
+      if (refreshShareKeys.includes(kind)) router.refresh();
+    });
+  // Round 5: every change names the certificate this page shows, and
+  // turning off names the link it shows, so the API refuses a stale page.
+  const shownCode = certificate.verificationCode;
+  const turnOn = () => applyShare(() => setShareAction(true, shownCode));
+  const turnOff = () => {
+    setConfirmOff(false);
+    const shownLink = share?.enabled ? share.shareCode : null;
+    applyShare(() => setShareAction(false, shownCode, shownLink));
+  };
+  const copyLink = async () => {
+    if (!share?.enabled) return;
+    try {
+      await navigator.clipboard.writeText(
+        certificateShareAddress(origin, share.shareCode),
+      );
+      setLinkCopy('copied');
+    } catch {
+      setLinkCopy('failed');
+    }
+  };
+  const shareCard = share && (
+    <Card
+      aria-labelledby={`${id}-share`}
+      className="certificate-card certificate-share"
+    >
+      <h3 id={`${id}-share`} className="certificate-share-title">
+        {t.shareTitle}
+      </h3>
+      {shareError && (
+        <Banner
+          tone={staleShareKeys.includes(shareError) ? 'warning' : 'danger'}
+        >
+          {t.shareErrors[shareError]}
+        </Banner>
+      )}
+      <Switch
+        checked={shareOn}
+        onChange={(next) => (next ? turnOn() : setConfirmOff(true))}
+        label={t.shareLabel}
+        description={t.shareDescription}
+        busy={sharing}
+        disabled={shareSwitchDisabled(active, share)}
+      />
+      {shareSwitchDisabled(active, share) && (
+        <p className="hint" ref={shareNote} tabIndex={-1}>
+          {t.shareRevoked}
+        </p>
+      )}
+      <p className="hint" aria-live="polite">
+        {shareNotice === 'on'
+          ? t.shareNowOn
+          : shareNotice === 'off'
+            ? t.shareNowOff
+            : ''}
+      </p>
+      {share.enabled && (
+        <div className="certificate-share-link">
+          <span className="certificate-row-label">{t.shareLinkLabel}</span>
+          <span className="certificate-share-address">
+            <bdi dir="ltr" className="mono">
+              {certificateShareAddress(origin, share.shareCode)}
+            </bdi>
+          </span>
+          <span className="certificate-share-actions">
+            <Button
+              variant="text"
+              aria-label={t.copyLinkLabel}
+              onClick={copyLink}
+            >
+              {t.copyLink}
+            </Button>
+            <a
+              href={`/certificates/share/${share.shareCode}`}
+              className="certificate-action"
+            >
+              {t.openLink}
+            </a>
+          </span>
+          <p className="hint" aria-live="polite">
+            {linkCopy === 'copied'
+              ? t.linkCopied
+              : linkCopy === 'failed'
+                ? t.copyFailed
+                : ''}
+          </p>
+          <p className="hint">{t.shareOnHint}</p>
+          <p className="hint">{withDate(t.sharedOn, date(share.sharedAt))}</p>
+        </div>
+      )}
+      <ModalDialog
+        open={confirmOff}
+        onClose={() => setConfirmOff(false)}
+        title={t.offConfirmTitle}
+        closeLabel={t.close}
+        className="certificate-modal"
+        describedBy={`${id}-off-body`}
+      >
+        {confirmOff && (
+          <>
+            <p id={`${id}-off-body`}>{t.offConfirmBody}</p>
+            <div className="certificate-dialog-actions">
+              <Button
+                variant="text"
+                onClick={() => setConfirmOff(false)}
+                data-autofocus
+              >
+                {t.back}
+              </Button>
+              <Button onClick={turnOff}>{t.offConfirm}</Button>
+            </div>
+          </>
+        )}
+      </ModalDialog>
+    </Card>
+  );
+  if (!active)
+    return shareCard ? (
+      <div className="certificate-revoked-stack">
+        {summary}
+        {shareCard}
+      </div>
+    ) : (
+      summary
+    );
   return (
     <div className="certificate-layout">
       <CertificateDocument
@@ -400,6 +634,7 @@ export function CertificateView({
           </p>
           <p className="hint">{t.publicAlways}</p>
         </Card>
+        {shareCard}
       </div>
     </div>
   );

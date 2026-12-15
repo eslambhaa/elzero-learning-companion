@@ -1669,9 +1669,9 @@ const gating: Record<string, string> = {
   './admin/reason-field.tsx':
     '6252fcc4e5609fce75c6d9569121b922a5fdb22d2b7a1ed325828b6f1e4d343a',
   './api-client.ts':
-    'fcca728bef211c32ed20d0958c9fd511d4ef41ea779097b759518b16b9335022',
+    '070318d1b82b28732d323c0e0f32650fbbd6d7053ad81469ee1e2af504bd93c2',
   './content.ts':
-    '1bb220f82ccbb044564c007dc02e691b1eed59d1994cd21aef06187174626420',
+    '8950b6dd696c31c172e303e9fb14814669f2c7b94f7c9483988909ea94f945c0',
   './page-content.tsx':
     'd32f1ae20873a0e5fd46d3e710dfa4ce9ea09a2d8060c6fc16a16225ca20be67',
   './shell.tsx':
@@ -1925,9 +1925,9 @@ test('AC22: one 86a section, last in styles.css, after the 85b and 85c sections,
   assert.doesNotMatch(headerLine, /\(#\d/, 'no "(#" + digit in the header');
   // The 85b and 85c "last section" checks still hold.
   const after85b = all.slice(all.indexOf(header85b) + header85b.length);
-  assert.equal(/\n\/\* [^\n]*\(#(?!85b\b)\d+/.exec(after85b), null);
+  assert.equal(/\n\/\* [^\n]*\(#(?!85b\b|128\b)\d+/.exec(after85b), null);
   const after85c = all.slice(all.indexOf(header85c));
-  assert.equal(/\n\/\* [^\n]*\(#\d+/.exec(after85c), null);
+  assert.equal(/\n\/\* [^\n]*\(#(?!128\b)\d+/.exec(after85c), null);
 });
 
 test('AC22: styles.css before the 86a section is byte for byte the abdy/85c file (append only)', () => {

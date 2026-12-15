@@ -1,14 +1,19 @@
 import { randomBytes } from 'node:crypto';
 import type {
   CertificateRecord,
+  CertificateShareRecord,
   CertificateStore,
+  CertificateVerification,
   ProgressStore,
 } from '@elzero/database';
 import {
   certificateIssueResponseSchema,
   certificateIssueSchema,
   certificateMeResponseSchema,
+  certificateShareResponseSchema,
+  certificateShareUpdateSchema,
   certificateVerifyResponseSchema,
+  normalizeShareCode,
   normalizeVerificationCode,
   problemDetailsSchema,
   verificationCodeAlphabet,
@@ -24,11 +29,18 @@ import { createWriteLimit } from './write-limit.js';
 export const CERTIFICATE_WRITES_PER_WINDOW = 10;
 export const CERTIFICATE_VERIFICATIONS_PER_WINDOW = 120;
 const VERIFY_BUCKET = 'verify';
+// Share link (#128, 36c): switch changes per learner per window (apart from
+// issuance), and anonymous shared-page lookups per window for the whole API
+// process, in one bucket apart from verification by code, so a popular link
+// cannot starve verification or the reverse.
+export const CERTIFICATE_SHARE_WRITES_PER_WINDOW = 10;
+export const CERTIFICATE_SHARE_VIEWS_PER_WINDOW = 120;
+const SHARE_BUCKET = 'share';
 
-// 20 bytes from the CSPRNG as lower-case Crockford base32: 32 characters,
-// 160 bits. Independent of the learner, the certificate id and the time.
-export function generateVerificationCode(): string {
-  const bytes = randomBytes(20);
+// byteCount bytes from the CSPRNG as lower-case Crockford base32, no
+// padding. Independent of the learner, the certificate id and the time.
+function crockfordRandom(byteCount: number): string {
+  const bytes = randomBytes(byteCount);
   let bits = 0;
   let buffer = 0;
   let out = '';
@@ -44,14 +56,25 @@ export function generateVerificationCode(): string {
   return out;
 }
 
-// Any path that names the verify route, in any spelling the router would
-// not match (any case, repeated slashes, percent-encoding, any separator
-// after "verify"), is logged with what follows "verify" cut to 4
+// Verification code: 20 bytes, 32 characters, 160 bits.
+export function generateVerificationCode(): string {
+  return crockfordRandom(20);
+}
+
+// Share code: 15 bytes, 24 characters, 120 bits. A different length from the
+// verification code, so neither can be read as the other.
+export function generateShareCode(): string {
+  return crockfordRandom(15);
+}
+
+// Any path that names the verify or share route, in any spelling the router
+// would not match (any case, repeated slashes, percent-encoding, any
+// separator after "verify" or "share"), is logged with what follows cut to 4
 // characters. Only the first 512 characters of a path are looked at or
 // logged, and the pattern has no nested repetition, so a hostile path costs
 // linear time.
 const MAX_LOGGED_PATH = 512;
-const verifyPrefix = /\/certificates\/+verify/i;
+const publicPrefix = /\/certificates\/+(verify|share)/i;
 const leadingSeparators = /^[^\p{L}\p{N}]+/u;
 function decodedPath(url: string): string {
   try {
@@ -60,13 +83,22 @@ function decodedPath(url: string): string {
     return url;
   }
 }
-export function isCertificateVerifyPath(url: string): boolean {
+// The public certificate route a path names first, if any.
+export function certificatePublicPath(url: string): 'verify' | 'share' | null {
   const path = decodedPath(url.split('?')[0] ?? '');
-  return verifyPrefix.test(path.slice(0, MAX_LOGGED_PATH));
+  const match = publicPrefix.exec(path.slice(0, MAX_LOGGED_PATH));
+  if (!match) return null;
+  return match[1].toLowerCase() === 'share' ? 'share' : 'verify';
+}
+export function isCertificateVerifyPath(url: string): boolean {
+  return certificatePublicPath(url) === 'verify';
+}
+export function isCertificateSharePath(url: string): boolean {
+  return certificatePublicPath(url) === 'share';
 }
 export function maskCertificatePath(url: string): string {
   const head = decodedPath(url).slice(0, MAX_LOGGED_PATH);
-  const match = verifyPrefix.exec(head);
+  const match = publicPrefix.exec(head);
   if (!match)
     return url.length > MAX_LOGGED_PATH
       ? `${url.slice(0, MAX_LOGGED_PATH)}…`
@@ -82,6 +114,16 @@ const errors = {
   invalid_request: [400, 'The request is invalid.'],
   not_eligible: [403, 'The certificate requires 100% of the Full Track.'],
   certificate_not_found: [404, 'No certificate matches this code.'],
+  certificate_not_issued: [409, 'No certificate has been issued.'],
+  certificate_revoked: [409, 'A revoked certificate cannot be shared.'],
+  certificate_share_stale: [
+    409,
+    'The page shows another certificate. Reload it and try again.',
+  ],
+  certificate_share_changed: [
+    409,
+    'The public link has changed. Reload the page and try again.',
+  ],
   rate_limited: [429, 'Please try again later.'],
   internal_error: [500, 'Something went wrong.'],
   service_unavailable: [503, 'Certificates are not configured.'],
@@ -120,6 +162,31 @@ function view(row: CertificateRecord) {
   };
 }
 
+// The learner's link as the API shows it: off, or on with its code.
+function shareView(share: CertificateShareRecord | null | undefined) {
+  return share
+    ? {
+        enabled: true as const,
+        shareCode: share.shareCode,
+        sharedAt: share.sharedAt.toISOString(),
+      }
+    : { enabled: false as const };
+}
+
+// The public body of verify and of a shared link: a revoked certificate
+// shows only its status and revocation date.
+function publicView(result: CertificateVerification) {
+  return certificateVerifyResponseSchema.parse(
+    result.status === 'active'
+      ? {
+          status: 'active',
+          printedName: result.printedName,
+          issuedAt: result.issuedAt.toISOString(),
+        }
+      : { status: 'revoked', revokedAt: result.revokedAt.toISOString() },
+  );
+}
+
 // Full Track complete: integer counts, never a floating percent. The lean
 // completion read has the same formula as GET /v1/progress without its
 // per-stage access queries.
@@ -141,9 +208,13 @@ export function registerCertificates(
   store: CertificateStore | null,
   progress: ProgressStore | null,
   generate: () => string = generateVerificationCode,
+  generateShare: () => string = generateShareCode,
 ) {
   const writeLimit = createWriteLimit({
     maxPerWindow: CERTIFICATE_WRITES_PER_WINDOW,
+  });
+  const shareLimit = createWriteLimit({
+    maxPerWindow: CERTIFICATE_SHARE_WRITES_PER_WINDOW,
   });
 
   v1.get('/certificates/me', async (request, reply) => {
@@ -157,6 +228,7 @@ export function registerCertificates(
         return certificateMeResponseSchema.parse({
           state: 'issued',
           certificate: view(row),
+          share: shareView(row.share),
         });
       const { done, percent } = await fullTrackDone(progress, userId);
       // No profile name exists yet; the token identity is never used.
@@ -209,7 +281,9 @@ export function registerCertificates(
           })),
         );
       try {
-        const existing = await store.get(userId);
+        // The certificate alone: issuing never reads certificate_public_links,
+        // so it keeps working before migration 0033 is applied (#128).
+        const existing = await store.find(userId);
         if (existing)
           return reply.code(200).send(
             certificateIssueResponseSchema.parse({
@@ -251,6 +325,103 @@ export function registerCertificates(
       }
     },
   });
+
+  // The learner turns their public link on or off (#128, 36c). The learner
+  // is always the token's user; turning on makes a fresh random share code
+  // (the store keeps an existing link), turning off deletes the link. The
+  // body names the certificate the page showed (its verification code): a
+  // tab left open for another account gets 409 certificate_share_stale and
+  // changes nothing. Turning off also names the link the page showed, and
+  // set_share retires only that link (409 certificate_share_changed when
+  // another one is stored). No code is ever logged.
+  v1.put('/certificates/me/share', {
+    // An empty, malformed or non-JSON body is an invalid request.
+    errorHandler: (error, request, reply) => {
+      if (error.code?.startsWith('FST_ERR_CTP_'))
+        return reject(request, reply, 'invalid_request', [
+          { path: 'body', code: 'invalid_type' },
+        ]);
+      request.log.error(
+        { category: 'certificate_share_failed' },
+        'certificate share failed',
+      );
+      return reject(request, reply, 'internal_error');
+    },
+    handler: async (request, reply) => {
+      const userId = request.userId;
+      if (!userId) return reject(request, reply, 'unauthorized');
+      if (!store) return reject(request, reply, 'service_unavailable');
+      const limit = shareLimit.check(userId);
+      if (!('ok' in limit)) {
+        reply.header('Retry-After', String(limit.retryAfterSeconds));
+        return reject(request, reply, 'rate_limited');
+      }
+      const body = certificateShareUpdateSchema.safeParse(request.body);
+      if (!body.success)
+        return reject(
+          request,
+          reply,
+          'invalid_request',
+          body.error.issues.map((issue) => ({
+            path: ['body', ...issue.path].join('.'),
+            code: issue.code,
+          })),
+        );
+      const update = body.data;
+      try {
+        // The certificate alone, for the token's user. A learner with none
+        // is told so; a different certificate means the page is stale.
+        const shown = await store.find(userId);
+        if (!shown) return reject(request, reply, 'certificate_not_issued');
+        if (shown.verificationCode !== update.verificationCode)
+          return reject(request, reply, 'certificate_share_stale');
+        let share: CertificateShareRecord | null;
+        if (!update.enabled)
+          share = await store.setShare(userId, false, update.shareCode);
+        else {
+          try {
+            share = await store.setShare(userId, true, generateShare());
+          } catch (error) {
+            if (failureCode(error) !== 'code_conflict') throw error;
+            request.log.warn(
+              { category: 'certificate_share_code_conflict' },
+              'certificate share code conflict',
+            );
+            share = await store.setShare(userId, true, generateShare());
+          }
+          if (!share) throw new Error('No share link returned.');
+        }
+        return reply
+          .code(200)
+          .send(
+            certificateShareResponseSchema.parse({ share: shareView(share) }),
+          );
+      } catch (error) {
+        const code = failureCode(error);
+        if (code === 'not_found')
+          return reject(request, reply, 'certificate_not_issued');
+        if (code === 'revoked')
+          return reject(request, reply, 'certificate_revoked');
+        if (code === 'share_changed')
+          return reject(request, reply, 'certificate_share_changed');
+        request.log.error(
+          {
+            category:
+              code === 'code_conflict'
+                ? 'certificate_share_code_conflict'
+                : 'certificate_share_failed',
+          },
+          'certificate share failed',
+        );
+        // The owner stopped sharing (execute revoked on set_share).
+        return reject(
+          request,
+          reply,
+          code === 'unavailable' ? 'service_unavailable' : 'internal_error',
+        );
+      }
+    },
+  });
 }
 
 // The anonymous verification route. Register it in its own /v1 plugin with
@@ -289,24 +460,71 @@ export function createCertificateVerification(store: CertificateStore | null) {
           try {
             const result = await store.verify(code);
             if (!result) return reject(request, reply, 'certificate_not_found');
-            return certificateVerifyResponseSchema.parse(
-              result.status === 'active'
-                ? {
-                    status: 'active',
-                    printedName: result.printedName,
-                    issuedAt: result.issuedAt.toISOString(),
-                  }
-                : {
-                    status: 'revoked',
-                    revokedAt: result.revokedAt.toISOString(),
-                  },
-            );
+            return publicView(result);
           } catch {
             request.log.error(
               { category: 'certificate_verify_failed' },
               'certificate verify failed',
             );
             return reject(request, reply, 'internal_error');
+          }
+        },
+      );
+    },
+    notFound(request: FastifyRequest, reply: FastifyReply) {
+      return (
+        admit(request, reply) ?? reject(request, reply, 'certificate_not_found')
+      );
+    },
+  };
+}
+
+// The anonymous shared-link route (#128, 36c), registered like verification
+// in the open /v1 plugin: any Authorization header is ignored and the answer
+// is the same for every caller. Unknown, malformed, turned-off and deleted
+// links are one identical 404, also for share URLs the route does not match
+// (notFound). It shows exactly what verification shows, never a code.
+export function createCertificateSharing(store: CertificateStore | null) {
+  const viewLimit = createWriteLimit({
+    maxPerWindow: CERTIFICATE_SHARE_VIEWS_PER_WINDOW,
+  });
+  // The public headers and the shared limit; a reply when over the limit.
+  const admit = (request: FastifyRequest, reply: FastifyReply) => {
+    reply.header('Cache-Control', 'no-store');
+    reply.header('X-Robots-Tag', 'noindex, nofollow');
+    reply.header('Referrer-Policy', 'no-referrer');
+    const limit = viewLimit.check(SHARE_BUCKET);
+    if ('ok' in limit) return null;
+    reply.header('Retry-After', String(limit.retryAfterSeconds));
+    return reject(request, reply, 'rate_limited');
+  };
+  return {
+    register(v1: FastifyInstance) {
+      v1.get<{ Params: { code: string } }>(
+        '/certificates/share/:code',
+        async (request, reply) => {
+          const limited = admit(request, reply);
+          if (limited) return limited;
+          if (!store) return reject(request, reply, 'service_unavailable');
+          const code = normalizeShareCode(String(request.params.code ?? ''));
+          if (!code) return reject(request, reply, 'certificate_not_found');
+          try {
+            const result = await store.viewShared(code);
+            if (!result) return reject(request, reply, 'certificate_not_found');
+            return publicView(result);
+          } catch (error) {
+            request.log.error(
+              { category: 'certificate_share_view_failed' },
+              'certificate share view failed',
+            );
+            // The owner stopped sharing (execute revoked on view_shared).
+            return reject(
+              request,
+              reply,
+              failureCode(error) === 'unavailable'
+                ? 'service_unavailable'
+                : 'internal_error',
+            );
           }
         },
       );

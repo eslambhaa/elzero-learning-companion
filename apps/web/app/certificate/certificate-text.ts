@@ -78,6 +78,48 @@ export const certificateText = {
       unavailable: 'Certificates are not available right now.',
       error: 'Something went wrong. Try again.',
     },
+    // The optional public share link (#128, 36c).
+    shareTitle: 'Public link',
+    shareLabel: 'Share a public link',
+    shareDescription:
+      'Off by default. Anyone with the link sees the status, your printed name and the issue date. Your verification code works whether the link is on or off.',
+    shareLinkLabel: 'Your public link',
+    copyLink: 'Copy link',
+    copyLinkLabel: 'Copy public link',
+    linkCopied: 'Link copied.',
+    openLink: 'Open the public page',
+    shareOnHint:
+      'Turning the link off stops it at once. Turning it on again makes a new link.',
+    sharedOn: 'Link made on {date}.',
+    shareNowOn: 'Public link is on.',
+    shareNowOff: 'Public link is off.',
+    shareRevoked: 'A revoked certificate cannot be shared.',
+    offConfirmTitle: 'Turn off the public link?',
+    offConfirmBody:
+      'The current link stops working at once and cannot be restored. If you turn sharing on again, you get a new link.',
+    offConfirm: 'Turn off',
+    shareErrors: {
+      certificate_revoked: 'A revoked certificate cannot be shared.',
+      certificate_not_issued: 'Issue your certificate first.',
+      certificate_share_stale:
+        'This page is out of date: another account is signed in now. Nothing was changed. The page is refreshing.',
+      certificate_share_changed:
+        'Your public link changed in another tab or device. Nothing was changed. The page is refreshing to show the current link.',
+      rate_limited: 'Too many changes. Wait a minute and try again.',
+      unavailable: 'Sharing is not available right now.',
+      // Round 6: the answer was lost (network error, timeout, server error).
+      unknown:
+        'The change may or may not have gone through. The page is refreshing to show the current state.',
+      error: 'Something went wrong. Try again.',
+    },
+    // The public page of a shared link (/certificates/share/[code]).
+    share: {
+      metaTitle: 'Shared certificate',
+      notFound:
+        'This link does not work. It may have been turned off, or it may be wrong.',
+      sharedBy:
+        'Shared by the certificate holder, who can turn this link off at any time.',
+    },
     verify: {
       title: 'Check a certificate',
       codeLabel: 'Verification code',
@@ -171,6 +213,44 @@ export const certificateText = {
       unavailable: 'الشهادات غير متاحة حاليًا.',
       error: 'حدث خطأ. حاول مرة أخرى.',
     },
+    // The optional public share link (#128, 36c).
+    shareTitle: 'الرابط العام',
+    shareLabel: 'مشاركة رابط عام',
+    shareDescription:
+      'مُغلق افتراضيًا. يرى كل من لديه الرابط الحالة واسمك المطبوع وتاريخ الإصدار. يعمل رقم التحقق سواء كان الرابط مفعّلًا أم لا.',
+    shareLinkLabel: 'رابطك العام',
+    copyLink: 'نسخ الرابط',
+    copyLinkLabel: 'نسخ الرابط العام',
+    linkCopied: 'تم نسخ الرابط.',
+    openLink: 'افتح الصفحة العامة',
+    shareOnHint: 'إيقاف الرابط يوقفه فورًا، وتفعيله من جديد يُنشئ رابطًا جديدًا.',
+    sharedOn: 'أُنشئ الرابط في {date}.',
+    shareNowOn: 'الرابط العام مفعّل.',
+    shareNowOff: 'الرابط العام متوقف.',
+    shareRevoked: 'لا يمكن مشاركة شهادة ملغاة.',
+    offConfirmTitle: 'هل تريد إيقاف الرابط العام؟',
+    offConfirmBody:
+      'سيتوقف الرابط الحالي فورًا ولا يمكن استعادته. إذا فعّلت المشاركة من جديد ستحصل على رابط جديد.',
+    offConfirm: 'إيقاف',
+    shareErrors: {
+      certificate_revoked: 'لا يمكن مشاركة شهادة ملغاة.',
+      certificate_not_issued: 'أصدِر شهادتك أولًا.',
+      certificate_share_stale:
+        'هذه الصفحة لم تعد محدّثة، فقد سُجّل الدخول بحساب آخر. لم يتغيّر شيء، ويجري تحديث الصفحة الآن.',
+      certificate_share_changed:
+        'تغيّر رابطك العام من تبويب أو جهاز آخر. لم يتغيّر شيء، ويجري تحديث الصفحة لعرض الرابط الحالي.',
+      rate_limited: 'تغييرات كثيرة. انتظر دقيقة ثم حاول مرة أخرى.',
+      unavailable: 'المشاركة غير متاحة حاليًا.',
+      unknown:
+        'قد يكون التغيير تمّ وقد لا يكون. يجري تحديث الصفحة لعرض الحالة الحالية.',
+      error: 'حدث خطأ. حاول مرة أخرى.',
+    },
+    // The public page of a shared link (/certificates/share/[code]).
+    share: {
+      metaTitle: 'شهادة مُشارَكة',
+      notFound: 'هذا الرابط لا يعمل. ربما أُوقف أو أنه غير صحيح.',
+      sharedBy: 'شاركها صاحب الشهادة، ويمكنه إيقاف هذا الرابط في أي وقت.',
+    },
     verify: {
       title: 'تحقق من شهادة',
       codeLabel: 'رقم التحقق',
@@ -202,6 +282,7 @@ export const certificateText = {
 
 export type CertificateText = (typeof certificateText)['en'];
 export type CertificateErrorKey = keyof CertificateText['errors'];
+export type CertificateShareErrorKey = keyof CertificateText['shareErrors'];
 
 export const withDate = (template: string, date: string) =>
   template.replace('{date}', date);

@@ -4,7 +4,9 @@ export function isPublicRoute(pathname: string): boolean {
   return (
     ['/', '/login', '/onboarding'].includes(pathname) ||
     pathname === '/certificates/verify' ||
-    pathname.startsWith('/certificates/verify/')
+    pathname.startsWith('/certificates/verify/') ||
+    // A shared certificate link (#128, 36c).
+    pathname.startsWith('/certificates/share/')
   );
 }
 

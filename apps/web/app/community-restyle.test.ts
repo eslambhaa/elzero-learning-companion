@@ -1449,9 +1449,9 @@ const unchanged: Record<string, string> = {
   './community/actions.ts':
     '93770b31763b51cd915a6ff77aa27a306b57719e77679d7573a77799d8e504d2',
   './api-client.ts':
-    'fcca728bef211c32ed20d0958c9fd511d4ef41ea779097b759518b16b9335022',
+    '070318d1b82b28732d323c0e0f32650fbbd6d7053ad81469ee1e2af504bd93c2',
   './content.ts':
-    '1bb220f82ccbb044564c007dc02e691b1eed59d1994cd21aef06187174626420',
+    '8950b6dd696c31c172e303e9fb14814669f2c7b94f7c9483988909ea94f945c0',
   './page-content.tsx':
     'd32f1ae20873a0e5fd46d3e710dfa4ce9ea09a2d8060c6fc16a16225ca20be67',
 };
@@ -1710,7 +1710,7 @@ test('AC22: one 85c section, last in styles.css, after the #85b section, with a 
   assert.doesNotMatch(headerLine, /\(#\d/, 'no "(#" + digit in the header');
   // The #85b AC22 check still finds no later section.
   const after85b = all.slice(all.indexOf(header85b) + header85b.length);
-  assert.equal(/\n\/\* [^\n]*\(#(?!85b\b)\d+/.exec(after85b), null);
+  assert.equal(/\n\/\* [^\n]*\(#(?!85b\b|128\b)\d+/.exec(after85b), null);
 });
 
 test('AC22: the 85c section styles every new class (and only it does), overrides the table, consent and friends rows, and has no habits- selector', () => {

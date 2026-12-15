@@ -1920,7 +1920,7 @@ const unchanged: Record<string, string> = {
   './admin/admin-nav.tsx':
     '67f55726e6414ecf3e50af1656a66be11ebffd761fb9eac2486e6d5a4731208d',
   './api-client.ts':
-    'fcca728bef211c32ed20d0958c9fd511d4ef41ea779097b759518b16b9335022',
+    '070318d1b82b28732d323c0e0f32650fbbd6d7053ad81469ee1e2af504bd93c2',
 };
 const server: Record<string, string> = {
   '../middleware.ts':
@@ -2166,10 +2166,10 @@ test('AC24: one 86b section, last in styles.css, after the 86a, 85c and 85b sect
   assert.doesNotMatch(headerLine, /\(#\d/, 'no "(#" + digit in the header');
   // The 85b, 85c and 86a "last section" checks still hold.
   const after85b = all.slice(all.indexOf(header85b) + header85b.length);
-  assert.equal(/\n\/\* [^\n]*\(#(?!85b\b)\d+/.exec(after85b), null);
+  assert.equal(/\n\/\* [^\n]*\(#(?!85b\b|128\b)\d+/.exec(after85b), null);
   for (const earlier of [header85c, header86a])
     assert.equal(
-      /\n\/\* [^\n]*\(#\d+/.exec(all.slice(all.indexOf(earlier))),
+      /\n\/\* [^\n]*\(#(?!128\b)\d+/.exec(all.slice(all.indexOf(earlier))),
       null,
     );
 });

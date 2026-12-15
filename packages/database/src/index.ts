@@ -406,6 +406,8 @@ export {
   type CertificateFailure,
   type CertificateIssueResult,
   type CertificateRecord,
+  type CertificateRecordWithShare,
+  type CertificateShareRecord,
   type CertificateStore,
   type CertificateVerification,
 } from './certificates.js';

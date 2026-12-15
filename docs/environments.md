@@ -665,3 +665,63 @@ grant execute on function code_drafts_private.save_draft(uuid, text, text, text,
 Then run the `verify:staging` command and the checks above again (`can_save` is `true` only for `elzero_api`), and redeploy this API and web if you rolled them back.
 
 Dropping the table deletes every learner's drafts, so it needs a separate reviewed migration, together with `delete from drizzle.__drizzle_migrations where created_at = 1766448000000;` to remove the 0032 record (journal entry 32).
+
+### Certificate share links migration
+
+Migration `0033_certificate_public_links` (#128, B036c) must follow `0032_code_drafts`; if main moves, renumber it. It adds `public.certificate_public_links`: one row means a learner's optional public link is on, no row means it is off. Each row holds the `certificate_id` (primary key, references `public.certificates` with `on delete cascade`), the `user_id` (references `auth.users` with `on delete cascade`), a random `share_code` (24 lower-case Crockford characters, checked) and `created_at`, with unique indexes on `user_id` and `share_code`. Rows are inserted and deleted, never updated: the `before update` trigger `public.certificate_public_links_guard()` raises `certificates_immutable` for every role, the owner included. The table has forced RLS (`force row level security`), all privileges revoked from `public`, `anon`, `authenticated`, `service_role` and `elzero_api`, a column `select` grant on `user_id`, `share_code` and `created_at` (not `certificate_id`) and a select-own policy for `authenticated`, and an owner policy. It adds two `security definer` functions with an empty search path to the existing `certificates_private` schema: `set_share(uuid, boolean, text)` turns the actor's link on (the text is the new code; an existing link is returned unchanged; refused for a revoked certificate with no link) or off (the text is the share code the learner's page showed, required and canonical: the link is deleted only if it is still that link; with no link it is a no-op; when another link is stored, made in another tab or device, it changes nothing and raises `certificates_share_changed`), and `view_shared(text)` returns what verification by code returns (status, printed name and issue date, or only the status and revocation date when revoked). Both are revoked from every client role by name and granted to `elzero_api` only, so `issue` and `verify` keep their 0024 grants. The share code is never the verification code: verification by code keeps working whether a link is on or off. No existing table, grant, policy or function changes, and nothing is backfilled. The migration runs in one transaction, so a failure changes nothing. It is security-sensitive and goes to the owner for review before merge; the team never applies it.
+
+Deploy window: Render (API) and Vercel (web) deploy the merge by themselves, so the new API goes out before the migration is applied. Until 0033 is applied, `GET /v1/certificates/me` fails for learners with a certificate (no real learner holds one yet) and the share routes answer `500`; verification by code and issuing (`POST /v1/certificates`, which reads only the certificate) keep working. Apply the migration within a few minutes after merging, at a quiet time. If you ever deploy by hand, apply it before you deploy the API, and deploy the web, then the API. The web on main checks `/me` strictly and rejects the `share` field the new API adds, so with the new API and the old web, learners with a certificate see the certificate error until the new web is out. The new web works with the old API: the certificate page simply shows no share card, and a share address says "This link does not work".
+
+Owner steps:
+
+1. Review the PR: the migration (RLS, grants, the trigger, `set_share` and `view_shared`) and the `PUT /v1/certificates/me/share` and `GET /v1/certificates/share/:code` routes. Merge only after your yes, at a quiet time: the deploys start on merge, so go straight on to steps 2 to 4.
+2. In the project folder, get the merged code: `git checkout main && git pull`, then `pnpm install --frozen-lockfile`.
+3. Apply it with the owner connection, as in [deploy](deploy.md) (session pooler, port 5432). Type your own connection string where shown and never paste it into chat or a file in the repo:
+   `MIGRATION_DATABASE_URL='<your owner connection string>' pnpm --filter @elzero/database db:migrate`
+   It prints `Migrations applied.` On `Migrations failed`, nothing changed; send the team the error text without the connection string.
+4. Run `VERIFY_DATABASE_URL='<your owner connection string>' pnpm --filter @elzero/database verify:staging` and the checks below.
+5. Check that both deploys (Render and Vercel) finished, then as a test learner with a fixture certificate, open `/certificate`, turn the public link on, open the link in a signed-out window and see the certificate status, then turn the link off and see "This link does not work" at the old address. Verification by code keeps working throughout.
+
+Checks:
+
+```sql
+select c.relrowsecurity, c.relforcerowsecurity
+from pg_class c where c.oid = 'public.certificate_public_links'::regclass;
+
+select r.role,
+  has_table_privilege(r.role, 'public.certificate_public_links', 'INSERT, UPDATE, DELETE') as can_write,
+  has_any_column_privilege(r.role, 'public.certificate_public_links', 'SELECT') as can_read,
+  has_column_privilege(r.role, 'public.certificate_public_links', 'certificate_id', 'SELECT') as can_read_id,
+  has_function_privilege(r.role, 'certificates_private.set_share(uuid, boolean, text)', 'EXECUTE') as can_set,
+  has_function_privilege(r.role, 'certificates_private.view_shared(text)', 'EXECUTE') as can_view,
+  has_function_privilege(r.role, 'certificates_private.issue(uuid, text, text)', 'EXECUTE') as can_issue,
+  has_function_privilege(r.role, 'certificates_private.verify(text)', 'EXECUTE') as can_verify
+from (values ('anon'), ('authenticated'), ('service_role'), ('elzero_api')) as r(role);
+
+select p.oid::regprocedure, p.prosecdef, p.proconfig
+from pg_proc p
+where p.oid in ('certificates_private.set_share(uuid, boolean, text)'::regprocedure,
+  'certificates_private.view_shared(text)'::regprocedure);
+```
+
+The first returns `true` and `true` (RLS enabled and forced). In the second, `can_write` and `can_read_id` are `false` for every role, `can_read` is `true` only for `authenticated`, and `can_set`, `can_view`, `can_issue` and `can_verify` are `true` only for `elzero_api` (so the 0024 grants on `issue` and `verify` survived). The last returns `true` and `{search_path=""}` for both functions. `pnpm --filter @elzero/database test` and `pnpm --filter @elzero/api test` run the synthetic fixture checks, and `pnpm test:local-rls` on a local stack after `pnpm local:migrate` shows that a learner cannot write `certificate_public_links` through PostgREST and reads only their own row, that `anon` reads nothing, and that an enable racing an admin revocation ends consistent.
+
+To reverse it, first stop new links and every shared page while keeping the data. From the owner connection:
+
+```sql
+revoke execute on function certificates_private.set_share(uuid, boolean, text), certificates_private.view_shared(text) from elzero_api;
+```
+
+The share routes then answer `503 service_unavailable`, so the switch on `/certificate` fails with "Sharing is not available right now" and shared pages show that the check is not available right now; verification by code is untouched. To turn sharing back on later, grant it again from the owner connection, because `db:migrate` skips 0033 once it is recorded and will not grant it again:
+
+```sql
+grant execute on function certificates_private.set_share(uuid, boolean, text), certificates_private.view_shared(text) to elzero_api;
+```
+
+Then run the `verify:staging` command and the checks above again. To turn every link off at once (learners can turn sharing on again and get new links):
+
+```sql
+delete from public.certificate_public_links;
+```
+
+Removing the feature for good needs a separate reviewed migration (`drop function certificates_private.set_share(uuid, boolean, text), certificates_private.view_shared(text); drop table public.certificate_public_links; drop function public.certificate_public_links_guard();`), together with `delete from drizzle.__drizzle_migrations where created_at = 1766534400000;` to remove the 0033 record (journal entry 33). Never drop the `certificates_private` schema: the 36a and 37c functions live there.

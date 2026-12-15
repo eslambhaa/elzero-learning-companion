@@ -1,13 +1,25 @@
 import { eq, sql } from 'drizzle-orm';
-import { verificationCodePattern } from '@elzero/shared';
+import { shareCodePattern, verificationCodePattern } from '@elzero/shared';
 import { withUserContext, type Database } from './index.js';
-import { certificates } from './schema.js';
+import { certificatePublicLinks, certificates } from './schema.js';
 
 // Unofficial Full Track certificate (#36, 36a). Reads of the learner's own
 // row go through RLS; issuance and public verification go through
 // certificates_private (migration 0024), which only the API role executes.
-// Nothing here returns a user id or a certificate id.
-export type CertificateFailure = 'invalid' | 'not_eligible' | 'code_conflict';
+// The optional share link (#128, 36c) is read with the learner's own row and
+// written and viewed through certificates_private.set_share / view_shared
+// (migration 0033). Nothing here returns a user id or a certificate id.
+// 'unavailable' is a refused privilege (SQLSTATE 42501), such as the owner
+// revoking execute on set_share / view_shared to stop sharing (#128).
+// 'share_changed' is turning off a link other than the one the page showed.
+export type CertificateFailure =
+  | 'invalid'
+  | 'not_eligible'
+  | 'code_conflict'
+  | 'not_found'
+  | 'revoked'
+  | 'share_changed'
+  | 'unavailable';
 
 export class CertificateError extends Error {
   constructor(readonly code: CertificateFailure) {
@@ -22,19 +34,35 @@ export type CertificateRecord = {
   issuedAt: Date;
   revokedAt: Date | null;
 };
+export type CertificateShareRecord = { shareCode: string; sharedAt: Date };
+export type CertificateRecordWithShare = CertificateRecord & {
+  share: CertificateShareRecord | null;
+};
 export type CertificateIssueResult = CertificateRecord & { created: boolean };
 export type CertificateVerification =
   | { status: 'active'; printedName: string; issuedAt: Date }
   | { status: 'revoked'; revokedAt: Date };
 
 export type CertificateStore = {
-  get(userId: string): Promise<CertificateRecord | null>;
+  // The certificate and its share link (GET /v1/certificates/me).
+  get(userId: string): Promise<CertificateRecordWithShare | null>;
+  // The certificate alone, never certificate_public_links, so issuing works
+  // before migration 0033 is applied.
+  find(userId: string): Promise<CertificateRecord | null>;
   issue(
     userId: string,
     code: string,
     name: string,
   ): Promise<CertificateIssueResult>;
   verify(code: string): Promise<CertificateVerification | null>;
+  // code: the new share code when enabling, the shown (expected current)
+  // share code when disabling. Both must be canonical.
+  setShare(
+    userId: string,
+    enabled: boolean,
+    code: string | null,
+  ): Promise<CertificateShareRecord | null>;
+  viewShared(code: string): Promise<CertificateVerification | null>;
 };
 
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
@@ -42,14 +70,19 @@ const failures: CertificateFailure[] = [
   'invalid',
   'not_eligible',
   'code_conflict',
+  'not_found',
+  'revoked',
+  'share_changed',
 ];
 
-// Maps the fixed messages raised by certificates_private and drops
-// everything else, so no database detail (or user id) leaks.
+// Maps the fixed messages raised by certificates_private, and a refused
+// privilege to 'unavailable', and drops everything else, so no database
+// detail (or user id) leaks.
 function failureOf(error: unknown): CertificateFailure | null {
   for (let e: unknown = error; e instanceof Error; e = e.cause) {
     const match = failures.find((code) => e.message === `certificates_${code}`);
     if (match) return match;
+    if ((e as { code?: unknown }).code === '42501') return 'unavailable';
   }
   return null;
 }
@@ -66,6 +99,29 @@ const status = (value: unknown): 'active' | 'revoked' => {
   throw new Error('Invalid certificate record.');
 };
 
+const certificateColumns = {
+  verificationCode: certificates.verificationCode,
+  printedName: certificates.printedName,
+  status: certificates.status,
+  issuedAt: certificates.issuedAt,
+  revokedAt: certificates.revokedAt,
+};
+function record(row: {
+  verificationCode: string;
+  printedName: string;
+  status: unknown;
+  issuedAt: unknown;
+  revokedAt: unknown;
+}): CertificateRecord {
+  return {
+    verificationCode: row.verificationCode,
+    printedName: row.printedName,
+    status: status(row.status),
+    issuedAt: date(row.issuedAt),
+    revokedAt: row.revokedAt === null ? null : date(row.revokedAt),
+  };
+}
+
 export function createCertificateStore(db: Database): CertificateStore {
   const guard = async <T>(run: () => Promise<T>): Promise<T> => {
     try {
@@ -79,26 +135,42 @@ export function createCertificateStore(db: Database): CertificateStore {
   return {
     async get(userId) {
       checkId(userId);
+      // The certificate and its link are read in one transaction, both
+      // through RLS (the learner's own rows only).
+      const found = await withUserContext(db, userId, async (tx) => {
+        const [row] = await tx
+          .select(certificateColumns)
+          .from(certificates)
+          .where(eq(certificates.userId, userId));
+        if (!row) return null;
+        const [link] = await tx
+          .select({
+            shareCode: certificatePublicLinks.shareCode,
+            createdAt: certificatePublicLinks.createdAt,
+          })
+          .from(certificatePublicLinks)
+          .where(eq(certificatePublicLinks.userId, userId));
+        return { row, link };
+      });
+      if (!found) return null;
+      const { row, link } = found;
+      return {
+        ...record(row),
+        share: link
+          ? { shareCode: link.shareCode, sharedAt: date(link.createdAt) }
+          : null,
+      };
+    },
+    async find(userId) {
+      checkId(userId);
+      // The learner's own certificate through RLS, with no share link read.
       const [row] = await withUserContext(db, userId, (tx) =>
         tx
-          .select({
-            verificationCode: certificates.verificationCode,
-            printedName: certificates.printedName,
-            status: certificates.status,
-            issuedAt: certificates.issuedAt,
-            revokedAt: certificates.revokedAt,
-          })
+          .select(certificateColumns)
           .from(certificates)
           .where(eq(certificates.userId, userId)),
       );
-      if (!row) return null;
-      return {
-        verificationCode: row.verificationCode,
-        printedName: row.printedName,
-        status: status(row.status),
-        issuedAt: date(row.issuedAt),
-        revokedAt: row.revokedAt === null ? null : date(row.revokedAt),
-      };
+      return row ? record(row) : null;
     },
     async issue(userId, code, name) {
       checkId(userId);
@@ -133,26 +205,76 @@ export function createCertificateStore(db: Database): CertificateStore {
       // A code that is not canonical cannot exist: no SQL for it.
       if (typeof code !== 'string' || !verificationCodePattern.test(code))
         return null;
-      const [row] = await guard(() =>
+      return verification(
+        await guard(() =>
+          db
+            .select(verificationColumns)
+            .from(sql`certificates_private.verify(${code}::text)`),
+        ),
+      );
+    },
+    async setShare(userId, enabled, code) {
+      checkId(userId);
+      if (typeof enabled !== 'boolean') throw new CertificateError('invalid');
+      // The new code when enabling, the shown link when disabling.
+      if (typeof code !== 'string' || !shareCodePattern.test(code))
+        throw new CertificateError('invalid');
+      const rows = await guard(() =>
         db
           .select({
-            status: sql<string>`status`,
-            printedName: sql<string | null>`printed_name`,
-            issuedAt: sql<string | Date | null>`issued_at`,
-            revokedAt: sql<string | Date | null>`revoked_at`,
+            shareCode: sql<string>`share_code`,
+            sharedAt: sql<string | Date>`shared_at`,
           })
-          .from(sql`certificates_private.verify(${code}::text)`),
+          .from(
+            sql`certificates_private.set_share(${userId}::uuid, ${enabled}::boolean, ${code}::text)`,
+          ),
       );
-      if (!row) return null;
-      if (row.status === 'active' && row.printedName && row.issuedAt)
-        return {
-          status: 'active',
-          printedName: row.printedName,
-          issuedAt: date(row.issuedAt),
-        };
-      if (row.status === 'revoked' && row.revokedAt)
-        return { status: 'revoked', revokedAt: date(row.revokedAt) };
-      throw new Error('Invalid certificate record.');
+      if (!enabled) return null;
+      const [row] = rows;
+      if (!row || !shareCodePattern.test(row.shareCode))
+        throw new Error('Certificate call failed.');
+      return { shareCode: row.shareCode, sharedAt: date(row.sharedAt) };
+    },
+    async viewShared(code) {
+      // A code that is not canonical cannot exist: no SQL for it.
+      if (typeof code !== 'string' || !shareCodePattern.test(code)) return null;
+      return verification(
+        await guard(() =>
+          db
+            .select(verificationColumns)
+            .from(sql`certificates_private.view_shared(${code}::text)`),
+        ),
+      );
     },
   };
+}
+
+const verificationColumns = {
+  status: sql<string>`status`,
+  printedName: sql<string | null>`printed_name`,
+  issuedAt: sql<string | Date | null>`issued_at`,
+  revokedAt: sql<string | Date | null>`revoked_at`,
+};
+
+// The public shapes of verify and view_shared: a revoked certificate shows
+// only its status and revocation date.
+function verification(
+  rows: {
+    status: string;
+    printedName: string | null;
+    issuedAt: string | Date | null;
+    revokedAt: string | Date | null;
+  }[],
+): CertificateVerification | null {
+  const [row] = rows;
+  if (!row) return null;
+  if (row.status === 'active' && row.printedName && row.issuedAt)
+    return {
+      status: 'active',
+      printedName: row.printedName,
+      issuedAt: date(row.issuedAt),
+    };
+  if (row.status === 'revoked' && row.revokedAt)
+    return { status: 'revoked', revokedAt: date(row.revokedAt) };
+  throw new Error('Invalid certificate record.');
 }

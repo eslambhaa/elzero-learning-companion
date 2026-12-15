@@ -55,9 +55,12 @@ import {
   type ReportReason,
   certificateIssueResponseSchema,
   certificateMeResponseSchema,
+  certificateShareResponseSchema,
   certificateVerifyResponseSchema,
   type CertificateIssueResponse,
   type CertificateMeResponse,
+  type CertificateShareResponse,
+  type CertificateShareUpdate,
   type CertificateVerifyResponse,
   adminMeResponseSchema,
   auditFeedResponseSchema,
@@ -1544,42 +1547,63 @@ export type CertificateError =
   | 'failed'
   | 'not_eligible'
   | 'invalid_request'
-  | 'rate_limited';
+  | 'rate_limited'
+  | 'certificate_revoked'
+  | 'certificate_not_issued'
+  | 'certificate_share_stale'
+  | 'certificate_share_changed'
+  // Round 6: a share change whose answer was lost; it may or may not have
+  // gone through.
+  | 'unknown';
 export type CertificateResult<T> =
   { ok: true; data: T } | { ok: false; error: CertificateError };
 const certificateCodes: CertificateError[] = [
   'not_eligible',
   'invalid_request',
   'rate_limited',
+  'certificate_revoked',
+  'certificate_not_issued',
+  'certificate_share_stale',
+  'certificate_share_changed',
 ];
+const certificatePaths = {
+  GET: '/v1/certificates/me',
+  POST: '/v1/certificates',
+  // The learner's public link switch (#128, 36c).
+  PUT: '/v1/certificates/me/share',
+} as const;
 
 async function certificateRequest<T>(
-  init: { method: 'GET' } | { method: 'POST'; body: object },
+  init:
+    | { method: 'GET' }
+    | { method: 'POST'; body: object }
+    | { method: 'PUT'; body: object },
   schema: { safeParse(value: unknown): { success: boolean; data?: T } },
 ): Promise<CertificateResult<T>> {
   const base = process.env.NEXT_PUBLIC_API_URL;
   if (!base) return { ok: false, error: 'unavailable' };
   const token = await sessionToken();
   if (!token) return { ok: false, error: 'unauthenticated' };
+  // Round 6: a share change (PUT) whose answer was lost may still have
+  // committed: a network error or timeout, a server or gateway error other
+  // than the API's own 503 service_unavailable, or a 2xx body that does not
+  // parse. Those are 'unknown', so the view reloads /me instead of keeping
+  // its old state. GET and POST keep their kinds.
+  const lost = (kind: CertificateError): CertificateError =>
+    init.method === 'PUT' ? 'unknown' : kind;
   try {
-    const response = await fetch(
-      new URL(
-        init.method === 'GET' ? '/v1/certificates/me' : '/v1/certificates',
-        base,
-      ),
-      {
-        method: init.method,
-        headers: {
-          authorization: `Bearer ${token}`,
-          ...(init.method === 'POST' && {
-            'content-type': 'application/json',
-          }),
-        },
-        ...(init.method === 'POST' && { body: JSON.stringify(init.body) }),
-        cache: 'no-store',
-        signal: AbortSignal.timeout(timeoutMs),
+    const response = await fetch(new URL(certificatePaths[init.method], base), {
+      method: init.method,
+      headers: {
+        authorization: `Bearer ${token}`,
+        ...(init.method !== 'GET' && {
+          'content-type': 'application/json',
+        }),
       },
-    );
+      ...(init.method !== 'GET' && { body: JSON.stringify(init.body) }),
+      cache: 'no-store',
+      signal: AbortSignal.timeout(timeoutMs),
+    });
     if (!response.ok) {
       const code = problemDetailsSchema.safeParse(
         await response.json().catch(() => null),
@@ -1587,14 +1611,21 @@ async function certificateRequest<T>(
       const known = certificateCodes.find((c) => c === code);
       if (known) return { ok: false, error: known };
       const kind = errorKindForStatus(response.status);
-      return { ok: false, error: kind === 'invalid' ? 'failed' : kind };
+      const error = kind === 'invalid' ? 'failed' : kind;
+      return {
+        ok: false,
+        error:
+          response.status >= 500 && code !== 'service_unavailable'
+            ? lost(error)
+            : error,
+      };
     }
     const result = schema.safeParse(await response.json().catch(() => null));
     return result.success && result.data !== undefined
       ? { ok: true, data: result.data }
-      : { ok: false, error: 'failed' };
+      : { ok: false, error: lost('failed') };
   } catch {
-    return { ok: false, error: 'unavailable' };
+    return { ok: false, error: lost('unavailable') };
   }
 }
 export const getCertificate = () =>
@@ -1606,6 +1637,16 @@ export const issueCertificate = (printedName: string) =>
   certificateRequest<CertificateIssueResponse>(
     { method: 'POST', body: { printedName } },
     certificateIssueResponseSchema,
+  );
+// Turns the learner's public link on or off (#128, 36c). The update names
+// the certificate the page showed and, when turning off, the link it showed
+// (round 5), so the API refuses a stale page (certificate_share_stale) or a
+// link that changed meanwhile (certificate_share_changed). The share code in
+// the answer is the learner's own; no code is ever logged.
+export const setCertificateShare = (update: CertificateShareUpdate) =>
+  certificateRequest<CertificateShareResponse>(
+    { method: 'PUT', body: update },
+    certificateShareResponseSchema,
   );
 
 // Public verification (#36, 36a). Never sends the visitor's session token:
@@ -1620,6 +1661,30 @@ export async function verifyCertificate(
   try {
     const response = await fetch(
       new URL(`/v1/certificates/verify/${encodeURIComponent(code)}`, base),
+      { cache: 'no-store', signal: AbortSignal.timeout(timeoutMs) },
+    );
+    if (response.status === 404) return 'not_found';
+    if (response.status === 429) return 'rate_limited';
+    if (!response.ok) return 'unavailable';
+    const result = certificateVerifyResponseSchema.safeParse(
+      await response.json().catch(() => null),
+    );
+    return result.success ? result.data : 'unavailable';
+  } catch {
+    return 'unavailable';
+  }
+}
+
+// A shared certificate link (#128, 36c). Like verifyCertificate: never sends
+// the visitor's session token, and the share code is never logged.
+export async function viewSharedCertificate(
+  code: string,
+): Promise<CertificateVerifyResult> {
+  const base = process.env.NEXT_PUBLIC_API_URL;
+  if (!base) return 'unavailable';
+  try {
+    const response = await fetch(
+      new URL(`/v1/certificates/share/${encodeURIComponent(code)}`, base),
       { cache: 'no-store', signal: AbortSignal.timeout(timeoutMs) },
     );
     if (response.status === 404) return 'not_found';

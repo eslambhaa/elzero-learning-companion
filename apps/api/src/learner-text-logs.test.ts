@@ -283,3 +283,136 @@ test('#126 AC15: a sentinel code draft (html and css) never reaches a log line',
   assert.ok(!unknown.body.includes('DRAFT-CSS-SENTINEL'), 'no echo on 400');
   assertClean(extra, 'draft with an extra field');
 });
+
+// #128 (36c) AC20: the certificate share routes. The printed name and the
+// share code are the learner's; neither reaches a log line on success, on
+// a refusal or when the store fails with an error that repeats them.
+//   PUT /v1/certificates/me/share     share code (generated, returned)
+//   GET /v1/certificates/me           printed name, share code
+//   GET /v1/certificates/share/:code  printed name (public), share code (URL)
+const nameSentinel = 'NAMESENTINEL Bahaa';
+const shareSample = 'sentnpqrstvwxyz012345678';
+const verifySample = '0123456789abcdefghjkmnpqrstvwxyz';
+function certificateApp(mode: 'ok' | 'fail', log: string[], learner: string) {
+  const row = {
+    verificationCode: verifySample,
+    printedName: nameSentinel,
+    status: 'active' as const,
+    issuedAt: new Date('2026-12-10T09:30:00Z'),
+    revokedAt: null,
+  };
+  const link = {
+    shareCode: shareSample,
+    sharedAt: new Date('2026-12-15T08:00:00Z'),
+  };
+  const broken = async () => {
+    throw new Error(
+      `query failed: ${learner} ${nameSentinel} ${shareSample} ${verifySample}`,
+    );
+  };
+  return createApp(
+    loose({
+      auth,
+      logStream: { write: (line: string) => void log.push(line) },
+      generateShareCode: () => shareSample,
+      progress: {
+        completion: async () => ({
+          completion: { full: { completed: 1, required: 1, percent: 100 } },
+        }),
+      },
+      certificates:
+        mode === 'ok'
+          ? {
+              get: async () => ({ ...row, share: link }),
+              find: async () => row,
+              setShare: async (_u: string, enabled: boolean) =>
+                enabled ? link : null,
+              viewShared: async (code: string) =>
+                code === shareSample
+                  ? {
+                      status: 'active',
+                      printedName: nameSentinel,
+                      issuedAt: row.issuedAt,
+                    }
+                  : null,
+              verify: async () => null,
+            }
+          : {
+              get: broken,
+              find: broken,
+              setShare: broken,
+              viewShared: broken,
+              verify: broken,
+            },
+    }),
+  );
+}
+
+test('#128 AC20: a printed name and a share code never reach a log line', async () => {
+  for (const mode of ['ok', 'fail'] as const) {
+    const log: string[] = [];
+    const learner = randomUUID();
+    const app = certificateApp(mode, log, learner);
+    const token = await sign(learner);
+    try {
+      const responses = [
+        await app.inject({
+          method: 'PUT',
+          url: '/v1/certificates/me/share',
+          // #128 round 5: the switch names the certificate the page showed.
+          payload: { enabled: true, verificationCode: verifySample },
+          headers: { authorization: `Bearer ${token}` },
+        }),
+        await app.inject({
+          method: 'GET',
+          url: '/v1/certificates/me',
+          headers: { authorization: `Bearer ${token}` },
+        }),
+        await app.inject({
+          method: 'GET',
+          url: `/v1/certificates/share/${shareSample}`,
+        }),
+        await app.inject({
+          method: 'GET',
+          url: `/v1/certificates/share/${shareSample.toUpperCase()}/`,
+        }),
+        await app.inject({
+          method: 'PUT',
+          url: '/v1/certificates/me/share',
+          payload: { enabled: shareSample },
+          headers: { authorization: `Bearer ${token}` },
+        }),
+      ];
+      if (mode === 'ok') {
+        assert.equal(responses[0].statusCode, 200, responses[0].body);
+        assert.equal(responses[2].statusCode, 200, responses[2].body);
+      } else {
+        assert.equal(responses[0].statusCode, 500, responses[0].body);
+        assert.equal(responses[2].statusCode, 500, responses[2].body);
+        for (const res of responses) {
+          assert.ok(!res.body.includes(nameSentinel), 'no name echo');
+          assert.ok(!res.body.includes(learner), 'no user id echo');
+        }
+      }
+      assert.equal(responses[4].statusCode, 400, 'non-boolean refused');
+      assert.ok(!responses[4].body.includes(shareSample), 'no echo on 400');
+      assert.ok(!responses[2].body.includes(shareSample), 'no share code echo');
+    } finally {
+      await app.close();
+    }
+    assert.ok(log.length > 0, `${mode}: logs were captured`);
+    const logged = log.join('\n');
+    for (const secret of [
+      'NAMESENTINEL',
+      shareSample,
+      shareSample.toUpperCase(),
+      verifySample,
+      learner,
+    ])
+      assert.ok(!logged.includes(secret), `${mode}: log holds ${secret}`);
+    assert.ok(
+      logged.includes('/v1/certificates/share/sent'),
+      `${mode}: the share path is logged cut to 4 characters`,
+    );
+  }
+});

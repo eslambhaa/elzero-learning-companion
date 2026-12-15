@@ -292,10 +292,12 @@ test('AC6: get returns only the caller own certificate', async () => {
   assert.equal(mine.printedName, 'Eslam Bahaa');
   assert.equal(mine.status, 'active');
   assert.equal(mine.revokedAt, null);
+  // #128 (36c) adds `share` (null while the link is off).
   assert.deepEqual(Object.keys(mine).sort(), [
     'issuedAt',
     'printedName',
     'revokedAt',
+    'share',
     'status',
     'verificationCode',
   ]);
