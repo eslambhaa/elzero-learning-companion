@@ -3,6 +3,7 @@ import { revalidatePath } from 'next/cache';
 import {
   assignmentKeySchema,
   checkJobCreateSchema,
+  codeDraftPutSchema,
   githubRepositoryUrlSchema,
   gradingReportSchema,
   idempotencyKeySchema,
@@ -10,9 +11,13 @@ import {
 import {
   createCheckJob,
   createSubmission,
+  getCodeDraft,
   reportCheckJob,
+  saveCodeDraft,
   type CheckResult,
 } from '../../api-client';
+import { forEditorAccount, type CodeDraftResult } from '../../code-draft-sync';
+import { getSignedInUserId } from '../../supabase-server';
 import type { SubmitState } from './assignment-copy';
 
 // The check runner calls these; the API decides the owner from the session
@@ -54,4 +59,31 @@ export async function submitLink(
   if (!result.ok) return { status: 'error', error: result.error, value };
   revalidatePath(`/assignments/${encodeURIComponent(key.data)}`);
   return { status: 'saved' };
+}
+
+// The learner's code editor draft (#126). The API decides the owner from the
+// session token, checks the stage and the base version, and stores the draft
+// as inert text. The editor passes the account it opened with; when the
+// session is now another account, nothing is sent (#126 round 3).
+export async function loadDraft(
+  assignmentKey: unknown,
+  expectedUserId: unknown,
+): Promise<CodeDraftResult> {
+  const key = assignmentKeySchema.safeParse(assignmentKey);
+  if (!key.success) return { status: 'invalid' };
+  return forEditorAccount(expectedUserId, getSignedInUserId, () =>
+    getCodeDraft(key.data),
+  );
+}
+export async function saveDraft(
+  assignmentKey: unknown,
+  expectedUserId: unknown,
+  body: unknown,
+): Promise<CodeDraftResult> {
+  const key = assignmentKeySchema.safeParse(assignmentKey);
+  const parsed = codeDraftPutSchema.safeParse(body);
+  if (!key.success || !parsed.success) return { status: 'invalid' };
+  return forEditorAccount(expectedUserId, getSignedInUserId, () =>
+    saveCodeDraft(key.data, parsed.data),
+  );
 }

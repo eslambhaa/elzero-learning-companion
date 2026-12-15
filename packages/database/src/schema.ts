@@ -574,3 +574,26 @@ export const certificates = pgTable(
     index('certificates_content_version').on(table.contentVersionId),
   ],
 );
+
+// One private HTML/CSS editor draft per learner and assignment key (#126,
+// B035c). Checks, RLS and the save_draft function live in migration 0032; the
+// API writes only through code_drafts_private.
+export const codeDrafts = pgTable(
+  'code_drafts',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => authUsers.id, { onDelete: 'cascade' }),
+    assignmentKey: text('assignment_key').notNull(),
+    html: text('html').notNull(),
+    css: text('css').notNull(),
+    version: integer('version').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.assignmentKey] })],
+);

@@ -13,6 +13,7 @@ import {
   submittedOnText,
   type SubmitState,
 } from './assignment-copy';
+import type { CodeDraftResult } from '../../code-draft-sync';
 import { CheckRunner, type CheckActions } from './check-runner';
 import { SubmissionForm } from './submission-form';
 
@@ -211,6 +212,7 @@ export function AssignmentView({
   timeZone,
   scope,
   assignmentKey,
+  draft,
   actions,
 }: {
   locale: Locale;
@@ -218,6 +220,8 @@ export function AssignmentView({
   timeZone: string | null;
   scope: string | null;
   assignmentKey: string;
+  // The learner's draft in their account (#126), loaded with the page.
+  draft?: CodeDraftResult;
   actions: AssignmentActions;
 }) {
   const t = assignmentText[locale];
@@ -253,12 +257,22 @@ export function AssignmentView({
           submit={actions.submit.bind(null, assignmentKey)}
           hasSubmission={latestSubmission !== null}
         />
+        {/* One editor per account and assignment (#126 round 4): another
+            account remounts it with fresh state; a new submission keeps it
+            and its unsent edits. */}
         <CheckRunner
+          key={`${scope ?? ''}:${assignmentKey}`}
           locale={locale}
           submissionId={latestSubmission?.id ?? null}
           assignmentKey={assignmentKey}
           scope={scope}
-          actions={{ start: actions.start, report: actions.report }}
+          draft={draft}
+          actions={{
+            start: actions.start,
+            report: actions.report,
+            loadDraft: actions.loadDraft,
+            saveDraft: actions.saveDraft,
+          }}
         />
       </div>
     </section>

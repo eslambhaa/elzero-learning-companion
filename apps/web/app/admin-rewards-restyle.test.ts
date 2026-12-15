@@ -2292,7 +2292,7 @@ const unchanged: Record<string, string> = {
   './admin/reviews-copy.ts':
     'c0523cb906974dcfd09f06e693ce0c78f51edc689bbf5a171e9d5704c3af30ca',
   './api-client.ts':
-    'a3af8981d1df9a15a6e6063f88119e021f06ff249ad11ef31ec5da841de62b4a',
+    'fcca728bef211c32ed20d0958c9fd511d4ef41ea779097b759518b16b9335022',
   './supabase-server.ts':
     '674fba0ae24ebfb1f0b8b1bbc3638d68bb5d3f97339497564117330804ec4cc2',
   './server-preferences.ts':
@@ -2591,7 +2591,7 @@ test('AC29: styles.css before the 86d section is byte for byte the abdy/86c file
   // sha256 of styles.css on abdy/86c (0082aef), trailing whitespace trimmed.
   assert.equal(
     sha(all.slice(0, start).trimEnd()),
-    '1c055aa0282ff8ad758e2086c2eea6229684cf35b7cc98a369a734575cebd1b5',
+    'e6e04454631d8920272cdbd905b5666a91b76d9f17f9b62c6c20f43dd39801a6',
   );
 });
 

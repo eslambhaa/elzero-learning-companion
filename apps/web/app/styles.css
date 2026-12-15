@@ -4016,6 +4016,118 @@ html[data-focus-mode][dir='rtl'] .academy-canvas-frame {
   background: var(--surface-container);
   color: var(--muted);
 }
+/* Code editor draft in the learner's account (#126): the privacy hint, the
+   status states and the conflict view. Tokens and logical properties only. */
+.code-draft-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.code-editor-status[data-state='local'],
+.code-editor-status[data-state='tooLarge'],
+.code-editor-status[data-state='conflict'],
+.code-editor-status[data-state='accountChanged'],
+.code-editor-status[data-state='accountChangedUnsaved'],
+.code-draft-error {
+  color: var(--danger);
+}
+/* The empty alert stays in the accessibility tree, so its message is read
+   when it appears; it takes no space, and its negative margin cancels the
+   view's gap before it. */
+.code-draft-error:empty {
+  margin: 0;
+  margin-block-start: -0.75rem;
+  padding: 0;
+  block-size: 0;
+  overflow: hidden;
+}
+.code-draft-conflict {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  border: 1px solid var(--danger);
+  border-radius: 12px;
+  background: var(--surface-container);
+}
+.code-draft-conflict h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+.code-draft-conflict p {
+  margin: 0;
+  font-size: 0.875rem;
+}
+.code-draft-versions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 0.75rem;
+}
+.code-draft-version,
+.code-draft-part {
+  display: grid;
+  gap: 0.25rem;
+  min-inline-size: 0;
+}
+.code-draft-version h4 {
+  margin: 0;
+  font-size: 0.9375rem;
+}
+.code-draft-label {
+  color: var(--muted);
+  font-weight: 600;
+}
+.code-draft-text {
+  max-block-size: 12rem;
+  overflow: auto;
+  padding-block: 0.5rem;
+  padding-inline: 0.75rem;
+  border: 1px solid var(--outline);
+  border-radius: 12px;
+  background: var(--surface);
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 0.8125rem;
+  text-align: start;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.code-draft-text:focus-visible,
+.code-draft-conflict h3:focus-visible,
+.code-draft-choice:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+.code-draft-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.code-draft-choice {
+  min-block-size: 40px;
+  padding-block: 0.5rem;
+  padding-inline: 1rem;
+  border: 1px solid var(--outline);
+  border-radius: 9999px;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.code-draft-choice:hover {
+  background: var(--surface);
+}
+.code-draft-choice-primary {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--surface);
+}
+.code-draft-choice-primary:hover {
+  background: var(--accent-hover);
+}
+.code-draft-choice[aria-disabled='true'] {
+  opacity: 0.6;
+  cursor: progress;
+}
 .check-runner-controls {
   display: flex;
   flex-wrap: wrap;

@@ -365,10 +365,16 @@ const savedAt = '2026-12-12T10:00:00.000Z';
 const stored = { html: '<p>Hi</p>', css: 'p{color:red}', savedAt };
 
 test('AC16: only well-formed drafts are read', () => {
-  assert.deepEqual(parseCodeDraft(JSON.stringify(stored)), stored);
+  // #126 AC19: a draft written before #126 has no baseVersion and reads as
+  // baseVersion null (and, from round 3, no write id).
+  assert.deepEqual(parseCodeDraft(JSON.stringify(stored)), {
+    ...stored,
+    baseVersion: null,
+    writeId: null,
+  });
   assert.deepEqual(
     parseCodeDraft(JSON.stringify({ html: '', css: '', savedAt })),
-    { html: '', css: '', savedAt },
+    { html: '', css: '', savedAt, baseVersion: null, writeId: null },
   );
   for (const raw of [
     null,
@@ -410,7 +416,13 @@ test('AC17: a written draft reads back with an ISO savedAt', () => {
   );
   const raw = storage.items.get(draftKey);
   assert.ok(raw, 'stored under the draft key');
-  assert.deepEqual(parseCodeDraft(raw), JSON.parse(raw));
+  // #126: a write may add baseVersion and a write id; without them they
+  // read as null.
+  assert.deepEqual(parseCodeDraft(raw), {
+    baseVersion: null,
+    writeId: null,
+    ...JSON.parse(raw),
+  });
   const read = readCodeDraft(storage, draftKey);
   assert.ok(read);
   assert.equal(read.html, '<p>Hi</p>');
@@ -480,7 +492,8 @@ test('AC11-13: the check runner wires the preview and the draft helpers', () => 
     'previewDelayMs',
     'codeDraftKey',
     'readCodeDraft',
-    'writeCodeDraft',
+    // #126 round 3: writes go through the tab-owned variant.
+    'writeOwnCodeDraft',
     'draftSaveDelayMs',
   ])
     assert.ok(tsx.includes(name), name);
@@ -645,7 +658,8 @@ test('the sign-in status shows only when no one is signed in', () => {
   // and no "sign in" message either.
   assert.equal(codeDraftKey('user-1', 'not a key!'), null);
   assert.equal(initialDraftStatus('user-1'), null);
-  assert.match(runnerTsx(), /initialDraftStatus\(scope\)/);
+  // The editor uses the account it opened with (#126 round 4).
+  assert.match(runnerTsx(), /initialDraftStatus\(editorScope\)/);
 });
 
 test('the draft writer waits for a pause, and a flush writes at once', () => {

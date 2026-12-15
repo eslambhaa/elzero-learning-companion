@@ -614,3 +614,54 @@ commit;
 ```
 
 Paste the two functions where the comments say, copied whole from `create function` to its closing `$$;`, with `create` changed to `create or replace`; that keeps their owner and grant. The last delete removes the 0031 record (journal entry 31). Deleted keys do not come back; a replay of one is a new request, as after 0031. No app deploy is needed.
+
+### Code drafts migration
+
+Migration `0032_code_drafts` (#126, B035c) must follow `0031_idempotency_key_retention`; if main moves, renumber it. It adds `public.code_drafts`, one row per learner and assignment item key with the editor's `html` and `css` (at most 50,000 characters each), a `version` and `created_at`/`updated_at`. The row references `auth.users` with `on delete cascade` and its primary key `(user_id, assignment_key)` is its only index. The table has forced RLS (`force row level security`), all privileges revoked from `public`, `anon`, `authenticated`, `service_role` and `elzero_api`, a column `select` grant and select-own policy for `authenticated`, and an owner policy. It adds the unexposed `code_drafts_private` schema with one `security definer` function, `save_draft(uuid, text, text, text, integer)`, with an empty search path; only `elzero_api` receives schema usage and execute. Keep `code_drafts_private` out of the Supabase Data API's exposed schemas. `save_draft` follows the notes design: it saves only when the base version matches (otherwise a conflict that returns the stored draft and writes nothing), an identical save changes nothing, and emptying both fields keeps the row with empty text at the next version, so a version number is never reused and a device on an old version always gets a conflict. There are no revisions and no expiry: a draft lasts until the account is deleted. Drafts are inert text; the API never parses, runs or logs them. No existing table, grant, policy or function changes, and nothing is backfilled. The migration runs in one transaction, so a failure changes nothing. It is security-sensitive and goes to the owner for review before merge; the team never applies it.
+
+Apply it before you deploy the API and web that use it. If the web goes out first, the editor keeps drafts on the device and shows "Not saved to your account yet".
+
+Owner steps:
+
+1. Review the PR: the migration (RLS, grants, `save_draft`) and the `GET` and `PUT /v1/assignments/:id/draft` routes. Merge only after your yes.
+2. In the project folder, get the merged code: `git checkout main && git pull`, then `pnpm install --frozen-lockfile`.
+3. Apply it with the owner connection, as in [deploy](deploy.md) (session pooler, port 5432). Type your own connection string where shown and never paste it into chat or a file in the repo:
+   `MIGRATION_DATABASE_URL='<your owner connection string>' pnpm --filter @elzero/database db:migrate`
+   It prints `Migrations applied.` On `Migrations failed`, nothing changed; send the team the error text without the connection string.
+4. Run `VERIFY_DATABASE_URL='<your owner connection string>' pnpm --filter @elzero/database verify:staging` and the checks below.
+5. Deploy the API, then the web. As a test learner, type in an assignment editor, open the same assignment in another browser and see "Draft restored from your account".
+
+Checks:
+
+```sql
+select c.relrowsecurity, c.relforcerowsecurity
+from pg_class c where c.oid = 'public.code_drafts'::regclass;
+
+select r.role,
+  has_table_privilege(r.role, 'public.code_drafts', 'INSERT, UPDATE, DELETE') as can_write,
+  has_any_column_privilege(r.role, 'public.code_drafts', 'SELECT') as can_read,
+  has_schema_privilege(r.role, 'code_drafts_private', 'USAGE') as can_use,
+  has_function_privilege(r.role, 'code_drafts_private.save_draft(uuid, text, text, text, integer)', 'EXECUTE') as can_save
+from (values ('anon'), ('authenticated'), ('service_role'), ('elzero_api')) as r(role);
+
+select p.prosecdef, p.proconfig
+from pg_proc p where p.oid = 'code_drafts_private.save_draft(uuid, text, text, text, integer)'::regprocedure;
+```
+
+The first returns `true` and `true` (RLS enabled and forced). In the second, `can_write` is `false` for every role, `can_read` is `true` only for `authenticated`, and `can_use` and `can_save` are `true` only for `elzero_api`. The last returns `true` and `{search_path=""}`. `pnpm --filter @elzero/database test` and `pnpm --filter @elzero/api test` run the synthetic fixture checks, and `pnpm test:local-rls` on a local stack after `pnpm local:migrate` shows that a learner cannot write `code_drafts` through PostgREST and reads only their own rows.
+
+To reverse it, first stop account writes while this API stays up, so learners can still read their account drafts. From the owner connection:
+
+```sql
+revoke execute on function code_drafts_private.save_draft(uuid, text, text, text, integer) from elzero_api;
+```
+
+Saves then fail and the editor keeps drafts on the device ("Not saved to your account yet"), while `GET /v1/assignments/:id/draft` still returns each learner's account draft. Only after that, and only if needed, deploy the previous API and web. The previous API has no draft routes, so account drafts are not shown while it runs, but they stay stored: keep the 0032 record and the table, and they come back when the draft-capable API returns. To turn account saves back on later, first re-enable the function from the owner connection, because `db:migrate` skips 0032 once it is recorded and will not grant it again:
+
+```sql
+grant execute on function code_drafts_private.save_draft(uuid, text, text, text, integer) to elzero_api;
+```
+
+Then run the `verify:staging` command and the checks above again (`can_save` is `true` only for `elzero_api`), and redeploy this API and web if you rolled them back.
+
+Dropping the table deletes every learner's drafts, so it needs a separate reviewed migration, together with `delete from drizzle.__drizzle_migrations where created_at = 1766448000000;` to remove the 0032 record (journal entry 32).

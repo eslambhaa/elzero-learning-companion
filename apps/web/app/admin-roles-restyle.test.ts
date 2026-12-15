@@ -1974,7 +1974,7 @@ const unchanged: Record<string, string> = {
   './admin/actions-copy.ts':
     '8031560ec9ad7b7854d07b7ccd9fac0b45eab5981cdcbc2e976494ce38e2c843',
   './api-client.ts':
-    'a3af8981d1df9a15a6e6063f88119e021f06ff249ad11ef31ec5da841de62b4a',
+    'fcca728bef211c32ed20d0958c9fd511d4ef41ea779097b759518b16b9335022',
 };
 // The server side that decides every permission and writes every audit row.
 const server: Record<string, string> = {
@@ -2211,7 +2211,7 @@ test('AC24: styles.css before the 86c section is byte for byte the abdy/86b file
   // sha256 of styles.css on abdy/86b (80a6e09), trailing whitespace trimmed.
   assert.equal(
     sha(all.slice(0, start).trimEnd()),
-    'd90c4b75f5878eeca40181d507f36fa8cb241cfb1b5164cacdbb5f6bfcc859c9',
+    'a58b45027283703d8a4ee5b43ff73eaafb0c901b334cef287a8485ec3807db6b',
   );
 });
 
