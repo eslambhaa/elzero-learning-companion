@@ -650,18 +650,18 @@ from pg_proc p where p.oid = 'code_drafts_private.save_draft(uuid, text, text, t
 
 The first returns `true` and `true` (RLS enabled and forced). In the second, `can_write` is `false` for every role, `can_read` is `true` only for `authenticated`, and `can_use` and `can_save` are `true` only for `elzero_api`. The last returns `true` and `{search_path=""}`. `pnpm --filter @elzero/database test` and `pnpm --filter @elzero/api test` run the synthetic fixture checks, and `pnpm test:local-rls` on a local stack after `pnpm local:migrate` shows that a learner cannot write `code_drafts` through PostgREST and reads only their own rows.
 
-To reverse it, deploy the previous API, then from the owner connection:
+To reverse it, first stop account writes while this API stays up, so learners can still read their account drafts. From the owner connection:
 
 ```sql
 revoke execute on function code_drafts_private.save_draft(uuid, text, text, text, integer) from elzero_api;
 ```
 
-The web then keeps drafts on the device. Keep the 0032 record and the stored drafts. To turn account saves back on later, first re-enable the function from the owner connection, because `db:migrate` skips 0032 once it is recorded and will not grant it again:
+Saves then fail and the editor keeps drafts on the device ("Not saved to your account yet"), while `GET /v1/assignments/:id/draft` still returns each learner's account draft. Only after that, and only if needed, deploy the previous API and web. The previous API has no draft routes, so account drafts are not shown while it runs, but they stay stored: keep the 0032 record and the table, and they come back when the draft-capable API returns. To turn account saves back on later, first re-enable the function from the owner connection, because `db:migrate` skips 0032 once it is recorded and will not grant it again:
 
 ```sql
 grant execute on function code_drafts_private.save_draft(uuid, text, text, text, integer) to elzero_api;
 ```
 
-Then run the `verify:staging` command and the checks above again (`can_save` is `true` only for `elzero_api`), and redeploy this API and web.
+Then run the `verify:staging` command and the checks above again (`can_save` is `true` only for `elzero_api`), and redeploy this API and web if you rolled them back.
 
 Dropping the table deletes every learner's drafts, so it needs a separate reviewed migration, together with `delete from drizzle.__drizzle_migrations where created_at = 1766448000000;` to remove the 0032 record (journal entry 32).

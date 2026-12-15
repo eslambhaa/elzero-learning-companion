@@ -15,18 +15,28 @@ import {
 export function CodeEditorField({
   label,
   value,
+  fieldRef,
   onChange,
   readOnly,
   describedBy,
 }: {
   label: string;
   value: string;
+  // Lets the check runner move focus to this field (#126 round 3).
+  fieldRef?: React.RefObject<HTMLTextAreaElement | null>;
   onChange: (value: string) => void;
   readOnly: boolean;
   describedBy: string;
 }) {
   const id = React.useId();
   const area = React.useRef<HTMLTextAreaElement>(null);
+  const setArea = React.useCallback(
+    (node: HTMLTextAreaElement | null) => {
+      area.current = node;
+      if (fieldRef) fieldRef.current = node;
+    },
+    [fieldRef],
+  );
   const gutter = React.useRef<HTMLPreElement>(null);
   // Esc switches Tab off until another key or the field loses focus.
   const escaped = React.useRef(false);
@@ -88,7 +98,7 @@ export function CodeEditorField({
           {gutterText(lineCount(value))}
         </pre>
         <textarea
-          ref={area}
+          ref={setArea}
           id={id}
           dir="ltr"
           wrap="off"

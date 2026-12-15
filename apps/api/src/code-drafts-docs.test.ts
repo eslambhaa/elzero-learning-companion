@@ -75,6 +75,28 @@ test('AC26: docs/environments.md has a "Code drafts migration" section after the
     'grant execute on function code_drafts_private.save_draft(uuid, text, text, text, integer) to elzero_api;';
   const revokeAt = text.indexOf('revoke execute on function');
   const regrantAt = text.indexOf(regrant);
+  // #126 round 3: the rollback stops writes first, with the draft routes
+  // still up for reads; rolling the API back comes after, if at all, and the
+  // stored drafts come back with the draft-capable API.
+  const reverse = text.slice(text.indexOf('To reverse it'), regrantAt);
+  assert.ok(reverse.length > 0, 'reverse section');
+  const reverseRevoke = reverse.indexOf('revoke execute on function');
+  const previousApi = reverse.indexOf('deploy the previous API');
+  assert.ok(reverseRevoke >= 0, 'reverse: revoke in the reverse steps');
+  assert.ok(
+    previousApi > reverseRevoke,
+    'reverse: revoke execute before rolling the API back',
+  );
+  assert.match(
+    reverse.slice(0, reverseRevoke),
+    /first stop account writes while this API stays up/i,
+    'reverse: writes stop first, reads stay up',
+  );
+  assert.match(
+    reverse.slice(previousApi),
+    /stay stored[\s\S]*come back when the draft-capable API returns/i,
+    'reverse: account drafts stay stored and come back',
+  );
   assert.ok(regrantAt > revokeAt, 're-enable: grant execute after the revoke');
   assert.match(
     text.slice(regrantAt),

@@ -366,14 +366,15 @@ const stored = { html: '<p>Hi</p>', css: 'p{color:red}', savedAt };
 
 test('AC16: only well-formed drafts are read', () => {
   // #126 AC19: a draft written before #126 has no baseVersion and reads as
-  // baseVersion null.
+  // baseVersion null (and, from round 3, no write id).
   assert.deepEqual(parseCodeDraft(JSON.stringify(stored)), {
     ...stored,
     baseVersion: null,
+    writeId: null,
   });
   assert.deepEqual(
     parseCodeDraft(JSON.stringify({ html: '', css: '', savedAt })),
-    { html: '', css: '', savedAt, baseVersion: null },
+    { html: '', css: '', savedAt, baseVersion: null, writeId: null },
   );
   for (const raw of [
     null,
@@ -415,9 +416,11 @@ test('AC17: a written draft reads back with an ISO savedAt', () => {
   );
   const raw = storage.items.get(draftKey);
   assert.ok(raw, 'stored under the draft key');
-  // #126: a write may add baseVersion; without one it reads as null.
+  // #126: a write may add baseVersion and a write id; without them they
+  // read as null.
   assert.deepEqual(parseCodeDraft(raw), {
     baseVersion: null,
+    writeId: null,
     ...JSON.parse(raw),
   });
   const read = readCodeDraft(storage, draftKey);
@@ -489,7 +492,8 @@ test('AC11-13: the check runner wires the preview and the draft helpers', () => 
     'previewDelayMs',
     'codeDraftKey',
     'readCodeDraft',
-    'writeCodeDraft',
+    // #126 round 3: writes go through the tab-owned variant.
+    'writeOwnCodeDraft',
     'draftSaveDelayMs',
   ])
     assert.ok(tsx.includes(name), name);

@@ -9,18 +9,23 @@ import {
   codeDraftSyncStatus,
   codeDraftSyncText,
   createCodeDraftSync,
+  draftRecoverDelaysMs,
   draftSyncDelayMs,
+  forEditorAccount,
   sameCodeDraftSyncState,
   type CodeDraftSaveResult,
 } from './code-draft-sync';
 import {
   codeDraftKey,
   createDraftWriter,
+  newDraftOwner,
+  newDraftWriteId,
   parseCodeDraft,
   readCodeDraft,
   rebaseOwnCodeDraft,
   removeOwnCodeDraft,
   writeCodeDraft,
+  writeOwnCodeDraft,
 } from './code-editor';
 
 // #126 AC18-AC25: server-side storage for the code editor draft, web side.
@@ -149,17 +154,17 @@ test('AC19: parseCodeDraft reads baseVersion, and a 35a draft without one gets n
     parseCodeDraft(
       JSON.stringify({ html: '<p>', css: 'p{}', savedAt, baseVersion: 4 }),
     ),
-    { html: '<p>', css: 'p{}', savedAt, baseVersion: 4 },
+    { html: '<p>', css: 'p{}', savedAt, baseVersion: 4, writeId: null },
   );
   assert.deepEqual(
     parseCodeDraft(
       JSON.stringify({ html: '', css: '', savedAt, baseVersion: 0 }),
     ),
-    { html: '', css: '', savedAt, baseVersion: 0 },
+    { html: '', css: '', savedAt, baseVersion: 0, writeId: null },
   );
   assert.deepEqual(
     parseCodeDraft(JSON.stringify({ html: '<p>', css: 'p{}', savedAt })),
-    { html: '<p>', css: 'p{}', savedAt, baseVersion: null },
+    { html: '<p>', css: 'p{}', savedAt, baseVersion: null, writeId: null },
   );
 });
 
@@ -1021,17 +1026,17 @@ function memoryStorage() {
 test("R2 B6: a kept copy this tab wrote is rebased; another tab's copy is left", () => {
   const storage = memoryStorage();
   const key = codeDraftKey('user-1', 'html.assignment-01');
-  writeCodeDraft(storage, key, { html: 'B', css: '', baseVersion: 0 });
-  assert.equal(
-    rebaseOwnCodeDraft(storage, key, [{ html: 'B', css: '' }], 1),
-    true,
-  );
+  const tab = newDraftOwner();
+  writeOwnCodeDraft(storage, key, tab, { html: 'B', css: '', baseVersion: 0 });
+  assert.equal(rebaseOwnCodeDraft(storage, key, tab, 1), true);
   assert.equal(readCodeDraft(storage, key)?.baseVersion, 1);
   assert.equal(readCodeDraft(storage, key)?.html, 'B');
-  assert.equal(
-    rebaseOwnCodeDraft(storage, key, [{ html: 'other', css: '' }], 2),
-    false,
-  );
+  writeOwnCodeDraft(storage, key, newDraftOwner(), {
+    html: 'other',
+    css: '',
+    baseVersion: 1,
+  });
+  assert.equal(rebaseOwnCodeDraft(storage, key, tab, 2), false);
   assert.equal(readCodeDraft(storage, key)?.baseVersion, 1);
 });
 
@@ -1040,26 +1045,36 @@ test('R2 B7: removeLocal gets the accepted content, and a copy another tab wrote
     const storage = memoryStorage();
     const key = codeDraftKey('user-1', 'html.assignment-01');
     const fake = fakeSave();
+    const tabA = newDraftOwner();
+    const tabB = newDraftOwner();
     const sync = createCodeDraftSync({
       baseVersion: 0,
       save: fake.save,
       removeLocal: (accepted) =>
-        void removeOwnCodeDraft(storage, key, [accepted]),
+        removeOwnCodeDraft(storage, key, tabA, accepted),
       delayMs: draftSyncDelayMs,
     });
-    writeCodeDraft(storage, key, { html: 'tab A', css: '', baseVersion: 0 });
+    writeOwnCodeDraft(storage, key, tabA, {
+      html: 'tab A',
+      css: '',
+      baseVersion: 0,
+    });
     sync.edit({ html: 'tab A', css: '' });
     mock.timers.tick(draftSyncDelayMs);
     await flush();
     // Tab B writes its own copy while A's save is out.
-    writeCodeDraft(storage, key, { html: 'tab B', css: '', baseVersion: 0 });
+    writeOwnCodeDraft(storage, key, tabB, {
+      html: 'tab B',
+      css: '',
+      baseVersion: 0,
+    });
     fake.settle(ok(fake.calls[0], 1));
     await flush();
     assert.equal(readCodeDraft(storage, key)?.html, 'tab B', 'B is kept');
-    // Without another tab, the accepted copy goes.
+    // Tab B, done with its own copy, removes it.
     assert.equal(
-      removeOwnCodeDraft(storage, key, [{ html: 'tab B', css: '' }]),
-      true,
+      removeOwnCodeDraft(storage, key, tabB, { html: 'tab B', css: '' }),
+      'removed',
     );
     assert.equal(storage.items.size, 0);
     sync.dispose();
@@ -1234,6 +1249,9 @@ test('R2 C: the sync state compares equal when nothing visible changed', () => {
     conflict: draft,
     mine: null,
     unsynced: true,
+    accountChanged: false,
+    resolving: false,
+    resolveFailed: false,
   };
   assert.equal(sameCodeDraftSyncState(state, { ...state }), true);
   assert.equal(sameCodeDraftSyncState(null, null), true);
@@ -1244,6 +1262,760 @@ test('R2 C: the sync state compares equal when nothing visible changed', () => {
     { conflict: null },
     { unsynced: false },
     { mine: { html: '', css: '' } },
+    { accountChanged: true },
+    { resolving: true },
+    { resolveFailed: true },
   ])
     assert.equal(sameCodeDraftSyncState(state, { ...state, ...change }), false);
+});
+
+// --- #126 round 3 -----------------------------------------------------------------------
+
+// A load that answers from a list, one result per call.
+function fakeLoad(results: CodeDraftSaveResult[]) {
+  let calls = 0;
+  const load = () => {
+    calls += 1;
+    const next = results.shift() ?? ({ status: 'unavailable' } as const);
+    return Promise.resolve(next as CodeDraftSaveResult);
+  };
+  return { load, calls: () => calls };
+}
+const conflictOf = (draft: Draft) =>
+  ({ status: 'conflict', draft }) as CodeDraftSaveResult;
+const okDraft = (draft: Draft) =>
+  ({ status: 'ok', draft }) as CodeDraftSaveResult;
+const unavailable = { status: 'unavailable' } as CodeDraftSaveResult;
+const accountChanged = { status: 'accountChanged' } as CodeDraftSaveResult;
+
+// Opens the conflict view with `theirs` after one autosave of `mine`.
+async function openConflict(
+  fake: ReturnType<typeof fakeSave>,
+  sync: ReturnType<typeof createCodeDraftSync>,
+  mine: string,
+  theirs: Draft,
+) {
+  sync.edit({ html: mine, css: '' });
+  mock.timers.tick(draftSyncDelayMs);
+  await flush();
+  fake.settle(conflictOf(theirs));
+  await flush();
+  assert.ok(sync.state().conflict, 'the view is open');
+}
+
+test('R3 1: a draft action for another account makes no API call', async () => {
+  const expected = 'user-a';
+  let calls = 0;
+  const call = () => {
+    calls += 1;
+    return Promise.resolve(okDraft(serverDraft('x', '', 1)));
+  };
+  assert.deepEqual(
+    await forEditorAccount(expected, async () => 'user-b', call),
+    { status: 'accountChanged' },
+  );
+  assert.deepEqual(await forEditorAccount(expected, async () => null, call), {
+    status: 'unauthenticated',
+  });
+  for (const missing of [undefined, null, '', 7])
+    assert.deepEqual(
+      await forEditorAccount(missing, async () => 'user-a', call),
+      { status: 'accountChanged' },
+    );
+  assert.deepEqual(
+    await forEditorAccount(
+      expected,
+      () => Promise.reject(new Error('down')),
+      call,
+    ),
+    { status: 'unavailable' },
+  );
+  assert.equal(calls, 0, 'no request for a mismatch');
+  const same = await forEditorAccount(expected, async () => 'user-a', call);
+  assert.equal(same.status, 'ok');
+  assert.equal(calls, 1, 'the same account goes through');
+});
+
+test('R3 1: the draft actions take the expected account and check the session first', () => {
+  const actions = actionsTs();
+  assert.match(
+    actions,
+    /export async function loadDraft\(\s*assignmentKey: unknown,\s*expectedUserId: unknown,\s*\)/,
+  );
+  assert.match(
+    actions,
+    /export async function saveDraft\(\s*assignmentKey: unknown,\s*expectedUserId: unknown,\s*body: unknown,\s*\)/,
+  );
+  const guarded = actions.match(
+    /forEditorAccount\(expectedUserId, getSignedInUserId, \(\) =>\s*(getCodeDraft|saveCodeDraft)\(/g,
+  );
+  assert.equal(guarded?.length, 2, 'both actions are guarded');
+  const runner = runnerTsx();
+  assert.match(runner, /actions\.loadDraft\(assignmentKey, scope\)/);
+  assert.match(runner, /save\(assignmentKey, scope, body\)/);
+});
+
+test('R3 1: an account change stops the sync for good and keeps the local copy', () =>
+  withTimers(async () => {
+    const fake = fakeSave();
+    let removed = 0;
+    let rebased = 0;
+    const sync = createCodeDraftSync({
+      baseVersion: 2,
+      confirmed: { html: 'old', css: '' },
+      save: fake.save,
+      removeLocal: () => void removed++,
+      rebaseLocal: () => void rebased++,
+      delayMs: draftSyncDelayMs,
+    });
+    sync.edit({ html: 'mine', css: '' });
+    mock.timers.tick(draftSyncDelayMs);
+    await flush();
+    sync.edit({ html: 'mine 2', css: '' });
+    fake.settle(accountChanged);
+    await flush();
+    const state = sync.state();
+    assert.equal(state.accountChanged, true);
+    assert.equal(state.unsynced, true);
+    assert.equal(state.baseVersion, 2, 'no rebase');
+    assert.equal(codeDraftKeepLocal(state), true, 'the local copy stays');
+    // Nothing more goes out: not the edit made during the save, a new edit,
+    // the online event or a timer.
+    sync.edit({ html: 'mine 3', css: '' });
+    sync.retry();
+    mock.timers.tick(draftSyncDelayMs * 10);
+    await flush();
+    assert.equal(fake.calls.length, 1);
+    assert.equal(removed, 0);
+    assert.equal(rebased, 0);
+    // Even content equal to the confirmed one keeps the copy.
+    sync.edit({ html: 'old', css: '' });
+    assert.equal(codeDraftKeepLocal(sync.state()), true);
+    assert.equal(
+      codeDraftSyncStatus({
+        accountChanged: true,
+        conflict: true,
+        syncing: true,
+        unsynced: true,
+        html: '',
+        css: '',
+      }),
+      'accountChanged',
+    );
+    sync.dispose();
+  }));
+
+test('R3 1: an account change while the conflict view is open closes it and keeps the local copy', () =>
+  withTimers(async () => {
+    const fake = fakeSave();
+    let removed = 0;
+    const loads = fakeLoad([accountChanged]);
+    const sync = createCodeDraftSync({
+      baseVersion: 0,
+      save: fake.save,
+      load: loads.load,
+      removeLocal: () => void removed++,
+      delayMs: draftSyncDelayMs,
+    });
+    await openConflict(fake, sync, 'mine', serverDraft('theirs', '', 4));
+    assert.equal(await sync.resolve('theirs'), null);
+    assert.equal(loads.calls(), 1);
+    assert.equal(sync.state().conflict, null);
+    assert.equal(sync.state().accountChanged, true);
+    assert.equal(removed, 0, 'the local copy stays');
+    assert.equal(await sync.resolve('mine'), null);
+    mock.timers.tick(draftSyncDelayMs * 4);
+    await flush();
+    assert.equal(fake.calls.length, 1);
+    sync.dispose();
+  }));
+
+test('R3 1: the status, strings and wiring for another account', () => {
+  assert.equal(codeDraftSyncText.en.accountChanged.length > 0, true);
+  assert.match(codeDraftSyncText.en.accountChanged, /another account/i);
+  assert.match(codeDraftSyncText.en.accountChanged, /Reload/);
+  assert.match(codeDraftSyncText.ar.accountChanged, /[؀-ۿ]/);
+  const runner = runnerTsx();
+  assert.match(runner, /created\.stopForOtherAccount\(\)/);
+  assert.match(runner, /result\?\.status === 'accountChanged'/);
+  assert.match(runner, /synced\.accountChanged\s*\?\s*'accountChanged'/);
+});
+
+test('R3 2: each local write gets a random write id, with a fallback', () => {
+  const first = newDraftWriteId();
+  const second = newDraftWriteId();
+  assert.notEqual(first, second);
+  assert.equal(
+    newDraftWriteId({ randomUUID: () => 'id-from-crypto' }),
+    'id-from-crypto',
+  );
+  const fallback = new Set(
+    Array.from({ length: 50 }, () => newDraftWriteId(undefined)),
+  );
+  assert.equal(fallback.size, 50, 'the fallback is random too');
+  for (const id of fallback) assert.ok(id.length > 10 && id.length <= 100);
+  const storage = memoryStorage();
+  const key = codeDraftKey('user-1', 'html.assignment-01');
+  const tab = newDraftOwner();
+  writeOwnCodeDraft(storage, key, tab, { html: 'a', css: '', baseVersion: 1 });
+  const stored = readCodeDraft(storage, key);
+  assert.ok(stored?.writeId);
+  assert.equal(tab.last?.writeId, stored.writeId);
+  // A malformed id is ignored, and the record stays readable.
+  for (const writeId of [7, '', 'x'.repeat(101), null])
+    assert.equal(
+      parseCodeDraft(
+        JSON.stringify({
+          html: 'a',
+          css: '',
+          savedAt,
+          baseVersion: 1,
+          writeId,
+        }),
+      )?.writeId,
+      null,
+    );
+});
+
+test("R3 2: two tabs with identical text: neither removes or rebases the other tab's copy", () => {
+  const storage = memoryStorage();
+  const key = codeDraftKey('user-1', 'html.assignment-01');
+  const tabA = newDraftOwner();
+  const tabB = newDraftOwner();
+  writeOwnCodeDraft(storage, key, tabA, {
+    html: 'same',
+    css: '',
+    baseVersion: 1,
+  });
+  // Tab B writes the very same text since, on another base.
+  writeOwnCodeDraft(storage, key, tabB, {
+    html: 'same',
+    css: '',
+    baseVersion: 3,
+  });
+  const bRecord = storage.items.get(key!);
+  // Tab A's account accepted 'same' (or A was rebased): B's copy stays.
+  assert.equal(
+    removeOwnCodeDraft(storage, key, tabA, { html: 'same', css: '' }),
+    'notMine',
+  );
+  assert.equal(rebaseOwnCodeDraft(storage, key, tabA, 9), false);
+  assert.equal(storage.items.get(key!), bRecord, 'untouched');
+  assert.equal(readCodeDraft(storage, key)?.baseVersion, 3);
+  // Tab B owns it.
+  assert.equal(rebaseOwnCodeDraft(storage, key, tabB, 4), true);
+  assert.equal(readCodeDraft(storage, key)?.baseVersion, 4);
+  assert.equal(
+    removeOwnCodeDraft(storage, key, tabB, { html: 'same', css: '' }),
+    'removed',
+  );
+  assert.equal(storage.items.size, 0);
+});
+
+test("R3 2: a record is removed only while it holds the accepted content or is this tab's last write", () => {
+  const storage = memoryStorage();
+  const key = codeDraftKey('user-1', 'html.assignment-01');
+  const tab = newDraftOwner();
+  // This tab's last write, then the fields went back to the confirmed text.
+  writeOwnCodeDraft(storage, key, tab, { html: 'AB', css: '', baseVersion: 1 });
+  assert.equal(
+    removeOwnCodeDraft(storage, key, tab, { html: 'A', css: '' }),
+    'removed',
+  );
+  // A record read on load is owned, but goes only with the accepted content.
+  writeCodeDraft(storage, key, {
+    html: 'loaded',
+    css: '',
+    baseVersion: 2,
+    writeId: 'w-loaded',
+  });
+  const loaded = readCodeDraft(storage, key)!;
+  const reader = newDraftOwner();
+  reader.loaded = {
+    html: loaded.html,
+    css: loaded.css,
+    writeId: loaded.writeId,
+  };
+  assert.equal(
+    removeOwnCodeDraft(storage, key, reader, { html: 'other', css: '' }),
+    'notMine',
+  );
+  assert.equal(
+    removeOwnCodeDraft(storage, key, reader, { html: 'loaded', css: '' }),
+    'removed',
+  );
+});
+
+test('R3 2: an old record with no write id stays readable, and only a tab that read it on load owns it', () => {
+  const storage = memoryStorage();
+  const key = codeDraftKey('user-1', 'html.assignment-01');
+  storage.items.set(
+    key!,
+    JSON.stringify({ html: 'old', css: '', savedAt, baseVersion: 1 }),
+  );
+  const read = readCodeDraft(storage, key);
+  assert.equal(read?.html, 'old');
+  assert.equal(read?.writeId, null);
+  const stranger = newDraftOwner();
+  assert.equal(
+    removeOwnCodeDraft(storage, key, stranger, { html: 'old', css: '' }),
+    'notMine',
+  );
+  assert.equal(rebaseOwnCodeDraft(storage, key, stranger, 2), false);
+  const reader = newDraftOwner();
+  reader.loaded = { html: 'old', css: '', writeId: null };
+  assert.equal(rebaseOwnCodeDraft(storage, key, reader, 2), true);
+  const rebased = readCodeDraft(storage, key);
+  assert.equal(rebased?.baseVersion, 2);
+  assert.ok(rebased?.writeId, "rewritten as this tab's own write");
+  assert.equal(reader.last?.writeId, rebased.writeId);
+  assert.equal(
+    removeOwnCodeDraft(storage, key, reader, { html: 'old', css: '' }),
+    'removed',
+  );
+});
+
+test('R3 2: the check runner owns records by write id, not by text', () => {
+  const runner = runnerTsx();
+  assert.doesNotMatch(runner, /lastWritten/);
+  assert.match(
+    runner,
+    /writeOwnCodeDraft\(storage, key, owner\.current, value\)/,
+  );
+  assert.match(runner, /owner\.current\.loaded = \{/);
+  assert.match(runner, /writeId: local\.writeId/);
+});
+
+test('R3 3: "Keep the other device\'s" reads the account again and reopens the view with a newer draft', () =>
+  withTimers(async () => {
+    const fake = fakeSave();
+    const removed: unknown[] = [];
+    const loads = fakeLoad([
+      okDraft(serverDraft('newer', '', 8)),
+      okDraft(serverDraft('newer', '', 8)),
+    ]);
+    const sync = createCodeDraftSync({
+      baseVersion: 0,
+      save: fake.save,
+      load: loads.load,
+      removeLocal: (done) => {
+        removed.push(done);
+        return 'removed';
+      },
+      delayMs: draftSyncDelayMs,
+    });
+    await openConflict(fake, sync, 'mine', serverDraft('theirs', '', 7));
+    // The other device saved again while the view was open.
+    assert.equal(await sync.resolve('theirs'), null);
+    assert.equal(loads.calls(), 1);
+    assert.equal(sync.state().conflict?.version, 8, 'reopened with v8');
+    assert.equal(sync.state().conflict?.html, 'newer');
+    assert.deepEqual(sync.state().mine, { html: 'mine', css: '' });
+    assert.equal(removed.length, 0, 'the local copy stays');
+    // Choosing it again, now current: the copy goes and v8 is confirmed.
+    const taken = await sync.resolve('theirs');
+    assert.equal(taken?.version, 8);
+    assert.equal(taken?.html, 'newer');
+    assert.deepEqual(removed, [{ html: 'mine', css: '' }]);
+    assert.equal(sync.state().conflict, null);
+    assert.equal(sync.state().baseVersion, 8);
+    assert.equal(sync.state().unsynced, false);
+    assert.equal(fake.calls.length, 1, 'nothing sent');
+    sync.dispose();
+  }));
+
+test("R3 3: a newer account draft equal to this device's content closes the view with no choice", () =>
+  withTimers(async () => {
+    const fake = fakeSave();
+    let removed = 0;
+    const sync = createCodeDraftSync({
+      baseVersion: 0,
+      save: fake.save,
+      load: fakeLoad([okDraft(serverDraft('mine', '', 9))]).load,
+      removeLocal: () => {
+        removed += 1;
+        return 'removed';
+      },
+      delayMs: draftSyncDelayMs,
+    });
+    await openConflict(fake, sync, 'mine', serverDraft('theirs', '', 7));
+    assert.equal(await sync.resolve('theirs'), null);
+    assert.equal(sync.state().conflict, null);
+    assert.equal(sync.state().baseVersion, 9);
+    assert.equal(removed, 1);
+    sync.dispose();
+  }));
+
+test('R3 4: a failed removal or account read keeps the view open with an error, and a retry finishes', () =>
+  withTimers(async () => {
+    const fake = fakeSave();
+    const outcomes: ('removed' | 'failed')[] = ['failed', 'removed'];
+    const loads = fakeLoad([
+      unavailable,
+      okDraft(serverDraft('theirs', '', 7)),
+      okDraft(serverDraft('theirs', '', 7)),
+    ]);
+    const sync = createCodeDraftSync({
+      baseVersion: 0,
+      save: fake.save,
+      load: loads.load,
+      removeLocal: () => outcomes.shift() ?? 'removed',
+      delayMs: draftSyncDelayMs,
+    });
+    await openConflict(fake, sync, 'mine', serverDraft('theirs', '', 7));
+    // The account could not be read.
+    assert.equal(await sync.resolve('theirs'), null);
+    assert.equal(sync.state().resolveFailed, true);
+    assert.equal(sync.state().conflict?.version, 7, 'still open');
+    assert.equal(outcomes.length, 2, 'nothing removed');
+    // The removal failed.
+    assert.equal(await sync.resolve('theirs'), null);
+    assert.equal(sync.state().resolveFailed, true);
+    assert.equal(sync.state().conflict?.version, 7, 'still open');
+    assert.equal(sync.state().baseVersion, 0, 'nothing confirmed');
+    // Try again.
+    const taken = await sync.resolve('theirs');
+    assert.equal(taken?.html, 'theirs');
+    assert.equal(sync.state().conflict, null);
+    assert.equal(sync.state().resolveFailed, false);
+    assert.equal(sync.state().baseVersion, 7);
+    sync.dispose();
+  }));
+
+test('R3 4: a second choice while the account is read is ignored', () =>
+  withTimers(async () => {
+    const fake = fakeSave();
+    let release: (result: CodeDraftSaveResult) => void = () => {};
+    const sync = createCodeDraftSync({
+      baseVersion: 0,
+      save: fake.save,
+      load: () =>
+        new Promise<CodeDraftSaveResult>((resolve) => (release = resolve)),
+      removeLocal: () => 'removed',
+      delayMs: draftSyncDelayMs,
+    });
+    await openConflict(fake, sync, 'mine', serverDraft('theirs', '', 7));
+    const first = sync.resolve('theirs');
+    assert.equal(sync.state().resolving, true);
+    assert.equal(await sync.resolve('mine'), null);
+    assert.equal(sync.state().conflict?.version, 7);
+    release(okDraft(serverDraft('theirs', '', 7)));
+    assert.equal((await first)?.version, 7);
+    assert.equal(sync.state().resolving, false);
+    assert.equal(fake.calls.length, 1, "'mine' sent nothing");
+    sync.dispose();
+  }));
+
+test('R3 4: removal is tri-state, and the conflict view shows the error line', () => {
+  const key = codeDraftKey('user-1', 'html.assignment-01');
+  const tab = newDraftOwner();
+  const content = { html: 'a', css: '' };
+  assert.equal(removeOwnCodeDraft(null, key, tab, content), 'failed');
+  assert.equal(
+    removeOwnCodeDraft(
+      {
+        getItem: () => {
+          throw new Error('blocked');
+        },
+        removeItem: () => {},
+      },
+      key,
+      tab,
+      content,
+    ),
+    'failed',
+  );
+  const storage = memoryStorage();
+  writeOwnCodeDraft(storage, key, tab, { ...content, baseVersion: 1 });
+  assert.equal(
+    removeOwnCodeDraft(
+      {
+        getItem: storage.getItem,
+        removeItem: () => {
+          throw new Error('blocked');
+        },
+      },
+      key,
+      tab,
+      content,
+    ),
+    'failed',
+  );
+  assert.equal(removeOwnCodeDraft(storage, key, tab, content), 'removed');
+  assert.equal(
+    removeOwnCodeDraft(storage, key, tab, content),
+    'removed',
+    'none left',
+  );
+  for (const locale of ['en', 'ar'] as const)
+    assert.ok(codeDraftSyncText[locale].resolveFailed.length > 0);
+  assert.match(codeDraftSyncText.en.resolveFailed, /Try again/);
+  const runner = runnerTsx();
+  assert.match(runner, /failed \? t\.resolveFailed : null/);
+  assert.match(runner, /failed=\{synced\?\.resolveFailed \?\? false\}/);
+  assert.match(runner, /busy=\{synced\?\.resolving \?\? false\}/);
+});
+
+test('R3 5: after a save with no answer, going back to the confirmed content stays unsynced and is sent', () =>
+  withTimers(async () => {
+    const fake = fakeSave();
+    let removed = 0;
+    const sync = createCodeDraftSync({
+      baseVersion: 1,
+      confirmed: { html: 'A', css: '' },
+      save: fake.save,
+      removeLocal: () => void removed++,
+      delayMs: draftSyncDelayMs,
+    });
+    sync.edit({ html: 'B', css: '' });
+    mock.timers.tick(draftSyncDelayMs);
+    await flush();
+    fake.settle(unavailable);
+    await flush();
+    // The learner types the confirmed text again.
+    sync.edit({ html: 'A', css: '' });
+    assert.equal(sync.state().unsynced, true, 'B may be on the server');
+    assert.equal(codeDraftKeepLocal(sync.state()), true);
+    assert.equal(
+      codeDraftSyncStatus({
+        conflict: false,
+        syncing: false,
+        unsynced: sync.state().unsynced,
+        html: 'A',
+        css: '',
+      }),
+      'local',
+    );
+    mock.timers.tick(draftSyncDelayMs);
+    await flush();
+    assert.deepEqual(fake.calls[1], { html: 'A', css: '', baseVersion: 1 });
+    // The lost save was stored: the version check gives a conflict.
+    fake.settle(conflictOf(serverDraft('B', '', 2)));
+    await flush();
+    assert.equal(sync.state().conflict?.html, 'B');
+    assert.equal(removed, 0);
+    sync.dispose();
+  }));
+
+test('R3 5: when the lost save was not stored, the next save settles it and the copy goes', () =>
+  withTimers(async () => {
+    const fake = fakeSave();
+    let removed = 0;
+    const sync = createCodeDraftSync({
+      baseVersion: 1,
+      confirmed: { html: 'A', css: '' },
+      save: fake.save,
+      removeLocal: () => void removed++,
+      delayMs: draftSyncDelayMs,
+    });
+    sync.edit({ html: 'B', css: '' });
+    mock.timers.tick(draftSyncDelayMs);
+    await flush();
+    fake.settle({ status: 'failed' } as CodeDraftSaveResult);
+    await flush();
+    sync.edit({ html: 'A', css: '' });
+    mock.timers.tick(draftSyncDelayMs);
+    await flush();
+    fake.settle(ok(fake.calls[1], 1));
+    await flush();
+    assert.equal(sync.state().unsynced, false);
+    assert.equal(removed, 1);
+    sync.dispose();
+  }));
+
+test('R3 6: an edit during a save that fails is sent once, with no loop on repeated failures', () =>
+  withTimers(async () => {
+    const fake = fakeSave();
+    const sync = createCodeDraftSync({
+      baseVersion: 0,
+      save: fake.save,
+      removeLocal: () => {},
+      delayMs: draftSyncDelayMs,
+    });
+    sync.edit({ html: 'one', css: '' });
+    mock.timers.tick(draftSyncDelayMs);
+    await flush();
+    sync.edit({ html: 'one two', css: '' });
+    fake.settle(unavailable);
+    await flush();
+    mock.timers.tick(draftSyncDelayMs);
+    await flush();
+    assert.equal(fake.calls.length, 2, 'the newer content is sent');
+    assert.deepEqual(fake.calls[1], {
+      html: 'one two',
+      css: '',
+      baseVersion: 0,
+    });
+    fake.settle(unavailable);
+    await flush();
+    mock.timers.tick(draftSyncDelayMs * 20);
+    await flush();
+    assert.equal(fake.calls.length, 2, 'no retry without a new edit');
+    assert.equal(sync.state().unsynced, true);
+    sync.dispose();
+  }));
+
+test('R3 6: a failed save with no edit during it is not retried by itself', () =>
+  withTimers(async () => {
+    const fake = fakeSave();
+    const sync = createCodeDraftSync({
+      baseVersion: 0,
+      save: fake.save,
+      removeLocal: () => {},
+      delayMs: draftSyncDelayMs,
+    });
+    sync.edit({ html: 'one', css: '' });
+    mock.timers.tick(draftSyncDelayMs);
+    await flush();
+    fake.settle(unavailable);
+    await flush();
+    mock.timers.tick(draftSyncDelayMs * 20);
+    await flush();
+    assert.equal(fake.calls.length, 1);
+    sync.dispose();
+  }));
+
+// The sync as the page creates it when the first load failed and a local
+// copy (base 3) filled the fields.
+function recovering(
+  results: CodeDraftSaveResult[],
+  removeLocal: () => void = () => {},
+) {
+  const fake = fakeSave();
+  const loads = fakeLoad(results);
+  const sync = createCodeDraftSync({
+    baseVersion: 3,
+    content: { html: 'local', css: '' },
+    save: fake.save,
+    load: loads.load,
+    removeLocal,
+    delayMs: draftSyncDelayMs,
+  });
+  sync.recover();
+  return { fake, loads, sync };
+}
+async function waitRecover(index: number) {
+  mock.timers.tick(draftRecoverDelaysMs[index]);
+  await flush();
+  await flush();
+}
+
+test('R3 7: a failed first load is retried with growing waits, then synced as on a load', () =>
+  withTimers(async () => {
+    assert.equal(draftRecoverDelaysMs.length, 3);
+    const { fake, loads, sync } = recovering([
+      unavailable,
+      unavailable,
+      okDraft(serverDraft('server', '', 3)),
+    ]);
+    mock.timers.tick(draftRecoverDelaysMs[0] - 1);
+    await flush();
+    assert.equal(loads.calls(), 0);
+    mock.timers.tick(1);
+    await flush();
+    await flush();
+    assert.equal(loads.calls(), 1);
+    await waitRecover(1);
+    assert.equal(loads.calls(), 2);
+    await waitRecover(2);
+    assert.equal(loads.calls(), 3);
+    // Base 3 matches the account's version: the local copy is saved on it.
+    assert.equal(sync.state().conflict, null);
+    mock.timers.tick(draftSyncDelayMs);
+    await flush();
+    assert.deepEqual(fake.calls[0], { html: 'local', css: '', baseVersion: 3 });
+    sync.dispose();
+  }));
+
+test('R3 7: the retries are bounded', () =>
+  withTimers(async () => {
+    const { fake, loads, sync } = recovering([]);
+    for (let i = 0; i < draftRecoverDelaysMs.length; i += 1)
+      await waitRecover(i);
+    mock.timers.tick(600000);
+    await flush();
+    assert.equal(loads.calls(), draftRecoverDelaysMs.length);
+    assert.equal(fake.calls.length, 0, 'nothing sent without an edit');
+    assert.equal(sync.state().unsynced, true);
+    sync.dispose();
+  }));
+
+test('R3 7: a recovered load with a newer version opens the conflict view; equal content clears the copy', () =>
+  withTimers(async () => {
+    const stale = recovering([okDraft(serverDraft('other', '', 5))]);
+    await waitRecover(0);
+    assert.equal(stale.sync.state().conflict?.version, 5);
+    assert.deepEqual(stale.sync.state().mine, { html: 'local', css: '' });
+    stale.sync.dispose();
+
+    let removed = 0;
+    const same = recovering(
+      [okDraft(serverDraft('local', '', 6))],
+      () => void removed++,
+    );
+    await waitRecover(0);
+    assert.equal(same.sync.state().conflict, null);
+    assert.equal(same.sync.state().baseVersion, 6);
+    assert.equal(same.sync.state().unsynced, false);
+    assert.equal(removed, 1);
+    same.sync.dispose();
+  }));
+
+test('R3 7: a save that settles the version, or dispose, stops the retries', () =>
+  withTimers(async () => {
+    const { fake, loads, sync } = recovering([unavailable]);
+    await waitRecover(0);
+    assert.equal(loads.calls(), 1);
+    sync.edit({ html: 'local!', css: '' });
+    mock.timers.tick(draftSyncDelayMs);
+    await flush();
+    fake.settle(ok(fake.calls[0], 4));
+    await flush();
+    await waitRecover(1);
+    await waitRecover(2);
+    assert.equal(loads.calls(), 1, 'no more reads once a save confirmed');
+    sync.dispose();
+
+    const gone = recovering([]);
+    gone.sync.dispose();
+    await waitRecover(0);
+    assert.equal(gone.loads.calls(), 0);
+  }));
+
+test('R3 7: the page retries the load only when a local copy filled the fields', () => {
+  const runner = runnerTsx();
+  assert.match(
+    runner,
+    /if \(otherAccount\) created\.stopForOtherAccount\(\);\s*else if \(local\) created\.recover\(\);/,
+  );
+  assert.match(runner, /\s+load,\n\s+removeLocal,/);
+});
+
+test('R3 8: focus goes to the HTML field after a choice closes the view, and to the heading when it opens', () => {
+  const runner = runnerTsx();
+  assert.match(
+    runner,
+    /if \(conflict\) conflictHeading\.current\?\.focus\(\);/,
+  );
+  assert.match(
+    runner,
+    /else if \(focusEditor\.current\) \{\s*focusEditor\.current = false;\s*htmlField\.current\?\.focus\(\);/,
+  );
+  assert.match(
+    runner,
+    /focusEditor\.current = true;\s*const taken = await current\.resolve\(choice\);/,
+  );
+  assert.match(
+    runner,
+    /if \(state\.conflict !== null \|\| state\.accountChanged\)\s*focusEditor\.current = false;/,
+  );
+  // The HTML field, not the CSS one, gets the ref.
+  assert.match(
+    runner,
+    /label=\{t\.html\}\s*value=\{html\}\s*fieldRef=\{htmlField\}/,
+  );
+  assert.equal(runner.match(/fieldRef=/g)?.length, 1);
+  const field = editorTsx();
+  assert.match(field, /if \(fieldRef\) fieldRef\.current = node;/);
+  assert.match(field, /ref=\{setArea\}/);
 });

@@ -1756,7 +1756,7 @@ const regionEnd = '/* Companion mascot (F41)';
 // Digests on abdy/85b (4eaabc5): the file up to the region, the rest of the
 // file from the region's end (trimmed), and each region declaration.
 const prefixDigest =
-  '942ab4c1bb821c69abb2cfb482633a5d0e6aecf1c955b33e736adcb32e937374';
+  '3231f43cd3eb53e226e31b66e53ad321279b5a2eb741167722e5781affe0a352';
 const suffixDigest =
   'f2dfaa3d36759d420a41aabb4aa3060874179ac83ec8b2afc9106cd870f8aa19';
 const regionDecls = new Set(

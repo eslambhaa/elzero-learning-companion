@@ -6,7 +6,10 @@ import { codeDraftFieldFits, type CodeDraft } from '@elzero/shared';
 // sandboxed preview in this browser.
 
 // The result of loading or saving a draft through the API client.
+// 'accountChanged': the session is no longer the account the editor opened
+// with, so nothing was sent (#126 round 3).
 export type CodeDraftError =
+  | 'accountChanged'
   | 'unauthenticated'
   | 'notFound'
   | 'locked'
@@ -23,6 +26,7 @@ export type CodeDraftSaveResult = CodeDraftResult;
 export type CodeDraftContent = { html: string; css: string };
 export type CodeDraftBody = CodeDraftContent & { baseVersion: number };
 export type CodeDraftSyncStatus =
+  | 'accountChanged'
   | 'synced'
   | 'syncing'
   | 'restored'
@@ -33,6 +37,32 @@ export type CodeDraftSyncStatus =
 
 // Saves wait about two seconds after typing stops.
 export const draftSyncDelayMs = 2000;
+// When the account could not be read on load, it is read again this many
+// times, after these waits, while a local copy fills the fields.
+export const draftRecoverDelaysMs = [2000, 4000, 8000] as const;
+
+// Runs a draft action only for the account the editor opened with (#126
+// round 3). The page gives the editor its server-side user; each load and
+// save reads the session user again first. Another account, or no expected
+// account, gets 'accountChanged' and signed out gets 'unauthenticated', both
+// without a request, so one learner's draft never goes to another's account.
+export async function forEditorAccount(
+  expectedUserId: unknown,
+  currentUserId: () => Promise<string | null>,
+  call: () => Promise<CodeDraftResult>,
+): Promise<CodeDraftResult> {
+  if (typeof expectedUserId !== 'string' || expectedUserId === '')
+    return { status: 'accountChanged' };
+  let current: string | null;
+  try {
+    current = await currentUserId();
+  } catch {
+    return { status: 'unavailable' };
+  }
+  if (current === null) return { status: 'unauthenticated' };
+  if (current !== expectedUserId) return { status: 'accountChanged' };
+  return call();
+}
 
 const sameContent = (a: CodeDraftContent, b: CodeDraftContent) =>
   a.html === b.html && a.css === b.css;
@@ -70,10 +100,12 @@ export function codeDraftRestore(
   return 'conflict';
 }
 
-// The visible status: a conflict, then a save in flight, then content kept
-// nowhere (the account has not confirmed it and the device write failed),
-// then content the server would refuse, then content not yet confirmed.
+// The visible status: another account signed in (sync stopped), then a
+// conflict, then a save in flight, then content kept nowhere (the account
+// has not confirmed it and the device write failed), then content the server
+// would refuse, then content not yet confirmed.
 export function codeDraftSyncStatus({
+  accountChanged = false,
   conflict,
   syncing,
   unsynced,
@@ -81,6 +113,7 @@ export function codeDraftSyncStatus({
   html,
   css,
 }: {
+  accountChanged?: boolean;
   conflict: boolean;
   syncing: boolean;
   unsynced: boolean;
@@ -89,6 +122,7 @@ export function codeDraftSyncStatus({
   html: string;
   css: string;
 }): Exclude<CodeDraftSyncStatus, 'restored'> {
+  if (accountChanged) return 'accountChanged';
   if (conflict) return 'conflict';
   if (syncing) return 'syncing';
   if (localFailed && unsynced) return 'unsaved';
@@ -105,8 +139,15 @@ export type CodeDraftSyncState = {
   // This device's content, taken when the conflict view opened (from a 409
   // on any save or from a stale local copy on load).
   mine: CodeDraftContent | null;
-  // The latest content differs from what the server confirmed.
+  // The latest content differs from what the server confirmed, or a save
+  // of it got no answer.
   unsynced: boolean;
+  // Another account signed in: the sync stopped for this editor.
+  accountChanged: boolean;
+  // "Keep the other device's" is checking the account.
+  resolving: boolean;
+  // That choice could not finish; the view stays open to try again.
+  resolveFailed: boolean;
 };
 
 // Whether two states would show the same thing, so the page renders again
@@ -122,15 +163,24 @@ export function sameCodeDraftSyncState(
     a.saving === b.saving &&
     a.conflict === b.conflict &&
     a.mine === b.mine &&
-    a.unsynced === b.unsynced
+    a.unsynced === b.unsynced &&
+    a.accountChanged === b.accountChanged &&
+    a.resolving === b.resolving &&
+    a.resolveFailed === b.resolveFailed
   );
 }
 
-// Whether the local copy must stay: the content is not confirmed yet, or a
-// save is in flight that may still replace what the server holds.
+// Whether the local copy must stay: the content is not confirmed yet, a save
+// is in flight that may still replace what the server holds, or the sync
+// stopped because another account signed in.
 export const codeDraftKeepLocal = (
-  state: Pick<CodeDraftSyncState, 'saving' | 'unsynced'>,
-) => state.unsynced || state.saving;
+  state: Pick<CodeDraftSyncState, 'saving' | 'unsynced'> &
+    Partial<Pick<CodeDraftSyncState, 'accountChanged'>>,
+) => state.unsynced || state.saving || state.accountChanged === true;
+
+// What removing the local copy did: removed (or there was none), left
+// because another tab wrote it, or failed (storage blocked).
+export type LocalDraftRemoval = 'removed' | 'notMine' | 'failed';
 
 // Autosave: one save in flight at a time, based on the last confirmed
 // version; edits made during a save go with the next one. A conflict stops
@@ -139,15 +189,20 @@ export const codeDraftKeepLocal = (
 // the page can leave a copy another tab wrote since). When the confirmed
 // version moves on while newer content is still unsent, rebaseLocal gets the
 // new version for the local copy. A 429 schedules one retry at Retry-After.
+// A save with no answer (unavailable) may still have been stored, so its
+// content stays unconfirmed until a later save settles it. 'accountChanged'
+// stops the sync for good and keeps the local copy.
 export function createCodeDraftSync({
   baseVersion,
   confirmed = null,
   content = null,
   save,
+  load,
   removeLocal,
   rebaseLocal,
   onChange,
   delayMs = draftSyncDelayMs,
+  recoverDelaysMs = draftRecoverDelaysMs,
   now = () => Date.now(),
 }: {
   baseVersion: number;
@@ -156,10 +211,14 @@ export function createCodeDraftSync({
   // Content not yet confirmed (a local copy), sent with the next save.
   content?: CodeDraftContent | null;
   save: (body: CodeDraftBody) => Promise<CodeDraftResult>;
-  removeLocal: (accepted: CodeDraftContent) => void;
+  // Reads the account draft again ("Keep the other device's", and a load
+  // that failed).
+  load?: () => Promise<CodeDraftResult>;
+  removeLocal: (accepted: CodeDraftContent) => LocalDraftRemoval | void;
   rebaseLocal?: (baseVersion: number) => void;
   onChange?: () => void;
   delayMs?: number;
+  recoverDelaysMs?: readonly number[];
   now?: () => number;
 }) {
   let base = baseVersion;
@@ -171,9 +230,18 @@ export function createCodeDraftSync({
   let retryAt = 0;
   let disposed = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let recoverTimer: ReturnType<typeof setTimeout> | undefined;
+  // A save got no answer: the server may hold what it sent.
+  let unconfirmed = false;
+  // An edit arrived while the current save was in flight.
+  let editedDuringSave = false;
+  let accountChanged = false;
+  let resolving = false;
+  let resolveFailed = false;
 
   const unsynced = () =>
-    latest !== null && (known === null || !sameContent(latest, known));
+    latest !== null &&
+    (unconfirmed || known === null || !sameContent(latest, known));
   const notify = () => {
     if (!disposed) onChange?.();
   };
@@ -181,10 +249,25 @@ export function createCodeDraftSync({
     if (timer !== undefined) clearTimeout(timer);
     timer = undefined;
   };
+  const stopRecover = () => {
+    if (recoverTimer !== undefined) clearTimeout(recoverTimer);
+    recoverTimer = undefined;
+  };
   const schedule = (delay = delayMs) => {
     stop();
-    if (disposed || saving || conflict) return;
+    if (disposed || saving || conflict || accountChanged) return;
     timer = setTimeout(() => void flush(), delay);
+  };
+  // Another account signed in: nothing more is sent or read for this
+  // editor, the conflict view closes, and the local copy stays as it is.
+  const halt = () => {
+    accountChanged = true;
+    stop();
+    stopRecover();
+    conflict = null;
+    mine = null;
+    resolving = false;
+    resolveFailed = false;
   };
   // The server holds `draft` at its version: confirm it, then remove the
   // local copy, or send what is still newer on that version.
@@ -192,6 +275,7 @@ export function createCodeDraftSync({
     const held = { html: draft.html, css: draft.css };
     base = draft.version;
     known = held;
+    unconfirmed = false;
     if (unsynced()) {
       rebaseLocal?.(base);
       schedule();
@@ -200,13 +284,32 @@ export function createCodeDraftSync({
   // Opens the conflict view and keeps this device's content beside it.
   const open = (server: CodeDraft) => {
     stop();
+    stopRecover();
     conflict = server;
     mine = latest ? { ...latest } : { html: '', css: '' };
+    resolveFailed = false;
+  };
+  // A load that worked after the first one failed: the same rule as on a
+  // normal load, for the content the fields hold now.
+  const reconcile = (server: CodeDraft) => {
+    if (!latest) {
+      base = server.version;
+      known = { html: server.html, css: server.css };
+      return;
+    }
+    const choice = codeDraftRestore({ ...latest, baseVersion: base }, server);
+    if (choice === 'clear') accept(server);
+    else if (choice === 'sync') {
+      base = server.version;
+      known = { html: server.html, css: server.css };
+      schedule();
+    } else open(server);
   };
 
   async function flush() {
     stop();
-    if (disposed || saving || conflict || !latest || !unsynced()) return;
+    if (disposed || saving || conflict || accountChanged) return;
+    if (!latest || !unsynced()) return;
     if (!codeDraftSendable(latest)) return;
     const wait = retryAt - now();
     if (wait > 0) {
@@ -215,6 +318,7 @@ export function createCodeDraftSync({
     }
     const sent = latest;
     saving = true;
+    editedDuringSave = false;
     notify();
     let result: CodeDraftResult;
     try {
@@ -227,8 +331,12 @@ export function createCodeDraftSync({
       result = { status: 'unavailable' };
     }
     saving = false;
+    const editedSince = editedDuringSave;
+    editedDuringSave = false;
     if (disposed) return;
-    if (result.status === 'ok') {
+    if (result.status === 'accountChanged') {
+      halt();
+    } else if (result.status === 'ok') {
       accept(result.draft);
     } else if (result.status === 'conflict') {
       // A conflict whose draft is the content sent, or the latest content
@@ -244,50 +352,149 @@ export function createCodeDraftSync({
       retryAt = now() + result.retryAfterSeconds * 1000;
       // One retry when the wait is over; dispose and a conflict cancel it.
       schedule(Math.max(0, retryAt - now()));
+    } else {
+      // No answer: the save may have been stored. Its content stays
+      // unconfirmed, so the next save goes out (on the confirmed version)
+      // even if the fields go back to the confirmed content; if the lost
+      // save was stored, that save gets a conflict.
+      if (result.status === 'unavailable' || result.status === 'failed')
+        unconfirmed = true;
+      // An edit made during this save is sent once. Without a new edit, a
+      // failure is not retried in a loop; the next edit, the online event
+      // or retry() sends again.
+      if (editedSince) schedule();
     }
-    // Any other failure keeps the local copy; the next edit or retry() sends
-    // it again.
     notify();
   }
+
+  // Still waiting for the account to be read after a failed load.
+  const recovering = () =>
+    !disposed && !accountChanged && conflict === null && known === null;
 
   return {
     edit(next: CodeDraftContent) {
       latest = { html: next.html, css: next.css };
+      if (saving) editedDuringSave = true;
       schedule();
     },
     // Sends now (the online event, or a draft to sync on load).
     retry() {
       void flush();
     },
+    // The load found another account signed in: stop before any save.
+    stopForOtherAccount() {
+      halt();
+      notify();
+    },
     // Opens the conflict view for a stale local copy found on load.
     openConflict(server: CodeDraft) {
       open(server);
       notify();
     },
+    // The first load failed and a local copy filled the fields: reads the
+    // account again a few times with growing waits, then applies the load
+    // rule. Stops once a save settles the version, a conflict opens,
+    // another account signs in, or on dispose.
+    recover() {
+      if (!load) return;
+      stopRecover();
+      let attempt = 0;
+      const next = () => {
+        if (attempt >= recoverDelaysMs.length) return;
+        const wait = recoverDelaysMs[attempt];
+        attempt += 1;
+        recoverTimer = setTimeout(() => {
+          recoverTimer = undefined;
+          if (!recovering()) return;
+          void load()
+            .catch((): CodeDraftResult => ({ status: 'unavailable' }))
+            .then((result) => {
+              if (!recovering()) return;
+              if (result.status === 'accountChanged') {
+                halt();
+                notify();
+              } else if (result.status === 'ok' && !saving) {
+                reconcile(result.draft);
+                notify();
+              } else next();
+            });
+        }, wait);
+      };
+      next();
+    },
     // 'mine' saves the latest content on the server's version (a new 409
-    // opens the view again); 'theirs' takes the server's draft, removes the
-    // local copy and returns it.
-    resolve(choice: 'mine' | 'theirs'): CodeDraft | null {
+    // opens the view again). 'theirs' first reads the account again: a
+    // newer draft than the one shown reopens the view with it; otherwise
+    // the local copy is removed and the server's draft is returned. When the
+    // read or the removal fails, the view stays open with resolveFailed.
+    async resolve(choice: 'mine' | 'theirs'): Promise<CodeDraft | null> {
       const server = conflict;
-      if (!server) return null;
-      const kept = mine;
-      const held = { html: server.html, css: server.css };
+      if (!server || resolving || accountChanged) return null;
+      if (choice === 'mine') {
+        conflict = null;
+        mine = null;
+        resolveFailed = false;
+        base = server.version;
+        known = { html: server.html, css: server.css };
+        unconfirmed = false;
+        if (unsynced()) rebaseLocal?.(base);
+        else removeLocal(latest ?? known);
+        notify();
+        void flush();
+        return null;
+      }
+      resolving = true;
+      resolveFailed = false;
+      notify();
+      let taken = server;
+      if (load) {
+        let result: CodeDraftResult;
+        try {
+          result = await load();
+        } catch {
+          result = { status: 'unavailable' };
+        }
+        resolving = false;
+        if (disposed || conflict !== server) return null;
+        if (result.status === 'accountChanged') {
+          halt();
+          notify();
+          return null;
+        }
+        if (result.status !== 'ok') {
+          resolveFailed = true;
+          notify();
+          return null;
+        }
+        if (result.draft.version !== server.version) {
+          // Another device saved while the view was open.
+          if (latest !== null && sameContent(result.draft, latest)) {
+            conflict = null;
+            mine = null;
+            accept(result.draft);
+          } else open(result.draft);
+          notify();
+          return null;
+        }
+        taken = result.draft;
+      }
+      resolving = false;
+      const held = { html: taken.html, css: taken.css };
+      const dropped = latest ?? mine ?? held;
+      if (removeLocal(dropped) === 'failed') {
+        resolveFailed = true;
+        notify();
+        return null;
+      }
       conflict = null;
       mine = null;
-      base = server.version;
+      resolveFailed = false;
+      unconfirmed = false;
+      base = taken.version;
       known = held;
-      if (choice === 'theirs') {
-        const dropped = latest ?? kept ?? held;
-        latest = { ...held };
-        removeLocal(dropped);
-        notify();
-        return server;
-      }
-      if (unsynced()) rebaseLocal?.(base);
-      else removeLocal(latest ?? held);
+      latest = { ...held };
       notify();
-      void flush();
-      return null;
+      return taken;
     },
     state(): CodeDraftSyncState {
       return {
@@ -296,11 +503,15 @@ export function createCodeDraftSync({
         conflict,
         mine,
         unsynced: unsynced(),
+        accountChanged,
+        resolving,
+        resolveFailed,
       };
     },
     dispose() {
       disposed = true;
       stop();
+      stopRecover();
     },
   };
 }
@@ -317,6 +528,7 @@ export const codeDraftSyncText = {
       'Not saved yet. Could not keep a copy on this device either. Stay on this page until it is saved.',
     tooLarge: 'Too large to save to your account. Kept on this device.',
     conflict: 'This draft was changed on another device.',
+    accountChanged: 'You signed in to another account. Reload to continue.',
     hint: 'Only you can see your draft.',
     conflictTitle: 'Two versions of this draft',
     conflictBody:
@@ -326,6 +538,8 @@ export const codeDraftSyncText = {
     empty: '(empty)',
     keepMine: 'Keep mine',
     keepTheirs: "Keep the other device's",
+    resolveFailed:
+      "Could not keep the other device's draft. This device's copy is kept. Try again.",
   },
   ar: {
     synced: 'حُفظت في حسابك',
@@ -336,6 +550,7 @@ export const codeDraftSyncText = {
       'لم تُحفظ بعد، وتعذّر الاحتفاظ بنسخة على هذا الجهاز أيضًا. ابقَ في هذه الصفحة حتى تُحفظ.',
     tooLarge: 'أكبر من أن تُحفظ في حسابك. محفوظة على هذا الجهاز.',
     conflict: 'تم تعديل هذه المسودة على جهاز آخر.',
+    accountChanged: 'سجّلت الدخول إلى حساب آخر. أعد تحميل الصفحة للمتابعة.',
     hint: 'لا يرى مسودتك أحد غيرك.',
     conflictTitle: 'نسختان من هذه المسودة',
     conflictBody:
@@ -345,5 +560,7 @@ export const codeDraftSyncText = {
     empty: '(فارغة)',
     keepMine: 'الاحتفاظ بنسختي',
     keepTheirs: 'الاحتفاظ بنسخة الجهاز الآخر',
+    resolveFailed:
+      'تعذّر الاحتفاظ بنسخة الجهاز الآخر. نسخة هذا الجهاز محفوظة. حاول مرة أخرى.',
   },
 } as const;

@@ -4025,8 +4025,13 @@ html[data-focus-mode][dir='rtl'] .academy-canvas-frame {
 }
 .code-editor-status[data-state='local'],
 .code-editor-status[data-state='tooLarge'],
-.code-editor-status[data-state='conflict'] {
+.code-editor-status[data-state='conflict'],
+.code-editor-status[data-state='accountChanged'],
+.code-draft-error {
   color: var(--danger);
+}
+.code-draft-error:empty {
+  display: none;
 }
 .code-draft-conflict {
   display: grid;
@@ -4110,6 +4115,10 @@ html[data-focus-mode][dir='rtl'] .academy-canvas-frame {
 }
 .code-draft-choice-primary:hover {
   background: var(--accent-hover);
+}
+.code-draft-choice[aria-disabled='true'] {
+  opacity: 0.6;
+  cursor: progress;
 }
 .check-runner-controls {
   display: flex;
