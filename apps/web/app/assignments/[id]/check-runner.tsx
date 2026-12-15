@@ -289,9 +289,16 @@ export function CheckRunner({
   const [shown, setShown] = React.useState({ html: '', css: '' });
   // The draft (#126) is kept in the learner's account. Until the server has
   // the latest content, a local copy is kept per learner and assignment.
-  const draftKey = codeDraftKey(scope, assignmentKey);
+  // The editor keeps the account it opened with (#126 round 4): the key,
+  // the loads and the saves use it, and a page render for another account
+  // stops the sync instead of starting one (the page also remounts the
+  // editor per account).
+  const [editorScope] = React.useState(scope);
+  const scopeMoved = scope !== editorScope;
+  const scopeChanged = React.useRef(false);
+  const draftKey = codeDraftKey(editorScope, assignmentKey);
   const [draft, setDraft] = React.useState<DraftStatus | null>(() =>
-    initialDraftStatus(scope),
+    initialDraftStatus(editorScope),
   );
   const edited = React.useRef(false);
   const sync = React.useRef<CodeDraftSync | null>(null);
@@ -464,20 +471,31 @@ export function CheckRunner({
   // unsent content, so the effect depends on whether there is a
   // submission, not on its id.
   const hasSubmission = submissionId !== null;
+  // A page render for another account than the editor opened with stops the
+  // sync for good (it runs before the restore below, which then starts
+  // stopped).
+  React.useEffect(() => {
+    if (!scopeMoved) return;
+    scopeChanged.current = true;
+    sync.current?.stopForOtherAccount();
+  }, [scopeMoved]);
   React.useEffect(() => {
     if (!draftKey || !hasSubmission) return;
     let live = true;
     // This tab is done with `done` (accepted by the server, or dropped for
     // the other device's): the local copy goes if it is this tab's record.
-    // A copy another tab wrote since stays. 'failed' when storage is blocked.
+    // A copy another tab wrote since stays. 'failed' when storage is blocked;
+    // then the pending write stays too, so the newest edits are still kept.
+    // With no record of this tab's, nothing in storage is touched.
     const removeLocal = (done: CodeDraftContent) => {
-      writer.cancel();
-      return removeOwnCodeDraft(
+      const removal = removeOwnCodeDraft(
         browserStorage(),
         draftKey,
         owner.current,
         done,
       );
+      if (removal !== 'failed') writer.cancel();
+      return removal;
     };
     // The confirmed version moved on while newer content is still unsent:
     // the pending write, or else this tab's kept copy, takes the new base.
@@ -490,7 +508,7 @@ export function CheckRunner({
     // Every load and save names the account this editor opened with.
     const load = () =>
       actions.loadDraft
-        ? actions.loadDraft(assignmentKey, scope)
+        ? actions.loadDraft(assignmentKey, editorScope)
         : Promise.resolve<CodeDraftResult>({ status: 'unavailable' });
     const fill = (content: CodeDraftContent) => {
       if (edited.current) return;
@@ -516,7 +534,7 @@ export function CheckRunner({
         content: !server && local ? local : null,
         save: (body) =>
           save
-            ? save(assignmentKey, scope, body)
+            ? save(assignmentKey, editorScope, body)
             : Promise.resolve<CodeDraftResult>({ status: 'unavailable' }),
         load,
         removeLocal,
@@ -559,11 +577,16 @@ export function CheckRunner({
       }
       showSync(created.state());
     };
+    // The page rendered for another account (before this ran, or while the
+    // draft loaded): that draft is not this editor's, so the sync starts
+    // stopped, with this account's local copy in the fields.
     const settled = (result: CodeDraftResult | undefined) =>
-      start(
-        result?.status === 'ok' ? result.draft : null,
-        result?.status === 'accountChanged',
-      );
+      scopeChanged.current
+        ? start(null, true)
+        : start(
+            result?.status === 'ok' ? result.draft : null,
+            result?.status === 'accountChanged',
+          );
     if (loadedDraft) settled(loadedDraft);
     else if (actions.loadDraft)
       void load()
@@ -665,22 +688,33 @@ export function CheckRunner({
   // (no draft, or an emptied one).
   // "Kept on this device" shows only while the last device write worked;
   // after a failed one, unsent content gets the unsaved warning instead.
-  const syncStatus: CodeDraftSyncStatus | null = !synced
-    ? null
-    : synced.accountChanged
-      ? 'accountChanged'
-      : restored && !synced.unsynced && !conflict
-        ? 'restored'
-        : !touched && !synced.unsynced && !conflict && !html && !css
-          ? null
-          : codeDraftSyncStatus({
-              conflict: conflict !== null,
-              syncing: synced.saving,
-              unsynced: synced.unsynced,
-              localFailed: draft === 'unsaved',
-              html,
-              css,
-            });
+  // Another account: "Reload", or "copy your changes first" when the latest
+  // content has neither a local copy nor an account save.
+  const syncStatus: CodeDraftSyncStatus | null =
+    scopeMoved || synced?.accountChanged
+      ? codeDraftSyncStatus({
+          accountChanged: true,
+          conflict: false,
+          syncing: false,
+          unsynced: synced ? synced.unsynced : touched,
+          localFailed: draft === 'unsaved',
+          html,
+          css,
+        })
+      : !synced
+        ? null
+        : restored && !synced.unsynced && !conflict
+          ? 'restored'
+          : !touched && !synced.unsynced && !conflict && !html && !css
+            ? null
+            : codeDraftSyncStatus({
+                conflict: conflict !== null,
+                syncing: synced.saving,
+                unsynced: synced.unsynced,
+                localFailed: draft === 'unsaved',
+                html,
+                css,
+              });
 
   const preview = previewState(shown.html, shown.css);
   const previewDoc = React.useMemo(

@@ -658,7 +658,8 @@ test('the sign-in status shows only when no one is signed in', () => {
   // and no "sign in" message either.
   assert.equal(codeDraftKey('user-1', 'not a key!'), null);
   assert.equal(initialDraftStatus('user-1'), null);
-  assert.match(runnerTsx(), /initialDraftStatus\(scope\)/);
+  // The editor uses the account it opened with (#126 round 4).
+  assert.match(runnerTsx(), /initialDraftStatus\(editorScope\)/);
 });
 
 test('the draft writer waits for a pause, and a flush writes at once', () => {

@@ -27,6 +27,7 @@ export type CodeDraftContent = { html: string; css: string };
 export type CodeDraftBody = CodeDraftContent & { baseVersion: number };
 export type CodeDraftSyncStatus =
   | 'accountChanged'
+  | 'accountChangedUnsaved'
   | 'synced'
   | 'syncing'
   | 'restored'
@@ -100,8 +101,9 @@ export function codeDraftRestore(
   return 'conflict';
 }
 
-// The visible status: another account signed in (sync stopped), then a
-// conflict, then a save in flight, then content kept nowhere (the account
+// The visible status: another account signed in (sync stopped; with a
+// warning to copy the text first when the latest content is kept nowhere),
+// then a conflict, then a save in flight, then content kept nowhere (the account
 // has not confirmed it and the device write failed), then content the server
 // would refuse, then content not yet confirmed.
 export function codeDraftSyncStatus({
@@ -122,7 +124,8 @@ export function codeDraftSyncStatus({
   html: string;
   css: string;
 }): Exclude<CodeDraftSyncStatus, 'restored'> {
-  if (accountChanged) return 'accountChanged';
+  if (accountChanged)
+    return localFailed && unsynced ? 'accountChangedUnsaved' : 'accountChanged';
   if (conflict) return 'conflict';
   if (syncing) return 'syncing';
   if (localFailed && unsynced) return 'unsaved';
@@ -298,10 +301,15 @@ export function createCodeDraftSync({
       return;
     }
     const choice = codeDraftRestore({ ...latest, baseVersion: base }, server);
-    if (choice === 'clear') accept(server);
-    else if (choice === 'sync') {
+    // A save with no answer may still be stored after this read, so a read
+    // that matches the fields does not settle it: the content stays
+    // unconfirmed and is sent on the version read (#126 round 4).
+    if (choice === 'clear' && !unconfirmed) accept(server);
+    else if (choice === 'clear' || choice === 'sync') {
+      const moved = base !== server.version;
       base = server.version;
       known = { html: server.html, css: server.css };
+      if (moved) rebaseLocal?.(base);
       schedule();
     } else open(server);
   };
@@ -334,6 +342,13 @@ export function createCodeDraftSync({
     const editedSince = editedDuringSave;
     editedDuringSave = false;
     if (disposed) return;
+    // Another account signed in while this save was in flight (a recovery
+    // read found it): the sync stays stopped, so a late answer, a 409
+    // included, changes nothing (#126 round 4).
+    if (accountChanged) {
+      notify();
+      return;
+    }
     if (result.status === 'accountChanged') {
       halt();
     } else if (result.status === 'ok') {
@@ -467,11 +482,22 @@ export function createCodeDraftSync({
           return null;
         }
         if (result.draft.version !== server.version) {
-          // Another device saved while the view was open.
+          // Another device saved while the view was open. When it saved
+          // this device's content, the view closes once the local copy is
+          // removed; if the removal fails, the view stays open with the
+          // error and the choice can be tried again (#126 round 4).
           if (latest !== null && sameContent(result.draft, latest)) {
+            if (removeLocal(latest) === 'failed') {
+              resolveFailed = true;
+              notify();
+              return null;
+            }
             conflict = null;
             mine = null;
-            accept(result.draft);
+            resolveFailed = false;
+            unconfirmed = false;
+            base = result.draft.version;
+            known = { html: result.draft.html, css: result.draft.css };
           } else open(result.draft);
           notify();
           return null;
@@ -529,6 +555,8 @@ export const codeDraftSyncText = {
     tooLarge: 'Too large to save to your account. Kept on this device.',
     conflict: 'This draft was changed on another device.',
     accountChanged: 'You signed in to another account. Reload to continue.',
+    accountChangedUnsaved:
+      'You signed in to another account. Your latest changes are not saved; copy them before you reload.',
     hint: 'Only you can see your draft.',
     conflictTitle: 'Two versions of this draft',
     conflictBody:
@@ -551,6 +579,8 @@ export const codeDraftSyncText = {
     tooLarge: 'أكبر من أن تُحفظ في حسابك. محفوظة على هذا الجهاز.',
     conflict: 'تم تعديل هذه المسودة على جهاز آخر.',
     accountChanged: 'سجّلت الدخول إلى حساب آخر. أعد تحميل الصفحة للمتابعة.',
+    accountChangedUnsaved:
+      'سجّلت الدخول إلى حساب آخر. آخر تغييراتك غير محفوظة؛ انسخها قبل أن تعيد تحميل الصفحة.',
     hint: 'لا يرى مسودتك أحد غيرك.',
     conflictTitle: 'نسختان من هذه المسودة',
     conflictBody:

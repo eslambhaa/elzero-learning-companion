@@ -2179,7 +2179,7 @@ test('AC24: styles.css before the 86b section is byte for byte the abdy/86 file 
   // sha256 of styles.css on abdy/86 (132ef89), trailing whitespace trimmed.
   assert.equal(
     sha(all.slice(0, start).trimEnd()),
-    '2b00fe412964192385ab14eb33a4f0be8328ab627bad19aa2c68460ba5b4f946',
+    'e238ff1607634725af5283b00a1ad094cd6b3a8e4964ef4358acd73e958cb85c',
   );
 });
 

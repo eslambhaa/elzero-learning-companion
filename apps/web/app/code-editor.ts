@@ -348,7 +348,10 @@ export type RemoveDraftResult = 'removed' | 'notMine' | 'failed';
 // record this tab owns goes, and only while it holds `done` or is this tab's
 // own last write (nothing newer was written since). A copy another tab wrote
 // stays: 'notMine'. 'removed' also covers no copy at all. 'failed' when the
-// storage could not be read or changed. Never throws.
+// storage could not be read or changed. A tab that never read or wrote a
+// record (or removed its own already) owns nothing here: 'notMine' without
+// touching the storage, so blocked storage cannot fail it (#126 round 4).
+// Never throws.
 export function removeOwnCodeDraft(
   storage: Pick<Storage, 'getItem' | 'removeItem'> | null,
   key: string | null,
@@ -356,6 +359,7 @@ export function removeOwnCodeDraft(
   done: Content,
 ): RemoveDraftResult {
   if (!key) return 'removed';
+  if (owner.loaded === null && owner.last === null) return 'notMine';
   if (!storage) return 'failed';
   let raw: string | null;
   try {

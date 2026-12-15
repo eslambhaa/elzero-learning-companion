@@ -1351,8 +1351,8 @@ test('R3 1: the draft actions take the expected account and check the session fi
   );
   assert.equal(guarded?.length, 2, 'both actions are guarded');
   const runner = runnerTsx();
-  assert.match(runner, /actions\.loadDraft\(assignmentKey, scope\)/);
-  assert.match(runner, /save\(assignmentKey, scope, body\)/);
+  assert.match(runner, /actions\.loadDraft\(assignmentKey, editorScope\)/);
+  assert.match(runner, /save\(assignmentKey, editorScope, body\)/);
 });
 
 test('R3 1: an account change stops the sync for good and keeps the local copy', () =>
@@ -1438,7 +1438,10 @@ test('R3 1: the status, strings and wiring for another account', () => {
   const runner = runnerTsx();
   assert.match(runner, /created\.stopForOtherAccount\(\)/);
   assert.match(runner, /result\?\.status === 'accountChanged'/);
-  assert.match(runner, /synced\.accountChanged\s*\?\s*'accountChanged'/);
+  assert.match(
+    runner,
+    /scopeMoved \|\| synced\?\.accountChanged\s*\?\s*codeDraftSyncStatus\(\{\s*accountChanged: true,/,
+  );
 });
 
 test('R3 2: each local write gets a random write id, with a fallback', () => {
@@ -1450,7 +1453,7 @@ test('R3 2: each local write gets a random write id, with a fallback', () => {
     'id-from-crypto',
   );
   const fallback = new Set(
-    Array.from({ length: 50 }, () => newDraftWriteId(undefined)),
+    Array.from({ length: 50 }, () => newDraftWriteId({})),
   );
   assert.equal(fallback.size, 50, 'the fallback is random too');
   for (const id of fallback) assert.ok(id.length > 10 && id.length <= 100);
@@ -1710,6 +1713,8 @@ test('R3 4: removal is tri-state, and the conflict view shows the error line', (
   const key = codeDraftKey('user-1', 'html.assignment-01');
   const tab = newDraftOwner();
   const content = { html: 'a', css: '' };
+  const storage = memoryStorage();
+  writeOwnCodeDraft(storage, key, tab, { ...content, baseVersion: 1 });
   assert.equal(removeOwnCodeDraft(null, key, tab, content), 'failed');
   assert.equal(
     removeOwnCodeDraft(
@@ -1725,8 +1730,6 @@ test('R3 4: removal is tri-state, and the conflict view shows the error line', (
     ),
     'failed',
   );
-  const storage = memoryStorage();
-  writeOwnCodeDraft(storage, key, tab, { ...content, baseVersion: 1 });
   assert.equal(
     removeOwnCodeDraft(
       {
@@ -1744,8 +1747,8 @@ test('R3 4: removal is tri-state, and the conflict view shows the error line', (
   assert.equal(removeOwnCodeDraft(storage, key, tab, content), 'removed');
   assert.equal(
     removeOwnCodeDraft(storage, key, tab, content),
-    'removed',
-    'none left',
+    'notMine',
+    'none left: this tab owns no record now',
   );
   for (const locale of ['en', 'ar'] as const)
     assert.ok(codeDraftSyncText[locale].resolveFailed.length > 0);
@@ -2018,4 +2021,331 @@ test('R3 8: focus goes to the HTML field after a choice closes the view, and to 
   const field = editorTsx();
   assert.match(field, /if \(fieldRef\) fieldRef\.current = node;/);
   assert.match(field, /ref=\{setArea\}/);
+});
+
+// --- #126 round 4 -----------------------------------------------------------------------
+// The editor keeps the account it opened with across renders, warns before a
+// reload when nothing is kept, and a few conflict edge cases are tidied.
+
+const assignmentViewTsx = () =>
+  source('./assignments/[id]/assignment-view.tsx');
+
+test('R4 1: the page keys the editor by account and assignment, not by submission', () => {
+  const view = assignmentViewTsx();
+  const runner = view.match(/<CheckRunner[\s\S]*?\/>/)?.[0] ?? '';
+  assert.match(runner, /key=\{`\$\{scope \?\? ''\}:\$\{assignmentKey\}`\}/);
+  assert.doesNotMatch(runner, /key=\{[^}]*submission/i);
+  // A new submission for the same account keeps the editor and its unsent
+  // edits: the restore still runs once per editor.
+  assert.match(runnerTsx(), /\}, \[draftKey, hasSubmission\]\);/);
+});
+
+test('R4 1: the editor pins its account at mount for the key, the status, loads and saves', () => {
+  const runner = runnerTsx();
+  assert.match(runner, /const \[editorScope\] = React\.useState\(scope\);/);
+  assert.match(runner, /const scopeMoved = scope !== editorScope;/);
+  assert.match(runner, /codeDraftKey\(editorScope, assignmentKey\)/);
+  assert.match(runner, /initialDraftStatus\(editorScope\)/);
+  assert.match(runner, /actions\.loadDraft\(assignmentKey, editorScope\)/);
+  assert.match(runner, /save\(assignmentKey, editorScope, body\)/);
+  // The prop is used only to notice another account.
+  const uses = [...runner.matchAll(/\bscope\b(?!Moved|Changed)/g)].length;
+  const declared = (runner.match(/\bscope,|\bscope: string \| null;/g) ?? [])
+    .length;
+  assert.equal(uses, declared + 2, 'scope: the props, useState and the check');
+});
+
+test('R4 1: another account in a later render stops the sync instead of starting one', () => {
+  const runner = runnerTsx();
+  const stop = runner.search(
+    /React\.useEffect\(\(\) => \{\s*if \(!scopeMoved\) return;\s*scopeChanged\.current = true;\s*sync\.current\?\.stopForOtherAccount\(\);\s*\}, \[scopeMoved\]\);/,
+  );
+  const restore = runner.search(
+    /React\.useEffect\(\(\) => \{\s*if \(!draftKey \|\| !hasSubmission\) return;/,
+  );
+  assert.ok(stop > 0, 'the stop effect');
+  assert.ok(stop < restore, 'it runs before the restore');
+  // A restore after the change (hasSubmission flipped in the same render, or
+  // the load settled later) starts stopped and ignores that account's draft.
+  assert.match(
+    runner,
+    /scopeChanged\.current\s*\?\s*start\(null, true\)\s*:\s*start\(/,
+  );
+});
+
+test('R4 1: with the pinned account, a session for another account gets none of the old text', () =>
+  withTimers(async () => {
+    // The editor opened as user-a; the session is now user-b.
+    let session = 'user-a';
+    const sent: Body[] = [];
+    let removed = 0;
+    const sync = createCodeDraftSync({
+      baseVersion: 2,
+      confirmed: { html: 'a draft', css: '' },
+      save: (body) =>
+        forEditorAccount(
+          'user-a',
+          async () => session,
+          async () => {
+            sent.push(body);
+            return ok(body, 3);
+          },
+        ),
+      removeLocal: () => void removed++,
+      delayMs: draftSyncDelayMs,
+    });
+    sync.edit({ html: 'a draft 2', css: '' });
+    mock.timers.tick(draftSyncDelayMs);
+    await flush();
+    await flush();
+    assert.equal(sent.length, 1, 'user-a saves while signed in');
+    session = 'user-b';
+    sync.edit({ html: "a's private text", css: '' });
+    mock.timers.tick(draftSyncDelayMs);
+    await flush();
+    await flush();
+    assert.equal(sent.length, 1, 'nothing reaches the API for user-b');
+    assert.equal(sync.state().accountChanged, true);
+    assert.equal(codeDraftKeepLocal(sync.state()), true, 'the copy stays');
+    sync.edit({ html: 'more', css: '' });
+    sync.retry();
+    mock.timers.tick(draftSyncDelayMs * 5);
+    await flush();
+    assert.equal(sent.length, 1);
+    assert.equal(removed, 1, 'only the first, confirmed save removed a copy');
+    sync.dispose();
+  }));
+
+test('R4 2: another account with nothing kept says to copy the changes before reloading', () => {
+  const base = { conflict: false, syncing: false, html: 'x', css: '' };
+  assert.equal(
+    codeDraftSyncStatus({
+      ...base,
+      accountChanged: true,
+      unsynced: true,
+      localFailed: true,
+    }),
+    'accountChangedUnsaved',
+  );
+  // A local copy, or the account, has the latest text: reload only.
+  assert.equal(
+    codeDraftSyncStatus({
+      ...base,
+      accountChanged: true,
+      unsynced: true,
+      localFailed: false,
+    }),
+    'accountChanged',
+  );
+  assert.equal(
+    codeDraftSyncStatus({
+      ...base,
+      accountChanged: true,
+      unsynced: false,
+      localFailed: true,
+    }),
+    'accountChanged',
+  );
+  assert.equal(
+    codeDraftSyncText.en.accountChangedUnsaved,
+    'You signed in to another account. Your latest changes are not saved; copy them before you reload.',
+  );
+  assert.match(codeDraftSyncText.ar.accountChangedUnsaved, /[؀-ۿ]/);
+  assert.notEqual(
+    codeDraftSyncText.ar.accountChangedUnsaved,
+    codeDraftSyncText.ar.accountChanged,
+  );
+  const runner = runnerTsx();
+  assert.match(
+    runner,
+    /accountChanged: true,\s*conflict: false,\s*syncing: false,\s*unsynced: synced \? synced\.unsynced : touched,\s*localFailed: draft === 'unsaved',/,
+  );
+  const red = cssRules().find(({ selector }) =>
+    selector.includes("[data-state='accountChangedUnsaved']"),
+  );
+  assert.match(red?.body ?? '', /color:\s*var\(--danger\)/);
+});
+
+test('R4 3: a 409 that arrives after another account signed in opens no conflict view', () =>
+  withTimers(async () => {
+    const fake = fakeSave();
+    const loads = fakeLoad([accountChanged]);
+    const sync = createCodeDraftSync({
+      baseVersion: 3,
+      content: { html: 'local', css: '' },
+      save: fake.save,
+      load: loads.load,
+      removeLocal: () => {},
+      delayMs: 2000,
+      recoverDelaysMs: [5000],
+    });
+    sync.recover();
+    sync.edit({ html: 'local 2', css: '' });
+    mock.timers.tick(2000);
+    await flush();
+    assert.equal(fake.inFlight(), 1, 'a save is in flight');
+    mock.timers.tick(3000);
+    await flush();
+    await flush();
+    assert.equal(loads.calls(), 1);
+    assert.equal(sync.state().accountChanged, true);
+    fake.settle(conflictOf(serverDraft('theirs', '', 9)));
+    await flush();
+    const state = sync.state();
+    assert.equal(state.conflict, null, 'no view under "Reload"');
+    assert.equal(state.mine, null);
+    assert.equal(state.saving, false);
+    assert.equal(state.baseVersion, 3);
+    assert.equal(fake.calls.length, 1);
+    sync.dispose();
+  }));
+
+test('R4 4: with no record of its own, "Keep the other device\'s" finishes without touching storage', () =>
+  withTimers(async () => {
+    const key = codeDraftKey('user-1', 'html.assignment-01');
+    let touched = 0;
+    const blocked = {
+      getItem: () => {
+        touched += 1;
+        throw new Error('blocked');
+      },
+      removeItem: () => {
+        touched += 1;
+        throw new Error('blocked');
+      },
+    };
+    const content = { html: 'a', css: '' };
+    assert.equal(
+      removeOwnCodeDraft(blocked, key, newDraftOwner(), content),
+      'notMine',
+    );
+    assert.equal(
+      removeOwnCodeDraft(null, key, newDraftOwner(), content),
+      'notMine',
+    );
+    assert.equal(touched, 0);
+    // A tab with a record keeps the failure and its retry.
+    const tab = newDraftOwner();
+    writeOwnCodeDraft(memoryStorage(), key, tab, {
+      ...content,
+      baseVersion: 1,
+    });
+    assert.equal(removeOwnCodeDraft(blocked, key, tab, content), 'failed');
+    assert.equal(removeOwnCodeDraft(null, key, tab, content), 'failed');
+
+    // The sync completes the choice on 'notMine'.
+    const fake = fakeSave();
+    const sync = createCodeDraftSync({
+      baseVersion: 0,
+      save: fake.save,
+      load: fakeLoad([okDraft(serverDraft('theirs', '', 7))]).load,
+      removeLocal: (done) =>
+        removeOwnCodeDraft(null, key, newDraftOwner(), done),
+      delayMs: draftSyncDelayMs,
+    });
+    await openConflict(fake, sync, 'mine', serverDraft('theirs', '', 7));
+    const taken = await sync.resolve('theirs');
+    assert.equal(taken?.html, 'theirs');
+    assert.equal(sync.state().conflict, null);
+    assert.equal(sync.state().resolveFailed, false);
+    sync.dispose();
+  }));
+
+test('R4 4/9: the editor cancels its pending local write only when the removal did not fail', () => {
+  const runner = runnerTsx();
+  assert.match(
+    runner,
+    /const removal = removeOwnCodeDraft\(\s*browserStorage\(\),\s*draftKey,\s*owner\.current,\s*done,\s*\);\s*if \(removal !== 'failed'\) writer\.cancel\(\);\s*return removal;/,
+  );
+  assert.match(
+    editorTs(),
+    /if \(owner\.loaded === null && owner\.last === null\) return 'notMine';\s*if \(!storage\) return 'failed';/,
+  );
+});
+
+test('R4 5: a newer account draft equal to this device keeps the view open when the removal fails', () =>
+  withTimers(async () => {
+    const fake = fakeSave();
+    const outcomes: ('failed' | 'removed')[] = ['failed', 'removed'];
+    const loads = fakeLoad([
+      okDraft(serverDraft('mine', '', 9)),
+      okDraft(serverDraft('mine', '', 9)),
+    ]);
+    const sync = createCodeDraftSync({
+      baseVersion: 0,
+      save: fake.save,
+      load: loads.load,
+      removeLocal: () => outcomes.shift() ?? 'removed',
+      delayMs: draftSyncDelayMs,
+    });
+    await openConflict(fake, sync, 'mine', serverDraft('theirs', '', 7));
+    assert.equal(await sync.resolve('theirs'), null);
+    assert.equal(sync.state().conflict?.version, 7, 'still open');
+    assert.equal(sync.state().resolveFailed, true);
+    assert.equal(sync.state().baseVersion, 0, 'nothing confirmed');
+    // Try again: the copy goes and the view closes on v9.
+    assert.equal(await sync.resolve('theirs'), null);
+    assert.equal(sync.state().conflict, null);
+    assert.equal(sync.state().resolveFailed, false);
+    assert.equal(sync.state().baseVersion, 9);
+    assert.equal(sync.state().unsynced, false);
+    assert.equal(outcomes.length, 0);
+    assert.equal(fake.calls.length, 1, 'nothing sent');
+    sync.dispose();
+  }));
+
+test('R4 6: a recovery read that matches the fields leaves a save with no answer unconfirmed', () =>
+  withTimers(async () => {
+    const fake = fakeSave();
+    let removed = 0;
+    const sync = createCodeDraftSync({
+      baseVersion: 3,
+      content: { html: 'local', css: '' },
+      save: fake.save,
+      load: fakeLoad([okDraft(serverDraft('local', '', 3))]).load,
+      removeLocal: () => void removed++,
+      delayMs: 2000,
+      recoverDelaysMs: [3000],
+    });
+    sync.recover();
+    sync.edit({ html: 'B', css: '' });
+    mock.timers.tick(2000);
+    await flush();
+    // Back to the old text during the save, which then gets no answer.
+    sync.edit({ html: 'local', css: '' });
+    fake.settle(unavailable);
+    await flush();
+    // The recovery read finds the same text and version as the fields.
+    mock.timers.tick(1000);
+    await flush();
+    await flush();
+    const state = sync.state();
+    assert.equal(state.unsynced, true, 'still unconfirmed');
+    assert.equal(codeDraftKeepLocal(state), true);
+    assert.equal(removed, 0, 'the local copy stays');
+    // The next save goes on the version read; the lost save was stored, so
+    // it gets a conflict instead of a silent "saved".
+    mock.timers.tick(2000);
+    await flush();
+    assert.deepEqual(fake.calls[1], { html: 'local', css: '', baseVersion: 3 });
+    fake.settle(conflictOf(serverDraft('B', '', 4)));
+    await flush();
+    assert.equal(sync.state().conflict?.html, 'B');
+    sync.dispose();
+  }));
+
+test('R4 7: the empty error alert stays in the accessibility tree and takes no space', () => {
+  const empty = cssRules().filter(({ selector }) =>
+    /\.code-draft-error:empty/.test(selector),
+  );
+  assert.equal(empty.length, 1);
+  const body = empty[0].body;
+  assert.doesNotMatch(body, /display\s*:\s*none/);
+  assert.doesNotMatch(body, /visibility\s*:\s*hidden/);
+  assert.match(body, /block-size:\s*0/);
+  assert.match(body, /padding:\s*0/);
+  for (const { selector, body: other } of cssRules())
+    if (/code-draft-error/.test(selector))
+      assert.doesNotMatch(other, /display\s*:\s*none/, selector);
+  assert.match(runnerTsx(), /<p className="code-draft-error" role="alert">/);
 });

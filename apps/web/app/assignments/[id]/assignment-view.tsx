@@ -257,7 +257,11 @@ export function AssignmentView({
           submit={actions.submit.bind(null, assignmentKey)}
           hasSubmission={latestSubmission !== null}
         />
+        {/* One editor per account and assignment (#126 round 4): another
+            account remounts it with fresh state; a new submission keeps it
+            and its unsent edits. */}
         <CheckRunner
+          key={`${scope ?? ''}:${assignmentKey}`}
           locale={locale}
           submissionId={latestSubmission?.id ?? null}
           assignmentKey={assignmentKey}

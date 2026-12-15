@@ -4027,11 +4027,19 @@ html[data-focus-mode][dir='rtl'] .academy-canvas-frame {
 .code-editor-status[data-state='tooLarge'],
 .code-editor-status[data-state='conflict'],
 .code-editor-status[data-state='accountChanged'],
+.code-editor-status[data-state='accountChangedUnsaved'],
 .code-draft-error {
   color: var(--danger);
 }
+/* The empty alert stays in the accessibility tree, so its message is read
+   when it appears; it takes no space, and its negative margin cancels the
+   view's gap before it. */
 .code-draft-error:empty {
-  display: none;
+  margin: 0;
+  margin-block-start: -0.75rem;
+  padding: 0;
+  block-size: 0;
+  overflow: hidden;
 }
 .code-draft-conflict {
   display: grid;
