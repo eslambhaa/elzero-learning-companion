@@ -118,9 +118,26 @@ export const certificateShareSchema = z.discriminatedUnion('enabled', [
 ]);
 export type CertificateShare = z.infer<typeof certificateShareSchema>;
 
-export const certificateShareUpdateSchema = z
-  .object({ enabled: z.boolean() })
-  .strict();
+// The switch (#128). Every change names the certificate the page showed, by
+// its verification code (never the share code), so a tab left open for one
+// account cannot change another account's link after a sign-in elsewhere.
+// Turning off also names the share code the page showed, so it retires only
+// that link. The API compares both with the token's account.
+export const certificateShareUpdateSchema = z.discriminatedUnion('enabled', [
+  z
+    .object({
+      enabled: z.literal(true),
+      verificationCode: z.string().regex(verificationCodePattern),
+    })
+    .strict(),
+  z
+    .object({
+      enabled: z.literal(false),
+      verificationCode: z.string().regex(verificationCodePattern),
+      shareCode: z.string().regex(shareCodePattern),
+    })
+    .strict(),
+]);
 export type CertificateShareUpdate = z.infer<
   typeof certificateShareUpdateSchema
 >;

@@ -169,6 +169,10 @@ function stubApp({
       const row = rows.get(userId);
       return row ? { ...row, share: links.get(userId) ?? null } : null;
     },
+    async find(userId: string) {
+      record('find', [userId]);
+      return rows.get(userId) ?? null;
+    },
     async issue() {
       record('issue', []);
       throw new Error('not used');
@@ -192,6 +196,10 @@ function stubApp({
       const row = rows.get(userId);
       if (!row) throw fail('not_found');
       if (!enabled) {
+        if (typeof code !== 'string' || !shareCanonical.test(code))
+          throw fail('invalid');
+        const shown = links.get(userId);
+        if (shown && shown.shareCode !== code) throw fail('share_changed');
         links.delete(userId);
         return null;
       }
@@ -253,6 +261,17 @@ function stubApp({
 }
 const put = (app: App, sub: string | null, payload?: object | string) =>
   call(app, 'PUT', '/certificates/me/share', sub, payload);
+// Round 5 (owner): the switch names the certificate the page showed (its
+// verification code, as in activeRow) and, when turning off, the link it
+// showed.
+const onBody = { enabled: true, verificationCode: verification };
+const offBody = (shareCode: string = sample) => ({
+  enabled: false,
+  verificationCode: verification,
+  shareCode,
+});
+const switchBody = (enabled: boolean, shareCode?: string) =>
+  enabled ? onBody : offBody(shareCode);
 
 before(async () => {
   const pair = await generateKeyPair('ES256');
@@ -419,7 +438,7 @@ test('AC15: on gives a 24-character code, on again the same code, off { enabled:
   const me = learner();
   const { app, calls } = stubApp({ rows: new Map([[me, activeRow()]]) });
   try {
-    const on = await put(app, me, { enabled: true });
+    const on = await put(app, me, onBody);
     assert.equal(on.statusCode, 200, on.body);
     const first = on.json();
     assert.deepEqual(Object.keys(first), ['share']);
@@ -431,23 +450,24 @@ test('AC15: on gives a 24-character code, on again the same code, off { enabled:
       'shareCode',
       'sharedAt',
     ]);
-    const again = await put(app, me, { enabled: true });
+    const again = await put(app, me, onBody);
     assert.equal(again.statusCode, 200, again.body);
     assert.equal(again.json().share.shareCode, first.share.shareCode);
-    const off = await put(app, me, { enabled: false });
+    const off = await put(app, me, offBody(first.share.shareCode));
     assert.equal(off.statusCode, 200, off.body);
     assert.deepEqual(off.json(), { share: { enabled: false } });
-    const offAgain = await put(app, me, { enabled: false });
+    const offAgain = await put(app, me, offBody(first.share.shareCode));
     assert.deepEqual(offAgain.json(), { share: { enabled: false } });
-    const renewed = await put(app, me, { enabled: true });
+    const renewed = await put(app, me, onBody);
     assert.equal(renewed.statusCode, 200, renewed.body);
     assert.match(renewed.json().share.shareCode, shareCanonical);
     assert.notEqual(renewed.json().share.shareCode, first.share.shareCode);
-    // Turning off sends no code; turning on sends a fresh generated one.
+    // Round 5 (owner): turning off sends the link the page showed; turning
+    // on sends a fresh generated one.
     const sets = calls.filter((c) => c.name === 'setShare');
     for (const c of sets) {
       assert.equal(c.args[0], me);
-      if (c.args[1] === false) assert.equal(c.args[2], null);
+      if (c.args[1] === false) assert.equal(c.args[2], first.share.shareCode);
       else assert.match(String(c.args[2]), shareCanonical);
     }
     // Progress is not read.
@@ -472,7 +492,7 @@ test('AC15: the learner is always the token user; a body or query naming another
   });
   try {
     problem(
-      await put(app, me, { enabled: true, userId: other }),
+      await put(app, me, { ...onBody, userId: other }),
       400,
       'invalid_request',
     );
@@ -481,7 +501,7 @@ test('AC15: the learner is always the token user; a body or query naming another
       'PUT',
       `/certificates/me/share?userId=${other}&user_id=${other}`,
       me,
-      { enabled: true },
+      onBody,
     );
     assert.equal(res.statusCode, 200, res.body);
     for (const c of calls) assert.equal(c.args[0], me, c.name);
@@ -494,11 +514,11 @@ test('AC15: the learner is always the token user; a body or query naming another
 test('AC15: 401 without a token or with a bad one', async () => {
   const { app, calls } = stubApp();
   try {
-    problem(await put(app, null, { enabled: true }), 401, 'unauthorized');
+    problem(await put(app, null, onBody), 401, 'unauthorized');
     const garbage = await app.inject({
       method: 'PUT',
       url: '/v1/certificates/me/share',
-      payload: { enabled: true },
+      payload: onBody,
       headers: { authorization: 'Bearer not.a.token' },
     });
     problem(garbage, 401, 'unauthorized');
@@ -513,7 +533,7 @@ test('AC15: 409 certificate_not_issued with no certificate, for on and off', asy
   const { app } = stubApp();
   try {
     for (const enabled of [true, false]) {
-      const res = await put(app, me, { enabled });
+      const res = await put(app, me, switchBody(enabled));
       problem(res, 409, 'certificate_not_issued');
       assert.equal(res.json().message, 'No certificate has been issued.');
     }
@@ -534,15 +554,15 @@ test('AC15: 409 certificate_revoked when turning on a revoked certificate; an ex
     links: new Map([[kept, { shareCode: sample, sharedAt }]]),
   });
   try {
-    const res = await put(app, me, { enabled: true });
+    const res = await put(app, me, onBody);
     problem(res, 409, 'certificate_revoked');
     assert.equal(res.json().message, 'A revoked certificate cannot be shared.');
     assert.equal(links.has(me), false);
     // On for a revoked certificate that already has a link returns it.
-    const existing = await put(app, kept, { enabled: true });
+    const existing = await put(app, kept, onBody);
     assert.equal(existing.statusCode, 200, existing.body);
     assert.equal(existing.json().share.shareCode, sample);
-    const off = await put(app, kept, { enabled: false });
+    const off = await put(app, kept, offBody(sample));
     assert.deepEqual(off.json(), { share: { enabled: false } });
     assert.equal(links.has(kept), false);
   } finally {
@@ -566,6 +586,19 @@ test('AC15: 400 for an extra key, a non-boolean, an empty body and a non-JSON bo
     ];
     for (const body of cases)
       problem(await put(app, me, body), 400, 'invalid_request');
+    // Round 5: the same with the shown certificate named (another learner,
+    // so the 10-per-minute limit is not reached).
+    const second = learner();
+    for (const body of [
+      { ...onBody, enabled: 'true' },
+      { ...onBody, enabled: 1 },
+      { ...onBody, enabled: null },
+      { ...onBody, shareCode: sample },
+      { ...onBody, userId: randomUUID() },
+      { ...offBody(), userId: randomUUID() },
+      { enabled: false, verificationCode: verification },
+    ])
+      problem(await put(app, second, body), 400, 'invalid_request');
     // No body at all, and a body that is not JSON.
     problem(
       await app.inject({
@@ -610,13 +643,9 @@ test('AC15: 503 without a store and 500 when the store fails', async () => {
     },
   });
   try {
-    problem(
-      await put(unconfigured, me, { enabled: true }),
-      503,
-      'service_unavailable',
-    );
+    problem(await put(unconfigured, me, onBody), 503, 'service_unavailable');
     for (const enabled of [true, false])
-      problem(await put(app, me, { enabled }), 500, 'internal_error');
+      problem(await put(app, me, switchBody(enabled)), 500, 'internal_error');
   } finally {
     await unconfigured.close();
     await app.close();
@@ -633,7 +662,11 @@ test('AC15 (round 2): a refused privilege on set_share (sharing stopped by the o
   });
   try {
     for (const enabled of [true, false])
-      problem(await put(app, me, { enabled }), 503, 'service_unavailable');
+      problem(
+        await put(app, me, switchBody(enabled)),
+        503,
+        'service_unavailable',
+      );
   } finally {
     await app.close();
   }
@@ -654,7 +687,7 @@ test('AC16: a share-code conflict is retried once with a new code', async () => 
     codes: () => queue.shift() ?? thirdSample,
   });
   try {
-    const res = await put(app, me, { enabled: true });
+    const res = await put(app, me, onBody);
     assert.equal(res.statusCode, 200, res.body);
     assert.equal(res.json().share.shareCode, otherSample);
     assert.deepEqual(
@@ -679,7 +712,7 @@ test('AC16: a second conflict is 500 internal_error and no link', async () => {
     codes: () => sample,
   });
   try {
-    problem(await put(app, me, { enabled: true }), 500, 'internal_error');
+    problem(await put(app, me, onBody), 500, 'internal_error');
     assert.equal(calls.filter((c) => c.name === 'setShare').length, 2);
     assert.equal(links.has(me), false);
   } finally {
@@ -691,19 +724,23 @@ test('AC16: a second conflict is 500 internal_error and no link', async () => {
 
 test('AC17: the 11th share write by one learner in 60 s is 429 with Retry-After and no store call', async () => {
   const me = learner();
-  const { app, calls } = stubApp({ rows: new Map([[me, activeRow()]]) });
+  const { app, calls, links } = stubApp({
+    rows: new Map([[me, activeRow()]]),
+  });
   try {
     // Valid and invalid bodies all count.
     for (let n = 0; n < 10; n++) {
       const res = await put(
         app,
         me,
-        n % 3 === 2 ? { enabled: 'yes' } : { enabled: n % 2 === 0 },
+        n % 3 === 2
+          ? { enabled: 'yes' }
+          : switchBody(n % 2 === 0, links.get(me)?.shareCode),
       );
       assert.ok([200, 400].includes(res.statusCode), `${n}: ${res.body}`);
     }
     const before = calls.length;
-    for (const body of [{ enabled: true }, { enabled: false }, {}]) {
+    for (const body of [onBody, offBody(), {}]) {
       const res = await put(app, me, body);
       problem(res, 429, 'rate_limited');
       assert.ok(Number(res.headers['retry-after']) >= 1);
@@ -715,11 +752,7 @@ test('AC17: the 11th share write by one learner in 60 s is 429 with Retry-After 
       200,
     );
     // Another learner is not limited.
-    problem(
-      await put(app, learner(), { enabled: true }),
-      409,
-      'certificate_not_issued',
-    );
+    problem(await put(app, learner(), onBody), 409, 'certificate_not_issued');
   } finally {
     await app.close();
   }
@@ -727,14 +760,15 @@ test('AC17: the 11th share write by one learner in 60 s is 429 with Retry-After 
 
 test("AC17: issuance's limit is a separate bucket from share writes", async () => {
   const me = learner();
-  const { app } = stubApp({ rows: new Map([[me, activeRow()]]) });
+  const { app, links } = stubApp({ rows: new Map([[me, activeRow()]]) });
   try {
     for (let n = 0; n < 10; n++)
       assert.equal(
-        (await put(app, me, { enabled: n % 2 === 0 })).statusCode,
+        (await put(app, me, switchBody(n % 2 === 0, links.get(me)?.shareCode)))
+          .statusCode,
         200,
       );
-    problem(await put(app, me, { enabled: true }), 429, 'rate_limited');
+    problem(await put(app, me, onBody), 429, 'rate_limited');
     // POST /certificates is not limited by the share writes: an existing
     // certificate answers 200.
     const issued = await call(app, 'POST', '/certificates', me, {
@@ -759,7 +793,7 @@ test("AC17: issuance's limit is a separate bucket from share writes", async () =
       'rate_limited',
     );
     assert.equal(
-      (await put(second.app, other, { enabled: true })).statusCode,
+      (await put(second.app, other, onBody)).statusCode,
       200,
       'issuance writes do not use the share bucket',
     );
@@ -926,13 +960,13 @@ test('AC18: a link turned off gives the same 404 as one that never existed', asy
   const me = learner();
   const { app } = stubApp({ rows: new Map([[me, activeRow()]]) });
   try {
-    const on = (await put(app, me, { enabled: true })).json();
+    const on = (await put(app, me, onBody)).json();
     const code = on.share.shareCode as string;
     assert.equal(
       (await call(app, 'GET', `/certificates/share/${code}`, null)).statusCode,
       200,
     );
-    await put(app, me, { enabled: false });
+    await put(app, me, offBody(code));
     const gone = await call(app, 'GET', `/certificates/share/${code}`, null);
     const never = await call(
       app,
@@ -1062,7 +1096,7 @@ test('AC18: the share view does not need a token while PUT /me/share does', asyn
         .statusCode,
       200,
     );
-    problem(await put(app, null, { enabled: false }), 401, 'unauthorized');
+    problem(await put(app, null, offBody()), 401, 'unauthorized');
     problem(
       await call(app, 'GET', '/certificates/me', null),
       401,
@@ -1168,7 +1202,7 @@ test('AC20: logs carry share paths cut to 4 characters and never a share code, v
   );
   try {
     for (const target of [app.app, leaky]) {
-      await put(target, me, { enabled: true });
+      await put(target, me, onBody);
       await call(target, 'GET', '/certificates/me', me);
       await call(target, 'GET', `/certificates/share/${thirdSample}`, null);
       await call(
@@ -1177,8 +1211,8 @@ test('AC20: logs carry share paths cut to 4 characters and never a share code, v
         `/certificates/share/${thirdSample.toUpperCase()}`,
         null,
       );
-      await put(target, me, { enabled: 'nope' });
-      await put(target, me, { enabled: false });
+      await put(target, me, { ...onBody, enabled: 'nope' });
+      await put(target, me, offBody(thirdSample));
     }
   } finally {
     await app.app.close();
@@ -1212,13 +1246,13 @@ test('AC20: no response other than /me and PUT /me/share contains a share code; 
   const seen: { url: string; res: Res }[] = [];
   try {
     for (const [method, url, sub, payload] of [
-      ['PUT', '/certificates/me/share', me, { enabled: true }],
+      ['PUT', '/certificates/me/share', me, onBody],
       ['GET', '/certificates/me', me, undefined],
       ['GET', `/certificates/share/${fourthSample}`, null, undefined],
       ['GET', `/certificates/share/${fourthSample}`, me, undefined],
       ['GET', `/certificates/verify/${verification}`, null, undefined],
       ['POST', '/certificates', me, { printedName: 'Eslam Bahaa' }],
-      ['PUT', '/certificates/me/share', me, { enabled: false }],
+      ['PUT', '/certificates/me/share', me, offBody(fourthSample)],
     ] as const)
       seen.push({
         url: `${method} ${url}`,
@@ -1292,7 +1326,7 @@ test('real store: turn the link on, view it publicly, turn it off, view gives 40
   try {
     const me = (await call(app, 'GET', '/certificates/me', userA)).json();
     assert.deepEqual(me.share, { enabled: false });
-    const on = await put(app, userA, { enabled: true });
+    const on = await put(app, userA, onBody);
     assert.equal(on.statusCode, 200, on.body);
     const code = on.json().share.shareCode as string;
     assert.match(code, shareCanonical);
@@ -1310,12 +1344,8 @@ test('real store: turn the link on, view it publicly, turn it off, view gives 40
     ]);
     assert.equal(viewed.json().printedName, 'إسلام بهاء');
     // userB has no certificate.
-    problem(
-      await put(app, userB, { enabled: true }),
-      409,
-      'certificate_not_issued',
-    );
-    assert.deepEqual((await put(app, userA, { enabled: false })).json(), {
+    problem(await put(app, userB, onBody), 409, 'certificate_not_issued');
+    assert.deepEqual((await put(app, userA, offBody(code))).json(), {
       share: { enabled: false },
     });
     problem(
@@ -1329,7 +1359,7 @@ test('real store: turn the link on, view it publicly, turn it off, view gives 40
       200,
       'verify by code works with the link off',
     );
-    const renewed = (await put(app, userA, { enabled: true })).json();
+    const renewed = (await put(app, userA, onBody)).json();
     assert.notEqual(renewed.share.shareCode, code, 'a new code');
     await database.client.exec('set session authorization postgres');
     await sql('delete from auth.users where id = $1', [userA]);
@@ -1344,6 +1374,267 @@ test('real store: turn the link on, view it publicly, turn it off, view gives 40
       404,
       'certificate_not_found',
     );
+  } finally {
+    await app.close();
+    await database.close();
+  }
+});
+
+// --- Round 5 (owner): the switch is bound to the certificate and link shown ------
+
+const otherVerification = 'zyxwvtsrqpnmkjhgfedcba9876543210';
+
+test('round 5: a switch naming another certificate than the token user holds is 409 certificate_share_stale and changes nothing', async () => {
+  // A tab rendered for learner A (verification) while learner B (another
+  // certificate) signed in elsewhere in the same browser.
+  const b = learner();
+  const { app, calls, links } = stubApp({
+    rows: new Map([
+      [
+        b,
+        { ...activeRow('Learner Bravo'), verificationCode: otherVerification },
+      ],
+    ]),
+    links: new Map([[b, { shareCode: otherSample, sharedAt }]]),
+  });
+  try {
+    for (const body of [onBody, offBody(sample), offBody(otherSample)]) {
+      const res = await put(app, b, body);
+      problem(res, 409, 'certificate_share_stale');
+      assert.equal(
+        res.json().message,
+        'The page shows another certificate. Reload it and try again.',
+      );
+      assert.deepEqual(Object.keys(res.json()).sort(), [
+        'code',
+        'message',
+        'requestId',
+      ]);
+      assert.equal(res.body.includes(otherVerification), false, 'no code');
+      assert.equal(res.body.includes(otherSample), false, 'no share code');
+    }
+    assert.equal(
+      calls.filter((c) => c.name === 'setShare').length,
+      0,
+      'no set_share call',
+    );
+    assert.deepEqual(links.get(b), { shareCode: otherSample, sharedAt });
+    // B's own page names B's certificate: it works.
+    const own = await put(app, b, {
+      ...offBody(otherSample),
+      verificationCode: otherVerification,
+    });
+    assert.equal(own.statusCode, 200, own.body);
+    assert.equal(links.has(b), false);
+    // The check reads the certificate alone, for the token user only.
+    for (const c of calls.filter((c) => c.name === 'find'))
+      assert.deepEqual(c.args, [b]);
+  } finally {
+    await app.close();
+  }
+});
+
+test('round 5: with no certificate the switch is still 409 certificate_not_issued', async () => {
+  const me = learner();
+  const { app, count } = stubApp();
+  try {
+    for (const enabled of [true, false])
+      problem(
+        await put(app, me, switchBody(enabled)),
+        409,
+        'certificate_not_issued',
+      );
+    assert.equal(count('setShare'), 0);
+  } finally {
+    await app.close();
+  }
+});
+
+test('round 5: turning off a link other than the one shown is 409 certificate_share_changed and keeps the stored link', async () => {
+  const me = learner();
+  const { app, links } = stubApp({
+    rows: new Map([[me, activeRow()]]),
+    links: new Map([[me, { shareCode: otherSample, sharedAt }]]),
+  });
+  try {
+    const res = await put(app, me, offBody(sample));
+    problem(res, 409, 'certificate_share_changed');
+    assert.equal(
+      res.json().message,
+      'The public link has changed. Reload the page and try again.',
+    );
+    assert.equal(res.body.includes(otherSample), false, 'no share code');
+    assert.equal(links.get(me)?.shareCode, otherSample, 'link kept');
+    // The link shown now is retired; with no link, off stays a success.
+    assert.deepEqual((await put(app, me, offBody(otherSample))).json(), {
+      share: { enabled: false },
+    });
+    assert.deepEqual((await put(app, me, offBody(thirdSample))).json(), {
+      share: { enabled: false },
+    });
+  } finally {
+    await app.close();
+  }
+});
+
+test('round 5: share_changed and stale are logged as fixed categories with no code', async () => {
+  const me = learner();
+  const lines: string[] = [];
+  const { app } = stubApp({
+    rows: new Map([[me, activeRow()]]),
+    links: new Map([[me, { shareCode: otherSample, sharedAt }]]),
+    log: lines,
+  });
+  try {
+    await put(app, me, offBody(sample));
+    await put(app, me, { ...onBody, verificationCode: otherVerification });
+  } finally {
+    await app.close();
+  }
+  const text = lines.join('\n');
+  for (const value of [
+    sample,
+    otherSample,
+    verification,
+    otherVerification,
+    me,
+  ])
+    assert.equal(text.includes(value), false, value);
+});
+
+test('round 5: POST /certificates reads the certificate alone, never the share link', async () => {
+  const me = learner();
+  const fresh = learner();
+  const { app, calls, rows } = stubApp({ rows: new Map([[me, activeRow()]]) });
+  try {
+    const existing = await call(app, 'POST', '/certificates', me, {
+      printedName: 'Eslam Bahaa',
+    });
+    assert.equal(existing.statusCode, 200, existing.body);
+    assert.deepEqual(
+      existing.json().certificate.verificationCode,
+      verification,
+    );
+    assert.equal('share' in existing.json(), false);
+    assert.equal(
+      calls.filter((c) => c.name === 'get').length,
+      0,
+      'no read of certificate_public_links',
+    );
+    assert.deepEqual(
+      calls.filter((c) => c.name === 'find').map((c) => c.args),
+      [[me]],
+    );
+    // A learner with no certificate: the pre-read is find too.
+    rows.delete(fresh);
+    await call(app, 'POST', '/certificates', fresh, {
+      printedName: 'Eslam Bahaa',
+    });
+    assert.equal(calls.filter((c) => c.name === 'get').length, 0);
+  } finally {
+    await app.close();
+  }
+  const src = readFileSync(
+    new URL('./certificates.ts', import.meta.url),
+    'utf8',
+  );
+  const post = src.slice(
+    src.indexOf("v1.post('/certificates'"),
+    src.indexOf("v1.put('/certificates/me/share'"),
+  );
+  assert.ok(post.length > 0);
+  assert.match(post, /store\.find\(userId\)/);
+  assert.doesNotMatch(post, /store\.get\(/);
+});
+
+test('round 5 real store: a stale switch, a changed link, and issuing before 0033', async () => {
+  const create = (databasePackage as Record<string, unknown>)
+    .createCertificateStore as ((db: unknown) => unknown) | undefined;
+  assert.equal(typeof create, 'function', 'createCertificateStore exported');
+  const database = await createTestDatabase();
+  const sql = (text: string, params: unknown[] = []) =>
+    database.client.query<Record<string, unknown>>(text, params);
+  const track = (
+    await sql(
+      "insert into public.tracks (key) values ('front-end') returning id",
+    )
+  ).rows[0].id;
+  const version = (
+    await sql(
+      "insert into public.content_versions (track_id, label) values ($1, 'v1') returning id",
+      [track],
+    )
+  ).rows[0].id;
+  const { userA, userB } = database;
+  learnerIds.push(userA, userB);
+  for (const [user, code] of [
+    [userA, verification],
+    [userB, otherVerification],
+  ])
+    await sql(
+      `insert into public.certificates (user_id, content_version_id, verification_code, printed_name)
+        values ($1, $2, $3, 'Learner Golf')`,
+      [user, version, code],
+    );
+  await database.client.exec('set session authorization elzero_api');
+  const app = createApp(
+    loose({
+      auth,
+      certificates: create!(database.db),
+      progress: createProgressStore(database.db),
+      logStream: { write: (line: string) => void logs.push(line) },
+    }),
+  );
+  try {
+    // B turns B's link on from B's own page.
+    const bOn = await put(app, userB, {
+      ...onBody,
+      verificationCode: otherVerification,
+    });
+    assert.equal(bOn.statusCode, 200, bOn.body);
+    const bCode = bOn.json().share.shareCode as string;
+    // A's stale tab, now carrying B's session, tries both ways.
+    problem(await put(app, userB, onBody), 409, 'certificate_share_stale');
+    problem(
+      await put(app, userB, offBody(bCode)),
+      409,
+      'certificate_share_stale',
+    );
+    assert.equal(
+      (await call(app, 'GET', `/certificates/share/${bCode}`, null)).statusCode,
+      200,
+      "B's link is untouched",
+    );
+    // A turns on, then a second tab turns off and on again: the first tab's
+    // off names the old link and is refused.
+    const first = (await put(app, userA, onBody)).json().share
+      .shareCode as string;
+    assert.equal((await put(app, userA, offBody(first))).statusCode, 200);
+    const second = (await put(app, userA, onBody)).json().share
+      .shareCode as string;
+    problem(
+      await put(app, userA, offBody(first)),
+      409,
+      'certificate_share_changed',
+    );
+    assert.equal(
+      (await call(app, 'GET', `/certificates/share/${second}`, null))
+        .statusCode,
+      200,
+      'the newer link stays on',
+    );
+    assert.deepEqual((await put(app, userA, offBody(second))).json(), {
+      share: { enabled: false },
+    });
+    // Before 0033 is applied (the deploy window): POST still answers.
+    await database.client.exec('set session authorization postgres');
+    await sql('drop table public.certificate_public_links cascade');
+    await database.client.exec('set session authorization elzero_api');
+    const again = await call(app, 'POST', '/certificates', userA, {
+      printedName: 'Learner Golf',
+    });
+    assert.equal(again.statusCode, 200, again.body);
+    assert.equal(again.json().certificate.verificationCode, verification);
   } finally {
     await app.close();
     await database.close();

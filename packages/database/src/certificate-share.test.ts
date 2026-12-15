@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { after, before, test } from 'node:test';
 import * as databasePackage from './index.js';
 import { createTestDatabase } from './testing.js';
+import { migrationsFolder } from './migrations.js';
 
 // #128 (36c) AC5-AC11: certificates_private.set_share and view_shared
 // (migration 0033), called by elzero_api, and the store additions in
@@ -18,6 +20,7 @@ import { createTestDatabase } from './testing.js';
 type Share = { shareCode: string; sharedAt: Date | string };
 type Store = {
   get(userId: string): Promise<Record<string, unknown> | null>;
+  find(userId: string): Promise<Record<string, unknown> | null>;
   setShare(
     userId: string,
     enabled: boolean,
@@ -171,11 +174,16 @@ test('AC5: turning on again with another code returns the first row unchanged; o
     ).rows.length,
     0,
   );
-  assert.deepEqual(await sqlSet(user, false, null), [], 'off returns 0 rows');
+  // Round 5 (owner): turning off names the link the page showed.
+  assert.deepEqual(await sqlSet(user, false, shareB), [], 'off returns 0 rows');
   assert.deepEqual(await links(user), []);
-  assert.deepEqual(await sqlSet(user, false, null), [], 'off again');
-  // When enabled is false, the code is ignored.
-  assert.deepEqual(await sqlSet(user, false, 'not a code'), []);
+  assert.deepEqual(await sqlSet(user, false, shareB), [], 'off again');
+  // Round 5 (owner): when enabled is false, the code is the expected current
+  // link, required and canonical, so a bad one is refused.
+  await assert.rejects(
+    sqlSet(user, false, 'not a code'),
+    raises(/certificates_invalid/),
+  );
   assert.deepEqual(await links(user), []);
 });
 
@@ -185,13 +193,13 @@ test('AC6: off then on returns a new code and the old code then gives 0 rows fro
   const { user } = await learner('Learner Alpha');
   await sqlSet(user, true, shareD);
   assert.equal((await sqlView(shareD)).length, 1);
-  await sqlSet(user, false, null);
+  await sqlSet(user, false, shareD);
   const renewed = await sqlSet(user, true, shareE);
   assert.equal(renewed[0].share_code, shareE);
   assert.notEqual(renewed[0].share_code, shareD);
   assert.deepEqual(await sqlView(shareD), [], 'the old link never comes back');
   assert.equal((await sqlView(shareE)).length, 1);
-  await sqlSet(user, false, null);
+  await sqlSet(user, false, shareE);
 });
 
 // --- AC7: refusals ---------------------------------------------------------------
@@ -227,7 +235,7 @@ test('AC7: for a revoked certificate with a link, turning on returns the link an
   const again = await sqlSet(user, true, shareD);
   assert.equal(again.length, 1);
   assert.equal(again[0].share_code, shareC, 'the existing link');
-  assert.deepEqual(await sqlSet(user, false, null), []);
+  assert.deepEqual(await sqlSet(user, false, shareC), []);
   assert.deepEqual(await links(user), []);
   await assert.rejects(
     sqlSet(user, true, shareD),
@@ -241,7 +249,13 @@ test('AC7: a null actor or enabled, or a bad code when enabling, raises certific
   for (const [actor, enabled, code] of [
     [null, true, shareA],
     [null, false, null],
+    [null, false, shareA],
     [user, null, shareA],
+    // Round 5 (owner): turning off needs the canonical expected code.
+    [user, false, null],
+    [user, false, ''],
+    [user, false, shareA.toUpperCase()],
+    [user, false, '0123456789abcdefghjkmnpqrstvwxyz'],
     [user, true, null],
     [user, true, shareA.toUpperCase()],
     [user, true, shareA.slice(1)],
@@ -267,7 +281,7 @@ test('AC7: a share code another learner holds raises certificates_code_conflict 
     raises(/certificates_code_conflict/),
   );
   assert.deepEqual(await links(other.user), []);
-  await sqlSet(holder.user, false, null);
+  await sqlSet(holder.user, false, shareA.replace('1', 'y'));
 });
 
 // --- AC8: concurrency (single connection here; two connections in rls-smoke) ---
@@ -358,7 +372,7 @@ test('AC9: unknown, turned off, verification-length and non-canonical codes give
     'a share code is not a verification code',
   );
   assert.equal((await sqlVerify(code)).length, 1, 'verify by code still works');
-  await sqlSet(user, false, null);
+  await sqlSet(user, false, 'pqrstvwxyz0123456789abcd');
   assert.deepEqual(await sqlView('pqrstvwxyz0123456789abcd'), [], 'turned off');
   assert.equal((await sqlVerify(code)).length, 1, 'verify works when off');
 });
@@ -407,7 +421,7 @@ test('AC11: get returns share null when off and { shareCode, sharedAt } when on'
     'verificationCode',
   ]);
   assert.equal(
-    await api(() => store().setShare(user, false, null)),
+    await api(() => store().setShare(user, false, 'rstvwxyz0123456789abcdef')),
     null,
     'off resolves to null',
   );
@@ -441,7 +455,7 @@ test('AC11: setShare maps not_found, revoked, invalid and code_conflict', async 
     { code: 'not_found' },
   );
   await assert.rejects(
-    api(() => store().setShare(none, false, null)),
+    api(() => store().setShare(none, false, 'tvwxyz0123456789abcdefgh')),
     {
       code: 'not_found',
     },
@@ -467,11 +481,12 @@ test('AC11: setShare maps not_found, revoked, invalid and code_conflict', async 
     'not-a-code',
     '0123456789abcdefghjkmnpqrstvwxyz',
   ])
-    await assert.rejects(
-      api(() => store().setShare(other.user, true, bad)),
-      { code: 'invalid' },
-      String(bad),
-    );
+    for (const enabled of [true, false])
+      await assert.rejects(
+        api(() => store().setShare(other.user, enabled, bad)),
+        { code: 'invalid' },
+        `${enabled} ${String(bad)}`,
+      );
   assert.deepEqual(await links(other.user), []);
 });
 
@@ -507,6 +522,11 @@ test('AC11: a bad user id throws; a non-canonical code makes no SQL call', async
   await assert.rejects(counted.setShare(randomUUID(), true, 'nope'), {
     code: 'invalid',
   });
+  // Round 5: turning off checks the expected code before any SQL too.
+  for (const bad of [null, 'nope', 'WXYZ0123456789ABCDEFGHJK'])
+    await assert.rejects(counted.setShare(randomUUID(), false, bad), {
+      code: 'invalid',
+    });
   assert.equal(queries, 0, 'no SQL for a non-canonical code');
 });
 
@@ -563,7 +583,7 @@ test('AC11 (round 2): with execute revoked from elzero_api (the §3.5 stop), set
           store().setShare(
             learnerRow.user,
             enabled,
-            enabled ? 'k0m1n2p3q4r5s6t7v8w9x0yz' : null,
+            enabled ? 'k0m1n2p3q4r5s6t7v8w9x0yz' : on,
           ),
         ),
         { code: 'unavailable' },
@@ -585,4 +605,145 @@ test('AC11 (round 2): with execute revoked from elzero_api (the §3.5 stop), set
     'active',
     'granting again turns sharing back on',
   );
+});
+
+// --- Round 5 (owner): turning off retires only the link the page showed --------
+
+test('round 5: off with the stored code deletes the link; off with another canonical code raises certificates_share_changed and changes nothing', async () => {
+  const { user } = await learner();
+  const shown = 'b0c1d2e3f4g5h6j7k8m9n0pq';
+  const newer = 'c1d2e3f4g5h6j7k8m9n0pqrs';
+  await sqlSet(user, true, shown);
+  // Another tab turned the link off and on again: a newer link is stored.
+  await sqlSet(user, false, shown);
+  await sqlSet(user, true, newer);
+  // The page still shows the first link: turning off is refused.
+  await assert.rejects(
+    sqlSet(user, false, shown),
+    raises(/certificates_share_changed/),
+  );
+  assert.equal((await links(user))[0]?.share_code, newer, 'link kept');
+  assert.equal((await sqlView(newer)).length, 1, 'still public');
+  // The store reports it as share_changed, with no code in the message.
+  const error = await api(() => store().setShare(user, false, shown)).catch(
+    (e: unknown) => e as Error,
+  );
+  assert.ok(error instanceof Error);
+  assert.equal((error as Error & { code?: string }).code, 'share_changed');
+  assert.equal(error.message.includes(shown), false);
+  assert.equal(error.message.includes(newer), false);
+  assert.equal((await links(user)).length, 1);
+  // The link the page shows now is retired.
+  assert.equal(await api(() => store().setShare(user, false, newer)), null);
+  assert.deepEqual(await links(user), []);
+  assert.deepEqual(await sqlView(newer), []);
+});
+
+test('round 5: off with no link stays a no-op success whatever canonical code is named; no certificate is still not_found', async () => {
+  const { user } = await learner();
+  assert.deepEqual(await sqlSet(user, false, shareA), []);
+  assert.equal(
+    await api(() => store().setShare(user, false, shareB)),
+    null,
+    'no link: null, not share_changed',
+  );
+  assert.deepEqual(await links(user), []);
+  const none = await newUser();
+  await assert.rejects(
+    sqlSet(none, false, shareA),
+    raises(/certificates_not_found/),
+  );
+});
+
+test('round 5: a revoked certificate with a link can still be turned off, only with the shown code', async () => {
+  const { user } = await learner();
+  const shown = 'd2e3f4g5h6j7k8m9n0pqrstv';
+  await sqlSet(user, true, shown);
+  await revoke(user);
+  await assert.rejects(
+    sqlSet(user, false, shareC),
+    raises(/certificates_share_changed/),
+  );
+  assert.equal((await links(user)).length, 1);
+  assert.deepEqual(await sqlSet(user, false, shown), []);
+  assert.deepEqual(await links(user), []);
+});
+
+const readMigration = () =>
+  readFileSync(`${migrationsFolder}/0033_certificate_public_links.sql`, 'utf8');
+
+test('round 5: the migration documents the expected code for turning off', () => {
+  const src = readMigration();
+  assert.match(src, /certificates_share_changed/);
+  assert.match(
+    src,
+    /set_share\(actor uuid, enabled boolean, code text\)/,
+    'the signature is unchanged',
+  );
+});
+
+// --- Round 5 (owner): issuing does not depend on certificate_public_links ---------
+
+test('round 5: find reads only the certificate (no share field) and returns null without one', async () => {
+  const { user, code } = await learner('Learner Echo');
+  await sqlSet(user, true, 'e3f4g5h6j7k8m9n0pqrstvwx');
+  const found = await api(() => store().find(user));
+  assert.ok(found);
+  assert.deepEqual(Object.keys(found).sort(), [
+    'issuedAt',
+    'printedName',
+    'revokedAt',
+    'status',
+    'verificationCode',
+  ]);
+  assert.equal(found.verificationCode, code);
+  assert.equal(found.printedName, 'Learner Echo');
+  assert.equal(found.status, 'active');
+  assert.ok(found.issuedAt instanceof Date);
+  assert.equal(found.revokedAt, null);
+  assert.equal(await api(() => store().find(randomUUID())), null);
+  await assert.rejects(api(() => store().find('not-a-uuid')));
+  await sqlSet(user, false, 'e3f4g5h6j7k8m9n0pqrstvwx');
+});
+
+test('round 5: before 0033 exists, find still reads the certificate while get fails', async () => {
+  // A separate database without certificate_public_links, as in the deploy
+  // window before the owner applies 0033.
+  const early = await createTestDatabase();
+  try {
+    const run = (text: string, params: unknown[] = []) =>
+      early.client.query<Record<string, unknown>>(text, params);
+    const track = (
+      await run(
+        "insert into public.tracks (key) values ('front-end') returning id",
+      )
+    ).rows[0].id;
+    const content = (
+      await run(
+        "insert into public.content_versions (track_id, label) values ($1, 'v1') returning id",
+        [track],
+      )
+    ).rows[0].id;
+    const user = randomUUID();
+    await run('insert into auth.users (id) values ($1)', [user]);
+    await run(
+      `insert into public.certificates (user_id, content_version_id, verification_code, printed_name)
+        values ($1, $2, $3, 'Learner Foxtrot')`,
+      [user, content, nextVerification()],
+    );
+    await run('drop table public.certificate_public_links cascade');
+    const create = (databasePackage as Record<string, unknown>)
+      .createCertificateStore as (db: unknown) => Store;
+    const earlyStore = create(early.db);
+    await early.client.exec('set session authorization elzero_api');
+    try {
+      const found = await earlyStore.find(user);
+      assert.equal(found?.printedName, 'Learner Foxtrot');
+      await assert.rejects(earlyStore.get(user), 'get reads the link table');
+    } finally {
+      await early.client.exec('set session authorization postgres');
+    }
+  } finally {
+    await early.close();
+  }
 });

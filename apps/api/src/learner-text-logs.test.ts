@@ -324,6 +324,7 @@ function certificateApp(mode: 'ok' | 'fail', log: string[], learner: string) {
         mode === 'ok'
           ? {
               get: async () => ({ ...row, share: link }),
+              find: async () => row,
               setShare: async (_u: string, enabled: boolean) =>
                 enabled ? link : null,
               viewShared: async (code: string) =>
@@ -338,6 +339,7 @@ function certificateApp(mode: 'ok' | 'fail', log: string[], learner: string) {
             }
           : {
               get: broken,
+              find: broken,
               setShare: broken,
               viewShared: broken,
               verify: broken,
@@ -357,7 +359,8 @@ test('#128 AC20: a printed name and a share code never reach a log line', async 
         await app.inject({
           method: 'PUT',
           url: '/v1/certificates/me/share',
-          payload: { enabled: true },
+          // #128 round 5: the switch names the certificate the page showed.
+          payload: { enabled: true, verificationCode: verifySample },
           headers: { authorization: `Bearer ${token}` },
         }),
         await app.inject({

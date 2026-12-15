@@ -483,9 +483,11 @@ function withoutEffects(src: string): string {
 
 test('AC23: turning off goes through a ModalDialog; turning on needs none; the switch is busy while saving', () => {
   const view = read('./certificate/certificate-view.tsx');
+  // Round 5 (owner): the call also names the shown certificate (and, when
+  // turning off, the shown link), so arguments may follow the switch value.
   const call = (value: boolean) =>
     new RegExp(
-      `(?:setShareAction|actions\\.setShare)(?:!|\\?\\.)?\\(\\s*${value}\\s*\\)`,
+      `(?:setShareAction|actions\\.setShare)(?:!|\\?\\.)?\\(\\s*${value}\\b[^)]*\\)`,
     );
   has(view, call(true), 'setShareAction(true)');
   has(view, call(false), 'setShareAction(false)');
@@ -753,21 +755,32 @@ test('AC25: setShareAction refuses anything but a boolean with invalid_request a
     );
     assert.deepEqual(result, { error: 'invalid_request' }, String(value));
     assert.equal(calls.length, 0, `${String(value)}: no API call`);
+    // Round 5: also with a valid certificate and link named.
+    const named = await withFetch(
+      () => json(200, onBody),
+      () =>
+        (action as (...v: unknown[]) => Promise<unknown>)(
+          value,
+          sample,
+          shareSample,
+        ),
+    );
+    assert.deepEqual(named.result, { error: 'invalid_request' });
+    assert.equal(named.calls.length, 0);
   }
 });
 
 test('AC25: setShareAction(true) and (false) send one PUT with a JSON body and the learner token, and return the share', async () => {
-  const action = await exported<(v: unknown) => Promise<unknown>>(
-    './certificate/actions',
-    'setShareAction',
-  );
+  const action = await exported<
+    (e: unknown, v: unknown, s?: unknown) => Promise<unknown>
+  >('./certificate/actions', 'setShareAction');
   for (const [enabled, body] of [
     [true, onBody],
     [false, offBody],
   ] as const) {
     const { result, calls } = await withFetch(
       () => json(200, body),
-      () => action(enabled),
+      () => action(enabled, sample, shareSample),
     );
     assert.equal(calls.length, 1, `${enabled}: one call`);
     const [call] = calls;
@@ -776,7 +789,13 @@ test('AC25: setShareAction(true) and (false) send one PUT with a JSON body and t
     const headers = new Headers(call!.init.headers);
     assert.equal(headers.get('authorization'), `Bearer ${sessionValue}`);
     assert.match(headers.get('content-type') ?? '', /^application\/json/);
-    assert.deepEqual(JSON.parse(String(call!.init.body)), { enabled });
+    // Round 5 (owner): the shown certificate, and the shown link when off.
+    assert.deepEqual(
+      JSON.parse(String(call!.init.body)),
+      enabled
+        ? { enabled, verificationCode: sample }
+        : { enabled, verificationCode: sample, shareCode: shareSample },
+    );
     assert.equal(call!.init.cache, 'no-store');
     assert.ok(call!.init.signal, 'timeout signal');
     assert.deepEqual(result, body, `${enabled}: the share`);
@@ -784,10 +803,11 @@ test('AC25: setShareAction(true) and (false) send one PUT with a JSON body and t
 });
 
 test('AC25: setCertificateShare maps certificate_revoked, certificate_not_issued, limits, outages and bad bodies', async () => {
-  const setShare = await exported<(e: boolean) => Promise<unknown>>(
+  const setShare = await exported<(u: unknown) => Promise<unknown>>(
     './api-client',
     'setCertificateShare',
   );
+  const update = { enabled: true, verificationCode: sample };
   const cases: [() => Response | Promise<Response>, unknown][] = [
     [() => json(200, onBody), { ok: true, data: onBody }],
     [
@@ -829,7 +849,7 @@ test('AC25: setCertificateShare maps certificate_revoked, certificate_not_issued
   ];
   for (const [respond, expected] of cases)
     assert.deepEqual(
-      (await withFetch(respond, () => setShare(true))).result,
+      (await withFetch(respond, () => setShare(update))).result,
       expected,
     );
   session.value = null;
@@ -837,7 +857,7 @@ test('AC25: setCertificateShare maps certificate_revoked, certificate_not_issued
     () => json(200, onBody),
     () => {
       session.value = null;
-      return setShare(true);
+      return setShare(update);
     },
   );
   assert.deepEqual(signedOut.result, { ok: false, error: 'unauthenticated' });
@@ -845,10 +865,9 @@ test('AC25: setCertificateShare maps certificate_revoked, certificate_not_issued
 });
 
 test('AC25: setShareAction passes the API error kinds on', async () => {
-  const action = await exported<(v: unknown) => Promise<unknown>>(
-    './certificate/actions',
-    'setShareAction',
-  );
+  const action = await exported<
+    (e: unknown, v: unknown, s?: unknown) => Promise<unknown>
+  >('./certificate/actions', 'setShareAction');
   for (const code of [
     'certificate_revoked',
     'certificate_not_issued',
@@ -856,13 +875,13 @@ test('AC25: setShareAction passes the API error kinds on', async () => {
   ]) {
     const { result } = await withFetch(
       () => json(code === 'rate_limited' ? 429 : 409, problem(code)),
-      () => action(true),
+      () => action(true, sample),
     );
     assert.deepEqual(result, { error: code }, code);
   }
   const { result } = await withFetch(
     () => json(503, problem('service_unavailable')),
-    () => action(false),
+    () => action(false, sample, shareSample),
   );
   assert.deepEqual(result, { error: 'unavailable' });
 });
@@ -949,6 +968,9 @@ test('AC28: share and shareErrors hold exactly the new keys, the same in both la
       [
         'certificate_not_issued',
         'certificate_revoked',
+        // Round 5 (owner): a stale page and a changed link.
+        'certificate_share_changed',
+        'certificate_share_stale',
         'error',
         'rate_limited',
         'unavailable',
@@ -1151,4 +1173,135 @@ test('AC30: no new web dependency', () => {
   for (const m of share.matchAll(/from '([^']+)'/g))
     assert.match(m[1]!, /^(@elzero\/shared|\.{1,2}\/.*)$/, m[1]);
   assert.doesNotMatch(share, /console\.|window|document/);
+});
+
+// --- Round 5 (owner): the switch is bound to the shown certificate and link ----
+
+test('round 5: setShareAction needs the shown verification code, and the shown share code when turning off', async () => {
+  const action = await exported<
+    (e: unknown, v: unknown, s?: unknown) => Promise<unknown>
+  >('./certificate/actions', 'setShareAction');
+  for (const [label, run] of [
+    ['on, no certificate', () => action(true, undefined)],
+    ['on, a share code as certificate', () => action(true, shareSample)],
+    ['on, display form', () => action(true, display)],
+    ['off, no link', () => action(false, sample)],
+    ['off, null link', () => action(false, sample, null)],
+    ['off, a verification code as link', () => action(false, sample, sample)],
+    ['off, no certificate', () => action(false, undefined, shareSample)],
+  ] as const) {
+    const { result, calls } = await withFetch(() => json(200, offBody), run);
+    assert.deepEqual(result, { error: 'invalid_request' }, label);
+    assert.equal(calls.length, 0, `${label}: no API call`);
+  }
+  // Turning on ignores a share code passed along.
+  const { calls } = await withFetch(
+    () => json(200, onBody),
+    () => action(true, sample, shareSample),
+  );
+  assert.deepEqual(JSON.parse(String(calls[0]!.init.body)), {
+    enabled: true,
+    verificationCode: sample,
+  });
+});
+
+test('round 5: certificate_share_stale and certificate_share_changed reach the view as their own kinds', async () => {
+  const setShare = await exported<(u: unknown) => Promise<unknown>>(
+    './api-client',
+    'setCertificateShare',
+  );
+  const action = await exported<
+    (e: unknown, v: unknown, s?: unknown) => Promise<unknown>
+  >('./certificate/actions', 'setShareAction');
+  for (const code of ['certificate_share_stale', 'certificate_share_changed']) {
+    assert.deepEqual(
+      (
+        await withFetch(
+          () => json(409, problem(code)),
+          () => setShare({ enabled: true, verificationCode: sample }),
+        )
+      ).result,
+      { ok: false, error: code },
+    );
+    assert.deepEqual(
+      (
+        await withFetch(
+          () => json(409, problem(code)),
+          () => action(false, sample, shareSample),
+        )
+      ).result,
+      { error: code },
+    );
+  }
+  const client = read('./api-client.ts');
+  has(client, /'certificate_share_stale'/);
+  has(client, /'certificate_share_changed'/);
+});
+
+test('round 5: the view sends the shown certificate and link, refreshes on a stale answer and applies nothing', () => {
+  const view = read('./certificate/certificate-view.tsx');
+  has(view, /const shownCode = certificate\.verificationCode;/);
+  has(view, /setShareAction\(true, shownCode\)/);
+  has(
+    view,
+    /const shownLink = share\?\.enabled \? share\.shareCode : null;/,
+    'off names the shown link',
+  );
+  has(view, /setShareAction\(false, shownCode, shownLink\)/);
+  // Never the share code as the certificate identifier.
+  lacks(view, /setShareAction\(\s*(?:true|false),\s*share/);
+  // Stale and changed answers: a warning Banner, a fresh /me, no new state.
+  has(view, /'certificate_share_stale',\s*'certificate_share_changed',/);
+  has(
+    view,
+    /if \(refreshShareKeys\.includes\(kind\)\) router\.refresh\(\);/,
+    'refresh on a stale answer',
+  );
+  has(
+    view,
+    /tone=\{staleShareKeys\.includes\(shareError\) \? 'warning' : 'danger'\}/,
+  );
+  const errorBranch = view.slice(
+    view.indexOf('const kind = shareErrorKeyOf('),
+    view.indexOf(
+      'router.refresh();',
+      view.indexOf('const kind = shareErrorKeyOf('),
+    ),
+  );
+  assert.ok(errorBranch.length > 0, 'error branch');
+  lacks(errorBranch, /setLocalShare|setShareNotice/, 'nothing applied');
+});
+
+test('round 5: the stale and changed messages exist in both languages and claim nothing official', async () => {
+  const keys = [
+    'shareErrors.certificate_share_stale',
+    'shareErrors.certificate_share_changed',
+  ];
+  const en = await text('en');
+  const ar = await text('ar');
+  for (const key of keys) {
+    const e = at(en, key);
+    const a = at(ar, key);
+    assert.ok(typeof e === 'string' && e.trim(), `en ${key}`);
+    assert.ok(typeof a === 'string' && a.trim(), `ar ${key}`);
+    assert.match(e as string, /Nothing was changed/, `en ${key}`);
+    assert.match(a as string, /لم يتغيّر شيء/, `ar ${key}`);
+    assert.match(e as string, /refreshing/, `en ${key}: says it refreshes`);
+    assert.doesNotMatch(
+      e as string,
+      /official|accredit|seal|certified|Elzero Web School/i,
+    );
+    assert.doesNotMatch(
+      a as string,
+      /(?<!غير )رسمي|معتمد|اعتماد|ختم|أكاديمية الزيرو/,
+    );
+    assert.doesNotMatch(a as string, /[A-Za-z]/, `ar ${key}: no Latin`);
+    assert.doesNotMatch(
+      `${e}${a}`,
+      /[\u200b-\u200f\u202a-\u202e\u2066-\u2069]/,
+      'no hidden characters',
+    );
+  }
+  assert.match(at(en, keys[0]!) as string, /another account/);
+  assert.match(at(en, keys[1]!) as string, /another tab or device/);
 });

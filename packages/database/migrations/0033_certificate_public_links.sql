@@ -5,8 +5,9 @@
 -- characters of lower-case Crockford base32, generated in the API), never the
 -- verification code, so verification by code keeps working whatever the
 -- switch says. One row means the link is on; no row means it is off. Turning
--- it off deletes the row at once; turning it on again inserts a new code, so
--- an old link never comes back. Rows are never updated. A revoked
+-- it off names the link the page showed and deletes the row at once only if
+-- it is still that link; turning it on again inserts a new code, so an old
+-- link never comes back. Rows are never updated. A revoked
 -- certificate's existing link keeps working and shows only the revoked
 -- status and date; a link cannot be turned on for a revoked certificate.
 -- Deleting the auth user cascades through the certificate to the link.
@@ -74,15 +75,21 @@ create policy certificate_public_links_select_own on public.certificate_public_l
 create policy certificate_public_links_owner on public.certificate_public_links
   to current_user using (true) with check (true);
 --> statement-breakpoint
--- Turns the actor's public link on or off. Raises certificates_invalid for a
--- missing actor or switch, or a missing or non-canonical code when turning
--- on (the code is ignored when turning off), certificates_not_found when the
--- actor has no certificate, certificates_revoked when turning on a revoked
--- certificate that has no link, and certificates_code_conflict when the code
--- is already used. Turning on while on returns the existing link unchanged,
--- also after a revocation. Turning off deletes the link and returns no row.
--- The certificate row lock is the one 0027's revocation functions take, so a
--- switch change and a revocation never interleave. Returns no id.
+-- Turns the actor's public link on or off. When turning on, code is the new
+-- share code; when turning off, it is the share code the learner's page
+-- showed (the expected current link). It is required and canonical either
+-- way. Raises certificates_invalid for a missing actor or switch, or a
+-- missing or non-canonical code, certificates_not_found when the actor has no
+-- certificate, certificates_revoked when turning on a revoked certificate
+-- that has no link, and certificates_code_conflict when the new code is
+-- already used. Turning on while on returns the existing link unchanged,
+-- also after a revocation. Turning off deletes the link only when its code
+-- equals the expected one and returns no row; with no link it is a no-op
+-- (no row); when a different link is stored (made in another tab or device
+-- after the page loaded) it changes nothing and raises
+-- certificates_share_changed. The certificate row lock is the one 0027's
+-- revocation functions take, so a switch change and a revocation never
+-- interleave, and the link is read and deleted under it. Returns no id.
 create function certificates_private.set_share(actor uuid, enabled boolean, code text)
 returns table (share_code text, shared_at timestamptz)
 language plpgsql volatile security definer set search_path = '' as $$
@@ -90,20 +97,27 @@ declare
   cert public.certificates%rowtype;
   existing public.certificate_public_links%rowtype;
 begin
-  if actor is null or enabled is null
-    or (enabled and (code is null or code !~ '^[0-9a-hjkmnp-tv-z]{24}$')) then
+  if actor is null or enabled is null or code is null
+    or code !~ '^[0-9a-hjkmnp-tv-z]{24}$' then
     raise exception 'certificates_invalid';
   end if;
   select * into cert from public.certificates c where c.user_id = actor for update;
   if not found then
     raise exception 'certificates_not_found';
   end if;
-  if not enabled then
-    delete from public.certificate_public_links l where l.certificate_id = cert.id;
-    return;
-  end if;
   select * into existing from public.certificate_public_links l
     where l.certificate_id = cert.id;
+  if not enabled then
+    if not found then
+      return;
+    end if;
+    if existing.share_code <> code then
+      raise exception 'certificates_share_changed';
+    end if;
+    delete from public.certificate_public_links l
+      where l.certificate_id = cert.id and l.share_code = code;
+    return;
+  end if;
   if not found then
     if cert.status = 'revoked' then
       raise exception 'certificates_revoked';

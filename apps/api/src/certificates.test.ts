@@ -151,6 +151,11 @@ function stubApp({
       record('get', [userId]);
       return rows.get(userId) ?? null;
     },
+    // #128 round 5: POST reads the certificate alone (no share link).
+    async find(userId: string) {
+      record('find', [userId]);
+      return rows.get(userId) ?? null;
+    },
     async issue(userId: string, code: string, name: string) {
       record('issue', [userId, code, name]);
       if (issue) return issue(userId, code, name);

@@ -101,6 +101,10 @@ export const certificateText = {
     shareErrors: {
       certificate_revoked: 'A revoked certificate cannot be shared.',
       certificate_not_issued: 'Issue your certificate first.',
+      certificate_share_stale:
+        'This page is out of date: another account is signed in now. Nothing was changed. The page is refreshing.',
+      certificate_share_changed:
+        'Your public link changed in another tab or device. Nothing was changed. The page is refreshing to show the current link.',
       rate_limited: 'Too many changes. Wait a minute and try again.',
       unavailable: 'Sharing is not available right now.',
       error: 'Something went wrong. Try again.',
@@ -228,6 +232,10 @@ export const certificateText = {
     shareErrors: {
       certificate_revoked: 'لا يمكن مشاركة شهادة ملغاة.',
       certificate_not_issued: 'أصدِر شهادتك أولًا.',
+      certificate_share_stale:
+        'هذه الصفحة لم تعد محدّثة، فقد سُجّل الدخول بحساب آخر. لم يتغيّر شيء، ويجري تحديث الصفحة الآن.',
+      certificate_share_changed:
+        'تغيّر رابطك العام من تبويب أو جهاز آخر. لم يتغيّر شيء، ويجري تحديث الصفحة لعرض الرابط الحالي.',
       rate_limited: 'تغييرات كثيرة. انتظر دقيقة ثم حاول مرة أخرى.',
       unavailable: 'المشاركة غير متاحة حاليًا.',
       error: 'حدث خطأ. حاول مرة أخرى.',

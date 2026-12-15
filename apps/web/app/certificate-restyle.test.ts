@@ -1314,9 +1314,10 @@ const sha = (text: string) => createHash('sha256').update(text).digest('hex');
 const unchanged: Record<string, string> = {
   './certificate/print.ts':
     'e69847fbe9d7c0274d928d6eff4801d7cffd4bf4ac0a9480b1f67f71c7944f7f',
-  // #128 (36c) adds setShareAction.
+  // #128 (36c) adds setShareAction; round 5 makes it name the shown
+  // certificate and link.
   './certificate/actions.ts':
-    '23752b6a0ac873867fc9b6c21f3c809b62e6b0aa41d21534c121061dd1eb28bc',
+    '69bfaa1cd1c24b2953f51909614cfae60a73a8b9272d090da92834b3a1b094b4',
   './certificates/verify/actions.ts':
     'f382f46b8771cb975d5afbc900a3921e79d001237fe98ef936568c354b69023e',
   './certificates/verify/verify-limit.ts':

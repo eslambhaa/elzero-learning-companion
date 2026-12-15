@@ -1974,7 +1974,7 @@ const unchanged: Record<string, string> = {
   './admin/actions-copy.ts':
     '8031560ec9ad7b7854d07b7ccd9fac0b45eab5981cdcbc2e976494ce38e2c843',
   './api-client.ts':
-    'd32b9c750b4a456b1e6d544b245e8d45977642909085f949b252136d2ce59751',
+    'd13d76f1b196416d9a7d15c9e90937d464944aea079c9ef28c9b6c04dab7f364',
 };
 // The server side that decides every permission and writes every audit row.
 const server: Record<string, string> = {

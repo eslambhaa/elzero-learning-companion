@@ -129,8 +129,20 @@ test('AC13: certificateShareSchema accepts the off and on shapes and nothing els
 
 test('AC13: certificateShareUpdateSchema takes one boolean and refuses extra keys and non-booleans', () => {
   const s = schema('certificateShareUpdateSchema');
-  assert.deepEqual(s.parse({ enabled: true }), { enabled: true });
-  assert.deepEqual(s.parse({ enabled: false }), { enabled: false });
+  // Round 5 (owner): every update names the certificate the page showed, and
+  // turning off also names the link it showed.
+  assert.deepEqual(s.parse({ enabled: true, verificationCode: verification }), {
+    enabled: true,
+    verificationCode: verification,
+  });
+  assert.deepEqual(
+    s.parse({
+      enabled: false,
+      verificationCode: verification,
+      shareCode: sample,
+    }),
+    { enabled: false, verificationCode: verification, shareCode: sample },
+  );
   for (const bad of [
     {},
     { enabled: 'true' },
@@ -139,11 +151,74 @@ test('AC13: certificateShareUpdateSchema takes one boolean and refuses extra key
     { enabled: null },
     { enabled: true, userId: 'x' },
     { enabled: true, shareCode: sample },
+    { enabled: 'true', verificationCode: verification },
+    { enabled: 1, verificationCode: verification },
+    { enabled: null, verificationCode: verification },
+    { enabled: true, verificationCode: verification, userId: 'x' },
+    { enabled: true, verificationCode: verification, shareCode: sample },
     'true',
     true,
     null,
   ])
     assert.equal(s.safeParse(bad).success, false, JSON.stringify(bad));
+});
+
+test('AC13 (round 5): certificateShareUpdateSchema requires the shown verification code, and the shown share code when turning off', () => {
+  const s = schema('certificateShareUpdateSchema');
+  for (const bad of [
+    // No certificate named.
+    { enabled: true },
+    { enabled: false },
+    { enabled: false, shareCode: sample },
+    // Not a canonical verification code: a share code, the display form,
+    // upper case, the wrong length, not a string.
+    { enabled: true, verificationCode: sample },
+    {
+      enabled: true,
+      verificationCode: '0123-4567-89AB-CDEF-GHJK-MNPQ-RSTV-WXYZ',
+    },
+    { enabled: true, verificationCode: verification.toUpperCase() },
+    { enabled: true, verificationCode: verification.slice(1) },
+    { enabled: true, verificationCode: `${verification}0` },
+    { enabled: true, verificationCode: 32 },
+    { enabled: true, verificationCode: null },
+    // Turning off needs the canonical share code the page showed.
+    { enabled: false, verificationCode: verification },
+    { enabled: false, verificationCode: verification, shareCode: null },
+    { enabled: false, verificationCode: verification, shareCode: '' },
+    {
+      enabled: false,
+      verificationCode: verification,
+      shareCode: sample.toUpperCase(),
+    },
+    {
+      enabled: false,
+      verificationCode: verification,
+      shareCode: sample.slice(1),
+    },
+    {
+      enabled: false,
+      verificationCode: verification,
+      shareCode: verification,
+    },
+    {
+      enabled: false,
+      verificationCode: verification,
+      shareCode: sample,
+      userId: 'x',
+    },
+  ])
+    assert.equal(s.safeParse(bad).success, false, JSON.stringify(bad));
+  // Another canonical pair is fine: the API, not the schema, compares them
+  // with the account.
+  assert.equal(
+    s.safeParse({
+      enabled: false,
+      verificationCode: verification,
+      shareCode: otherSample,
+    }).success,
+    true,
+  );
 });
 
 test('AC13: certificateShareResponseSchema wraps one share and is strict', () => {

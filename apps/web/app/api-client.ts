@@ -60,6 +60,7 @@ import {
   type CertificateIssueResponse,
   type CertificateMeResponse,
   type CertificateShareResponse,
+  type CertificateShareUpdate,
   type CertificateVerifyResponse,
   adminMeResponseSchema,
   auditFeedResponseSchema,
@@ -1548,7 +1549,9 @@ export type CertificateError =
   | 'invalid_request'
   | 'rate_limited'
   | 'certificate_revoked'
-  | 'certificate_not_issued';
+  | 'certificate_not_issued'
+  | 'certificate_share_stale'
+  | 'certificate_share_changed';
 export type CertificateResult<T> =
   { ok: true; data: T } | { ok: false; error: CertificateError };
 const certificateCodes: CertificateError[] = [
@@ -1557,6 +1560,8 @@ const certificateCodes: CertificateError[] = [
   'rate_limited',
   'certificate_revoked',
   'certificate_not_issued',
+  'certificate_share_stale',
+  'certificate_share_changed',
 ];
 const certificatePaths = {
   GET: '/v1/certificates/me',
@@ -1616,11 +1621,14 @@ export const issueCertificate = (printedName: string) =>
     { method: 'POST', body: { printedName } },
     certificateIssueResponseSchema,
   );
-// Turns the learner's public link on or off (#128, 36c). The share code in
-// the answer is the learner's own; it is never logged.
-export const setCertificateShare = (enabled: boolean) =>
+// Turns the learner's public link on or off (#128, 36c). The update names
+// the certificate the page showed and, when turning off, the link it showed
+// (round 5), so the API refuses a stale page (certificate_share_stale) or a
+// link that changed meanwhile (certificate_share_changed). The share code in
+// the answer is the learner's own; no code is ever logged.
+export const setCertificateShare = (update: CertificateShareUpdate) =>
   certificateRequest<CertificateShareResponse>(
-    { method: 'PUT', body: { enabled } },
+    { method: 'PUT', body: update },
     certificateShareResponseSchema,
   );
 

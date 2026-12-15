@@ -50,11 +50,23 @@ const errorKeyOf = (value: string): CertificateErrorKey =>
 const shareErrorKeys: CertificateShareErrorKey[] = [
   'certificate_revoked',
   'certificate_not_issued',
+  'certificate_share_stale',
+  'certificate_share_changed',
   'rate_limited',
   'unavailable',
 ];
 const shareErrorKeyOf = (value: string): CertificateShareErrorKey =>
   shareErrorKeys.find((key) => key === value) ?? 'error';
+// Round 5: the page no longer matches the signed-in account or the stored
+// link. Nothing changed; the view says why and loads a fresh /me.
+const staleShareKeys: CertificateShareErrorKey[] = [
+  'certificate_share_stale',
+  'certificate_share_changed',
+];
+const refreshShareKeys: CertificateShareErrorKey[] = [
+  ...staleShareKeys,
+  'certificate_not_issued',
+];
 
 // The learner's certificate (#36, 36a): locked below 100% Full Track, a name
 // form and a confirm step when eligible, and the issued summary. The API
@@ -442,12 +454,20 @@ export function CertificateView({
         return;
       }
       // The switch keeps its last confirmed state.
-      setShareError(shareErrorKeyOf(result.error ?? 'error'));
+      const kind = shareErrorKeyOf(result.error ?? 'error');
+      setShareError(kind);
+      // A stale page (another account signed in, or the link changed
+      // elsewhere) applies nothing and reloads /me from the server.
+      if (refreshShareKeys.includes(kind)) router.refresh();
     });
-  const turnOn = () => applyShare(() => setShareAction(true));
+  // Round 5: every change names the certificate this page shows, and
+  // turning off names the link it shows, so the API refuses a stale page.
+  const shownCode = certificate.verificationCode;
+  const turnOn = () => applyShare(() => setShareAction(true, shownCode));
   const turnOff = () => {
     setConfirmOff(false);
-    applyShare(() => setShareAction(false));
+    const shownLink = share?.enabled ? share.shareCode : null;
+    applyShare(() => setShareAction(false, shownCode, shownLink));
   };
   const copyLink = async () => {
     if (!share?.enabled) return;
@@ -468,7 +488,13 @@ export function CertificateView({
       <h3 id={`${id}-share`} className="certificate-share-title">
         {t.shareTitle}
       </h3>
-      {shareError && <Banner tone="danger">{t.shareErrors[shareError]}</Banner>}
+      {shareError && (
+        <Banner
+          tone={staleShareKeys.includes(shareError) ? 'warning' : 'danger'}
+        >
+          {t.shareErrors[shareError]}
+        </Banner>
+      )}
       <Switch
         checked={shareOn}
         onChange={(next) => (next ? turnOn() : setConfirmOff(true))}

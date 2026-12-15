@@ -116,6 +116,14 @@ const errors = {
   certificate_not_found: [404, 'No certificate matches this code.'],
   certificate_not_issued: [409, 'No certificate has been issued.'],
   certificate_revoked: [409, 'A revoked certificate cannot be shared.'],
+  certificate_share_stale: [
+    409,
+    'The page shows another certificate. Reload it and try again.',
+  ],
+  certificate_share_changed: [
+    409,
+    'The public link has changed. Reload the page and try again.',
+  ],
   rate_limited: [429, 'Please try again later.'],
   internal_error: [500, 'Something went wrong.'],
   service_unavailable: [503, 'Certificates are not configured.'],
@@ -273,7 +281,9 @@ export function registerCertificates(
           })),
         );
       try {
-        const existing = await store.get(userId);
+        // The certificate alone: issuing never reads certificate_public_links,
+        // so it keeps working before migration 0033 is applied (#128).
+        const existing = await store.find(userId);
         if (existing)
           return reply.code(200).send(
             certificateIssueResponseSchema.parse({
@@ -319,7 +329,11 @@ export function registerCertificates(
   // The learner turns their public link on or off (#128, 36c). The learner
   // is always the token's user; turning on makes a fresh random share code
   // (the store keeps an existing link), turning off deletes the link. The
-  // share code is never logged.
+  // body names the certificate the page showed (its verification code): a
+  // tab left open for another account gets 409 certificate_share_stale and
+  // changes nothing. Turning off also names the link the page showed, and
+  // set_share retires only that link (409 certificate_share_changed when
+  // another one is stored). No code is ever logged.
   v1.put('/certificates/me/share', {
     // An empty, malformed or non-JSON body is an invalid request.
     errorHandler: (error, request, reply) => {
@@ -353,10 +367,17 @@ export function registerCertificates(
             code: issue.code,
           })),
         );
-      const { enabled } = body.data;
+      const update = body.data;
       try {
+        // The certificate alone, for the token's user. A learner with none
+        // is told so; a different certificate means the page is stale.
+        const shown = await store.find(userId);
+        if (!shown) return reject(request, reply, 'certificate_not_issued');
+        if (shown.verificationCode !== update.verificationCode)
+          return reject(request, reply, 'certificate_share_stale');
         let share: CertificateShareRecord | null;
-        if (!enabled) share = await store.setShare(userId, false, null);
+        if (!update.enabled)
+          share = await store.setShare(userId, false, update.shareCode);
         else {
           try {
             share = await store.setShare(userId, true, generateShare());
@@ -381,6 +402,8 @@ export function registerCertificates(
           return reject(request, reply, 'certificate_not_issued');
         if (code === 'revoked')
           return reject(request, reply, 'certificate_revoked');
+        if (code === 'share_changed')
+          return reject(request, reply, 'certificate_share_changed');
         request.log.error(
           {
             category:
