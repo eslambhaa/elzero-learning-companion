@@ -34,6 +34,22 @@ export function formatVerificationCode(code: string): string {
   return (code.toUpperCase().match(/.{1,4}/g) ?? []).join('-');
 }
 
+// Share code (#128, 36c): the separate random code of the optional public
+// link. 15 random bytes in the same lower-case Crockford alphabet, 24
+// characters with no padding, so it can never be read as a verification code
+// (32 characters) or the reverse. The same pattern is checked in migration
+// 0033; keep both equal.
+export const shareCodePattern = /^[0-9a-hjkmnp-tv-z]{24}$/;
+
+// Canonical form or null. Trims and lower-cases only: links are copied, not
+// typed, so no look-alike mapping. Input over 64 characters is refused
+// before any processing.
+export function normalizeShareCode(input: unknown): string | null {
+  if (typeof input !== 'string' || input.length > MAX_CODE_INPUT) return null;
+  const code = input.trim().toLowerCase();
+  return shareCodePattern.test(code) ? code : null;
+}
+
 export const PRINTED_NAME_MIN = 2;
 export const PRINTED_NAME_MAX = 80;
 const namePattern = /^[\p{L}\p{M}][\p{L}\p{M} .'’-]*$/u;
@@ -88,6 +104,34 @@ export const certificateViewSchema = z
   .strict();
 export type CertificateView = z.infer<typeof certificateViewSchema>;
 
+// The learner's public link (#128): off, or on with its share code and the
+// time it was made.
+export const certificateShareSchema = z.discriminatedUnion('enabled', [
+  z.object({ enabled: z.literal(false) }).strict(),
+  z
+    .object({
+      enabled: z.literal(true),
+      shareCode: z.string().regex(shareCodePattern),
+      sharedAt: z.string().datetime(),
+    })
+    .strict(),
+]);
+export type CertificateShare = z.infer<typeof certificateShareSchema>;
+
+export const certificateShareUpdateSchema = z
+  .object({ enabled: z.boolean() })
+  .strict();
+export type CertificateShareUpdate = z.infer<
+  typeof certificateShareUpdateSchema
+>;
+
+export const certificateShareResponseSchema = z
+  .object({ share: certificateShareSchema })
+  .strict();
+export type CertificateShareResponse = z.infer<
+  typeof certificateShareResponseSchema
+>;
+
 // suggestedName is always null in 36a: no profile name exists yet, and the
 // Google/GitHub identity is never used.
 export const certificateMeResponseSchema = z.discriminatedUnion('state', [
@@ -104,7 +148,13 @@ export const certificateMeResponseSchema = z.discriminatedUnion('state', [
     })
     .strict(),
   z
-    .object({ state: z.literal('issued'), certificate: certificateViewSchema })
+    .object({
+      state: z.literal('issued'),
+      certificate: certificateViewSchema,
+      // The API always sends it (#128). Optional so a web deployed before
+      // the API still renders the page, without the share card.
+      share: certificateShareSchema.optional(),
+    })
     .strict(),
 ]);
 export type CertificateMeResponse = z.infer<typeof certificateMeResponseSchema>;
@@ -116,7 +166,7 @@ export type CertificateIssueResponse = z.infer<
   typeof certificateIssueResponseSchema
 >;
 
-// The public verification body. A revoked certificate shows only its status
+// The public verification body, also used for a shared link (#128). A revoked certificate shows only its status
 // and revocation date.
 export const certificateVerifyResponseSchema = z.union([
   z

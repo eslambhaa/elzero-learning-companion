@@ -118,6 +118,7 @@ export const analyticsForbiddenSources = [
   'theory_score',
   'practical_score',
   'certificates.printed_name',
+  'certificate_public_links',
   'notifications.payload',
   'public_aliases',
   'reports',

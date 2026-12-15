@@ -55,9 +55,11 @@ import {
   type ReportReason,
   certificateIssueResponseSchema,
   certificateMeResponseSchema,
+  certificateShareResponseSchema,
   certificateVerifyResponseSchema,
   type CertificateIssueResponse,
   type CertificateMeResponse,
+  type CertificateShareResponse,
   type CertificateVerifyResponse,
   adminMeResponseSchema,
   auditFeedResponseSchema,
@@ -1544,17 +1546,30 @@ export type CertificateError =
   | 'failed'
   | 'not_eligible'
   | 'invalid_request'
-  | 'rate_limited';
+  | 'rate_limited'
+  | 'certificate_revoked'
+  | 'certificate_not_issued';
 export type CertificateResult<T> =
   { ok: true; data: T } | { ok: false; error: CertificateError };
 const certificateCodes: CertificateError[] = [
   'not_eligible',
   'invalid_request',
   'rate_limited',
+  'certificate_revoked',
+  'certificate_not_issued',
 ];
+const certificatePaths = {
+  GET: '/v1/certificates/me',
+  POST: '/v1/certificates',
+  // The learner's public link switch (#128, 36c).
+  PUT: '/v1/certificates/me/share',
+} as const;
 
 async function certificateRequest<T>(
-  init: { method: 'GET' } | { method: 'POST'; body: object },
+  init:
+    | { method: 'GET' }
+    | { method: 'POST'; body: object }
+    | { method: 'PUT'; body: object },
   schema: { safeParse(value: unknown): { success: boolean; data?: T } },
 ): Promise<CertificateResult<T>> {
   const base = process.env.NEXT_PUBLIC_API_URL;
@@ -1562,24 +1577,18 @@ async function certificateRequest<T>(
   const token = await sessionToken();
   if (!token) return { ok: false, error: 'unauthenticated' };
   try {
-    const response = await fetch(
-      new URL(
-        init.method === 'GET' ? '/v1/certificates/me' : '/v1/certificates',
-        base,
-      ),
-      {
-        method: init.method,
-        headers: {
-          authorization: `Bearer ${token}`,
-          ...(init.method === 'POST' && {
-            'content-type': 'application/json',
-          }),
-        },
-        ...(init.method === 'POST' && { body: JSON.stringify(init.body) }),
-        cache: 'no-store',
-        signal: AbortSignal.timeout(timeoutMs),
+    const response = await fetch(new URL(certificatePaths[init.method], base), {
+      method: init.method,
+      headers: {
+        authorization: `Bearer ${token}`,
+        ...(init.method !== 'GET' && {
+          'content-type': 'application/json',
+        }),
       },
-    );
+      ...(init.method !== 'GET' && { body: JSON.stringify(init.body) }),
+      cache: 'no-store',
+      signal: AbortSignal.timeout(timeoutMs),
+    });
     if (!response.ok) {
       const code = problemDetailsSchema.safeParse(
         await response.json().catch(() => null),
@@ -1607,6 +1616,13 @@ export const issueCertificate = (printedName: string) =>
     { method: 'POST', body: { printedName } },
     certificateIssueResponseSchema,
   );
+// Turns the learner's public link on or off (#128, 36c). The share code in
+// the answer is the learner's own; it is never logged.
+export const setCertificateShare = (enabled: boolean) =>
+  certificateRequest<CertificateShareResponse>(
+    { method: 'PUT', body: { enabled } },
+    certificateShareResponseSchema,
+  );
 
 // Public verification (#36, 36a). Never sends the visitor's session token:
 // the answer is the same for everyone. The code is never logged.
@@ -1620,6 +1636,30 @@ export async function verifyCertificate(
   try {
     const response = await fetch(
       new URL(`/v1/certificates/verify/${encodeURIComponent(code)}`, base),
+      { cache: 'no-store', signal: AbortSignal.timeout(timeoutMs) },
+    );
+    if (response.status === 404) return 'not_found';
+    if (response.status === 429) return 'rate_limited';
+    if (!response.ok) return 'unavailable';
+    const result = certificateVerifyResponseSchema.safeParse(
+      await response.json().catch(() => null),
+    );
+    return result.success ? result.data : 'unavailable';
+  } catch {
+    return 'unavailable';
+  }
+}
+
+// A shared certificate link (#128, 36c). Like verifyCertificate: never sends
+// the visitor's session token, and the share code is never logged.
+export async function viewSharedCertificate(
+  code: string,
+): Promise<CertificateVerifyResult> {
+  const base = process.env.NEXT_PUBLIC_API_URL;
+  if (!base) return 'unavailable';
+  try {
+    const response = await fetch(
+      new URL(`/v1/certificates/share/${encodeURIComponent(code)}`, base),
       { cache: 'no-store', signal: AbortSignal.timeout(timeoutMs) },
     );
     if (response.status === 404) return 'not_found';

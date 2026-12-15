@@ -1955,7 +1955,7 @@ const unchanged: Record<string, string> = {
   './admin/copy.ts':
     '466d57aa7ef6832afde3bf09530652feb36015427c012af663376a9a8af020ab',
   './api-client.ts':
-    'fcca728bef211c32ed20d0958c9fd511d4ef41ea779097b759518b16b9335022',
+    'd32b9c750b4a456b1e6d544b245e8d45977642909085f949b252136d2ce59751',
   './supabase-server.ts':
     '674fba0ae24ebfb1f0b8b1bbc3638d68bb5d3f97339497564117330804ec4cc2',
   './server-preferences.ts':
@@ -1972,7 +1972,7 @@ const server: Record<string, string> = {
   '../../../packages/database/src/analytics.ts':
     '1aabf61cf998348a199be11506bfb80d3919e84e31c518c19fd9647a245678ca',
   '../../../packages/shared/src/analytics.ts':
-    'e951b904b46b8003567bfc8467764c05dd4fe557b7954af98a28121efe35a1fd',
+    '8570dd8f79213551d67fd4aa122a165512f687859152d9ba9dd8431a2516b237',
 };
 
 test('AC4/AC31: the analytics, actions and admin copy, the refusal, the sub-navigation, the API client, the Supabase and preferences helpers and the shell are unchanged', () => {
@@ -2130,7 +2130,9 @@ function section86e() {
   const start = all.indexOf(header86e);
   assert.ok(start >= 0, `styles.css has a section "${header86e}"`);
   assert.equal(all.indexOf(header86e, start + 1), -1, 'only one 86e section');
-  const text = all.slice(start);
+  // The 86e section stops at the certificate share link (#128) header.
+  const end = all.indexOf('\n/* Certificate share link (#128, 36c)', start);
+  const text = end < 0 ? all.slice(start) : all.slice(start, end + 1);
   return { all, start, text, rules: withoutComments(text) };
 }
 type Rule = { selectors: string[]; body: string; at: string };
@@ -2233,10 +2235,10 @@ test('AC22: one 86e section, after the 85b, 85c, 86a, 86b, 86c and 86d sections 
   );
   // The 85b, 85c, 86a, 86b, 86c and 86d "last section" checks still hold.
   const after85b = all.slice(all.indexOf(header85b) + header85b.length);
-  assert.equal(/\n\/\* [^\n]*\(#(?!85b\b)\d+/.exec(after85b), null);
+  assert.equal(/\n\/\* [^\n]*\(#(?!85b\b|128\b)\d+/.exec(after85b), null);
   for (const earlier of [header85c, header86a, header86b, header86c, header86d])
     assert.equal(
-      /\n\/\* [^\n]*\(#\d+/.exec(all.slice(all.indexOf(earlier))),
+      /\n\/\* [^\n]*\(#(?!128\b)\d+/.exec(all.slice(all.indexOf(earlier))),
       null,
     );
 });

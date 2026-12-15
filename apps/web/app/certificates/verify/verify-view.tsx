@@ -13,26 +13,35 @@ export type VerifyResult =
 // (or the revocation date), and never the code or any account detail.
 // `code` is the canonical code already in the page address, used only for
 // the "Try again" link after a limit or an outage.
+// #128 (36c): a shared link renders the same result with `kind="share"`: its
+// own not-found text and a line that the holder shared it; `retryHref` then
+// points "Try again" at the share address.
 export function VerifyView({
   locale,
   result,
   code,
+  kind = 'verify',
+  retryHref,
 }: {
   locale: Locale;
   result: VerifyResult;
   code?: string;
+  kind?: 'verify' | 'share';
+  retryHref?: string;
 }) {
   const all = certificateText[locale];
   const t = all.verify;
+  const retryTo = retryHref ?? (code ? `/certificates/verify/${code}` : null);
+  const sharedBy = kind === 'share' && <p>{all.share.sharedBy}</p>;
   // The "service may be starting up" hint fits an outage only: a limit is
   // the visitor's own checks.
   const retry = (message: string, hint?: string) => (
     <>
       <p>{message}</p>
       {hint && <p>{hint}</p>}
-      {code && (
+      {retryTo && (
         <a
-          href={`/certificates/verify/${code}`}
+          href={retryTo}
           className="certificate-action certificate-action-primary"
         >
           {t.retry}
@@ -46,7 +55,8 @@ export function VerifyView({
       timeZone: 'UTC',
     }).format(new Date(iso));
   const body = () => {
-    if (result === 'not_found') return <p>{t.notFound}</p>;
+    if (result === 'not_found')
+      return <p>{kind === 'share' ? all.share.notFound : t.notFound}</p>;
     if (result === 'rate_limited') return retry(t.rateLimited);
     if (result === 'unavailable') return retry(t.unavailable, t.retryHint);
     if (result.status === 'revoked')
@@ -60,6 +70,7 @@ export function VerifyView({
             </StatusBadge>
           </p>
           <p>{withDate(t.revokedOn, date(result.revokedAt))}</p>
+          {sharedBy}
         </>
       );
     return (
@@ -82,6 +93,7 @@ export function VerifyView({
           <span className="certificate-row-value">{date(result.issuedAt)}</span>
         </p>
         <p>{t.issuedBy}</p>
+        {sharedBy}
       </>
     );
   };

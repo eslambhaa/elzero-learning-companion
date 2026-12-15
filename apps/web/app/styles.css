@@ -8093,3 +8093,51 @@ html[data-reduced-motion='true'] .mascot-launcher .ui-mascot {
     padding-inline: 0;
   }
 }
+
+/* Certificate share link (#128, 36c): the public link card on /certificate,
+   after the download card (active) or the summary card (revoked). Theme
+   variables and logical properties only; the link wraps at 320px. The side
+   column is already hidden in print (36b). */
+.certificate-share {
+  display: grid;
+  gap: 0.75rem;
+}
+.certificate-share-title {
+  margin: 0;
+  font-size: 1.05rem;
+}
+.certificate-share .ui-switch-row {
+  gap: 1rem;
+}
+.certificate-share-link {
+  display: grid;
+  gap: 0.5rem;
+  padding-block-start: 0.75rem;
+  border-block-start: 1px solid var(--border);
+}
+.certificate-share-address {
+  display: block;
+  padding-block: 0.5rem;
+  padding-inline: 0.75rem;
+  border: 1px solid var(--outline);
+  border-radius: 0.5rem;
+  background: var(--surface-container-low);
+  color: var(--text);
+}
+.certificate-share-address .mono {
+  overflow-wrap: anywhere;
+  word-break: break-all;
+}
+.certificate-share-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+.certificate-share .hint {
+  margin: 0;
+}
+.certificate-revoked-stack {
+  display: grid;
+  gap: 1rem;
+}

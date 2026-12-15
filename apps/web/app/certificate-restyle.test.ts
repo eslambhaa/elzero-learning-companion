@@ -1146,7 +1146,8 @@ test('AC29: the public result shows no code, id, email, XP, percent or edition, 
   const view = read('./certificates/verify/verify-view.tsx');
   assert.match(
     view,
-    /export function VerifyView\(\{\s*locale,\s*result,\s*code,\s*\}/,
+    // #128 (36c) adds the optional kind and retryHref props.
+    /export function VerifyView\(\{\s*locale,\s*result,\s*code,\s*kind = 'verify',\s*retryHref,\s*\}/,
   );
   const page = read('./certificates/verify/[code]/page.tsx');
   assert.match(
@@ -1313,14 +1314,16 @@ const sha = (text: string) => createHash('sha256').update(text).digest('hex');
 const unchanged: Record<string, string> = {
   './certificate/print.ts':
     'e69847fbe9d7c0274d928d6eff4801d7cffd4bf4ac0a9480b1f67f71c7944f7f',
+  // #128 (36c) adds setShareAction.
   './certificate/actions.ts':
-    '5a5e80ff737dd238fe397813644ac5c7893862b462ccf8518fae40edf9b33f22',
+    '23752b6a0ac873867fc9b6c21f3c809b62e6b0aa41d21534c121061dd1eb28bc',
   './certificates/verify/actions.ts':
     'f382f46b8771cb975d5afbc900a3921e79d001237fe98ef936568c354b69023e',
   './certificates/verify/verify-limit.ts':
     '318cbeec13bebe9c8c6f8c13e7606503bc1b539461bcf9bd9d7ae5b552d6d928',
+  // #128 (36c) adds the certificateShare page key.
   './content.ts':
-    '1bb220f82ccbb044564c007dc02e691b1eed59d1994cd21aef06187174626420',
+    '8950b6dd696c31c172e303e9fb14814669f2c7b94f7c9483988909ea94f945c0',
   './page-content.tsx':
     'd32f1ae20873a0e5fd46d3e710dfa4ce9ea09a2d8060c6fc16a16225ca20be67',
 };
@@ -1370,7 +1373,10 @@ test('AC32: the module exports stay, api-client has no new certificate function,
       'getCertificateForAdmin',
       'issueCertificate',
       'revokeCertificate',
+      // #128 (36c): the share link switch and the public share lookup.
+      'setCertificateShare',
       'verifyCertificate',
+      'viewSharedCertificate',
     ],
   );
   const pkg = JSON.parse(read('../package.json')) as {

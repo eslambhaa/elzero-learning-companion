@@ -94,8 +94,9 @@ import { registerChallenges } from './challenges.js';
 import { registerRewards } from './rewards.js';
 import { registerCommunity } from './community.js';
 import {
+  certificatePublicPath,
+  createCertificateSharing,
   createCertificateVerification,
-  isCertificateVerifyPath,
   maskCertificatePath,
   registerCertificates,
 } from './certificates.js';
@@ -130,6 +131,8 @@ export type AppOptions = {
   analytics?: AnalyticsStore | null;
   // Tests inject a fixed sequence to force a code collision.
   generateVerificationCode?: () => string;
+  // Tests inject a fixed sequence to force a share code collision (#128).
+  generateShareCode?: () => string;
   logStream?: FastifyLoggerOptions['stream'];
 };
 
@@ -259,9 +262,23 @@ export function createApp({
   notifications = null,
   analytics = null,
   generateVerificationCode,
+  generateShareCode,
   logStream,
 }: AppOptions = {}) {
   const certificateVerification = createCertificateVerification(certificates);
+  const certificateSharing = createCertificateSharing(certificates);
+  // A verify or share URL the router does not match gets the same 404, the
+  // same headers and the same limit bucket as an unknown code on that route.
+  const certificatePublicNotFound = (
+    request: FastifyRequest,
+    reply: FastifyReply,
+  ) => {
+    const kind = certificatePublicPath(request.url);
+    if (kind === 'verify')
+      return certificateVerification.notFound(request, reply);
+    if (kind === 'share') return certificateSharing.notFound(request, reply);
+    return null;
+  };
   const app = Fastify({
     logger: {
       redact: ['req.headers.authorization', 'headers.authorization'],
@@ -284,11 +301,11 @@ export function createApp({
       ...(logStream && { stream: logStream }),
     },
     // Router errors (a path parameter over the router's limit, a malformed
-    // URL) answer in the problem shape and never echo the URL. A verify URL
-    // gets the same 404 as an unknown code.
+    // URL) answer in the problem shape and never echo the URL. A verify or
+    // share URL gets the same 404 as an unknown code.
     frameworkErrors: (error, request, reply) => {
-      if (isCertificateVerifyPath(request.url))
-        return certificateVerification.notFound(request, reply);
+      const certificateReply = certificatePublicNotFound(request, reply);
+      if (certificateReply) return certificateReply;
       if (error.code === 'FST_ERR_MAX_PARAM_LENGTH')
         return problem(
           request,
@@ -318,10 +335,10 @@ export function createApp({
   // Unmatched routes log nothing beyond the masked request line and never
   // echo the URL (Fastify's default handler logs and returns it, which
   // would carry a verification code from a URL the route does not match).
-  app.setNotFoundHandler((request, reply) =>
-    isCertificateVerifyPath(request.url)
-      ? certificateVerification.notFound(request, reply)
-      : problem(request, reply, 404, 'not_found', 'Not found.'),
+  app.setNotFoundHandler(
+    (request, reply) =>
+      certificatePublicNotFound(request, reply) ??
+      problem(request, reply, 404, 'not_found', 'Not found.'),
   );
   const comparisonLimit = createComparisonLimit();
   const progressLimit = createWriteLimit({
@@ -380,6 +397,7 @@ export function createApp({
         certificates,
         progress,
         generateVerificationCode,
+        generateShareCode,
       );
       v1.get('/tracks/front-end/releases', async (request, reply) => {
         const query = releaseHistoryQuerySchema.safeParse(request.query);
@@ -1435,10 +1453,14 @@ export function createApp({
     },
     { prefix: '/v1' },
   );
-  // Public certificate verification: its own plugin, so the authenticate
-  // hook above never runs for it.
-  app.register(async (open) => certificateVerification.register(open), {
-    prefix: '/v1',
-  });
+  // Public certificate verification and shared links: their own plugin, so
+  // the authenticate hook above never runs for them.
+  app.register(
+    async (open) => {
+      certificateVerification.register(open);
+      certificateSharing.register(open);
+    },
+    { prefix: '/v1' },
+  );
   return app;
 }

@@ -47,6 +47,14 @@
 // save_draft, and reads return only their own rows. The owner seeds one
 // draft per learner and one for a temporary account, and removes them after.
 //
+// Certificate share links (#128, 36c): through PostgREST a learner cannot
+// write certificate_public_links or call set_share, reads only their own
+// row, and anon reads nothing. On two real API-role connections two
+// concurrent enables leave one row with one code, and an enable racing an
+// owner revocation ends consistent (refused with no link, or a link that
+// view_shared shows as revoked). Fixture certificates and links are removed
+// after; the temporary accounts cascade.
+//
 // `--force-leak` adds a temporary permissive policy on public.profiles (local
 // database only) to prove the check fails; the policy is always dropped.
 import { randomBytes } from 'node:crypto';
@@ -190,13 +198,14 @@ async function checkXp(owner) {
     });
 }
 
-// A fresh canonical certificate code (Crockford base32 of 20 random bytes).
-function freshCode() {
+// A fresh canonical certificate code (Crockford base32 of 20 random bytes);
+// 15 bytes give a share code (#128).
+function freshCode(byteCount = 20) {
   const alphabet = '0123456789abcdefghjkmnpqrstvwxyz';
   let bits = 0;
   let buffer = 0;
   let out = '';
-  for (const byte of randomBytes(20)) {
+  for (const byte of randomBytes(byteCount)) {
     buffer = (buffer << 8) | byte;
     bits += 8;
     while (bits >= 5) {
@@ -839,6 +848,162 @@ async function checkAnalytics(owner) {
   }
 }
 
+// certificate share links (#128, 36c): no learner write or set_share call
+// through PostgREST, own-row reads only, nothing for anon, and two
+// API-role connections racing on one learner's link.
+async function checkCertificateShareLinks(owner) {
+  const mine = session.A.userId;
+  for (const [method, query, body] of [
+    ['POST', '', { user_id: mine, share_code: freshCode(15) }],
+    ['PATCH', `?user_id=eq.${mine}`, { share_code: freshCode(15) }],
+    ['DELETE', `?user_id=eq.${mine}`],
+  ]) {
+    const res = await authFetch(
+      stack,
+      `/rest/v1/certificate_public_links${query}`,
+      {
+        method,
+        bearer: session.A.accessToken,
+        body: body === undefined ? undefined : JSON.stringify(body),
+      },
+    );
+    report(
+      res.status >= 400,
+      `A ${method} certificate_public_links: HTTP ${res.status}`,
+    );
+  }
+  const rpc = await authFetch(stack, '/rest/v1/rpc/set_share', {
+    method: 'POST',
+    bearer: session.A.accessToken,
+    headers: { 'Content-Profile': 'certificates_private' },
+    body: JSON.stringify({ actor: mine, enabled: true, code: freshCode(15) }),
+  });
+  report(
+    rpc.status >= 400,
+    `A rpc certificates_private.set_share: ${rpc.status}`,
+  );
+
+  const [version] = await owner`select id from public.content_versions limit 1`;
+  if (!version) {
+    report(false, 'certificate share links: no content version');
+    return;
+  }
+  const apiPass =
+    process.env.ELZERO_API_DB_PASSWORD ||
+    readEnvFile(dbFile).ELZERO_API_DB_PASSWORD;
+  if (!apiPass) fail('no API role password. Run `pnpm local:api-role` first.');
+  // A fixture certificate (when the learner has none) and a link per
+  // learner, removed afterwards; two temporary accounts for the races.
+  const madeCertificates = [];
+  const madeLinks = [];
+  const temps = [];
+  const first = sqlClient(apiRoleUrl(stack.dbUrl, apiPass));
+  const second = sqlClient(apiRoleUrl(stack.dbUrl, apiPass));
+  try {
+    for (const { label } of learners) {
+      const id = session[label].userId;
+      const made = await owner`insert into public.certificates (user_id,
+          content_version_id, verification_code, printed_name)
+        values (${id}, ${version.id}, ${freshCode()}, 'Local Smoke')
+        on conflict (user_id) do nothing returning user_id`;
+      if (made.length > 0) madeCertificates.push(id);
+      const linked = await owner`insert into public.certificate_public_links
+          (certificate_id, user_id, share_code)
+        select c.id, c.user_id, ${freshCode(15)} from public.certificates c
+        where c.user_id = ${id}
+        on conflict (certificate_id) do nothing returning user_id`;
+      if (linked.length > 0) madeLinks.push(id);
+    }
+    for (const [me, other] of [
+      ['A', 'B'],
+      ['B', 'A'],
+    ]) {
+      const res = await authFetch(
+        stack,
+        '/rest/v1/certificate_public_links?select=user_id,share_code',
+        { bearer: session[me].accessToken },
+      );
+      const rows = Array.isArray(res.body) ? res.body : [];
+      const own = rows.filter((r) => r.user_id === session[me].userId);
+      const foreign = rows.length - own.length;
+      report(
+        res.status === 200 && foreign === 0 && own.length === 1,
+        `${me} -> certificate_public_links: HTTP ${res.status}, ${own.length} own, ${foreign} rows of ${other}`,
+      );
+    }
+    const anon = await authFetch(
+      stack,
+      '/rest/v1/certificate_public_links?select=user_id',
+    );
+    const anonRows = Array.isArray(anon.body) ? anon.body.length : 0;
+    report(
+      anon.status >= 400 || anonRows === 0,
+      `anon -> certificate_public_links: HTTP ${anon.status}, ${anonRows} rows`,
+    );
+
+    // Two concurrent enables for one learner: one row, one code.
+    const newLearner = async () => {
+      const [{ id }] =
+        await owner`insert into auth.users (id) values (gen_random_uuid()) returning id`;
+      temps.push(id);
+      const code = freshCode();
+      await owner`insert into public.certificates (user_id, content_version_id,
+          verification_code, printed_name)
+        values (${id}, ${version.id}, ${code}, 'Local Smoke')`;
+      return { id, code };
+    };
+    const twice = await newLearner();
+    const enable = (sql, user) =>
+      sql`select share_code from certificates_private.set_share(${user},
+        true, ${freshCode(15)})`;
+    const [[one], [two]] = await Promise.all([
+      enable(first, twice.id),
+      enable(second, twice.id),
+    ]);
+    const [{ n }] = await owner`select count(*)::int as n
+      from public.certificate_public_links where user_id = ${twice.id}`;
+    report(
+      n === 1 && one.share_code === two.share_code,
+      `concurrent share enables: ${n} row(s), same code ${one.share_code === two.share_code}`,
+    );
+
+    // An enable racing an owner revocation: refused with no link, or a link
+    // that shows as revoked.
+    const raced = await newLearner();
+    const [enabled, revoked] = await Promise.allSettled([
+      enable(first, raced.id),
+      owner`select admin_private.operator_revoke_certificate(${raced.code},
+        'Local smoke share race') as r`,
+    ]);
+    report(revoked.status === 'fulfilled', 'share race: the revocation ran');
+    const [{ n: links }] = await owner`select count(*)::int as n
+      from public.certificate_public_links where user_id = ${raced.id}`;
+    if (enabled.status === 'rejected') {
+      const refused = String(enabled.reason?.message ?? enabled.reason);
+      report(
+        refused.includes('certificates_revoked') && links === 0,
+        `share race: enable refused as revoked, ${links} link(s)`,
+      );
+    } else {
+      const [shown] = await first`select status
+        from certificates_private.view_shared(${enabled.value[0].share_code})`;
+      report(
+        links === 1 && shown?.status === 'revoked',
+        `share race: link kept and shown as ${shown?.status}`,
+      );
+    }
+  } finally {
+    for (const id of madeLinks)
+      await owner`delete from public.certificate_public_links where user_id = ${id}`;
+    for (const id of madeCertificates)
+      await owner`delete from public.certificates where user_id = ${id}`;
+    for (const id of temps)
+      await owner`delete from auth.users where id = ${id}`;
+    await first.end();
+    await second.end();
+  }
+}
+
 const policy = 'zz_local_smoke_force_leak';
 const owner = sqlClient(stack.dbUrl);
 try {
@@ -858,6 +1023,7 @@ try {
   await checkAdminActions(owner);
   await checkNotifications(owner);
   await checkCodeDrafts(owner);
+  await checkCertificateShareLinks(owner);
   await checkAnalytics(owner);
 } finally {
   if (forceLeak) {

@@ -575,6 +575,30 @@ export const certificates = pgTable(
   ],
 );
 
+// The optional public share link of a certificate (#128, 36c). One row means
+// the link is on. The check, the immutability trigger, RLS and the
+// set_share/view_shared functions live in migration 0033; the API writes
+// only through certificates_private.
+export const certificatePublicLinks = pgTable(
+  'certificate_public_links',
+  {
+    certificateId: uuid('certificate_id')
+      .primaryKey()
+      .references(() => certificates.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => authUsers.id, { onDelete: 'cascade' }),
+    shareCode: text('share_code').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('certificate_public_links_one_per_user').on(table.userId),
+    uniqueIndex('certificate_public_links_share_code').on(table.shareCode),
+  ],
+);
+
 // One private HTML/CSS editor draft per learner and assignment key (#126,
 // B035c). Checks, RLS and the save_draft function live in migration 0032; the
 // API writes only through code_drafts_private.

@@ -2292,7 +2292,7 @@ const unchanged: Record<string, string> = {
   './admin/reviews-copy.ts':
     'c0523cb906974dcfd09f06e693ce0c78f51edc689bbf5a171e9d5704c3af30ca',
   './api-client.ts':
-    'fcca728bef211c32ed20d0958c9fd511d4ef41ea779097b759518b16b9335022',
+    'd32b9c750b4a456b1e6d544b245e8d45977642909085f949b252136d2ce59751',
   './supabase-server.ts':
     '674fba0ae24ebfb1f0b8b1bbc3638d68bb5d3f97339497564117330804ec4cc2',
   './server-preferences.ts':
@@ -2311,7 +2311,7 @@ const server: Record<string, string> = {
   '../../../packages/database/src/xp.ts':
     '8c34cea2d81d0a3e05ddc66f4c55c8efb51eaed730170325976006d51d5d2ec6',
   '../../../packages/database/src/certificates.ts':
-    'abc5c2978f01d9a86dcdedbc0839b2c72dfe192a89a3e0b812700fc1c48a0a7f',
+    'c606347e9ceca9d42718377c9172dcdc5af2d5ac7199f80cf365598d4bba1e01',
   '../../../packages/shared/src/admin-actions.ts':
     'e73f6ab02878077285b02c4c76f1a9ab8de81f31fb5a9f3d4b6f9e65e9a93539',
 };
@@ -2578,10 +2578,10 @@ test('AC29: one 86d section, after the 85b, 85c, 86a, 86b and 86c sections and l
   );
   // The 85b, 85c, 86a, 86b and 86c "last section" checks still hold.
   const after85b = all.slice(all.indexOf(header85b) + header85b.length);
-  assert.equal(/\n\/\* [^\n]*\(#(?!85b\b)\d+/.exec(after85b), null);
+  assert.equal(/\n\/\* [^\n]*\(#(?!85b\b|128\b)\d+/.exec(after85b), null);
   for (const earlier of [header85c, header86a, header86b, header86c])
     assert.equal(
-      /\n\/\* [^\n]*\(#\d+/.exec(all.slice(all.indexOf(earlier))),
+      /\n\/\* [^\n]*\(#(?!128\b)\d+/.exec(all.slice(all.indexOf(earlier))),
       null,
     );
 });

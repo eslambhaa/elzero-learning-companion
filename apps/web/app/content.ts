@@ -28,6 +28,10 @@ export const content = {
     certificateVerifyLabel: 'Public check',
     certificateVerifyDescription:
       'Enter the verification code from a certificate to see whether it is valid.',
+    certificateShare: 'Shared certificate',
+    certificateShareLabel: 'Public link',
+    certificateShareDescription:
+      'A certificate its holder chose to share. It shows only the status, the name and the issue date.',
     progress: 'Progress',
     progressLabel: 'Your progress',
     progressDescription:
@@ -117,6 +121,10 @@ export const content = {
     certificateVerifyLabel: 'تحقق عام',
     certificateVerifyDescription:
       'أدخل رقم التحقق المكتوب على الشهادة لتعرف هل هي صالحة.',
+    certificateShare: 'شهادة مُشارَكة',
+    certificateShareLabel: 'رابط عام',
+    certificateShareDescription:
+      'شهادة اختار صاحبها مشاركتها، وتعرض الحالة والاسم وتاريخ الإصدار فقط.',
     progress: 'التقدم',
     progressLabel: 'تقدمك',
     progressDescription:
@@ -183,5 +191,6 @@ export type PageKey =
   | 'community'
   | 'certificate'
   | 'certificateVerify'
+  | 'certificateShare'
   | 'login'
   | 'onboarding';

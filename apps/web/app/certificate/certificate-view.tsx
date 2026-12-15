@@ -8,21 +8,26 @@ import {
   Card,
   ModalDialog,
   StatusBadge,
+  Switch,
 } from '@elzero/ui';
 import {
   PRINTED_NAME_MAX,
   formatVerificationCode,
   printedNameSchema,
   type CertificateMeResponse,
+  type CertificateShare,
 } from '@elzero/shared';
 import type { Locale } from '../preferences';
 import { CertificateDocument } from './certificate-document';
+import { setShareAction } from './actions';
 import {
   certificateText,
   withDate,
   type CertificateErrorKey,
+  type CertificateShareErrorKey,
 } from './certificate-text';
 import { certificateVerifyAddress, printCertificate } from './print';
+import { certificateShareAddress } from './share';
 
 export type CertificateActions = {
   // Resolves to an error kind, or null once the certificate is issued.
@@ -38,12 +43,23 @@ const errorKeys: CertificateErrorKey[] = [
 ];
 const errorKeyOf = (value: string): CertificateErrorKey =>
   errorKeys.find((key) => key === value) ?? 'error';
+const shareErrorKeys: CertificateShareErrorKey[] = [
+  'certificate_revoked',
+  'certificate_not_issued',
+  'rate_limited',
+  'unavailable',
+];
+const shareErrorKeyOf = (value: string): CertificateShareErrorKey =>
+  shareErrorKeys.find((key) => key === value) ?? 'error';
 
 // The learner's certificate (#36, 36a): locked below 100% Full Track, a name
 // form and a confirm step when eligible, and the issued summary. The API
 // decides every state; this only shows it and forwards the typed name.
 // #127 (36b): an active certificate also shows the printable document and a
 // Download PDF button that opens the browser's print window.
+// #128 (36c): an issued certificate also has a public link switch (off by
+// default) when /me carries `share`. Turning it off asks first; the view
+// keeps the last confirmed state from the action's answer.
 export function CertificateView({
   locale,
   me,
@@ -75,6 +91,19 @@ export function CertificateView({
     certificateVerifyAddress(null),
   );
   const [pending, start] = useTransition();
+  // The public link: undefined when /me has no `share` (no card).
+  const [share, setShare] = useState<CertificateShare | undefined>(
+    me?.state === 'issued' ? me.share : undefined,
+  );
+  const [confirmOff, setConfirmOff] = useState(false);
+  const [shareNotice, setShareNotice] = useState<'on' | 'off' | null>(null);
+  const [shareError, setShareError] = useState<CertificateShareErrorKey | null>(
+    null,
+  );
+  const [linkCopy, setLinkCopy] = useState<'copied' | 'failed' | null>(null);
+  // The page origin for the absolute link, read after mount.
+  const [origin, setOrigin] = useState<string | null>(null);
+  const [sharing, startSharing] = useTransition();
   const statusHeading = useRef<HTMLHeadingElement>(null);
   const messages = useRef<HTMLDivElement>(null);
 
@@ -87,6 +116,7 @@ export function CertificateView({
   }, [error]);
   useEffect(() => {
     setVerifyAddress(certificateVerifyAddress(window.location.origin));
+    setOrigin(window.location.origin);
   }, []);
 
   const date = (iso: string) =>
@@ -368,7 +398,132 @@ export function CertificateView({
       <p className="hint">{t.deletion}</p>
     </Card>
   );
-  if (!active) return summary;
+  // The public link card (#128, 36c), only when /me carries `share`.
+  const shareOn = share?.enabled === true;
+  const applyShare = (run: () => ReturnType<typeof setShareAction>) =>
+    startSharing(async () => {
+      setShareError(null);
+      setShareNotice(null);
+      setLinkCopy(null);
+      const result = await run();
+      if (result.share) {
+        setShare(result.share);
+        setShareNotice(result.share.enabled ? 'on' : 'off');
+        return;
+      }
+      // The switch keeps its last confirmed state.
+      setShareError(shareErrorKeyOf(result.error ?? 'error'));
+    });
+  const turnOn = () => applyShare(() => setShareAction(true));
+  const turnOff = () => {
+    setConfirmOff(false);
+    applyShare(() => setShareAction(false));
+  };
+  const copyLink = async () => {
+    if (!share?.enabled) return;
+    try {
+      await navigator.clipboard.writeText(
+        certificateShareAddress(origin, share.shareCode),
+      );
+      setLinkCopy('copied');
+    } catch {
+      setLinkCopy('failed');
+    }
+  };
+  const shareCard = share && (
+    <Card
+      aria-labelledby={`${id}-share`}
+      className="certificate-card certificate-share"
+    >
+      <h3 id={`${id}-share`} className="certificate-share-title">
+        {t.shareTitle}
+      </h3>
+      {shareError && <Banner tone="danger">{t.shareErrors[shareError]}</Banner>}
+      <Switch
+        checked={shareOn}
+        onChange={(next) => (next ? turnOn() : setConfirmOff(true))}
+        label={t.shareLabel}
+        description={t.shareDescription}
+        busy={sharing}
+        disabled={!active && !shareOn}
+      />
+      {!active && !shareOn && <p className="hint">{t.shareRevoked}</p>}
+      <p className="hint" aria-live="polite">
+        {shareNotice === 'on'
+          ? t.shareNowOn
+          : shareNotice === 'off'
+            ? t.shareNowOff
+            : ''}
+      </p>
+      {share.enabled && (
+        <div className="certificate-share-link">
+          <span className="certificate-row-label">{t.shareLinkLabel}</span>
+          <span className="certificate-share-address">
+            <bdi dir="ltr" className="mono">
+              {certificateShareAddress(origin, share.shareCode)}
+            </bdi>
+          </span>
+          <span className="certificate-share-actions">
+            <Button
+              variant="text"
+              aria-label={t.copyLinkLabel}
+              onClick={copyLink}
+            >
+              {t.copyLink}
+            </Button>
+            <a
+              href={`/certificates/share/${share.shareCode}`}
+              className="certificate-action"
+            >
+              {t.openLink}
+            </a>
+          </span>
+          <p className="hint" aria-live="polite">
+            {linkCopy === 'copied'
+              ? t.linkCopied
+              : linkCopy === 'failed'
+                ? t.copyFailed
+                : ''}
+          </p>
+          <p className="hint">{t.shareOnHint}</p>
+          <p className="hint">{withDate(t.sharedOn, date(share.sharedAt))}</p>
+        </div>
+      )}
+      <ModalDialog
+        open={confirmOff}
+        onClose={() => setConfirmOff(false)}
+        title={t.offConfirmTitle}
+        closeLabel={t.close}
+        className="certificate-modal"
+        describedBy={`${id}-off-body`}
+      >
+        {confirmOff && (
+          <>
+            <p id={`${id}-off-body`}>{t.offConfirmBody}</p>
+            <div className="certificate-dialog-actions">
+              <Button
+                variant="text"
+                onClick={() => setConfirmOff(false)}
+                data-autofocus
+              >
+                {t.back}
+              </Button>
+              <Button onClick={turnOff}>{t.offConfirm}</Button>
+            </div>
+          </>
+        )}
+      </ModalDialog>
+    </Card>
+  );
+  if (!active)
+    return shareCard ? (
+      <div className="certificate-revoked-stack">
+        {summary}
+        {shareCard}
+      </div>
+    ) : (
+      summary
+    );
   return (
     <div className="certificate-layout">
       <CertificateDocument
@@ -400,6 +555,7 @@ export function CertificateView({
           </p>
           <p className="hint">{t.publicAlways}</p>
         </Card>
+        {shareCard}
       </div>
     </div>
   );
