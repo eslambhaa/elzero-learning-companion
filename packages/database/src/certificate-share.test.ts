@@ -548,3 +548,41 @@ test('AC11: store errors carry no user id or database detail', async () => {
   assert.equal(String(error.stack).includes(user), false);
   assert.equal(error.message.includes('z0123456789abcdefghjkmnp'), false);
 });
+
+test('AC11 (round 2): with execute revoked from elzero_api (the §3.5 stop), setShare and viewShared fail as unavailable; verify still works', async () => {
+  const learnerRow = await learner('Learner Delta');
+  const on = 'p0q1r2s3t4v5w6x7y8z9abcd';
+  await sqlSet(learnerRow.user, true, on);
+  const functions =
+    'certificates_private.set_share(uuid, boolean, text), certificates_private.view_shared(text)';
+  await q(`revoke execute on function ${functions} from elzero_api`);
+  try {
+    for (const enabled of [true, false])
+      await assert.rejects(
+        api(() =>
+          store().setShare(
+            learnerRow.user,
+            enabled,
+            enabled ? 'k0m1n2p3q4r5s6t7v8w9x0yz' : null,
+          ),
+        ),
+        { code: 'unavailable' },
+        String(enabled),
+      );
+    const error = await api(() => store().viewShared(on)).catch(
+      (e: unknown) => e as Error,
+    );
+    assert.ok(error instanceof Error);
+    assert.equal((error as Error & { code?: string }).code, 'unavailable');
+    assert.equal(error.message.includes(on), false, 'no code in message');
+    const verified = await api(() => store().verify(learnerRow.code));
+    assert.equal(verified?.status, 'active', 'verification by code untouched');
+  } finally {
+    await q(`grant execute on function ${functions} to elzero_api`);
+  }
+  assert.equal(
+    (await api(() => store().viewShared(on)))?.status,
+    'active',
+    'granting again turns sharing back on',
+  );
+});

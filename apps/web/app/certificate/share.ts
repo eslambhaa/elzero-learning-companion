@@ -1,3 +1,5 @@
+import type { CertificateMeResponse, CertificateShare } from '@elzero/shared';
+
 // The address of the learner's public share link (#128, 36c). With a bare
 // http(s) origin (no path, query, fragment or credentials) it is absolute,
 // otherwise the path alone. It is built from the share code only, never from
@@ -22,3 +24,31 @@ export function certificateShareAddress(
   }
   return path;
 }
+
+// A share change the learner made on /certificate, tied to the /me the page
+// showed when the change came back.
+export type LocalShare = {
+  me: CertificateMeResponse | null;
+  share: CertificateShare;
+};
+
+// The share state the card shows: undefined means no card. A change made on
+// the page wins while the page still shows the /me it was made over; a fresh
+// /me (router.refresh() after issuing, or a later render from the server)
+// replaces it, so an eligible page that becomes issued shows the card at
+// once.
+export function shownShare(
+  me: CertificateMeResponse | null,
+  local: LocalShare | null,
+): CertificateShare | undefined {
+  if (local && local.me === me) return local.share;
+  return me?.state === 'issued' ? me.share : undefined;
+}
+
+// The switch cannot be used for a revoked certificate whose link is off: it
+// cannot be turned on again. After a change that leaves it so, keyboard focus
+// moves to the card's note that says why, not to the page body.
+export const shareSwitchDisabled = (
+  active: boolean,
+  share: CertificateShare | undefined,
+) => !active && share?.enabled !== true;

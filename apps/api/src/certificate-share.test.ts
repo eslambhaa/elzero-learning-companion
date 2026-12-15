@@ -623,6 +623,22 @@ test('AC15: 503 without a store and 500 when the store fails', async () => {
   }
 });
 
+test('AC15 (round 2): a refused privilege on set_share (sharing stopped by the owner) is 503 service_unavailable', async () => {
+  const me = learner();
+  const { app } = stubApp({
+    rows: new Map([[me, activeRow()]]),
+    setShare: async () => {
+      throw fail('unavailable');
+    },
+  });
+  try {
+    for (const enabled of [true, false])
+      problem(await put(app, me, { enabled }), 503, 'service_unavailable');
+  } finally {
+    await app.close();
+  }
+});
+
 // --- AC16: share code conflicts ---------------------------------------------------
 
 test('AC16: a share-code conflict is retried once with a new code', async () => {
@@ -1008,6 +1024,33 @@ test('AC18: 503 without a store and 500 when the store fails, both with the publ
   } finally {
     await unconfigured.close();
     await broken.close();
+  }
+});
+
+test('AC18 (round 2): a refused privilege on view_shared (sharing stopped by the owner) is 503 service_unavailable with the public headers', async () => {
+  const stopped = createApp(
+    loose({
+      auth,
+      certificates: {
+        get: async () => null,
+        viewShared: async () => {
+          throw fail('unavailable');
+        },
+      },
+      logStream: { write: () => undefined },
+    }),
+  );
+  try {
+    const res = await call(
+      stopped,
+      'GET',
+      `/certificates/share/${sample}`,
+      null,
+    );
+    problem(res, 503, 'service_unavailable');
+    publicHeaders(res);
+  } finally {
+    await stopped.close();
   }
 });
 

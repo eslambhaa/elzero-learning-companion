@@ -390,7 +390,12 @@ export function registerCertificates(
           },
           'certificate share failed',
         );
-        return reject(request, reply, 'internal_error');
+        // The owner stopped sharing (execute revoked on set_share).
+        return reject(
+          request,
+          reply,
+          code === 'unavailable' ? 'service_unavailable' : 'internal_error',
+        );
       }
     },
   });
@@ -484,12 +489,19 @@ export function createCertificateSharing(store: CertificateStore | null) {
             const result = await store.viewShared(code);
             if (!result) return reject(request, reply, 'certificate_not_found');
             return publicView(result);
-          } catch {
+          } catch (error) {
             request.log.error(
               { category: 'certificate_share_view_failed' },
               'certificate share view failed',
             );
-            return reject(request, reply, 'internal_error');
+            // The owner stopped sharing (execute revoked on view_shared).
+            return reject(
+              request,
+              reply,
+              failureCode(error) === 'unavailable'
+                ? 'service_unavailable'
+                : 'internal_error',
+            );
           }
         },
       );

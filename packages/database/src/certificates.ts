@@ -9,8 +9,15 @@ import { certificatePublicLinks, certificates } from './schema.js';
 // The optional share link (#128, 36c) is read with the learner's own row and
 // written and viewed through certificates_private.set_share / view_shared
 // (migration 0033). Nothing here returns a user id or a certificate id.
+// 'unavailable' is a refused privilege (SQLSTATE 42501), such as the owner
+// revoking execute on set_share / view_shared to stop sharing (#128).
 export type CertificateFailure =
-  'invalid' | 'not_eligible' | 'code_conflict' | 'not_found' | 'revoked';
+  | 'invalid'
+  | 'not_eligible'
+  | 'code_conflict'
+  | 'not_found'
+  | 'revoked'
+  | 'unavailable';
 
 export class CertificateError extends Error {
   constructor(readonly code: CertificateFailure) {
@@ -59,12 +66,14 @@ const failures: CertificateFailure[] = [
   'revoked',
 ];
 
-// Maps the fixed messages raised by certificates_private and drops
-// everything else, so no database detail (or user id) leaks.
+// Maps the fixed messages raised by certificates_private, and a refused
+// privilege to 'unavailable', and drops everything else, so no database
+// detail (or user id) leaks.
 function failureOf(error: unknown): CertificateFailure | null {
   for (let e: unknown = error; e instanceof Error; e = e.cause) {
     const match = failures.find((code) => e.message === `certificates_${code}`);
     if (match) return match;
+    if ((e as { code?: unknown }).code === '42501') return 'unavailable';
   }
   return null;
 }

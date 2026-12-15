@@ -2311,7 +2311,7 @@ const server: Record<string, string> = {
   '../../../packages/database/src/xp.ts':
     '8c34cea2d81d0a3e05ddc66f4c55c8efb51eaed730170325976006d51d5d2ec6',
   '../../../packages/database/src/certificates.ts':
-    'c606347e9ceca9d42718377c9172dcdc5af2d5ac7199f80cf365598d4bba1e01',
+    '797e37d1c1e4210d76ad0b1eefb281470db3f2b965eb64a9a878c585470066b4',
   '../../../packages/shared/src/admin-actions.ts':
     'e73f6ab02878077285b02c4c76f1a9ab8de81f31fb5a9f3d4b6f9e65e9a93539',
 };

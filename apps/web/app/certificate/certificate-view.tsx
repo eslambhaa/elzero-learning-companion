@@ -15,7 +15,6 @@ import {
   formatVerificationCode,
   printedNameSchema,
   type CertificateMeResponse,
-  type CertificateShare,
 } from '@elzero/shared';
 import type { Locale } from '../preferences';
 import { CertificateDocument } from './certificate-document';
@@ -27,7 +26,12 @@ import {
   type CertificateShareErrorKey,
 } from './certificate-text';
 import { certificateVerifyAddress, printCertificate } from './print';
-import { certificateShareAddress } from './share';
+import {
+  certificateShareAddress,
+  shareSwitchDisabled,
+  shownShare,
+  type LocalShare,
+} from './share';
 
 export type CertificateActions = {
   // Resolves to an error kind, or null once the certificate is issued.
@@ -59,7 +63,8 @@ const shareErrorKeyOf = (value: string): CertificateShareErrorKey =>
 // Download PDF button that opens the browser's print window.
 // #128 (36c): an issued certificate also has a public link switch (off by
 // default) when /me carries `share`. Turning it off asks first; the view
-// keeps the last confirmed state from the action's answer.
+// keeps the last confirmed state from the action's answer until a fresh /me
+// arrives (round 2: the card shows right after issuing, without a reload).
 export function CertificateView({
   locale,
   me,
@@ -91,10 +96,12 @@ export function CertificateView({
     certificateVerifyAddress(null),
   );
   const [pending, start] = useTransition();
-  // The public link: undefined when /me has no `share` (no card).
-  const [share, setShare] = useState<CertificateShare | undefined>(
-    me?.state === 'issued' ? me.share : undefined,
-  );
+  // The public link: undefined when /me has no `share` (no card). A change
+  // made here is tied to the /me shown when it came back; a fresh /me from
+  // router.refresh() replaces it (see shownShare).
+  const [localShare, setLocalShare] = useState<LocalShare | null>(null);
+  const share = shownShare(me, localShare);
+  const shownMe = useRef(me);
   const [confirmOff, setConfirmOff] = useState(false);
   const [shareNotice, setShareNotice] = useState<'on' | 'off' | null>(null);
   const [shareError, setShareError] = useState<CertificateShareErrorKey | null>(
@@ -106,6 +113,9 @@ export function CertificateView({
   const [sharing, startSharing] = useTransition();
   const statusHeading = useRef<HTMLHeadingElement>(null);
   const messages = useRef<HTMLDivElement>(null);
+  // The revoked note, which takes focus when a change disables the switch.
+  const shareNote = useRef<HTMLParagraphElement>(null);
+  const focusShareNote = useRef(false);
 
   // After issuing, the page re-renders as issued: focus its status heading.
   useEffect(() => {
@@ -114,6 +124,16 @@ export function CertificateView({
   useEffect(() => {
     if (error) messages.current?.focus();
   }, [error]);
+  useEffect(() => {
+    shownMe.current = me;
+  }, [me]);
+  // Turning off the link of a revoked certificate disables the switch that
+  // had focus: focus its note instead of the page body.
+  useEffect(() => {
+    if (!focusShareNote.current) return;
+    focusShareNote.current = false;
+    shareNote.current?.focus();
+  }, [share]);
   useEffect(() => {
     setVerifyAddress(certificateVerifyAddress(window.location.origin));
     setOrigin(window.location.origin);
@@ -407,7 +427,8 @@ export function CertificateView({
       setLinkCopy(null);
       const result = await run();
       if (result.share) {
-        setShare(result.share);
+        focusShareNote.current = shareSwitchDisabled(active, result.share);
+        setLocalShare({ me: shownMe.current, share: result.share });
         setShareNotice(result.share.enabled ? 'on' : 'off');
         return;
       }
@@ -445,9 +466,13 @@ export function CertificateView({
         label={t.shareLabel}
         description={t.shareDescription}
         busy={sharing}
-        disabled={!active && !shareOn}
+        disabled={shareSwitchDisabled(active, share)}
       />
-      {!active && !shareOn && <p className="hint">{t.shareRevoked}</p>}
+      {shareSwitchDisabled(active, share) && (
+        <p className="hint" ref={shareNote} tabIndex={-1}>
+          {t.shareRevoked}
+        </p>
+      )}
       <p className="hint" aria-live="polite">
         {shareNotice === 'on'
           ? t.shareNowOn

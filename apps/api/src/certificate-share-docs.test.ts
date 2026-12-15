@@ -65,7 +65,14 @@ test('AC32: the section names what 0033 adds, the owner steps and the checks', (
   ])
     assert.ok(text.includes(name), name);
   assert.match(text, /before[^.]*deploy/i, 'apply before deploying');
-  assert.match(text, /API[^.]*then[^.]*web/i, 'deploy the API, then the web');
+  // Round 2 (review): the old web rejects the new `share` field in /me, so
+  // the web goes out first.
+  assert.match(text, /web[^.]*then[^.]*API/i, 'deploy the web, then the API');
+  assert.doesNotMatch(
+    text,
+    /Deploy the API, then the web/i,
+    'not the API first',
+  );
   assert.match(text, /relrowsecurity/);
   assert.match(text, /relforcerowsecurity/);
   assert.match(text, /has_table_privilege/, 'table ACL check');

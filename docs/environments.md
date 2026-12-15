@@ -670,7 +670,7 @@ Dropping the table deletes every learner's drafts, so it needs a separate review
 
 Migration `0033_certificate_public_links` (#128, B036c) must follow `0032_code_drafts`; if main moves, renumber it. It adds `public.certificate_public_links`: one row means a learner's optional public link is on, no row means it is off. Each row holds the `certificate_id` (primary key, references `public.certificates` with `on delete cascade`), the `user_id` (references `auth.users` with `on delete cascade`), a random `share_code` (24 lower-case Crockford characters, checked) and `created_at`, with unique indexes on `user_id` and `share_code`. Rows are inserted and deleted, never updated: the `before update` trigger `public.certificate_public_links_guard()` raises `certificates_immutable` for every role, the owner included. The table has forced RLS (`force row level security`), all privileges revoked from `public`, `anon`, `authenticated`, `service_role` and `elzero_api`, a column `select` grant on `user_id`, `share_code` and `created_at` (not `certificate_id`) and a select-own policy for `authenticated`, and an owner policy. It adds two `security definer` functions with an empty search path to the existing `certificates_private` schema: `set_share(uuid, boolean, text)` turns the actor's link on (a new code; an existing link is returned unchanged; refused for a revoked certificate with no link) or off (deletes it), and `view_shared(text)` returns what verification by code returns (status, printed name and issue date, or only the status and revocation date when revoked). Both are revoked from every client role by name and granted to `elzero_api` only, so `issue` and `verify` keep their 0024 grants. The share code is never the verification code: verification by code keeps working whether a link is on or off. No existing table, grant, policy or function changes, and nothing is backfilled. The migration runs in one transaction, so a failure changes nothing. It is security-sensitive and goes to the owner for review before merge; the team never applies it.
 
-Apply it before you deploy the API and web that use it. If the API goes out first, `GET /v1/certificates/me` fails for learners with a certificate and the share routes fail; if only the web goes out first, the certificate page shows no share card.
+Apply it before you deploy the API that uses it: if that API goes out first, `GET /v1/certificates/me` fails for learners with a certificate and the share routes fail. Deploy the web before the API. The web on main checks `/me` strictly and rejects the `share` field the new API adds, so with the new API and the old web, learners with a certificate see the certificate error until the new web is out. The new web works with the old API: the certificate page simply shows no share card, and a share address says "This link does not work".
 
 Owner steps:
 
@@ -680,7 +680,7 @@ Owner steps:
    `MIGRATION_DATABASE_URL='<your owner connection string>' pnpm --filter @elzero/database db:migrate`
    It prints `Migrations applied.` On `Migrations failed`, nothing changed; send the team the error text without the connection string.
 4. Run `VERIFY_DATABASE_URL='<your owner connection string>' pnpm --filter @elzero/database verify:staging` and the checks below.
-5. Deploy the API, then the web. As a test learner with a fixture certificate, open `/certificate`, turn the public link on, open the link in a signed-out window and see the certificate status, then turn the link off and see "This link does not work" at the old address. Verification by code keeps working throughout.
+5. Deploy the web, then the API. As a test learner with a fixture certificate, open `/certificate`, turn the public link on, open the link in a signed-out window and see the certificate status, then turn the link off and see "This link does not work" at the old address. Verification by code keeps working throughout.
 
 Checks:
 
@@ -712,7 +712,7 @@ To reverse it, first stop new links and every shared page while keeping the data
 revoke execute on function certificates_private.set_share(uuid, boolean, text), certificates_private.view_shared(text) from elzero_api;
 ```
 
-The switch on `/certificate` then fails with "Sharing is not available right now" and shared pages show that the check is not available right now; verification by code is untouched. To turn sharing back on later, grant it again from the owner connection, because `db:migrate` skips 0033 once it is recorded and will not grant it again:
+The share routes then answer `503 service_unavailable`, so the switch on `/certificate` fails with "Sharing is not available right now" and shared pages show that the check is not available right now; verification by code is untouched. To turn sharing back on later, grant it again from the owner connection, because `db:migrate` skips 0033 once it is recorded and will not grant it again:
 
 ```sql
 grant execute on function certificates_private.set_share(uuid, boolean, text), certificates_private.view_shared(text) to elzero_api;

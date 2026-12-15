@@ -532,6 +532,123 @@ test('AC23: window.location.origin is read only inside an effect, and Copy uses 
   lacks(view, /console\.|localStorage|sessionStorage/);
 });
 
+// --- Round 2: fresh /me after issuing, focus after a disabling change -------
+
+type ShownShare = (me: unknown, local: unknown) => Share | undefined;
+type SwitchDisabled = (active: boolean, share: Share | undefined) => boolean;
+
+test('AC21 (round 2): eligible then issued on the same page shows the share card from the fresh /me, without a reload', async () => {
+  const shownShare = await exported<ShownShare>(
+    './certificate/share',
+    'shownShare',
+  );
+  // The page opens eligible: no share state, no card.
+  const eligible = { state: 'eligible' as const, suggestedName: 'Eslam' };
+  assert.equal(shownShare(eligible, null), undefined);
+  // router.refresh() after issuing brings an issued /me with `share`.
+  const fresh = issued('active', off);
+  assert.deepEqual(shownShare(fresh, null), off);
+  // Even if a change had been recorded over the eligible /me, the fresh /me
+  // wins.
+  assert.deepEqual(shownShare(fresh, { me: eligible, share: on }), off);
+  // A /me without `share` (an API behind the web) still shows no card.
+  assert.equal(shownShare(issued('active'), null), undefined);
+  assert.equal(shownShare(null, null), undefined);
+  // And the card renders for that fresh /me.
+  for (const locale of locales) {
+    const html = await render(fresh, locale);
+    assert.equal(countClass(html, 'certificate-share'), 1, `${locale}: card`);
+  }
+});
+
+test('AC21 (round 2): a change made on the page stays while /me is the same, and a later fresh /me replaces it', async () => {
+  const shownShare = await exported<ShownShare>(
+    './certificate/share',
+    'shownShare',
+  );
+  const first = issued('active', off);
+  // The learner turned the link on over `first`: re-renders keep it.
+  assert.deepEqual(shownShare(first, { me: first, share: on }), on);
+  // An equal-looking but newer /me from the server replaces it.
+  const later = issued('active', off);
+  assert.deepEqual(shownShare(later, { me: first, share: on }), off);
+  const laterOn = issued('active', on);
+  assert.deepEqual(shownShare(laterOn, { me: first, share: off }), on);
+});
+
+test('AC21 (round 2): the view derives the card from shownShare, ties a change to the /me shown when it returns, and never seeds state from me.share', () => {
+  const view = read('./certificate/certificate-view.tsx');
+  has(
+    view,
+    /import \{[^}]*\bshownShare\b[^}]*\} from '\.\/share'/,
+    'imports shownShare',
+  );
+  has(view, /const share = shownShare\(me, localShare\);/);
+  has(
+    view,
+    /useEffect\(\(\) => \{\s*shownMe\.current = me;\s*\}, \[me\]\);/,
+    'the /me ref follows the prop',
+  );
+  has(
+    view,
+    /setLocalShare\(\{ me: shownMe\.current, share: result\.share \}\)/,
+    'a change is tied to the /me shown when it came back',
+  );
+  lacks(
+    view,
+    /useState<[^>]*CertificateShare[^>]*>\(\s*me\?\.state === 'issued'/,
+    'no state seeded once from me.share',
+  );
+});
+
+test('AC22 (round 2): shareSwitchDisabled is true only for a revoked certificate whose link is off', async () => {
+  const disabled = await exported<SwitchDisabled>(
+    './certificate/share',
+    'shareSwitchDisabled',
+  );
+  assert.equal(disabled(true, off), false);
+  assert.equal(disabled(true, on), false);
+  assert.equal(disabled(false, on), false);
+  assert.equal(disabled(false, off), true);
+});
+
+test('AC22 (round 2): turning off a revoked link moves focus to the focusable revoked note, not the page body', async () => {
+  // The note is in the card and can take focus by script only.
+  for (const locale of locales) {
+    const card = byClass(
+      await render(issued('revoked', off), locale),
+      'certificate-share',
+    );
+    const note = [...card.matchAll(/<p\b[^>]*>([^<]*)<\/p>/g)].find(
+      (m) => m[1] === want('shareRevoked', locale),
+    );
+    assert.ok(note, `${locale}: revoked note`);
+    assert.match(note[0], /\btabindex="-1"/, `${locale}: tabindex -1`);
+  }
+  // An active card has no such note.
+  assert.doesNotMatch(
+    byClass(await render(issued('active', off)), 'certificate-share'),
+    /tabindex="-1"/,
+  );
+  const view = read('./certificate/certificate-view.tsx');
+  // The switch and the note follow the same rule.
+  has(view, /disabled=\{shareSwitchDisabled\(active, share\)\}/);
+  has(
+    view,
+    /\{shareSwitchDisabled\(active, share\) && \(\s*<p className="hint" ref=\{shareNote\} tabIndex=\{-1\}>\s*\{t\.shareRevoked\}/,
+  );
+  // A change whose answer disables the switch asks for the move, and an
+  // effect on the new share state makes it once.
+  has(
+    view,
+    /focusShareNote\.current = shareSwitchDisabled\(active, result\.share\);/,
+  );
+  has(
+    view,
+    /useEffect\(\(\) => \{\s*if \(!focusShareNote\.current\) return;\s*focusShareNote\.current = false;\s*shareNote\.current\?\.focus\(\);\s*\}, \[share\]\);/,
+  );
+});
+
 // --- AC24: certificateShareAddress --------------------------------------------
 
 test('AC24: certificateShareAddress makes the absolute link from a bare origin, else the path', async () => {
