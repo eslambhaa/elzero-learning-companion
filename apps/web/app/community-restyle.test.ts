@@ -1710,7 +1710,7 @@ test('AC22: one 85c section, last in styles.css, after the #85b section, with a 
   assert.doesNotMatch(headerLine, /\(#\d/, 'no "(#" + digit in the header');
   // The #85b AC22 check still finds no later section.
   const after85b = all.slice(all.indexOf(header85b) + header85b.length);
-  assert.equal(/\n\/\* [^\n]*\(#(?!85b\b|128\b)\d+/.exec(after85b), null);
+  assert.equal(/\n\/\* [^\n]*\(#(?!85b\b|128\b|83c\b)\d+/.exec(after85b), null);
 });
 
 test('AC22: the 85c section styles every new class (and only it does), overrides the table, consent and friends rows, and has no habits- selector', () => {

@@ -8141,3 +8141,207 @@ html[data-reduced-motion='true'] .mascot-launcher .ui-mascot {
   display: grid;
   gap: 1rem;
 }
+/* Assessment (#83c), from the Figma Assessment frames (the "Available" state
+   only; no state tabs, no score field). The back link, then a header with the
+   eyebrow, the title, the lead and the independence line; the lock note; then
+   the source card at the inline start beside the second card, equal widths,
+   from 1100px (one column in DOM order below; an "unknown" source card alone
+   spans the row). Existing variables, logical properties and the shape scale
+   only; links keep the global focus ring. */
+.page-content.assessment-page {
+  display: grid;
+  gap: 1.25rem;
+  max-inline-size: none;
+}
+.assessment-page p {
+  max-inline-size: none;
+}
+.assessment-back {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 0.375rem;
+  min-block-size: 44px;
+  color: var(--accent);
+  font-size: 0.875rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+.assessment-back:hover {
+  text-decoration: underline;
+}
+.assessment-header {
+  display: grid;
+  gap: 0.5rem;
+  min-inline-size: 0;
+}
+.assessment-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  color: var(--accent);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.assessment-eyebrow::before {
+  content: '';
+  flex: none;
+  inline-size: 7px;
+  block-size: 7px;
+  border-radius: 9999px;
+  background: var(--accent);
+}
+.assessment-title {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 800;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+@media (min-width: 720px) {
+  .assessment-title {
+    font-size: 2rem;
+  }
+}
+.assessment-header .assessment-lead {
+  max-inline-size: 42.5rem;
+  margin: 0;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.assessment-independent {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+.assessment-locked {
+  margin: 0;
+  padding-block: 0.75rem;
+  padding-inline: 1rem;
+  border-radius: 12px;
+  background: var(--surface-container);
+  color: var(--text);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+.assessment-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.125rem;
+  align-items: stretch;
+}
+@media (min-width: 1100px) {
+  .assessment-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.assessment-grid > :only-child {
+  grid-column: 1 / -1;
+}
+.assessment-page .assessment-card {
+  min-inline-size: 0;
+  padding: 1.375rem;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  overflow-wrap: anywhere;
+}
+.assessment-card .habits-card-title h2 {
+  font-size: 1.0625rem;
+  font-weight: 750;
+}
+.assessment-card .ui-status-badge {
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+}
+.assessment-card .assessment-muted {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.assessment-card .ui-banner {
+  border-radius: 12px;
+}
+.assessment-reference {
+  display: grid;
+  gap: 0.25rem;
+  min-inline-size: 0;
+  padding-block: 0.875rem;
+  padding-inline: 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-container-low);
+}
+.assessment-card .assessment-reference-label {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+.assessment-card .assessment-address {
+  color: var(--text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.85rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.assessment-reference bdi {
+  overflow-wrap: anywhere;
+}
+.assessment-page .assessment-open {
+  justify-self: start;
+  flex-wrap: wrap;
+  max-inline-size: 100%;
+  min-block-size: 2.75rem;
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+  overflow-wrap: anywhere;
+}
+.assessment-page .assessment-open:hover {
+  background: var(--accent-soft);
+}
+.assessment-card .assessment-evidence {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+.assessment-evidence a {
+  color: var(--accent);
+}
+.assessment-page .assessment-stage-link {
+  justify-self: start;
+  max-inline-size: 100%;
+  min-block-size: 2.75rem;
+}
+.assessment-failure {
+  display: grid;
+  justify-items: start;
+  gap: 0.75rem;
+}
+.assessment-failure .ui-banner {
+  justify-self: stretch;
+}
+.assessment-failure .dashboard-pill {
+  min-block-size: 2.75rem;
+}
+.assessment-page .dashboard-signed-out {
+  margin-block-start: 0;
+}
+.assessment-page .dashboard-signed-out .dashboard-pill {
+  min-block-size: 2.75rem;
+}
+@media (max-width: 30rem) {
+  .assessment-page .assessment-open,
+  .assessment-page .assessment-stage-link {
+    justify-self: stretch;
+  }
+}
+/* The stage page's official-test row links here (#83c AC19). */
+.stage-quiz-details {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  min-block-size: 44px;
+  color: var(--accent);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
