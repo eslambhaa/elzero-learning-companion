@@ -110,6 +110,9 @@ export const certificateText = {
       // Round 6: the answer was lost (network error, timeout, server error).
       unknown:
         'The change may or may not have gone through. The page is refreshing to show the current state.',
+      // #176: a lost answer the fresh page does not confirm yet.
+      unknown_unconfirmed:
+        'The change could not be confirmed yet. It may still take effect. Reload the page in a moment to see the current state.',
       error: 'Something went wrong. Try again.',
     },
     // The public page of a shared link (/certificates/share/[code]).
@@ -243,6 +246,8 @@ export const certificateText = {
       unavailable: 'المشاركة غير متاحة حاليًا.',
       unknown:
         'قد يكون التغيير تمّ وقد لا يكون. يجري تحديث الصفحة لعرض الحالة الحالية.',
+      unknown_unconfirmed:
+        'تعذّر تأكيد التغيير حتى الآن، وقد يسري لاحقًا. أعد تحميل الصفحة بعد لحظات لعرض الحالة الحالية.',
       error: 'حدث خطأ. حاول مرة أخرى.',
     },
     // The public page of a shared link (/certificates/share/[code]).

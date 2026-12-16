@@ -12,6 +12,9 @@ import { certificatePublicLinks, certificates } from './schema.js';
 // 'unavailable' is a refused privilege (SQLSTATE 42501), such as the owner
 // revoking execute on set_share / view_shared to stop sharing (#128).
 // 'share_changed' is turning off a link other than the one the page showed.
+// 'timeout' (#176) is set_share cancelled at SHARE_DB_TIMEOUT_MS (SQLSTATE
+// 57014 query_canceled or 55P03 lock_not_available): it rolled back, so
+// nothing was written.
 export type CertificateFailure =
   | 'invalid'
   | 'not_eligible'
@@ -19,7 +22,13 @@ export type CertificateFailure =
   | 'not_found'
   | 'revoked'
   | 'share_changed'
-  | 'unavailable';
+  | 'unavailable'
+  | 'timeout';
+
+// #176: the longest set_share may run or wait on a lock. It is below the
+// web's timeout for an API answer (3000 ms), so a share change either lands
+// or is cancelled before the web gives up and reports the result as unknown.
+const SHARE_DB_TIMEOUT_MS = 2000;
 
 export class CertificateError extends Error {
   constructor(readonly code: CertificateFailure) {
@@ -75,14 +84,16 @@ const failures: CertificateFailure[] = [
   'share_changed',
 ];
 
-// Maps the fixed messages raised by certificates_private, and a refused
-// privilege to 'unavailable', and drops everything else, so no database
-// detail (or user id) leaks.
+// Maps the fixed messages raised by certificates_private, a refused
+// privilege to 'unavailable' and a cancelled statement (#176) to 'timeout',
+// and drops everything else, so no database detail (or user id) leaks.
 function failureOf(error: unknown): CertificateFailure | null {
   for (let e: unknown = error; e instanceof Error; e = e.cause) {
     const match = failures.find((code) => e.message === `certificates_${code}`);
     if (match) return match;
-    if ((e as { code?: unknown }).code === '42501') return 'unavailable';
+    const sqlstate = (e as { code?: unknown }).code;
+    if (sqlstate === '42501') return 'unavailable';
+    if (sqlstate === '57014' || sqlstate === '55P03') return 'timeout';
   }
   return null;
 }
@@ -219,15 +230,27 @@ export function createCertificateStore(db: Database): CertificateStore {
       // The new code when enabling, the shown link when disabling.
       if (typeof code !== 'string' || !shareCodePattern.test(code))
         throw new CertificateError('invalid');
+      // #176: in its own transaction with local timeouts below the web's,
+      // so a call stuck on the certificate row lock is cancelled and rolled
+      // back instead of landing after the web gave up. `set local` ends with
+      // the transaction: nothing stays on the pooled connection.
       const rows = await guard(() =>
-        db
-          .select({
-            shareCode: sql<string>`share_code`,
-            sharedAt: sql<string | Date>`shared_at`,
-          })
-          .from(
-            sql`certificates_private.set_share(${userId}::uuid, ${enabled}::boolean, ${code}::text)`,
-          ),
+        db.transaction(async (tx) => {
+          await tx.execute(
+            sql.raw(`set local statement_timeout = ${SHARE_DB_TIMEOUT_MS}`),
+          );
+          await tx.execute(
+            sql.raw(`set local lock_timeout = ${SHARE_DB_TIMEOUT_MS}`),
+          );
+          return tx
+            .select({
+              shareCode: sql<string>`share_code`,
+              sharedAt: sql<string | Date>`shared_at`,
+            })
+            .from(
+              sql`certificates_private.set_share(${userId}::uuid, ${enabled}::boolean, ${code}::text)`,
+            );
+        }),
       );
       if (!enabled) return null;
       const [row] = rows;
