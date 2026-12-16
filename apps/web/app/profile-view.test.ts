@@ -2375,8 +2375,9 @@ const unchangedDirs: [string, string][] = [
     '9016867868b22f2e65e59c8a13dcf5e9932966b1973338d00a884097c968a3db',
   ],
   [
+    // #176: the certificate share race cases changed this folder.
     './certificate/',
-    '4a9c0644f9fd3b544a7d7cbd5c3a101ca69f41371bd3b8e3b7288b2f684eaaf3',
+    'a86b390751f71be44c30cb200d9a132db61a99329a92f561b72540443e06be56',
   ],
   [
     './progress/',
