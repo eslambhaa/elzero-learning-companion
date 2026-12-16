@@ -465,8 +465,9 @@ const t = {
     portfolio: 'Your projects',
     reviewed: 'Projects accepted after review',
     reviewedBadge: 'Reviewed',
-    accepted: 'Your first project was accepted after a human review.',
-    notAccepted: 'No project has been accepted after review yet.',
+    accepted:
+      'A project accepted after a human review counts in your XP record.',
+    notAccepted: 'No accepted project counts in your XP record right now.',
     reviewFailed: 'Review status could not be loaded.',
     github: 'GitHub link submissions',
     notVerified: 'Not verified',
@@ -536,8 +537,8 @@ const t = {
     portfolio: 'مشاريعك',
     reviewed: 'مشاريع مقبولة بعد المراجعة',
     reviewedBadge: 'مراجَع',
-    accepted: 'قُبل مشروعك الأول بعد مراجعة بشرية.',
-    notAccepted: 'لم يُقبل أي مشروع بعد المراجعة حتى الآن.',
+    accepted: 'يُحتسب في سجل XP مشروع قُبل بعد مراجعة بشرية.',
+    notAccepted: 'لا يُحتسب في سجل XP أي مشروع مقبول حاليًا.',
     reviewFailed: 'تعذّر تحميل حالة المراجعة.',
     github: 'تسليمات برابط GitHub',
     notVerified: 'غير موثّقة',
@@ -1047,8 +1048,30 @@ test('AC12-AC13: two tiles, reviewed first; the reviewed line follows the first_
       for (const other of ['accepted', 'notAccepted', 'reviewFailed'] as const)
         if (other !== line)
           assert.ok(!textOf(reviewed).includes(t[locale][other]));
-      assert.doesNotMatch(textOf(reviewed), /XP|\d|[٠-٩]/, 'no count or XP');
+      assert.doesNotMatch(textOf(reviewed), /\d|[٠-٩]/, 'no count');
     }
+});
+
+test('AC12 (round 3): the reviewed line speaks of projects that count in the XP record now, so a reversed award never contradicts it', async () => {
+  for (const locale of locales) {
+    // The first_project badge exists only while its award is not reversed;
+    // after a reversal the finalized review still stands, so the line must
+    // not claim that no project was ever accepted.
+    for (const line of ['accepted', 'notAccepted'] as const) {
+      assert.ok(t[locale][line].includes('XP'), `${locale} ${line}: XP record`);
+      assert.doesNotMatch(t[locale][line], /\byet\b|first|حتى الآن|الأول/);
+    }
+    const reversed = card(
+      await render({
+        locale,
+        rewards: ok(rewardsData({ badges: ['first_assignment'] })),
+      }),
+      t[locale].portfolio,
+    );
+    const reviewed = labelled(reversed, 'h3', t[locale].reviewed);
+    assert.ok(textOf(reviewed).includes(t[locale].notAccepted));
+    assert.ok(textOf(reviewed).includes('XP'), `${locale}: current XP record`);
+  }
 });
 
 test('AC14: the GitHub tile shows the count in <bdi>, "Not verified" and the quality line; a failed read says so', async () => {
