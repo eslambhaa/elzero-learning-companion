@@ -65,6 +65,7 @@ const text = {
     quizAvailable: 'Open the official test',
     quizWarning: 'External results are not automatically verified.',
     quizSource: 'Source',
+    quizDetails: 'Test details',
   },
   ar: {
     stage: 'مرحلة المسار',
@@ -97,6 +98,7 @@ const text = {
     quizAvailable: 'افتح الاختبار الرسمي',
     quizWarning: 'لا نتحقق تلقائيًا من النتائج الخارجية.',
     quizSource: 'المصدر',
+    quizDetails: 'تفاصيل الاختبار',
   },
 };
 type Text = (typeof text)[Locale];
@@ -208,7 +210,17 @@ function GroupRow({
   );
 }
 
-function QuizRow({ t, locale, quiz }: { t: Text; locale: Locale; quiz: Quiz }) {
+function QuizRow({
+  t,
+  locale,
+  quiz,
+  stageKey,
+}: {
+  t: Text;
+  locale: Locale;
+  quiz: Quiz;
+  stageKey: string;
+}) {
   return (
     <div className="stage-quiz">
       <div className="stage-requirement">
@@ -241,6 +253,14 @@ function QuizRow({ t, locale, quiz }: { t: Text; locale: Locale; quiz: Quiz }) {
           </External>{' '}
           · <Day locale={locale} day={quiz.retrievedOn} />
         </p>
+      )}
+      {quiz.state !== 'unknown' && (
+        <Link
+          className="stage-quiz-details"
+          href={`/assessments/${encodeURIComponent(stageKey)}`}
+        >
+          {t.quizDetails}
+        </Link>
       )}
     </div>
   );
@@ -445,7 +465,12 @@ export function StageView({
           </dl>
           <p className="stage-progress-note">{t.progress}</p>
           <hr />
-          <QuizRow t={t} locale={locale} quiz={stage.quiz} />
+          <QuizRow
+            t={t}
+            locale={locale}
+            quiz={stage.quiz}
+            stageKey={stage.key}
+          />
         </aside>
       </div>
     </section>
