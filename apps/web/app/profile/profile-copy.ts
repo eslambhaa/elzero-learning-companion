@@ -41,12 +41,12 @@ export const profileText = {
       'A list of your projects with their names and review results is not available yet.',
     evidenceTitle: 'Verified evidence',
     evidenceLead:
-      'Results the platform checked or a person reviewed. Nothing you reported yourself counts here.',
+      'Results the platform checked or a person reviewed, from your certificate and your recent XP history. Nothing you reported yourself counts here.',
     certificate: 'Full Track certificate',
     verified: 'Verified',
     evidenceFailed: 'Your verified results could not be loaded.',
     evidenceEmpty:
-      'No verified results yet. Assignments passed on review, accepted projects and passed placement tests appear here.',
+      'No verified results in your recent XP history. Assignments passed on review, accepted projects and passed placement tests appear here.',
     selfReport: (n: string): ReactNode =>
       join(
         'Lessons you marked complete: ',
@@ -68,6 +68,9 @@ export const profileText = {
     linkOn: 'On: anyone with the link sees the printed name and issue date.',
     linkOff: 'Off.',
     revoked: 'The certificate is revoked.',
+    revokedLinkOn:
+      'Link on: anyone with the link sees only that it is revoked and when.',
+    revokedLinkOff: 'Link off.',
     noCertificate: 'No certificate yet.',
     certificateFailed: 'Certificate status could not be loaded.',
     certificatePage: 'Certificate',
@@ -104,12 +107,12 @@ export const profileText = {
     notAvailable: 'قائمة مشاريعك بأسمائها ونتائج مراجعتها غير متاحة بعد.',
     evidenceTitle: 'الأدلة الموثّقة',
     evidenceLead:
-      'نتائج تحققت منها المنصة أو راجعها شخص. لا يُحتسب هنا ما أقررت به بنفسك.',
+      'نتائج تحققت منها المنصة أو راجعها شخص، من شهادتك ومن سجل XP الحديث. لا يُحتسب هنا ما أقررت به بنفسك.',
     certificate: 'شهادة المسار الكامل',
     verified: 'موثّق',
     evidenceFailed: 'تعذّر تحميل نتائجك الموثّقة.',
     evidenceEmpty:
-      'لا توجد نتائج موثّقة بعد. تظهر هنا التكليفات المجتازة بعد المراجعة والمشاريع المقبولة واختبارات تحديد المستوى المجتازة.',
+      'لا توجد نتائج موثّقة في سجل XP الحديث. تظهر هنا التكليفات المجتازة بعد المراجعة والمشاريع المقبولة واختبارات تحديد المستوى المجتازة.',
     selfReport: (n: string): ReactNode =>
       join(
         'دروس أشرت إلى إكمالها: ',
@@ -131,6 +134,9 @@ export const profileText = {
     linkOn: 'مفعّل: يرى من لديه الرابط الاسم المطبوع وتاريخ الإصدار.',
     linkOff: 'متوقف.',
     revoked: 'الشهادة ملغاة.',
+    revokedLinkOn:
+      'الرابط مفعّل: يرى من لديه الرابط أنها ملغاة وتاريخ إلغائها فقط.',
+    revokedLinkOff: 'الرابط متوقف.',
     noCertificate: 'لا توجد شهادة بعد.',
     certificateFailed: 'تعذّر تحميل حالة الشهادة.',
     certificatePage: 'الشهادة',

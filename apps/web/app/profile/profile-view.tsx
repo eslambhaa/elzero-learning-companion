@@ -341,8 +341,12 @@ function certificateLine(t: Text, certificate: Result<CertificateMeResponse>) {
   if (!certificate.ok) return t.certificateFailed;
   const data = certificate.data;
   if (data.state !== 'issued') return t.noCertificate;
-  if (data.certificate.status === 'revoked') return t.revoked;
-  return data.share?.enabled === true ? t.linkOn : t.linkOff;
+  const on = data.share?.enabled === true;
+  // A revoked certificate keeps its link state: an existing link still opens
+  // and shows the revocation. Read-only here; /certificate manages the link.
+  if (data.certificate.status === 'revoked')
+    return `${t.revoked} ${on ? t.revokedLinkOn : t.revokedLinkOff}`;
+  return on ? t.linkOn : t.linkOff;
 }
 
 function VisibilityCard({

@@ -369,6 +369,12 @@ const certificates = {
       certificate: view('revoked'),
       share: { enabled: false },
     }),
+  revokedShared: (): CertificateMeResponse =>
+    certificateMeResponseSchema.parse({
+      state: 'issued',
+      certificate: view('revoked'),
+      share: { enabled: true, shareCode: shareSample, sharedAt },
+    }),
   locked: (): CertificateMeResponse =>
     certificateMeResponseSchema.parse({
       state: 'locked',
@@ -470,12 +476,14 @@ const t = {
       'A list of your projects with their names and review results is not available yet.',
     evidence: 'Verified evidence',
     evidenceLead:
-      'Results the platform checked or a person reviewed. Nothing you reported yourself counts here.',
+      'Results the platform checked or a person reviewed, from your certificate and your recent XP history. Nothing you reported yourself counts here.',
     certificate: 'Full Track certificate',
     verified: 'Verified',
     evidenceFailed: 'Your verified results could not be loaded.',
     evidenceEmpty:
-      'No verified results yet. Assignments passed on review, accepted projects and passed placement tests appear here.',
+      'No verified results in your recent XP history. Assignments passed on review, accepted projects and passed placement tests appear here.',
+    oldEmpty: 'No verified results yet',
+    recent: 'recent XP history',
     selfReport: (n: string) =>
       `Lessons you marked complete: ${n}. This is self-reported, not verified evidence.`,
     selfReportStart: 'Lessons you marked complete',
@@ -493,6 +501,9 @@ const t = {
     linkOn: 'On: anyone with the link sees the printed name and issue date.',
     linkOff: 'Off.',
     revoked: 'The certificate is revoked.',
+    revokedOn:
+      'The certificate is revoked. Link on: anyone with the link sees only that it is revoked and when.',
+    revokedOff: 'The certificate is revoked. Link off.',
     noCertificate: 'No certificate yet.',
     certFailed: 'Certificate status could not be loaded.',
     certificateLink: 'Certificate',
@@ -535,12 +546,14 @@ const t = {
     notAvailable: 'قائمة مشاريعك بأسمائها ونتائج مراجعتها غير متاحة بعد.',
     evidence: 'الأدلة الموثّقة',
     evidenceLead:
-      'نتائج تحققت منها المنصة أو راجعها شخص. لا يُحتسب هنا ما أقررت به بنفسك.',
+      'نتائج تحققت منها المنصة أو راجعها شخص، من شهادتك ومن سجل XP الحديث. لا يُحتسب هنا ما أقررت به بنفسك.',
     certificate: 'شهادة المسار الكامل',
     verified: 'موثّق',
     evidenceFailed: 'تعذّر تحميل نتائجك الموثّقة.',
     evidenceEmpty:
-      'لا توجد نتائج موثّقة بعد. تظهر هنا التكليفات المجتازة بعد المراجعة والمشاريع المقبولة واختبارات تحديد المستوى المجتازة.',
+      'لا توجد نتائج موثّقة في سجل XP الحديث. تظهر هنا التكليفات المجتازة بعد المراجعة والمشاريع المقبولة واختبارات تحديد المستوى المجتازة.',
+    oldEmpty: 'لا توجد نتائج موثّقة بعد',
+    recent: 'سجل XP الحديث',
     selfReport: (n: string) =>
       `دروس أشرت إلى إكمالها: ${n}. هذا إقرار ذاتي وليس دليلًا موثّقًا.`,
     selfReportStart: 'دروس أشرت إلى إكمالها',
@@ -558,6 +571,9 @@ const t = {
     linkOn: 'مفعّل: يرى من لديه الرابط الاسم المطبوع وتاريخ الإصدار.',
     linkOff: 'متوقف.',
     revoked: 'الشهادة ملغاة.',
+    revokedOn:
+      'الشهادة ملغاة. الرابط مفعّل: يرى من لديه الرابط أنها ملغاة وتاريخ إلغائها فقط.',
+    revokedOff: 'الشهادة ملغاة. الرابط متوقف.',
     noCertificate: 'لا توجد شهادة بعد.',
     certFailed: 'تعذّر تحميل حالة الشهادة.',
     certificateLink: 'الشهادة',
@@ -1335,6 +1351,32 @@ test('AC19: a divider, the self-reported lessons line with its count in <bdi>, t
   }
 });
 
+test('AC18 (round 2): the empty line speaks of the recent XP history only, so an all-time badge never contradicts it', async () => {
+  for (const locale of locales) {
+    // The first_project badge is all-time; the ledger read is the newest
+    // rows only, so a window without verified rows is not "no results ever".
+    const html = await render({
+      locale,
+      rewards: ok(rewardsData({ ledger: [] })),
+      certificate: ok(certificates.locked()),
+    });
+    const evidence = card(html, t[locale].evidence);
+    const text = textOf(evidence);
+    assert.ok(text.includes(t[locale].evidenceEmpty));
+    assert.ok(text.includes(t[locale].recent), `${locale}: recent history`);
+    assert.ok(!text.includes(t[locale].oldEmpty), `${locale}: no "yet" claim`);
+    assert.ok(text.includes(t[locale].evidenceLead));
+    assert.ok(
+      t[locale].evidenceLead.includes(t[locale].recent),
+      `${locale}: the lead names the recent XP history`,
+    );
+    assert.ok(
+      textOf(card(html, t[locale].portfolio)).includes(t[locale].accepted),
+      `${locale}: the all-time badge still shows in the portfolio card`,
+    );
+  }
+});
+
 // --- AC 20: visibility card ----------------------------------------------------------------
 
 test('AC20: the visibility card lists three facts for each community and certificate state, with both links always', async () => {
@@ -1352,6 +1394,7 @@ test('AC20: the visibility card lists three facts for each community and certifi
     [ok(certificates.off()), (l) => t[l].linkOff],
     [ok(certificates.noShare()), (l) => t[l].linkOff],
     [ok(certificates.revoked()), (l) => t[l].revoked],
+    [ok(certificates.revokedShared()), (l) => t[l].revoked],
     [ok(certificates.locked()), (l) => t[l].noCertificate],
     [ok(certificates.eligible()), (l) => t[l].noCertificate],
     [failed('failed'), (l) => t[l].certFailed],
@@ -1395,6 +1438,36 @@ test('AC20: the visibility card lists three facts for each community and certifi
           !visibility.includes(shareSample) && !visibility.includes(sample),
         );
       }
+});
+
+test('AC20 (round 2): a revoked certificate also shows its link state, read-only, with no code', async () => {
+  const cases: [Result<CertificateMeResponse>, (l: Locale) => string][] = [
+    [ok(certificates.revokedShared()), (l) => t[l].revokedOn],
+    [ok(certificates.revoked()), (l) => t[l].revokedOff],
+  ];
+  for (const locale of locales)
+    for (const [certificate, expected] of cases) {
+      const visibility = card(
+        await render({ locale, certificate }),
+        t[locale].visibility,
+      );
+      const rows = facts(byClass(visibility, 'profile-facts'));
+      assert.equal(rows[2]!.term, t[locale].certLink);
+      assert.ok(
+        rows[2]!.detail.startsWith(expected(locale)),
+        `${locale}: ${rows[2]!.detail}`,
+      );
+      assert.ok(!rows[2]!.detail.includes(t[locale].linkOn));
+      assert.ok(!visibility.includes(shareSample));
+      assert.doesNotMatch(
+        visibility,
+        /<button\b|<input\b|<form\b|role="switch"/,
+      );
+      assert.deepEqual(
+        links(visibility).map((l) => l.href),
+        ['/community', '/certificate'],
+      );
+    }
 });
 
 test('AC20: a joined alias in the visibility card sits in a classless <bdi dir="ltr">', async () => {
