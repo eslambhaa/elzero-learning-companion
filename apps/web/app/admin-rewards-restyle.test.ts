@@ -2578,10 +2578,13 @@ test('AC29: one 86d section, after the 85b, 85c, 86a, 86b and 86c sections and l
   );
   // The 85b, 85c, 86a, 86b and 86c "last section" checks still hold.
   const after85b = all.slice(all.indexOf(header85b) + header85b.length);
-  assert.equal(/\n\/\* [^\n]*\(#(?!85b\b|128\b|83c\b)\d+/.exec(after85b), null);
+  assert.equal(
+    /\n\/\* [^\n]*\(#(?!85b\b|128\b|83c\b|179\b)\d+/.exec(after85b),
+    null,
+  );
   for (const earlier of [header85c, header86a, header86b, header86c])
     assert.equal(
-      /\n\/\* [^\n]*\(#(?!128\b|83c\b)\d+/.exec(
+      /\n\/\* [^\n]*\(#(?!128\b|83c\b|179\b)\d+/.exec(
         all.slice(all.indexOf(earlier)),
       ),
       null,
