@@ -1961,7 +1961,7 @@ const unchanged: Record<string, string> = {
   './server-preferences.ts':
     'fb04fd4c06b2865c9a7d7537d20ffc5c535856b36c40724667095c6aab8c6631',
   './shell.tsx':
-    'b4df7e639e55ea77e1a77c89ccc861a6c2c8778dac79e4620c0ae332d93dc367',
+    'b634963a35aa13f4d68cb9286c3ba4912a1a96b1f94b7cee368924ce4e51b46a',
 };
 // The server side that decides every permission and every suppression.
 const server: Record<string, string> = {

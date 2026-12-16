@@ -1675,7 +1675,7 @@ const gating: Record<string, string> = {
   './page-content.tsx':
     'd32f1ae20873a0e5fd46d3e710dfa4ce9ea09a2d8060c6fc16a16225ca20be67',
   './shell.tsx':
-    'b4df7e639e55ea77e1a77c89ccc861a6c2c8778dac79e4620c0ae332d93dc367',
+    'b634963a35aa13f4d68cb9286c3ba4912a1a96b1f94b7cee368924ce4e51b46a',
 };
 // The server side decides every permission: the web middleware, the API
 // routes and role checks, the database store and the shared schemas.

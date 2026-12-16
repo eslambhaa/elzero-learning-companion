@@ -49,6 +49,7 @@ const shellCopy = {
     progress: 'Progress',
     achievements: 'Achievements',
     community: 'Community',
+    profile: 'Profile',
     settings: 'Settings',
     soon: 'Soon',
     soonHint: 'Coming in a later update',
@@ -79,6 +80,7 @@ const shellCopy = {
     progress: 'التقدم',
     achievements: 'الإنجازات',
     community: 'المجتمع',
+    profile: 'الملف الشخصي',
     settings: 'الإعدادات',
     soon: 'قريبًا',
     soonHint: 'متاح في تحديث لاحق',
@@ -499,6 +501,9 @@ export function Shell({
               </nav>
               <div className="sidebar-bottom">
                 <ul className="nav-group">
+                  <li>
+                    {navEntry({ icon: 'user', href: '/profile' }, s.profile)}
+                  </li>
                   <li>{config}</li>
                 </ul>
                 <div
