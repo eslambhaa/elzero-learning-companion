@@ -9,12 +9,14 @@ import {
   getStudyToday,
   getWeeklySummary,
 } from '../api-client';
+import { allUnavailable, someFailed } from '../api-reachability';
 import { pageMetadata } from '../page-content';
 import { firstLessonKey } from '../roadmap/first-lesson';
 import { stageSummary } from '../roadmap/stage-catalog';
 import { getPreferences } from '../server-preferences';
 import { getSignedIn } from '../supabase-server';
 import { DashboardSignedOut, DashboardView } from './dashboard-view';
+import { DashboardWaking } from './dashboard-waking';
 import { NotificationsCard } from './notifications-card';
 export async function generateMetadata() {
   return pageMetadata('dashboard');
@@ -48,6 +50,22 @@ export default async function Dashboard() {
     getSavedPreferences(),
     getChallenges(),
   ]);
+  // Every read unreachable: the API is most likely starting (#179). One
+  // panel waits for it in the browser instead of a warning on every card.
+  if (
+    allUnavailable([
+      plan,
+      review,
+      week,
+      progress,
+      today,
+      noticePrefs,
+      notices,
+      saved,
+      challenges,
+    ])
+  )
+    return <DashboardWaking locale={locale} />;
   // The hero names the first planned course (#82 Q1).
   const first = plan.ok ? plan.data.items[0] : undefined;
   const hero = {
@@ -65,6 +83,17 @@ export default async function Dashboard() {
       challenges={challenges}
       timeZone={saved.ok ? saved.data.timeZone : null}
       hero={hero}
+      // Saved preferences only set the time zone; their failure is invisible.
+      retry={someFailed([
+        plan,
+        review,
+        week,
+        progress,
+        today,
+        noticePrefs,
+        notices,
+        challenges,
+      ])}
       notifications={
         <NotificationsCard
           locale={locale}
