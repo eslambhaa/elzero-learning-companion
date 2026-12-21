@@ -1,6 +1,12 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { Card, ProgressBar, ProgressRing, StatusBadge } from '@elzero/ui';
+import {
+  Banner,
+  Card,
+  ProgressBar,
+  ProgressRing,
+  StatusBadge,
+} from '@elzero/ui';
 import {
   communityConfig,
   type ChallengesResponse,
@@ -46,7 +52,9 @@ import {
   minutesParts,
   streakLabel,
 } from './dashboard-copy';
+import { Header } from './dashboard-header';
 import { ReleaseHistoryDialog } from './release-history';
+import { RetryButton } from './retry-button';
 
 // The student dashboard (#82a, Figma Dashboard frames). A server module: the
 // page fetches every result and resolves the hero's stage on the server, and
@@ -67,23 +75,7 @@ const courseTitle = (item: PlanItem, locale: Locale) =>
     locale,
   ) || item.key;
 
-function Header({ locale, returning }: { locale: Locale; returning: boolean }) {
-  const t = dashboardText[locale];
-  return (
-    <header className="dashboard-header">
-      <div className="eyebrow">
-        <span aria-hidden="true" />
-        {t.eyebrow}
-      </div>
-      <h1>{returning ? t.greetingBack : t.greeting}</h1>
-    </header>
-  );
-}
-
-/** The dashboard header with the generic greeting (loading and signed out). */
-export function DashboardHeader({ locale }: { locale: Locale }) {
-  return <Header locale={locale} returning={false} />;
-}
+export { DashboardHeader } from './dashboard-header';
 
 function ReleaseBanner({
   progress,
@@ -623,6 +615,7 @@ export function DashboardView({
   timeZone,
   hero,
   notifications,
+  retry = false,
 }: {
   locale: Locale;
   plan: ApiResult<PlanResponse>;
@@ -634,6 +627,8 @@ export function DashboardView({
   timeZone: string | null;
   hero: Hero;
   notifications: ReactNode;
+  /** Some reads failed (#179): one notice with a retry under the header. */
+  retry?: boolean;
 }) {
   const returning = week.ok && week.data.returning === true;
   const hasChallenge =
@@ -641,6 +636,13 @@ export function DashboardView({
   return (
     <section className="page-content dashboard-page">
       <Header locale={locale} returning={returning} />
+      {retry ? (
+        <div className="dashboard-retry">
+          <Banner tone="warning" action={<RetryButton locale={locale} />}>
+            {dashboardText[locale].partialNotice}
+          </Banner>
+        </div>
+      ) : null}
       <ReleaseBanner progress={progress} locale={locale} />
       <MilestoneCelebration
         percent={progress.ok ? progress.data.completion.full.percent : null}

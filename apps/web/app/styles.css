@@ -8736,3 +8736,77 @@ html[data-reduced-motion='true'] .mascot-launcher .ui-mascot {
     padding-block: 0.5rem;
   }
 }
+
+/* Dashboard refinements (#179): the page uses the whole main width, tighter
+   insets and less space above the header on phones, two columns from 720 to
+   1099px (owner, Q1), the partial-failure notice and the waking panel (busy
+   buttons, the panel alone once it gives up). Touch screens never show the
+   Ctrl K hint. */
+.page-content.dashboard-page {
+  max-inline-size: none;
+}
+.academy-canvas main:has(> .dashboard-page) {
+  padding-block: 1.5rem 2rem;
+}
+@media (min-width: 720px) {
+  .academy-canvas main:has(> .dashboard-page) {
+    padding-block: 2rem 2.5rem;
+  }
+}
+@media (max-width: 600px) {
+  .academy-canvas main:has(> .dashboard-page) {
+    inline-size: 100%;
+  }
+}
+@media (max-width: 420px) {
+  .dashboard-grid > .habits-card {
+    padding: 1rem;
+  }
+  .dashboard-hero {
+    padding: 1.25rem;
+  }
+}
+/* Between phone and desktop: the hero across both columns, the other cards
+   paired in reading order, and a last card left alone across both. */
+@media (min-width: 720px) and (max-width: 1099px) {
+  .dashboard-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+  }
+  .dashboard-grid > .dashboard-hero,
+  .dashboard-grid > .dashboard-placeholder-hero,
+  .dashboard-grid > :last-child:nth-child(even) {
+    grid-column: 1 / -1;
+  }
+}
+.dashboard-retry {
+  margin-block-start: 1.25rem;
+}
+/* Busy while a probe or a refresh runs: a quiet outline in the text colour,
+   with no hover, so the label stays readable. */
+.dashboard-hero.dashboard-waking .dashboard-pill[aria-busy='true'],
+.dashboard-hero.dashboard-waking .dashboard-pill[aria-busy='true']:hover {
+  border-color: var(--outline);
+  background: transparent;
+  color: var(--text);
+  cursor: progress;
+}
+.dashboard-retry .dashboard-pill[aria-busy='true'],
+.dashboard-retry .dashboard-pill[aria-busy='true']:hover {
+  background: transparent;
+  color: var(--text);
+  cursor: progress;
+}
+/* Given up, the panel stands alone across the page at every width, with its
+   line kept to a readable length. */
+.dashboard-waking-alone {
+  margin-block-start: 1.25rem;
+}
+.dashboard-waking p {
+  max-inline-size: 40rem;
+}
+@media (hover: none) and (pointer: coarse) {
+  .search-kbd {
+    display: none;
+  }
+}

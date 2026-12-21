@@ -1588,6 +1588,8 @@ test('AC31: the dashboard makes no write call and the actions are unchanged', ()
     'markAllNotificationsReadAction',
     'markNotificationReadAction',
     'setNotificationSwitchAction',
+    // #179 AC 4: the read-only /health probe for the waking panel.
+    'wakeApiAction',
   ]);
 });
 

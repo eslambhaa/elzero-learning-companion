@@ -2292,7 +2292,7 @@ const unchanged: Record<string, string> = {
   './admin/reviews-copy.ts':
     'c0523cb906974dcfd09f06e693ce0c78f51edc689bbf5a171e9d5704c3af30ca',
   './api-client.ts':
-    '070318d1b82b28732d323c0e0f32650fbbd6d7053ad81469ee1e2af504bd93c2',
+    'aee5ea249fe95effdec9b090d1cee71cefa4d0c30827bd9d52868e0ebedfa86a',
   './supabase-server.ts':
     '674fba0ae24ebfb1f0b8b1bbc3638d68bb5d3f97339497564117330804ec4cc2',
   './server-preferences.ts':
@@ -2578,10 +2578,13 @@ test('AC29: one 86d section, after the 85b, 85c, 86a, 86b and 86c sections and l
   );
   // The 85b, 85c, 86a, 86b and 86c "last section" checks still hold.
   const after85b = all.slice(all.indexOf(header85b) + header85b.length);
-  assert.equal(/\n\/\* [^\n]*\(#(?!85b\b|128\b|83c\b)\d+/.exec(after85b), null);
+  assert.equal(
+    /\n\/\* [^\n]*\(#(?!85b\b|128\b|83c\b|179\b)\d+/.exec(after85b),
+    null,
+  );
   for (const earlier of [header85c, header86a, header86b, header86c])
     assert.equal(
-      /\n\/\* [^\n]*\(#(?!128\b|83c\b)\d+/.exec(
+      /\n\/\* [^\n]*\(#(?!128\b|83c\b|179\b)\d+/.exec(
         all.slice(all.indexOf(earlier)),
       ),
       null,
