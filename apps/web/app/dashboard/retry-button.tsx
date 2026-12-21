@@ -14,6 +14,7 @@ export function RetryButton({ locale }: { locale: Locale }) {
       type="button"
       className="dashboard-pill dashboard-pill-outlined"
       aria-busy={pending ? 'true' : undefined}
+      aria-disabled={pending ? 'true' : undefined}
       onClick={() => {
         if (!pending) startTransition(() => router.refresh());
       }}

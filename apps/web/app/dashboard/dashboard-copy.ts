@@ -59,6 +59,9 @@ export const dashboardText = {
     gaveUpTitle: "Can't reach the server",
     gaveUpBody: 'Check your connection, then try again.',
     gaveUpAction: 'Try again',
+    loadFailedTitle: "The dashboard couldn't load",
+    loadFailedBody:
+      'The server answered, but the dashboard could not be loaded. Try again in a moment.',
     partialNotice: 'Some sections could not be loaded.',
     retryAction: 'Try again',
   },
@@ -116,6 +119,9 @@ export const dashboardText = {
     gaveUpTitle: 'تعذّر الوصول إلى الخادم',
     gaveUpBody: 'تحقّق من اتصالك ثم حاول مرة أخرى.',
     gaveUpAction: 'حاول مرة أخرى',
+    loadFailedTitle: 'تعذّر تحميل لوحة التحكم',
+    loadFailedBody:
+      'استجاب الخادم، لكن تعذّر تحميل لوحة التحكم. حاول مرة أخرى بعد قليل.',
     partialNotice: 'تعذّر تحميل بعض الأقسام.',
     retryAction: 'حاول مرة أخرى',
   },

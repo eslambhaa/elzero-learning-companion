@@ -30,6 +30,14 @@ import { habitsText } from './habits-view';
 //   wakeReducer with phases checking | waiting | refreshing | gaveUp and the
 //   events result (up | down | notConfigured), tick, refreshDone, retry (AC 3).
 // - apps/web/app/dashboard/actions.ts adds `wakeApiAction()` (AC 4).
+//
+// Round 2 (review): the reducer ignores a result outside "checking" or from
+// an earlier round, and an `expire` event (wakeDeadlineMs) ends a round whose
+// call never settles; wakeLoadFailed names the "server answered, page did not
+// load" give-up, with two more strings (loadFailedTitle, loadFailedBody).
+// wakeApiAction probes only for a signed-in caller and shares one probe and
+// its answer for 2 s per server instance. The busy buttons get a quiet style,
+// and the given-up panel leaves the grid for a plain block.
 // - apps/web/app/dashboard/page.tsx renders <DashboardWaking locale /> when all
 //   nine reads are 'unavailable', otherwise <DashboardView retry={someFailed(…)}>
 //   (AC 5).
@@ -243,6 +251,9 @@ const copy = {
     gaveUpTitle: "Can't reach the server",
     gaveUpBody: 'Check your connection, then try again.',
     gaveUpAction: 'Try again',
+    loadFailedTitle: "The dashboard couldn't load",
+    loadFailedBody:
+      'The server answered, but the dashboard could not be loaded. Try again in a moment.',
     partialNotice: 'Some sections could not be loaded.',
     retryAction: 'Try again',
   },
@@ -254,12 +265,15 @@ const copy = {
     gaveUpTitle: 'تعذّر الوصول إلى الخادم',
     gaveUpBody: 'تحقّق من اتصالك ثم حاول مرة أخرى.',
     gaveUpAction: 'حاول مرة أخرى',
+    loadFailedTitle: 'تعذّر تحميل لوحة التحكم',
+    loadFailedBody:
+      'استجاب الخادم، لكن تعذّر تحميل لوحة التحكم. حاول مرة أخرى بعد قليل.',
     partialNotice: 'تعذّر تحميل بعض الأقسام.',
     retryAction: 'حاول مرة أخرى',
   },
 } as const;
 
-test('AC8: the eight new strings, exactly, in both languages', async () => {
+test('AC8: the new strings (eight, and two in round 2), exactly, in both languages', async () => {
   const text = await exported<Record<Locale, Record<string, string>>>(
     './dashboard/dashboard-copy',
     'dashboardText',
@@ -518,6 +532,8 @@ type Reach = {
   nextWakeDelay: (attempt: number) => number;
   wakeInit: (now: number) => WakeState;
   wakeReducer: (state: WakeState, event: Record<string, unknown>) => WakeState;
+  wakeDeadlineMs: number;
+  wakeLoadFailed: (state: WakeState) => boolean;
 };
 const REACH = './api-reachability';
 async function reach(): Promise<Reach> {
@@ -528,6 +544,7 @@ async function reach(): Promise<Reach> {
     'nextWakeDelay',
     'wakeInit',
     'wakeReducer',
+    'wakeLoadFailed',
   ])
     assert.equal(typeof mod[name], 'function', `${REACH} exports ${name}`);
   return mod as unknown as Reach;
@@ -811,45 +828,252 @@ test('AC3 and AC7: a server that answers "up" every time stops after three refre
   assert.equal(refreshes, 3);
 });
 
+test('AC3 (round 2): a result counts only while checking, and only for its own round', async () => {
+  const { wakeReducer } = await reach();
+  const step = (st: WakeState, event: Record<string, unknown>) =>
+    wakeReducer(frozen(st), event);
+  for (const phase of ['waiting', 'refreshing', 'gaveUp'] as const)
+    for (const event of [
+      { type: 'result', result: 'up' },
+      { type: 'result', result: 'down', now: 2_000 },
+      { type: 'result', result: 'notConfigured' },
+    ])
+      assert.deepEqual(
+        step(at(phase, 2, 1), event),
+        at(phase, 2, 1),
+        `${phase}: ${String(event.result)} is ignored`,
+      );
+  // An answer for an earlier round (another startedAt) changes nothing.
+  assert.deepEqual(
+    step(at('checking', 0, 0, 5_000), {
+      type: 'result',
+      result: 'up',
+      round: 1_000,
+    }),
+    at('checking', 0, 0, 5_000),
+  );
+  assert.deepEqual(
+    step(at('checking', 0, 0, 5_000), {
+      type: 'result',
+      result: 'down',
+      now: 6_000,
+      round: 1_000,
+    }),
+    at('checking', 0, 0, 5_000),
+  );
+  // Its own round counts as before.
+  assert.deepEqual(
+    step(at('checking', 0, 0, 5_000), {
+      type: 'result',
+      result: 'down',
+      now: 6_000,
+      round: 5_000,
+    }),
+    at('waiting', 1, 0, 5_000),
+  );
+  assert.deepEqual(
+    step(at('checking', 0, 0, 5_000), {
+      type: 'result',
+      result: 'up',
+      round: 5_000,
+    }),
+    at('refreshing', 0, 1, 5_000),
+  );
+});
+
+test('AC3 (round 2): the deadline ends its own round in any phase, and nothing else', async () => {
+  const { wakeReducer, wakeDeadlineMs, wakeBudgetMs } = await reach();
+  assert.equal(wakeDeadlineMs, 100_000);
+  assert.ok(wakeDeadlineMs > wakeBudgetMs, 'after the budget and a last probe');
+  const step = (st: WakeState, event: Record<string, unknown>) =>
+    wakeReducer(frozen(st), event);
+  for (const phase of ['checking', 'waiting', 'refreshing'] as const)
+    assert.deepEqual(
+      step(at(phase, 4, 2, 1_000), { type: 'expire', round: 1_000 }),
+      at('gaveUp', 4, 2, 1_000),
+      `${phase} gives up`,
+    );
+  assert.deepEqual(
+    step(at('gaveUp', 4, 2, 1_000), { type: 'expire', round: 1_000 }),
+    at('gaveUp', 4, 2, 1_000),
+  );
+  for (const phase of ['checking', 'waiting', 'refreshing'] as const)
+    assert.deepEqual(
+      step(at(phase, 0, 0, 200_000), { type: 'expire', round: 1_000 }),
+      at(phase, 0, 0, 200_000),
+      `${phase}: an earlier round's deadline is ignored`,
+    );
+});
+
+test('AC3 and AC7 (round 2): a call that never settles still gives up, and its late answer is dropped', async () => {
+  const { wakeInit, wakeReducer, wakeDeadlineMs } = await reach();
+  // Round 1: the first probe never settles, so only the deadline moves it.
+  const first = wakeInit(0);
+  let s = wakeReducer(first, { type: 'tick' });
+  assert.equal(s.phase, 'checking', 'still checking: no timer runs here');
+  s = wakeReducer(s, { type: 'expire', round: first.startedAt });
+  assert.equal(s.phase, 'gaveUp', `"can't reach" at ${wakeDeadlineMs}ms`);
+  // Try again starts round 2; round 1's answer then arrives, late.
+  s = wakeReducer(s, { type: 'retry', now: wakeDeadlineMs + 5_000 });
+  assert.deepEqual(s, wakeInit(wakeDeadlineMs + 5_000));
+  for (const late of [
+    { type: 'result', result: 'up', round: first.startedAt },
+    { type: 'result', result: 'down', now: 1, round: first.startedAt },
+    { type: 'expire', round: first.startedAt },
+  ])
+    assert.deepEqual(wakeReducer(s, late), s, `late ${late.type} from round 1`);
+  // Round 2's own probe still counts.
+  s = wakeReducer(s, { type: 'result', result: 'up', round: s.startedAt });
+  assert.equal(s.phase, 'refreshing');
+});
+
+test('AC3 (round 2): wakeLoadFailed is a give-up after every allowed refresh', async () => {
+  const { wakeLoadFailed, maxWakeRefreshes } = await reach();
+  assert.equal(wakeLoadFailed(at('gaveUp', 5, maxWakeRefreshes)), true);
+  for (const refreshes of [0, 1, 2])
+    assert.equal(wakeLoadFailed(at('gaveUp', 5, refreshes)), false);
+  for (const phase of ['checking', 'waiting', 'refreshing'] as const)
+    assert.equal(wakeLoadFailed(at(phase, 5, maxWakeRefreshes)), false);
+});
+
 // --- Server action (AC 4) -------------------------------------------------------
 
-test('AC4: wakeApiAction returns probeApi(), ignores its arguments and reads no session', async () => {
+// The action shares its probe for 2 s, so the clock is faked: each step
+// moves it well past the window unless a test means to stay inside it.
+const realNow = Date.now;
+let clock = 1_000_000;
+async function withClock<T>(run: () => Promise<T>): Promise<T> {
+  Date.now = () => clock;
+  try {
+    return await run();
+  } finally {
+    Date.now = realNow;
+  }
+}
+const later = () => {
+  clock += 10_000;
+};
+
+test('AC4: wakeApiAction returns probeApi(), ignores its arguments and sends no session', async () => {
   const wake = await exported<(...args: unknown[]) => Promise<string>>(
     './dashboard/actions',
     'wakeApiAction',
   );
-  const up = await withFetch(
-    () => json(200, { status: 'ok' }),
-    () => wake('ignored', { authorization: 'x' }, 42),
-  );
-  assert.equal(up.result, 'up');
-  assert.equal(up.calls.length, 1);
-  assert.equal(up.calls[0]!.url, 'http://api.test/health');
-  assert.ok(!headerNames(up.calls[0]!.init).includes('authorization'));
-  assert.equal(state.supabaseCalls, 0);
-  const down = await withFetch(
-    async () => {
-      throw new TypeError('fetch failed');
-    },
-    () => wake(),
-  );
-  assert.equal(down.result, 'down');
-  const none = await withFetch(
-    () => json(200, { status: 'ok' }),
-    () => wake(),
-    null,
-  );
-  assert.equal(none.result, 'notConfigured');
-  assert.equal(none.calls.length, 0);
+  await withClock(async () => {
+    later();
+    const up = await withFetch(
+      () => json(200, { status: 'ok' }),
+      () => wake('ignored', { authorization: 'x' }, 42),
+    );
+    assert.equal(up.result, 'up');
+    assert.equal(up.calls.length, 1);
+    assert.equal(up.calls[0]!.url, 'http://api.test/health');
+    assert.ok(!headerNames(up.calls[0]!.init).includes('authorization'));
+    assert.equal(state.supabaseCalls, 0, 'probeApi reads no session');
+    later();
+    const down = await withFetch(
+      async () => {
+        throw new TypeError('fetch failed');
+      },
+      () => wake(),
+    );
+    assert.equal(down.result, 'down');
+    later();
+    const none = await withFetch(
+      () => json(200, { status: 'ok' }),
+      () => wake(),
+      null,
+    );
+    assert.equal(none.result, 'notConfigured');
+    assert.equal(none.calls.length, 0);
+  });
 });
 
-test('AC4: the action is declared with no parameters and only forwards probeApi', () => {
+test('AC4 (round 2): signed out, the action answers "down" and makes no probe', async () => {
+  const wake = await exported<() => Promise<string>>(
+    './dashboard/actions',
+    'wakeApiAction',
+  );
+  await withClock(async () => {
+    later();
+    state.signedIn = false;
+    try {
+      const out = await withFetch(
+        () => json(200, { status: 'ok' }),
+        () => Promise.all([wake(), wake(), wake()]),
+      );
+      assert.deepEqual(out.result, ['down', 'down', 'down']);
+      assert.equal(out.calls.length, 0, 'no call to the API');
+    } finally {
+      state.signedIn = true;
+    }
+  });
+});
+
+test('AC4 (round 2): a burst shares one probe, its answer is kept 2 s, then a new probe goes', async () => {
+  const wake = await exported<() => Promise<string>>(
+    './dashboard/actions',
+    'wakeApiAction',
+  );
+  await withClock(async () => {
+    later();
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((done) => {
+      release = done;
+    });
+    const burst = await withFetch(
+      async () => {
+        await gate;
+        return json(200, { status: 'ok' });
+      },
+      async () => {
+        const answers = Array.from({ length: 6 }, () => wake());
+        // Let every caller reach the shared probe before it answers.
+        await new Promise((done) => setTimeout(done, 20));
+        release();
+        return Promise.all(answers);
+      },
+    );
+    assert.deepEqual(burst.result, Array(6).fill('up'));
+    assert.equal(burst.calls.length, 1, 'six callers, one call to the API');
+    // Inside 2 s of that answer: no new call, the same answer.
+    clock += 1_999;
+    const kept = await withFetch(
+      () => json(503, { status: 'ok' }),
+      () => Promise.all([wake(), wake()]),
+    );
+    assert.deepEqual(kept.result, ['up', 'up']);
+    assert.equal(kept.calls.length, 0, 'answered from the kept result');
+    // From 2 s on, a new probe.
+    clock += 1;
+    const fresh = await withFetch(
+      () => json(503, { status: 'ok' }),
+      () => wake(),
+    );
+    assert.equal(fresh.result, 'down');
+    assert.equal(fresh.calls.length, 1);
+  });
+});
+
+test('AC4: the action is declared with no parameters, checks the sign-in first and probes only through the shared probe', () => {
   const actions = read('./dashboard/actions.ts');
   assert.match(actions, /^'use server';/);
   assert.match(
     actions,
     /import\s*\{[^}]*\bprobeApi\b[^}]*\}\s*from\s*'\.\.\/api-client'/,
   );
+  assert.match(
+    actions,
+    /import\s*\{\s*getSignedIn\s*\}\s*from\s*'\.\.\/supabase-server'/,
+  );
+  // probeApi is called once in the file, inside the unexported shared probe.
+  assert.equal((actions.match(/\bprobeApi\(\)/g) ?? []).length, 1);
+  const shared = /\nfunction sharedProbe\(\)[^{]*\{([\s\S]*?)\n\}/.exec(
+    actions,
+  );
+  assert.ok(shared, 'function sharedProbe() (not exported)');
+  assert.match(shared[1]!, /\bprobeApi\(\)/);
+  assert.match(actions, /^const wakeShareMs = 2000;$/m);
   // A function declaration or an async arrow, with no parameters (a return
   // type is allowed).
   const m =
@@ -860,8 +1084,14 @@ test('AC4: the action is declared with no parameters and only forwards probeApi'
       actions,
     );
   assert.ok(m, 'export async function wakeApiAction() with no parameters');
-  assert.match(m[1]!, /(?:return\s+|^\s*)probeApi\(\)/);
-  assert.doesNotMatch(m[1]!, /cookies|sessionToken|getSession|Supabase|token/i);
+  const body = m[1]!;
+  assert.match(body, /getSignedIn\(\)/);
+  assert.match(body, /return\s+sharedProbe\(\)/);
+  assert.ok(
+    body.indexOf('getSignedIn(') < body.indexOf('sharedProbe('),
+    'the sign-in check comes before any probe',
+  );
+  assert.doesNotMatch(body, /cookies|sessionToken|getSession|Supabase|token/i);
 });
 
 // --- Page (AC 5) ---------------------------------------------------------------
@@ -1162,6 +1392,47 @@ test('AC7: the panel drives probes through the reducer, a timer and router.refre
   assert.doesNotMatch(source, /console\.|localStorage|sessionStorage/);
 });
 
+test('AC7 (round 2): a deadline of its own per round, answers tagged with their round, honest give-up copy', () => {
+  const source = read('./dashboard/dashboard-waking.tsx');
+  for (const name of ['wakeDeadlineMs', 'wakeLoadFailed'])
+    assert.match(
+      source,
+      new RegExp(
+        `import\\s*\\{[^}]*\\b${name}\\b[^}]*\\}\\s*from\\s*'\\.\\./api-reachability'`,
+      ),
+      name,
+    );
+  // The deadline timer runs from the round's start, outside "waiting" too,
+  // and is cleared when the round changes or the panel unmounts.
+  assert.match(source, /type:\s*'expire',\s*round:\s*startedAt/);
+  assert.match(source, /startedAt \+ wakeDeadlineMs - Date\.now\(\)/);
+  assert.match(source, /\[gaveUp, startedAt\]/);
+  assert.equal(
+    (source.match(/clearTimeout\(/g) ?? []).length,
+    2,
+    'both timers are cleared',
+  );
+  // Each answer carries its round; one probe per round in flight.
+  assert.match(
+    source,
+    /type:\s*'result',\s*result,\s*now:\s*Date\.now\(\),\s*round/,
+  );
+  assert.match(source, /type:\s*'result',\s*result,\s*round/);
+  assert.match(source, /probing\.current === startedAt\) return/);
+  for (const key of ['loadFailedTitle', 'loadFailedBody'])
+    assert.match(source, new RegExp(`\\bt\\.${key}\\b`), key);
+  // Busy: aria-disabled and aria-busy together, the label unchanged.
+  assert.match(
+    source,
+    /aria-disabled=\{busy \? 'true' : undefined\}\s*aria-busy=\{busy \? 'true' : undefined\}/,
+  );
+  // Given up, the same element leaves the grid for a plain block.
+  assert.match(
+    source,
+    /className=\{gaveUp \? 'dashboard-waking-alone' : 'dashboard-grid'\}/,
+  );
+});
+
 // --- Partial failure (AC 9) -------------------------------------------------------
 
 const ok = <T>(data: T) => ({ ok: true as const, data });
@@ -1314,6 +1585,7 @@ test('AC9: the retry button refreshes the router in a transition and is busy whi
   assert.match(source, /\buseTransition\(\)|startTransition\(/);
   assert.match(source, /\.refresh\(\)/);
   assert.match(source, /aria-busy/);
+  assert.match(source, /aria-disabled=\{pending \? 'true' : undefined\}/);
   assert.match(source, /dashboard-pill dashboard-pill-outlined/);
   assert.match(source, /\bretryAction\b/);
   assert.doesNotMatch(source, /\bfetch\(|api-client|\.focus\(|console\./);
@@ -1770,4 +2042,52 @@ test('AC14 (Q1): the grids hold the counts the spans are written for', async () 
   );
   assert.equal(withChallenge.length, 7, 'with the challenge: pairs only');
   assert.equal(count(await renderWaking('en')).length, 6, 'waking');
+});
+
+// --- Round 2: busy buttons and the given-up panel -------------------------------
+
+test('AC11 (round 2): busy buttons turn to a quiet outline with no hover; the given-up panel is a plain block', () => {
+  const { value } = sheet();
+  const waking =
+    ".dashboard-hero.dashboard-waking .dashboard-pill[aria-busy='true']";
+  const retry = ".dashboard-retry .dashboard-pill[aria-busy='true']";
+  for (const width of [360, 800, 1440]) {
+    for (const selector of [waking, `${waking}:hover`]) {
+      assert.equal(
+        value(selector, 'background', width),
+        'transparent',
+        selector,
+      );
+      assert.equal(value(selector, 'color', width), 'var(--text)', selector);
+      assert.equal(value(selector, 'border-color', width), 'var(--outline)');
+      assert.equal(value(selector, 'cursor', width), 'progress');
+    }
+    for (const selector of [retry, `${retry}:hover`]) {
+      assert.equal(
+        value(selector, 'background', width),
+        'transparent',
+        selector,
+      );
+      assert.equal(value(selector, 'color', width), 'var(--text)', selector);
+      assert.equal(value(selector, 'cursor', width), 'progress');
+    }
+    assert.equal(
+      value('.dashboard-waking-alone', 'margin-block-start', width),
+      '1.25rem',
+    );
+    for (const prop of [
+      'display',
+      'grid-template-columns',
+      'grid-template-areas',
+    ])
+      assert.equal(
+        value('.dashboard-waking-alone', prop, width),
+        undefined,
+        prop,
+      );
+    assert.equal(
+      value('.dashboard-waking p', 'max-inline-size', width),
+      '40rem',
+    );
+  }
 });

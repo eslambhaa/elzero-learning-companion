@@ -24,6 +24,12 @@ export function someFailed(results: readonly Result[]): boolean {
 export const wakeBudgetMs = 90_000;
 /** Page refreshes after an "up" answer before the panel gives up. */
 export const maxWakeRefreshes = 3;
+/**
+ * The browser's own limit on a round: the budget plus the last probe's time
+ * (the server waits 8 s for /health). A call that never settles still ends
+ * the round here.
+ */
+export const wakeDeadlineMs = wakeBudgetMs + 10_000;
 
 /** The wait before probe number `attempt` (the first, 0, goes at once). */
 export function nextWakeDelay(attempt: number): number {
@@ -42,9 +48,12 @@ export type WakeState = {
   refreshes: number;
   startedAt: number;
 };
+// `round` is the startedAt of the round a probe or a deadline belongs to; an
+// event from an earlier round changes nothing.
 export type WakeEvent =
-  | { type: 'result'; result: 'up' | 'notConfigured' }
-  | { type: 'result'; result: 'down'; now: number }
+  | { type: 'result'; result: 'up' | 'notConfigured'; round?: number }
+  | { type: 'result'; result: 'down'; now: number; round?: number }
+  | { type: 'expire'; round: number }
   | { type: 'tick' }
   | { type: 'refreshDone'; now: number }
   | { type: 'retry'; now: number };
@@ -60,6 +69,10 @@ const overBudget = (state: WakeState, attempt: number, now: number) =>
 export function wakeReducer(state: WakeState, event: WakeEvent): WakeState {
   switch (event.type) {
     case 'result': {
+      // Only the probe the panel is waiting for counts.
+      if (state.phase !== 'checking') return state;
+      if (event.round !== undefined && event.round !== state.startedAt)
+        return state;
       if (event.result === 'down') {
         const attempt = state.attempt + 1;
         return {
@@ -77,6 +90,11 @@ export function wakeReducer(state: WakeState, event: WakeEvent): WakeState {
       // Not configured, or refreshed often enough without the page loading.
       return { ...state, phase: 'gaveUp' };
     }
+    case 'expire':
+      // The round's deadline passed with a probe or a refresh unfinished.
+      return event.round === state.startedAt && state.phase !== 'gaveUp'
+        ? { ...state, phase: 'gaveUp' }
+        : state;
     case 'tick':
       return state.phase === 'waiting'
         ? { ...state, phase: 'checking' }
@@ -97,4 +115,12 @@ export function wakeReducer(state: WakeState, event: WakeEvent): WakeState {
     default:
       return state;
   }
+}
+
+/**
+ * The panel gave up although the API answered: every refresh it allowed
+ * left the page waking, so the reads, not the server, are failing.
+ */
+export function wakeLoadFailed(state: WakeState): boolean {
+  return state.phase === 'gaveUp' && state.refreshes >= maxWakeRefreshes;
 }
