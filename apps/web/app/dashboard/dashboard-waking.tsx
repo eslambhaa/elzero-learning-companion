@@ -8,6 +8,7 @@ import {
   wakeLoadFailed,
   wakeReducer,
   wakeRetryChoice,
+  wakeSignedOutReload,
   type WakeState,
 } from '../api-reachability';
 import type { Locale } from '../preferences';
@@ -25,7 +26,8 @@ import { DashboardHeader } from './dashboard-header';
 // line changes only when the panel gives up, so it is announced once (twice
 // at most, when a refresh still running at the deadline finishes later).
 // Signed out (the session ended while it waited), it reloads the page once
-// per round so the page's own signed-out view takes over.
+// per round so the page's own signed-out view takes over; a late answer from
+// an ended round reloads nothing.
 
 const startState = (): WakeState => wakeInit(Date.now());
 
@@ -51,6 +53,11 @@ export function DashboardWaking({ locale }: { locale: Locale }) {
   const unsettled = useRef(0);
   // The round that already reloaded the page for a signed-out answer.
   const signedOutReload = useRef<number | null>(null);
+  // The state as last rendered, for an answer that settles later.
+  const latest = useRef(state);
+  useEffect(() => {
+    latest.current = state;
+  }, [state]);
 
   useEffect(() => {
     mounted.current = true;
@@ -62,7 +69,8 @@ export function DashboardWaking({ locale }: { locale: Locale }) {
   // One probe in flight at most per round; an answer that comes after
   // unmount, or for a round that already ended, is dropped. A failed call
   // (the browser is offline) counts as "down". Signed out, the page reloads
-  // once for this round; a second signed-out answer counts as "down".
+  // once, only for the round still checking; any other signed-out answer
+  // counts as "down", which the reducer drops when its round has ended.
   useEffect(() => {
     if (phase !== 'checking' || probing.current === startedAt) return;
     const round = startedAt;
@@ -76,7 +84,9 @@ export function DashboardWaking({ locale }: { locale: Locale }) {
         if (!mounted.current) return;
         let result = answer;
         if (result === 'signedOut') {
-          if (signedOutReload.current !== round) {
+          if (
+            wakeSignedOutReload(latest.current, round, signedOutReload.current)
+          ) {
             signedOutReload.current = round;
             window.location.reload();
             return;

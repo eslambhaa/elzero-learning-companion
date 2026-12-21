@@ -539,6 +539,11 @@ type Reach = {
     state: WakeState,
     callUnsettled: boolean,
   ) => 'none' | 'retry' | 'reload';
+  wakeSignedOutReload: (
+    state: WakeState,
+    round: number,
+    reloadedRound: number | null,
+  ) => boolean;
 };
 const REACH = './api-reachability';
 async function reach(): Promise<Reach> {
@@ -551,6 +556,7 @@ async function reach(): Promise<Reach> {
     'wakeReducer',
     'wakeLoadFailed',
     'wakeRetryChoice',
+    'wakeSignedOutReload',
   ])
     assert.equal(typeof mod[name], 'function', `${REACH} exports ${name}`);
   return mod as unknown as Reach;
@@ -1006,6 +1012,30 @@ test('AC3 (round 3): the button retries, waits, or reloads when a given-up round
   }
   assert.equal(wakeRetryChoice(at('gaveUp', 5), false), 'retry');
   assert.equal(wakeRetryChoice(at('gaveUp', 5), true), 'reload');
+});
+
+test('AC3 (round 4): a signed-out answer reloads only for the round still checking, once', async () => {
+  const { wakeInit, wakeReducer, wakeSignedOutReload } = await reach();
+  const s = wakeInit(0);
+  assert.equal(wakeSignedOutReload(s, 0, null), true, 'the current round');
+  assert.equal(wakeSignedOutReload(s, 0, 0), false, 'once per round');
+  // After the deadline: the round has given up, so a late answer reloads
+  // nothing.
+  const expired = wakeReducer(s, { type: 'expire', round: 0 });
+  assert.equal(expired.phase, 'gaveUp');
+  assert.equal(
+    wakeSignedOutReload(expired, 0, null),
+    false,
+    'after the deadline',
+  );
+  // Try again: an answer from the earlier round reloads nothing, the new
+  // round's own answer still does.
+  const next = wakeReducer(expired, { type: 'retry', now: 200_000 });
+  assert.equal(wakeSignedOutReload(next, 0, null), false, 'an earlier round');
+  assert.equal(wakeSignedOutReload(next, 200_000, 0), true, 'the new round');
+  // Outside checking, nothing reloads.
+  for (const phase of ['waiting', 'refreshing', 'gaveUp'] as const)
+    assert.equal(wakeSignedOutReload(at(phase), 0, null), false, phase);
 });
 
 // --- Server action (AC 4) -------------------------------------------------------
@@ -1542,9 +1572,19 @@ test('AC7 (round 3): finished refreshes are recorded in any phase; Try again rel
     /if \(choice === 'reload'\) window\.location\.reload\(\);\s*else if \(choice === 'retry'\)\s*dispatch\(\{ type: 'retry', now: Date\.now\(\) \}\);/,
   );
   // Signed out: one reload per round, then "down"; never a reload loop.
+  // Round 4: the reload asks wakeSignedOutReload with the state as last
+  // rendered, so a late answer from an ended round reloads nothing.
   assert.match(
     source,
-    /if \(result === 'signedOut'\) \{\s*if \(signedOutReload\.current !== round\) \{\s*signedOutReload\.current = round;\s*window\.location\.reload\(\);\s*return;\s*\}\s*result = 'down';\s*\}/,
+    /import\s*\{[^}]*\bwakeSignedOutReload\b[^}]*\}\s*from\s*'\.\.\/api-reachability'/,
+  );
+  assert.match(
+    source,
+    /const latest = useRef\(state\);\s*useEffect\(\(\) => \{\s*latest\.current = state;\s*\}, \[state\]\);/,
+  );
+  assert.match(
+    source,
+    /if \(result === 'signedOut'\) \{\s*if \(\s*wakeSignedOutReload\(latest\.current, round, signedOutReload\.current\)\s*\) \{\s*signedOutReload\.current = round;\s*window\.location\.reload\(\);\s*return;\s*\}\s*result = 'down';\s*\}/,
   );
   assert.equal(
     (source.match(/window\.location\.reload\(\)/g) ?? []).length,

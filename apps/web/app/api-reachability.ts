@@ -153,3 +153,20 @@ export function wakeRetryChoice(
   if (state.phase === 'checking' || state.phase === 'refreshing') return 'none';
   return state.phase === 'gaveUp' && callUnsettled ? 'reload' : 'retry';
 }
+
+/**
+ * Whether a "signedOut" answer reloads the page: only the probe of the round
+ * the panel is checking, and once per round. An answer from an expired or
+ * earlier round, or one that settles outside "checking", reloads nothing.
+ */
+export function wakeSignedOutReload(
+  state: WakeState,
+  round: number,
+  reloadedRound: number | null,
+): boolean {
+  return (
+    state.phase === 'checking' &&
+    round === state.startedAt &&
+    reloadedRound !== round
+  );
+}
