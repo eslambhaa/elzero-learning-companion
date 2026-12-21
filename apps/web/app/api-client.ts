@@ -99,6 +99,7 @@ import {
   type NotificationsResponse,
   analyticsResponseSchema,
   type AnalyticsResponse,
+  healthResponseSchema,
 } from '@elzero/shared';
 import {
   errorKindForStatus,
@@ -116,6 +117,9 @@ import { createSupabaseServerClient } from './supabase-server';
 const timeoutMs = 3000;
 // Admin writes (content and roles) wait longer: see docs/deploy.md.
 const adminWriteTimeoutMs = 10000;
+// The /health wake probe (#179) waits longer than a read, since a server that
+// is starting answers late, and still ends well before a 10 s function limit.
+const wakeProbeTimeoutMs = 8000;
 
 async function sessionToken() {
   const supabase = await createSupabaseServerClient();
@@ -1696,5 +1700,24 @@ export async function viewSharedCertificate(
     return result.success ? result.data : 'unavailable';
   } catch {
     return 'unavailable';
+  }
+}
+
+// Does the API answer yet (#179)? The dashboard's waking panel asks while a
+// stopped server starts. /health is public and reads no data, so this sends
+// no session. Every failure is 'down'; it never throws.
+export async function probeApi(): Promise<'up' | 'down' | 'notConfigured'> {
+  const base = process.env.NEXT_PUBLIC_API_URL;
+  if (!base) return 'notConfigured';
+  try {
+    const response = await fetch(new URL('/health', base), {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(wakeProbeTimeoutMs),
+    });
+    if (response.status !== 200) return 'down';
+    const body: unknown = await response.json();
+    return healthResponseSchema.safeParse(body).success ? 'up' : 'down';
+  } catch {
+    return 'down';
   }
 }

@@ -6,6 +6,7 @@ import {
   getReleaseHistory,
   markAllNotificationsRead,
   markNotificationRead,
+  probeApi,
   setNotificationPreference,
 } from '../api-client';
 export async function history(before: string | null) {
@@ -43,4 +44,10 @@ export async function markNotificationReadAction(id: unknown) {
 }
 export async function markAllNotificationsReadAction() {
   return markAllNotificationsRead();
+}
+
+// The waking panel (#179) asks whether the API answers /health yet. It takes
+// no input and reads no session: the probe is public and reads no data.
+export async function wakeApiAction() {
+  return probeApi();
 }

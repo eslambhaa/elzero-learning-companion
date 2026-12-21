@@ -1920,7 +1920,7 @@ const unchanged: Record<string, string> = {
   './admin/admin-nav.tsx':
     '67f55726e6414ecf3e50af1656a66be11ebffd761fb9eac2486e6d5a4731208d',
   './api-client.ts':
-    '070318d1b82b28732d323c0e0f32650fbbd6d7053ad81469ee1e2af504bd93c2',
+    'aee5ea249fe95effdec9b090d1cee71cefa4d0c30827bd9d52868e0ebedfa86a',
 };
 const server: Record<string, string> = {
   '../middleware.ts':

@@ -52,6 +52,15 @@ export const dashboardText = {
     challengeProgress: 'Verified progress',
     challengeProgressOf: 'Verified progress: {progress} of {target}',
     challengeCompleted: 'Completed',
+    wakingTitle: 'Connecting to the server',
+    wakingBody:
+      'The server may need up to a minute to start. This page will load by itself when it is ready.',
+    wakingAction: 'Try now',
+    gaveUpTitle: "Can't reach the server",
+    gaveUpBody: 'Check your connection, then try again.',
+    gaveUpAction: 'Try again',
+    partialNotice: 'Some sections could not be loaded.',
+    retryAction: 'Try again',
   },
   ar: {
     eyebrow: 'لوحة التحكم اليومية',
@@ -100,6 +109,15 @@ export const dashboardText = {
     challengeProgress: 'التقدم الموثّق',
     challengeProgressOf: 'التقدم الموثّق: {progress} من {target}',
     challengeCompleted: 'مكتمل',
+    wakingTitle: 'جارٍ الاتصال بالخادم',
+    wakingBody:
+      'قد يحتاج الخادم إلى دقيقة حتى يعمل. ستُحمَّل الصفحة تلقائيًا عندما يصبح جاهزًا.',
+    wakingAction: 'حاول الآن',
+    gaveUpTitle: 'تعذّر الوصول إلى الخادم',
+    gaveUpBody: 'تحقّق من اتصالك ثم حاول مرة أخرى.',
+    gaveUpAction: 'حاول مرة أخرى',
+    partialNotice: 'تعذّر تحميل بعض الأقسام.',
+    retryAction: 'حاول مرة أخرى',
   },
 } satisfies Record<Locale, Record<string, string>>;
 

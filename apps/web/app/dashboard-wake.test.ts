@@ -47,8 +47,8 @@ import { habitsText } from './habits-view';
 // dashboard-pill-outlined, dashboard-release, ui-banner, ui-tone-warning,
 // ui-banner-action.
 //
-// Q1 (two columns between 720 and 1099px) is open: nothing here pins the
-// column count in that range. The browser checks (AC 12 H, 14 H, 16 H, 17,
+// Q1 (two columns between 720 and 1099px): the owner answered yes; the
+// round-1 build adds the "AC14 (Q1)" tests at the end. The browser checks (AC 12 H, 14 H, 16 H, 17,
 // 19 H, 20, 23, 24) belong to the screenshot harness.
 
 // --- Harness -----------------------------------------------------------------
@@ -292,7 +292,8 @@ const realTimeout = AbortSignal.timeout;
 async function withFetch<T>(
   respond: (call: Call) => Response | Promise<Response>,
   run: () => Promise<T>,
-  base: string | undefined = 'http://api.test',
+  // null: no API URL (an explicit undefined would take the default).
+  base: string | null = 'http://api.test',
 ): Promise<{ result: T; calls: Call[]; timeouts: number[] }> {
   const calls: Call[] = [];
   const timeouts: number[] = [];
@@ -306,7 +307,7 @@ async function withFetch<T>(
     return realTimeout.call(AbortSignal, ms);
   };
   const before = process.env.NEXT_PUBLIC_API_URL;
-  if (base === undefined) delete process.env.NEXT_PUBLIC_API_URL;
+  if (base === null) delete process.env.NEXT_PUBLIC_API_URL;
   else process.env.NEXT_PUBLIC_API_URL = base;
   process.env.NEXT_PUBLIC_SUPABASE_URL = 'http://supabase.test';
   process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = 'publishable-test';
@@ -336,7 +337,7 @@ test('AC1: probeApi is "notConfigured" without an API URL and fetches nothing', 
   const { result, calls } = await withFetch(
     () => json(200, { status: 'ok' }),
     () => probeApi(),
-    undefined,
+    null,
   );
   assert.equal(result, 'notConfigured');
   assert.equal(calls.length, 0);
@@ -836,7 +837,7 @@ test('AC4: wakeApiAction returns probeApi(), ignores its arguments and reads no 
   const none = await withFetch(
     () => json(200, { status: 'ok' }),
     () => wake(),
-    undefined,
+    null,
   );
   assert.equal(none.result, 'notConfigured');
   assert.equal(none.calls.length, 0);
@@ -1693,4 +1694,80 @@ test('AC16: at 420px and below the cards and hero use tighter padding; wider the
       `${width}px`,
     );
   }
+});
+
+// --- Q1: two columns between 720 and 1099px (owner: yes) ----------------------
+
+test('AC14 (Q1): two equal columns from 720 to 1099px, the hero and a lone last card across both', () => {
+  const { value, mainValue } = sheet();
+  const spans = [
+    '.dashboard-grid > .dashboard-hero',
+    '.dashboard-grid > .dashboard-placeholder-hero',
+    '.dashboard-grid > :last-child:nth-child(even)',
+  ];
+  for (const width of [720, 800, 980, 1099]) {
+    assert.equal(
+      squash(value('.dashboard-grid', 'grid-template-columns', width)),
+      'repeat(2,minmax(0,1fr))',
+      `two columns at ${width}px`,
+    );
+    assert.equal(
+      value('.dashboard-grid', 'align-items', width),
+      'stretch',
+      `paired cards align at ${width}px`,
+    );
+    for (const selector of spans)
+      assert.equal(
+        squash(value(selector, 'grid-column', width)),
+        '1/-1',
+        `${selector} at ${width}px`,
+      );
+    // The challenge variant adds nothing of its own in this range.
+    assert.equal(
+      value('.dashboard-grid.has-challenge', 'grid-template-columns', width),
+      mainValue(
+        '.dashboard-grid.has-challenge',
+        'grid-template-columns',
+        width,
+      ),
+    );
+  }
+  // Outside the range the spans do not apply.
+  for (const width of [320, 719, 1100, 1440])
+    for (const selector of spans)
+      assert.equal(
+        value(selector, 'grid-column', width),
+        undefined,
+        `${selector} at ${width}px`,
+      );
+});
+
+test('AC14 (Q1): the grids hold the counts the spans are written for', async () => {
+  // The hero takes the first row and the rest pair up, so a grid with an even
+  // number of children leaves its last card alone (and it spans both).
+  const count = (html: string) => children(byClass(html, 'dashboard-grid'));
+  const plain = count(await renderView());
+  assert.equal(plain.length, 6, 'dashboard without the challenge');
+  assert.ok(plain.at(-1)!.includes('probe-notices'), 'notifications last');
+  const withChallenge = count(
+    await renderView({
+      challenges: ok({
+        challenges: [
+          {
+            key: 'weekly_verified_passes',
+            kind: 'weekly',
+            version: 1,
+            xp: 25,
+            periodStart: '2026-12-12',
+            periodEnd: '2026-12-19',
+            progress: 1,
+            target: 2,
+            completed: false,
+          },
+        ],
+      }),
+    }),
+  );
+  assert.equal(withChallenge.length, 7, 'with the challenge: pairs only');
+  assert.equal(count(await renderWaking('en')).length, 6, 'waking');
 });
