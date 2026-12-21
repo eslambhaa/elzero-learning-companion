@@ -49,7 +49,8 @@ export async function markAllNotificationsReadAction() {
 
 // The waking panel (#179) asks whether the API answers /health yet. It takes
 // no input and sends no session to the API. Only a signed-in learner gets a
-// probe (others get 'down' without one), and this server instance shares one
+// probe (others get 'signedOut' without one, so the panel can hand over to
+// the page's own signed-out view), and this server instance shares one
 // probe in flight and its answer for 2 s, so a burst of callers makes one
 // call to the API. 2 s is the panel's shortest wait, so a learner's next
 // probe never just gets its own last answer back.
@@ -72,6 +73,6 @@ function sharedProbe(): Promise<WakeAnswer> {
 }
 
 export async function wakeApiAction() {
-  if (!(await getSignedIn())) return 'down' as const;
+  if (!(await getSignedIn())) return 'signedOut' as const;
   return sharedProbe();
 }

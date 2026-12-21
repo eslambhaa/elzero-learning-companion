@@ -7,6 +7,7 @@ import {
   wakeInit,
   wakeLoadFailed,
   wakeReducer,
+  wakeRetryChoice,
   type WakeState,
 } from '../api-reachability';
 import type { Locale } from '../preferences';
@@ -21,7 +22,10 @@ import { DashboardHeader } from './dashboard-header';
 // them, and refreshes the page when the API answers. After about 90 s it
 // gives up and offers a retry; a deadline of its own ends the round even if a
 // call never settles. Nothing here moves focus or animates, and the status
-// line changes only when the panel gives up, so it is announced once.
+// line changes only when the panel gives up, so it is announced once (twice
+// at most, when a refresh still running at the deadline finishes later).
+// Signed out (the session ended while it waited), it reloads the page once
+// per round so the page's own signed-out view takes over.
 
 const startState = (): WakeState => wakeInit(Date.now());
 
@@ -37,10 +41,16 @@ export function DashboardWaking({ locale }: { locale: Locale }) {
   // The round (its startedAt) whose probe is in flight, or null. A probe left
   // behind by an expired round no longer holds the slot.
   const probing = useRef<number | null>(null);
-  // The refresh already asked for (its count; 0 for none), and whether its
-  // transition has started.
+  // The refresh already asked for (its count; 0 for none), whether its
+  // transition has started, and the round it belongs to while it runs.
   const refreshAsked = useRef(0);
   const refreshStarted = useRef(false);
+  const refreshRound = useRef<number | null>(null);
+  // Action calls not settled yet, whatever their round. Next sends server
+  // actions one at a time, so a new call waits behind these.
+  const unsettled = useRef(0);
+  // The round that already reloaded the page for a signed-out answer.
+  const signedOutReload = useRef<number | null>(null);
 
   useEffect(() => {
     mounted.current = true;
@@ -51,16 +61,28 @@ export function DashboardWaking({ locale }: { locale: Locale }) {
 
   // One probe in flight at most per round; an answer that comes after
   // unmount, or for a round that already ended, is dropped. A failed call
-  // (the browser is offline) counts as "down".
+  // (the browser is offline) counts as "down". Signed out, the page reloads
+  // once for this round; a second signed-out answer counts as "down".
   useEffect(() => {
     if (phase !== 'checking' || probing.current === startedAt) return;
     const round = startedAt;
     probing.current = round;
+    unsettled.current += 1;
     wakeApiAction()
       .catch(() => 'down' as const)
-      .then((result) => {
+      .then((answer) => {
+        unsettled.current -= 1;
         if (probing.current === round) probing.current = null;
         if (!mounted.current) return;
+        let result = answer;
+        if (result === 'signedOut') {
+          if (signedOutReload.current !== round) {
+            signedOutReload.current = round;
+            window.location.reload();
+            return;
+          }
+          result = 'down';
+        }
         if (result === 'down')
           dispatch({ type: 'result', result, now: Date.now(), round });
         else dispatch({ type: 'result', result, round });
@@ -100,14 +122,19 @@ export function DashboardWaking({ locale }: { locale: Locale }) {
     if (refreshAsked.current === refreshes) return;
     refreshAsked.current = refreshes;
     refreshStarted.current = false;
+    refreshRound.current = startedAt;
     startTransition(() => router.refresh());
-  }, [phase, refreshes, router]);
+  }, [phase, refreshes, router, startedAt]);
+  // The refresh's end is recorded in any phase, so a refresh that finishes
+  // after the deadline still counts before "couldn't load" shows.
   useEffect(() => {
-    if (phase !== 'refreshing') return;
+    const round = refreshRound.current;
+    if (round === null) return;
     if (refreshPending) refreshStarted.current = true;
     else if (refreshStarted.current && mounted.current) {
       refreshStarted.current = false;
-      dispatch({ type: 'refreshDone', now: Date.now() });
+      refreshRound.current = null;
+      dispatch({ type: 'refreshDone', now: Date.now(), round });
     }
   }, [phase, refreshPending]);
 
@@ -151,7 +178,14 @@ export function DashboardWaking({ locale }: { locale: Locale }) {
               aria-disabled={busy ? 'true' : undefined}
               aria-busy={busy ? 'true' : undefined}
               onClick={() => {
-                if (!busy) dispatch({ type: 'retry', now: Date.now() });
+                // Given up with a call still unsettled, a new action would
+                // queue behind it and send nothing: reload the page instead.
+                const callUnsettled =
+                  unsettled.current > 0 || refreshRound.current !== null;
+                const choice = wakeRetryChoice(state, callUnsettled);
+                if (choice === 'reload') window.location.reload();
+                else if (choice === 'retry')
+                  dispatch({ type: 'retry', now: Date.now() });
               }}
             >
               {gaveUp ? t.gaveUpAction : t.wakingAction}

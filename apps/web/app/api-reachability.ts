@@ -44,8 +44,10 @@ export type WakeState = {
   phase: WakePhase;
   /** Probes answered "down", plus refreshes that left the page waking. */
   attempt: number;
-  /** Page refreshes asked for after an "up" answer. */
+  /** Page refreshes asked for after an "up" answer (the limit counts these). */
   refreshes: number;
+  /** Page refreshes that finished, even after the round gave up. */
+  refreshed: number;
   startedAt: number;
 };
 // `round` is the startedAt of the round a probe or a deadline belongs to; an
@@ -55,11 +57,17 @@ export type WakeEvent =
   | { type: 'result'; result: 'down'; now: number; round?: number }
   | { type: 'expire'; round: number }
   | { type: 'tick' }
-  | { type: 'refreshDone'; now: number }
+  | { type: 'refreshDone'; now: number; round?: number }
   | { type: 'retry'; now: number };
 
 export function wakeInit(now: number): WakeState {
-  return { phase: 'checking', attempt: 0, refreshes: 0, startedAt: now };
+  return {
+    phase: 'checking',
+    attempt: 0,
+    refreshes: 0,
+    refreshed: 0,
+    startedAt: now,
+  };
 }
 
 /** Would waiting for probe `attempt` end past the budget? */
@@ -100,12 +108,18 @@ export function wakeReducer(state: WakeState, event: WakeEvent): WakeState {
         ? { ...state, phase: 'checking' }
         : state;
     case 'refreshDone': {
-      // The refresh finished and the page is still waking.
+      // A refresh of this round finished and the page is still waking. It
+      // counts as finished even when the deadline already ended the round.
+      if (event.round !== undefined && event.round !== state.startedAt)
+        return state;
+      if (state.refreshed >= state.refreshes) return state;
+      const refreshed = state.refreshed + 1;
+      if (state.phase === 'gaveUp') return { ...state, refreshed };
       if (state.phase !== 'refreshing') return state;
       const attempt = state.attempt + 1;
       return overBudget(state, attempt, event.now)
-        ? { ...state, phase: 'gaveUp' }
-        : { ...state, phase: 'waiting', attempt };
+        ? { ...state, refreshed, phase: 'gaveUp' }
+        : { ...state, refreshed, phase: 'waiting', attempt };
     }
     case 'retry':
       if (state.phase === 'gaveUp') return wakeInit(event.now);
@@ -119,8 +133,23 @@ export function wakeReducer(state: WakeState, event: WakeEvent): WakeState {
 
 /**
  * The panel gave up although the API answered: every refresh it allowed
- * left the page waking, so the reads, not the server, are failing.
+ * finished and left the page waking, so the reads, not the server, are
+ * failing. A refresh still running is not a failure yet.
  */
 export function wakeLoadFailed(state: WakeState): boolean {
-  return state.phase === 'gaveUp' && state.refreshes >= maxWakeRefreshes;
+  return state.phase === 'gaveUp' && state.refreshed >= maxWakeRefreshes;
+}
+
+/**
+ * What the panel's button does. Busy: nothing yet. Given up while an earlier
+ * call to the server is still unsettled: Next sends server actions one at a
+ * time, so a new probe would only queue behind it; reload the page instead.
+ * Otherwise a new probe (or a new round).
+ */
+export function wakeRetryChoice(
+  state: WakeState,
+  callUnsettled: boolean,
+): 'none' | 'retry' | 'reload' {
+  if (state.phase === 'checking' || state.phase === 'refreshing') return 'none';
+  return state.phase === 'gaveUp' && callUnsettled ? 'reload' : 'retry';
 }

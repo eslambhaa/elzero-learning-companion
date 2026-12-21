@@ -522,6 +522,7 @@ type WakeState = {
   phase: Phase;
   attempt: number;
   refreshes: number;
+  refreshed: number;
   startedAt: number;
 };
 type Reach = {
@@ -534,6 +535,10 @@ type Reach = {
   wakeReducer: (state: WakeState, event: Record<string, unknown>) => WakeState;
   wakeDeadlineMs: number;
   wakeLoadFailed: (state: WakeState) => boolean;
+  wakeRetryChoice: (
+    state: WakeState,
+    callUnsettled: boolean,
+  ) => 'none' | 'retry' | 'reload';
 };
 const REACH = './api-reachability';
 async function reach(): Promise<Reach> {
@@ -545,6 +550,7 @@ async function reach(): Promise<Reach> {
     'wakeInit',
     'wakeReducer',
     'wakeLoadFailed',
+    'wakeRetryChoice',
   ])
     assert.equal(typeof mod[name], 'function', `${REACH} exports ${name}`);
   return mod as unknown as Reach;
@@ -616,12 +622,15 @@ test('AC3: the wake budget, refresh cap and probe delays', async () => {
 });
 
 const frozen = (value: WakeState) => Object.freeze({ ...value });
+// `refreshed` (finished refreshes) defaults to every asked refresh, less the
+// one still running while refreshing.
 const at = (
   phase: Phase,
   attempt = 0,
   refreshes = 0,
   startedAt = 1_000,
-): WakeState => ({ phase, attempt, refreshes, startedAt });
+  refreshed = phase === 'refreshing' ? Math.max(0, refreshes - 1) : refreshes,
+): WakeState => ({ phase, attempt, refreshes, refreshed, startedAt });
 
 test('AC3: wakeInit starts checking with no attempts and no refreshes', async () => {
   const { wakeInit } = await reach();
@@ -629,6 +638,7 @@ test('AC3: wakeInit starts checking with no attempts and no refreshes', async ()
     phase: 'checking',
     attempt: 0,
     refreshes: 0,
+    refreshed: 0,
     startedAt: 1234,
   });
 });
@@ -890,7 +900,7 @@ test('AC3 (round 2): the deadline ends its own round in any phase, and nothing e
   for (const phase of ['checking', 'waiting', 'refreshing'] as const)
     assert.deepEqual(
       step(at(phase, 4, 2, 1_000), { type: 'expire', round: 1_000 }),
-      at('gaveUp', 4, 2, 1_000),
+      { ...at(phase, 4, 2, 1_000), phase: 'gaveUp' },
       `${phase} gives up`,
     );
   assert.deepEqual(
@@ -934,6 +944,68 @@ test('AC3 (round 2): wakeLoadFailed is a give-up after every allowed refresh', a
     assert.equal(wakeLoadFailed(at('gaveUp', 5, refreshes)), false);
   for (const phase of ['checking', 'waiting', 'refreshing'] as const)
     assert.equal(wakeLoadFailed(at(phase, 5, maxWakeRefreshes)), false);
+});
+
+test('AC3 (round 3): finished refreshes are counted apart from asked ones, also after the deadline', async () => {
+  const { wakeInit, wakeReducer, wakeLoadFailed, maxWakeRefreshes } =
+    await reach();
+  const step = (st: WakeState, event: Record<string, unknown>) =>
+    wakeReducer(frozen(st), event);
+  // Two refreshes finished, the third is asked for and still running.
+  let s = at('checking', 4, 2, 0, 2);
+  s = step(s, { type: 'result', result: 'up', round: 0 });
+  assert.deepEqual(s, at('refreshing', 4, 3, 0, 2));
+  // The deadline ends the round mid-refresh: "can't reach", not "couldn't
+  // load", since the third refresh has not finished.
+  s = step(s, { type: 'expire', round: 0 });
+  assert.equal(s.phase, 'gaveUp');
+  assert.equal(s.refreshes, maxWakeRefreshes);
+  assert.equal(s.refreshed, 2);
+  assert.equal(wakeLoadFailed(s), false, 'a running refresh is no failure');
+  // The third refresh then finishes with the page still waking.
+  s = step(s, { type: 'refreshDone', now: 120_000, round: 0 });
+  assert.deepEqual(s, at('gaveUp', 4, 3, 0, 3));
+  assert.equal(wakeLoadFailed(s), true, 'every allowed refresh finished');
+  // Nothing more to finish: a stray refreshDone changes nothing.
+  assert.deepEqual(step(s, { type: 'refreshDone', now: 1, round: 0 }), s);
+  // A refreshDone from another round changes nothing.
+  const other = at('gaveUp', 4, 3, 0, 2);
+  assert.deepEqual(
+    step(other, { type: 'refreshDone', now: 1, round: 5_000 }),
+    other,
+  );
+  // Outside refreshing and gaveUp there is no refresh to finish.
+  for (const phase of ['checking', 'waiting'] as const)
+    assert.deepEqual(
+      step(at(phase, 1, 1, 0, 1), { type: 'refreshDone', now: 1 }),
+      at(phase, 1, 1, 0, 1),
+    );
+  // Retry starts a round with nothing asked and nothing finished.
+  assert.deepEqual(step(s, { type: 'retry', now: 200_000 }), wakeInit(200_000));
+  // The normal path: three refreshes that each finish, then "up" gives up
+  // with all three finished.
+  let n = wakeInit(0);
+  for (let guard = 0; guard < 100 && n.phase !== 'gaveUp'; guard += 1)
+    n =
+      n.phase === 'checking'
+        ? wakeReducer(n, { type: 'result', result: 'up', round: 0 })
+        : n.phase === 'refreshing'
+          ? wakeReducer(n, { type: 'refreshDone', now: 1_000, round: 0 })
+          : wakeReducer(n, { type: 'tick' });
+  assert.equal(n.refreshes, 3);
+  assert.equal(n.refreshed, 3);
+  assert.equal(wakeLoadFailed(n), true);
+});
+
+test('AC3 (round 3): the button retries, waits, or reloads when a given-up round left a call unsettled', async () => {
+  const { wakeRetryChoice } = await reach();
+  for (const unsettled of [false, true]) {
+    assert.equal(wakeRetryChoice(at('checking'), unsettled), 'none');
+    assert.equal(wakeRetryChoice(at('refreshing', 0, 1), unsettled), 'none');
+    assert.equal(wakeRetryChoice(at('waiting', 1), unsettled), 'retry');
+  }
+  assert.equal(wakeRetryChoice(at('gaveUp', 5), false), 'retry');
+  assert.equal(wakeRetryChoice(at('gaveUp', 5), true), 'reload');
 });
 
 // --- Server action (AC 4) -------------------------------------------------------
@@ -989,7 +1061,7 @@ test('AC4: wakeApiAction returns probeApi(), ignores its arguments and sends no 
   });
 });
 
-test('AC4 (round 2): signed out, the action answers "down" and makes no probe', async () => {
+test('AC4 (round 3): signed out, the action answers "signedOut" and makes no probe', async () => {
   const wake = await exported<() => Promise<string>>(
     './dashboard/actions',
     'wakeApiAction',
@@ -1002,7 +1074,7 @@ test('AC4 (round 2): signed out, the action answers "down" and makes no probe', 
         () => json(200, { status: 'ok' }),
         () => Promise.all([wake(), wake(), wake()]),
       );
-      assert.deepEqual(out.result, ['down', 'down', 'down']);
+      assert.deepEqual(out.result, ['signedOut', 'signedOut', 'signedOut']);
       assert.equal(out.calls.length, 0, 'no call to the API');
     } finally {
       state.signedIn = true;
@@ -1086,6 +1158,11 @@ test('AC4: the action is declared with no parameters, checks the sign-in first a
   assert.ok(m, 'export async function wakeApiAction() with no parameters');
   const body = m[1]!;
   assert.match(body, /getSignedIn\(\)/);
+  assert.match(
+    body,
+    /if \(!\(await getSignedIn\(\)\)\) return 'signedOut' as const;/,
+    'signed out is its own answer, not "down"',
+  );
   assert.match(body, /return\s+sharedProbe\(\)/);
   assert.ok(
     body.indexOf('getSignedIn(') < body.indexOf('sharedProbe('),
@@ -1430,6 +1507,55 @@ test('AC7 (round 2): a deadline of its own per round, answers tagged with their 
   assert.match(
     source,
     /className=\{gaveUp \? 'dashboard-waking-alone' : 'dashboard-grid'\}/,
+  );
+});
+
+test('AC7 (round 3): finished refreshes are recorded in any phase; Try again reloads past a stuck call; signed out reloads once per round', () => {
+  const source = read('./dashboard/dashboard-waking.tsx');
+  assert.match(
+    source,
+    /import\s*\{[^}]*\bwakeRetryChoice\b[^}]*\}\s*from\s*'\.\.\/api-reachability'/,
+  );
+  // The refresh's end carries its round and is not limited to "refreshing".
+  assert.match(
+    source,
+    /type:\s*'refreshDone',\s*now:\s*Date\.now\(\),\s*round/,
+  );
+  assert.match(source, /refreshRound\.current = startedAt;/);
+  const done =
+    /\n {2}useEffect\(\(\) => \{\n {4}const round = refreshRound\.current;([\s\S]*?)\n {2}\}, \[phase, refreshPending\]\);/.exec(
+      source,
+    );
+  assert.ok(done, 'the refresh-completion effect reads its round first');
+  assert.doesNotMatch(done[1]!, /phase !== 'refreshing'/);
+  // Every action call is counted until it settles.
+  assert.match(source, /unsettled\.current \+= 1;\s*wakeApiAction\(\)/);
+  assert.match(source, /\.then\(\(answer\) => \{\s*unsettled\.current -= 1;/);
+  // The button asks wakeRetryChoice, with a pending call or refresh counted.
+  assert.match(
+    source,
+    /unsettled\.current > 0 \|\| refreshRound\.current !== null/,
+  );
+  assert.match(source, /wakeRetryChoice\(state, callUnsettled\)/);
+  assert.match(
+    source,
+    /if \(choice === 'reload'\) window\.location\.reload\(\);\s*else if \(choice === 'retry'\)\s*dispatch\(\{ type: 'retry', now: Date\.now\(\) \}\);/,
+  );
+  // Signed out: one reload per round, then "down"; never a reload loop.
+  assert.match(
+    source,
+    /if \(result === 'signedOut'\) \{\s*if \(signedOutReload\.current !== round\) \{\s*signedOutReload\.current = round;\s*window\.location\.reload\(\);\s*return;\s*\}\s*result = 'down';\s*\}/,
+  );
+  assert.equal(
+    (source.match(/window\.location\.reload\(\)/g) ?? []).length,
+    2,
+    'two reloads: Try again past a stuck call, and signed out',
+  );
+  // The reload for signed out comes after the mount and round checks.
+  const then = source.indexOf('.then((answer) =>');
+  assert.ok(
+    source.indexOf('if (!mounted.current) return;', then) <
+      source.indexOf("if (result === 'signedOut')", then),
   );
 });
 
