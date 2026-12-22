@@ -672,3 +672,139 @@ test('#124 A30: with the real store, a member sees another member entry, cannot 
     await database.close();
   }
 });
+
+test('#124 A30 D4: with the real store, a suspended or withdrawn learner gets 200 from GET /mine with only their own entries; a never-joined learner is 403 and anonymous 401', async () => {
+  const database = await createTestDatabase();
+  try {
+    const index = (await import(dbPath)) as Record<
+      string,
+      (db: unknown) => unknown
+    >;
+    const q = (text: string, params: unknown[] = []) =>
+      database.client.query<Row>(text, params);
+    const id = async (text: string, params: unknown[]) =>
+      String((await q(text, params)).rows[0].id);
+    const track = await id(
+      "insert into public.tracks (key) values ('front-end') returning id",
+      [],
+    );
+    const version = await id(
+      "insert into public.content_versions (track_id, label) values ($1, 'v1') returning id",
+      [track],
+    );
+    const stage = await id(
+      `insert into public.stage_versions (content_version_id, stage_key, position, title_en)
+        values ($1, 'projects', 1, 'Projects') returning id`,
+      [version],
+    );
+    const item = await id(
+      `insert into public.content_items (stage_version_id, content_version_id, item_key, kind, position, title_en)
+        values ($1, $2, 'project.portfolio', 'project', 1, 'Portfolio') returning id`,
+      [stage, version],
+    );
+    await q(
+      "update public.content_versions set status = 'published' where id = $1",
+      [version],
+    );
+    const passedSubmission = async (user: string, repo: string) => {
+      const submission = await id(
+        `insert into public.assignment_submissions
+          (user_id, content_version_id, content_item_id, stage_version_id, status,
+           evidence_source, verification_status, github_url)
+          values ($1, $2, $3, $4, 'submitted', 'github_url', 'unverified', $5) returning id`,
+        [user, version, item, stage, `https://github.com/${repo}/site`],
+      );
+      await q(
+        `insert into public.manual_reviews
+          (user_id, submission_id, reason, state, due_at, finalized_at, rubric_version_id,
+           config_version, scores, total, verdict, claimed_at)
+          values ($1, $2, 'project_submission', 'finalized', now(), now(),
+            (select id from public.review_rubric_versions where version = 1), 1, '{}', 80, 'pass', now())`,
+        [user, submission],
+      );
+      return submission;
+    };
+    const { userA, userB } = database;
+    const userC = randomUUID();
+    await q('insert into auth.users (id) values ($1)', [userC]);
+    for (const [user, alias] of [
+      [userA, 'mine_alpha'],
+      [userB, 'mine_bravo'],
+      [userC, 'mine_charlie'],
+    ]) {
+      await q('insert into public.community_consent (user_id) values ($1)', [
+        user,
+      ]);
+      await q(
+        'insert into public.public_aliases (user_id, alias) values ($1, $2)',
+        [user, alias],
+      );
+    }
+    const harness = build({ showcase: index.createShowcaseStore(database.db) });
+    const share = async (user: string, repo: string) => {
+      const created = await call(harness, user, 'POST', SHOWCASE, {
+        submissionId: await passedSubmission(user, repo),
+      });
+      assert.equal(created.statusCode, 201);
+      return (created.json() as { id: string }).id;
+    };
+    const entryA = await share(userA, 'alpha');
+    const entryB = await share(userB, 'bravo');
+    const entryC = await share(userC, 'charlie');
+    const mineOf = async (user: string | null) =>
+      call(harness, user, 'GET', `${SHOWCASE}/mine`);
+    const entryIds = (response: { json(): unknown }) =>
+      (response.json() as { items: Row[] }).items.map(
+        (i) => (i.entry as Row | null)?.id ?? null,
+      );
+
+    // Suspended: 200, their own entry only, nothing about anyone else.
+    await q('insert into community_private.suspensions (user_id) values ($1)', [
+      userA,
+    ]);
+    const suspended = await mineOf(userA);
+    assert.equal(suspended.statusCode, 200, 'a suspended learner lists');
+    await parses('showcaseMineResponseSchema', suspended.json());
+    assert.deepEqual(entryIds(suspended), [entryA]);
+    const text = suspended.body;
+    for (const other of [entryB, entryC, 'mine_bravo', 'mine_charlie', userB])
+      assert.equal(text.includes(other), false, 'nothing about others');
+    assert.equal(text.includes(userA), false, 'no user id');
+    assert.equal(
+      code(await call(harness, userA, 'GET', SHOWCASE)),
+      'community_suspended',
+      'the showcase list stays closed',
+    );
+    assert.equal(
+      (await call(harness, userA, 'DELETE', `${SHOWCASE}/${entryA}`))
+        .statusCode,
+      204,
+    );
+    assert.deepEqual(entryIds(await mineOf(userA)), [null], 'unpublished');
+
+    // Withdrawn: 200, their own entry only.
+    await q(
+      'update public.community_consent set withdrawn_at = now() where user_id = $1',
+      [userC],
+    );
+    const withdrawn = await mineOf(userC);
+    assert.equal(withdrawn.statusCode, 200, 'a withdrawn learner lists');
+    assert.deepEqual(entryIds(withdrawn), [entryC]);
+    assert.equal(withdrawn.body.includes(entryB), false);
+
+    // A member still sees only their own.
+    assert.deepEqual(entryIds(await mineOf(userB)), [entryB]);
+
+    // Never joined: 403; anonymous: 401.
+    const outsider = randomUUID();
+    await q('insert into auth.users (id) values ($1)', [outsider]);
+    const refused = await mineOf(outsider);
+    assert.equal(refused.statusCode, 403);
+    assert.equal(code(refused), 'community_not_joined');
+    const anonymous = await mineOf(null);
+    assert.equal(anonymous.statusCode, 401);
+    assert.equal(anonymous.body.includes(entryB), false);
+  } finally {
+    await database.close();
+  }
+});

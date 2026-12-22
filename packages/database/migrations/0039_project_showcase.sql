@@ -5,7 +5,9 @@
 -- project's own registry title, the learner's alias and that submission's
 -- GitHub link, only to active community members with no block either way.
 -- The learner can unpublish at any time, in any state, also while suspended
--- or after leaving the community. Moderators (the 'moderator' row of
+-- or after leaving the community, and can list their own projects and
+-- entries (showcase_mine) in those states too, to find what to unpublish.
+-- Moderators (the 'moderator' row of
 -- admin_private.role_grants; admin alone is not enough) work a queue of open
 -- reports with four manual actions: dismiss, hide the entry (restorable),
 -- remove the entry (the learner cannot share that project again) and suspend
@@ -312,7 +314,11 @@ end
 $$;
 --> statement-breakpoint
 -- One row per project item the actor passed: the entry's submission when the
--- item has an entry, otherwise the latest passed submission.
+-- item has an entry, otherwise the latest passed submission. Only the
+-- actor's own rows. Answers a member, and also a suspended learner or one
+-- who left the community (a community_consent row, withdrawn or not), so
+-- they can find their entry ids to unpublish; a learner who never joined
+-- owns no entry and gets community_not_joined.
 create function community_private.showcase_mine(actor uuid)
 returns table (submission_id uuid, title_ar text, title_en text, reviewed_at timestamptz,
   entry_id uuid, entry_state text, published_at timestamptz, removed boolean)
@@ -320,7 +326,9 @@ language plpgsql stable security definer set search_path = '' as $$
 #variable_conflict use_column
 begin
   if actor is null then raise exception 'community_invalid'; end if;
-  if not community_private.is_member(actor) then
+  if not (community_private.is_member(actor)
+      or community_private.suspended(actor)
+      or exists (select 1 from public.community_consent c where c.user_id = actor)) then
     raise exception 'community_not_joined';
   end if;
   return query
