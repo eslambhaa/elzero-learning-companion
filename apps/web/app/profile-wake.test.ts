@@ -720,7 +720,7 @@ const unchanged: [string, string][] = [
   ],
   [
     './dashboard/dashboard-view.tsx',
-    'c3e1d7e4a0f1a043483361228bb2a9ac8a877d8842fc874fcec23ffda488a6e3',
+    '96714f06f734adef24ea3c793d724068bddc0801793ccd1611e9627812db7213',
   ],
   [
     './dashboard/dashboard-header.tsx',
@@ -819,7 +819,7 @@ const unchangedTrees: [string, string][] = [
   ],
   [
     './learn/',
-    '4b31504ab7b94fd75ac59b2adc8de6c0330cbbc909a09bd2df75f62fc5efb971',
+    'f2f0fb08cdf29aa4b6ffdb3889a95501ff3e880a5c59e36e17deaed4d26bbc07',
   ],
   [
     './admin/',

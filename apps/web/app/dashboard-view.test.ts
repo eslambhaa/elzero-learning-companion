@@ -843,7 +843,7 @@ test('AC8 and Q6: streak line, Open planner link and the timer note; no grace wo
     const none = textOf(
       card(await render({ week: ok(weekData({ streak })) }), GOAL),
     );
-    assert.ok(none.includes(habitsText.en.streakSoon), String(streak));
+    assert.ok(none.includes(habitsText.en.streakUnavailable), String(streak));
     assert.doesNotMatch(none, /day streak/);
   }
   const ar = (current: number) =>

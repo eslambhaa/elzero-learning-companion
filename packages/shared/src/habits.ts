@@ -150,7 +150,8 @@ export const reviewQueueResponseSchema = z
   .strict();
 export type ReviewQueueResponse = z.infer<typeof reviewQueueResponseSchema>;
 
-// Streak status arrives with #30; until then it is null or absent.
+// `streak` comes from the same rules as GET /v1/streak; it is null (or absent
+// from an older API) when it cannot be read.
 export const weeklySummaryResponseSchema = z
   .object({
     completedItems: count,

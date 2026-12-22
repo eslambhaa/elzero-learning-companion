@@ -1,4 +1,8 @@
-import type { HabitsStore, PreferenceStore } from '@elzero/database';
+import type {
+  HabitsStore,
+  PreferenceStore,
+  StreakStore,
+} from '@elzero/database';
 import {
   buildPlan,
   etaResponseSchema,
@@ -28,22 +32,28 @@ function reject(
 }
 
 // Read-only return-flow views for the verified token's user. Any id in the
-// query is ignored; nothing is written and nothing grants XP.
+// query is ignored; nothing is written and nothing grants XP. The weekly
+// summary's streak comes from the same store and rules as GET /v1/streak.
 export function registerHabits(
   v1: FastifyInstance,
   store: HabitsStore | null,
   preferences: PreferenceStore | null,
+  streak: StreakStore | null = null,
 ) {
   const read = <T>(
     path: string,
-    handler: (userId: string, nowMs: number) => Promise<T>,
+    handler: (
+      userId: string,
+      nowMs: number,
+      request: FastifyRequest,
+    ) => Promise<T>,
   ) =>
     v1.get(`/habits/${path}`, async (request, reply) => {
       const userId = request.userId;
       if (!userId) return reject(request, reply, 'unauthenticated');
       if (!store) return reject(request, reply, 'service_unavailable');
       try {
-        return await handler(userId, Date.now());
+        return await handler(userId, Date.now(), request);
       } catch {
         // Learner data stays out of the log.
         request.log.error(
@@ -79,17 +89,37 @@ export function registerHabits(
     return etaResponseSchema.parse(await store.eta(userId));
   });
 
-  read('weekly-summary', async (userId, nowMs) => {
+  read('weekly-summary', async (userId, nowMs, request) => {
     if (!store) throw new Error('Habits are not configured.');
     const prefs = await saved(userId);
-    const week = await store.weeklySummary(userId, {
-      timeZone: prefs?.timeZone ?? 'UTC',
-    });
+    // A failing streak read never fails the summary: it degrades to null.
+    const streakOf = async () => {
+      if (!streak) return null;
+      try {
+        const summary = await streak.streakFor(
+          userId,
+          prefs?.timeZone,
+          new Date(nowMs),
+        );
+        return summary.current === null || summary.current === undefined
+          ? null
+          : { current: summary.current, longest: summary.longest };
+      } catch {
+        // Learner data stays out of the log.
+        request.log.error({ category: 'streak_failed' }, 'streak read failed');
+        return null;
+      }
+    };
+    const [week, current] = await Promise.all([
+      store.weeklySummary(userId, {
+        timeZone: prefs?.timeZone ?? 'UTC',
+      }),
+      streakOf(),
+    ]);
     return weeklySummaryResponseSchema.parse({
       completedItems: week.completedItems,
       timerMinutes: week.timerMinutes,
-      // Streak rules arrive with #30.
-      streak: null,
+      streak: current,
       evidence: week.evidence,
       from: week.from.toISOString(),
       to: week.to.toISOString(),

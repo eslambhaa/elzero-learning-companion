@@ -678,8 +678,9 @@ test('AC10: at the course edges Previous or Next is a disabled span', () => {
 //   markLessonComplete server action). The older helpers above pass only save
 //   and reload, so the view must accept actions without `complete`.
 // - lesson-view.tsx also exports:
-//   createCompletion({ lessonKey, done, complete, onChange? }) → { press(),
-//     get() }: the click logic, kept out of React so it runs without a DOM.
+//   createCompletion({ lessonKey, done, complete, onChange?, account? }) →
+//     { press(), get(), sync() }: the click logic, kept out of React so it
+//     runs without a DOM (account and sync: #187, see the fix187 section).
 //     press() calls complete(lessonKey, attempt) at most once at a time;
 //     get() is the current state, which the tests only pass back to the two
 //     components below; onChange(state) runs on every change.
@@ -1050,12 +1051,17 @@ test('AC21: no template leftovers, glyph icons or emoji in either language, and 
 
 type Mod = Record<string, unknown>;
 type Component = (props: Record<string, unknown>) => ReactNode;
-type Controller = { press(): Promise<void>; get(): unknown };
+type Controller = {
+  press(): Promise<void>;
+  get(): unknown;
+  sync?(input: { done: boolean; account?: string | null }): void;
+};
 type CreateCompletion = (options: {
   lessonKey: string;
   done: boolean;
   complete: CompleteAction;
   onChange?: (state: unknown) => void;
+  account?: string | null;
 }) => Controller;
 // The new exports are read lazily, so each test fails alone until they exist.
 async function viewExport<T>(name: string): Promise<T> {
@@ -1490,6 +1496,8 @@ const errorCopy = {
     unavailable: "Completion couldn't be recorded right now. Try again.",
     failed: "Completion couldn't be recorded right now. Try again.",
     invalid: "Completion couldn't be recorded right now. Try again.",
+    accountChanged:
+      'This page was opened under a different account. Reload it and try again. Nothing was recorded.',
   },
   ar: {
     unauthenticated: 'انتهت جلستك. سجّل الدخول ثم حاول مرة أخرى. لم يُسجَّل شيء.',
@@ -1500,6 +1508,8 @@ const errorCopy = {
     unavailable: 'تعذّر تسجيل الإكمال الآن. حاول مرة أخرى.',
     failed: 'تعذّر تسجيل الإكمال الآن. حاول مرة أخرى.',
     invalid: 'تعذّر تسجيل الإكمال الآن. حاول مرة أخرى.',
+    accountChanged:
+      'فُتحت هذه الصفحة بحساب مختلف. أعد تحميلها ثم حاول مرة أخرى. لم يُسجَّل شيء.',
   },
 } as const;
 const signIn = { en: 'Sign in', ar: 'تسجيل الدخول' } as const;
