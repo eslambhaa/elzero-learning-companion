@@ -1,3 +1,4 @@
+import { accountMark } from '../../account-mark';
 import { getLesson, getLessonNote } from '../../api-client';
 import { allUnavailable } from '../../api-reachability';
 import { lessonGroup } from '../../roadmap/stage-catalog';
@@ -32,7 +33,8 @@ export default async function Lesson({
     ? lessonGroup(result.data.course.key, result.data.lesson.number)
     : null;
   // The key remounts the view, so Focus Mode ends when the lesson changes.
-  // The scope keeps each learner's local note drafts apart.
+  // The scope keeps each learner's local note drafts apart; the account mark
+  // lets the completion action refuse once the browser is someone else's.
   return (
     <LessonView
       key={key}
@@ -40,6 +42,7 @@ export default async function Lesson({
       result={result}
       note={note}
       scope={scope}
+      account={scope ? accountMark(scope) : null}
       actions={{
         save: saveNote,
         reload: reloadNote,

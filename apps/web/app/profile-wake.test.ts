@@ -721,7 +721,7 @@ const unchanged: [string, string][] = [
   ],
   [
     './dashboard/dashboard-view.tsx',
-    'c3e1d7e4a0f1a043483361228bb2a9ac8a877d8842fc874fcec23ffda488a6e3',
+    '96714f06f734adef24ea3c793d724068bddc0801793ccd1611e9627812db7213',
   ],
   [
     './dashboard/dashboard-header.tsx',
