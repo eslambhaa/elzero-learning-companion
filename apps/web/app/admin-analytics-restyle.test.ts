@@ -1958,7 +1958,7 @@ const unchanged: Record<string, string> = {
     'e72eadbddfa718a00780f75add6d2c6071dd07f4a37622fe78a8ff3f0a1c7925',
   // re-taken for admin-unpublish, #123 web and #124
   './api-client.ts':
-    '470659fa978cec6fe0e021052f4eccc1b3090939533209fd1dcef4b3c4558157',
+    '6a5eb97ea6d5084e9427370ccc67f7a441655aae90feed77bf69d8cae57a7296',
   './supabase-server.ts':
     '674fba0ae24ebfb1f0b8b1bbc3638d68bb5d3f97339497564117330804ec4cc2',
   './server-preferences.ts':

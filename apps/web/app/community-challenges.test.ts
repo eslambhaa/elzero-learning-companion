@@ -444,7 +444,8 @@ test('B1: the page reads the challenges in the same Promise.all as the leaderboa
   const page = read('./community/page.tsx');
   assert.match(
     page,
-    /Promise\.all\(\[\s*getLeaderboard\(\),\s*status\.data\.joined \? getFriends\(\) : Promise\.resolve\(null\),\s*status\.data\.joined \? getFriendChallenges\(\) : Promise\.resolve\(null\),?\s*\]\)/,
+    // Re-taken for #124: the showcase and the mine list follow in the batch.
+    /Promise\.all\(\[\s*getLeaderboard\(\),\s*status\.data\.joined \? getFriends\(\) : Promise\.resolve\(null\),\s*status\.data\.joined \? getFriendChallenges\(\) : Promise\.resolve\(null\),\s*status\.data\.joined \? getShowcase\(offset\) : Promise\.resolve\(null\),\s*status\.data\.joined \? getMyShowcase\(\) : Promise\.resolve\(null\),?\s*\]\)/,
   );
   assert.equal(
     [...page.matchAll(/getFriendChallenges\(\)/g)].length,
@@ -464,6 +465,9 @@ test('B1: a member page calls the status, then friends, challenges and leaderboa
     'GET /v1/community/challenges',
     'GET /v1/community/friends',
     'GET /v1/community/leaderboard',
+    // #124: members also read the showcase and the mine list.
+    'GET /v1/community/showcase',
+    'GET /v1/community/showcase/mine',
   ]);
   assert.equal(pathOf(calls[0]!), '/v1/community', 'the status comes first');
   const invitedCalls = (await renderPage('en', { status: invited })).calls;

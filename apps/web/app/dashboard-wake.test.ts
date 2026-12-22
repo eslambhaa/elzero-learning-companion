@@ -546,7 +546,7 @@ test('AC2: api-client.ts changes only by wakeProbeTimeoutMs, probeApi and the he
     sha(JSON.stringify(entries)),
     // re-taken for #123 (friend challenges web) and #124: CommunityError and
     // communityCodes gain the challenge and showcase codes.
-    'aa094c9095d0164ec1d52a0fdeb008181d0219c37ea70200c3f069f8b6852d2a',
+    '39e01a5a0bea44b821139925fb9d31346c029d50315176209e1ab150f53663af',
     'every other declaration is byte for byte the main one',
   );
   const names = imports(client).filter(

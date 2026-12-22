@@ -2167,7 +2167,7 @@ const unchangedHashes: [string, string][] = [
   [
     './api-client.ts',
     // re-taken for admin-unpublish, #123 web and #124
-    '470659fa978cec6fe0e021052f4eccc1b3090939533209fd1dcef4b3c4558157',
+    '6a5eb97ea6d5084e9427370ccc67f7a441655aae90feed77bf69d8cae57a7296',
   ],
   [
     './api-preferences.ts',

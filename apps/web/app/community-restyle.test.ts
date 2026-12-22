@@ -1517,10 +1517,10 @@ test('AC26: aliases stay in a classless <bdi dir="ltr">, numbers keep Intl witho
 const unchanged: Record<string, string> = {
   // re-taken for #123 (friend challenges web) and #124
   './community/actions.ts':
-    '3dd379af4386b81c5257ec19d5cb61e03f67050746a2e49ce377732c22224d6d',
+    'ca20ad2b5933f24eb53bc762c8bcf295a69ef8ecf120e7572925462853b57a28',
   // re-taken for admin-unpublish, #123 web and #124
   './api-client.ts':
-    '470659fa978cec6fe0e021052f4eccc1b3090939533209fd1dcef4b3c4558157',
+    '6a5eb97ea6d5084e9427370ccc67f7a441655aae90feed77bf69d8cae57a7296',
   './content.ts':
     '8950b6dd696c31c172e303e9fb14814669f2c7b94f7c9483988909ea94f945c0',
   './page-content.tsx':

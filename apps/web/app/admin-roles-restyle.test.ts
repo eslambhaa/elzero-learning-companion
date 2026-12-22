@@ -1978,7 +1978,7 @@ const unchanged: Record<string, string> = {
     '8031560ec9ad7b7854d07b7ccd9fac0b45eab5981cdcbc2e976494ce38e2c843',
   // re-taken for admin-unpublish, #123 web and #124
   './api-client.ts':
-    '470659fa978cec6fe0e021052f4eccc1b3090939533209fd1dcef4b3c4558157',
+    '6a5eb97ea6d5084e9427370ccc67f7a441655aae90feed77bf69d8cae57a7296',
 };
 // The server side that decides every permission and writes every audit row.
 const server: Record<string, string> = {

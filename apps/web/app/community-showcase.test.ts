@@ -683,7 +683,8 @@ test('A22: the page reads the showcase and the mine list with the leaderboard an
   const page = read('./community/page.tsx');
   assert.match(
     page,
-    /Promise\.all\(\[\s*getLeaderboard\(\),\s*status\.data\.joined \? getFriends\(\) : Promise\.resolve\(null\),\s*status\.data\.joined \? getShowcase\(offset\) : Promise\.resolve\(null\),\s*status\.data\.joined \? getMyShowcase\(\) : Promise\.resolve\(null\),?\s*\]\)/,
+    // Merged with #123: the challenges read sits between friends and the showcase.
+    /Promise\.all\(\[\s*getLeaderboard\(\),\s*status\.data\.joined \? getFriends\(\) : Promise\.resolve\(null\),\s*status\.data\.joined \? getFriendChallenges\(\) : Promise\.resolve\(null\),\s*status\.data\.joined \? getShowcase\(offset\) : Promise\.resolve\(null\),\s*status\.data\.joined \? getMyShowcase\(\) : Promise\.resolve\(null\),?\s*\]\)/,
   );
   assert.match(
     page,
@@ -705,6 +706,8 @@ test('A22: a member page reads status, friends, leaderboard, showcase and mine; 
   const { calls } = await renderPage('en', { status: member });
   assert.deepEqual(callsOf(calls), [
     'GET /v1/community',
+    // #123: members also read their friend challenges.
+    'GET /v1/community/challenges',
     'GET /v1/community/friends',
     'GET /v1/community/leaderboard',
     'GET /v1/community/showcase',

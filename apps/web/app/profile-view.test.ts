@@ -2373,7 +2373,7 @@ const unchangedFiles: [string, string][] = [
   [
     './api-client.ts',
     // re-taken for admin-unpublish, #123 web and #124
-    '470659fa978cec6fe0e021052f4eccc1b3090939533209fd1dcef4b3c4558157',
+    '6a5eb97ea6d5084e9427370ccc67f7a441655aae90feed77bf69d8cae57a7296',
   ],
   [
     './content.ts',
@@ -2418,7 +2418,7 @@ const unchangedDirs: [string, string][] = [
   [
     './community/',
     // re-taken for #123 (friend challenges web) and #124 (project showcase), committed tree
-    '5d9f4802a4e2b78ba05f0aa75949aaaf4185fb345b96a37d59e698dd973b71e6',
+    'fb21e1e5f4fadb0dc887b24a1424a97c7376209268d18fab8d1c1feb58281116',
   ],
   [
     // #176: the certificate share race cases changed this folder.
