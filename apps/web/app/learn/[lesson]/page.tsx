@@ -1,10 +1,11 @@
 import { accountMark } from '../../account-mark';
 import { getLesson, getLessonNote } from '../../api-client';
+import { allUnavailable } from '../../api-reachability';
 import { lessonGroup } from '../../roadmap/stage-catalog';
 import { getPreferences } from '../../server-preferences';
 import { getSignedInUserId } from '../../supabase-server';
 import { markLessonComplete, reloadNote, saveNote } from './actions';
-import { LessonView } from './lesson-view';
+import { LessonView, LessonWaking } from './lesson-view';
 
 export default async function Lesson({
   params,
@@ -24,6 +25,8 @@ export default async function Lesson({
     getLessonNote(key),
     getSignedInUserId(),
   ]);
+  if (scope !== null && allUnavailable([result]))
+    return <LessonWaking locale={locale} />;
   // The group comes from the server-only catalog as a plain object, so the
   // client bundle never holds the course data behind it.
   const group = result.ok
