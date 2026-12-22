@@ -157,6 +157,10 @@ test('AC1: journal has 0028_notifications once, after every earlier entry and af
     [entry.idx + 5]: '0033_certificate_public_links',
     [entry.idx + 6]: '0034_lesson_read_ids',
     [entry.idx + 7]: '0035_content_removal', // admin-unpublish
+    [entry.idx + 8]: '0036_assignment_review', // may be absent; a present one must match
+    [entry.idx + 9]: '0037_friend_challenges', // may be absent; a present one must match
+    [entry.idx + 10]: '0038_planner_schedule', // may be absent; a present one must match
+    [entry.idx + 11]: '0039_project_showcase', // may be absent; a present one must match
   };
   const later = entries.filter((e) => e.idx > entry.idx);
   assert.ok(

@@ -35,6 +35,8 @@ import type {
   ReviewQueueStore,
   NotificationStore,
   AnalyticsStore,
+  PlannerStore,
+  MilestoneStore,
 } from '@elzero/database';
 import {
   assignmentResponseSchema,
@@ -76,6 +78,7 @@ import {
   createWriteLimit,
   DRAFT_WRITES_PER_WINDOW,
   PLACEMENT_WRITES_PER_WINDOW,
+  PLANNER_WRITES_PER_WINDOW,
   PROGRESS_WRITES_PER_WINDOW,
   SUBMISSIONS_PER_WINDOW,
 } from './write-limit.js';
@@ -85,6 +88,8 @@ import { registerGradingJobs } from './grading-jobs.js';
 import { registerManualReviews } from './manual-review.js';
 import { maskReviewQueuePath, registerReviewQueue } from './review-queue.js';
 import { registerHabits } from './habits.js';
+import { registerPlanner } from './planner.js';
+import { recordMilestones, registerMilestones } from './milestones.js';
 import {
   maskNotificationPath,
   registerNotifications,
@@ -129,6 +134,8 @@ export type AppOptions = {
   gradingQueue?: ReviewQueueStore | null;
   notifications?: NotificationStore | null;
   analytics?: AnalyticsStore | null;
+  planner?: PlannerStore | null;
+  milestones?: MilestoneStore | null;
   // Tests inject a fixed sequence to force a code collision.
   generateVerificationCode?: () => string;
   // Tests inject a fixed sequence to force a share code collision (#128).
@@ -261,6 +268,8 @@ export function createApp({
   gradingQueue = null,
   notifications = null,
   analytics = null,
+  planner = null,
+  milestones = null,
   generateVerificationCode,
   generateShareCode,
   logStream,
@@ -353,6 +362,9 @@ export function createApp({
   const draftLimit = createWriteLimit({
     maxPerWindow: DRAFT_WRITES_PER_WINDOW,
   });
+  const plannerLimit = createWriteLimit({
+    maxPerWindow: PLANNER_WRITES_PER_WINDOW,
+  });
   const admitWrite = (
     limit: ReturnType<typeof createWriteLimit>,
     request: FastifyRequest,
@@ -388,9 +400,11 @@ export function createApp({
       registerReviewQueue(v1, gradingQueue);
       registerNotifications(v1, notifications);
       registerHabits(v1, habits, preferences, streak);
+      registerPlanner(v1, planner, preferences, plannerLimit);
       registerStreak(v1, streak, preferences);
       registerChallenges(v1, challenges, preferences);
       registerRewards(v1, rewards);
+      registerMilestones(v1, milestones, progress, streak, preferences);
       registerCommunity(v1, community);
       registerCertificates(
         v1,
@@ -570,9 +584,19 @@ export function createApp({
           );
         try {
           if (!request.userId) throw new Error('Unauthenticated request');
-          return progressResponseSchema.parse(
+          const body = progressResponseSchema.parse(
             await progress.get(request.userId),
           );
+          // Milestone badges are recorded from the server's own percentage,
+          // best-effort: the body and status never change (#84c, D7).
+          await recordMilestones(
+            milestones,
+            request.log,
+            request.userId,
+            body.version?.label,
+            body.completion.full.percent,
+          );
+          return body;
         } catch {
           request.log.error({ category: 'progress_failed' }, 'progress failed');
           return problem(

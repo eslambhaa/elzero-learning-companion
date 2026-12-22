@@ -9,6 +9,7 @@ import {
   pgSchema,
   pgTable,
   primaryKey,
+  smallint,
   text,
   timestamp,
   unique,
@@ -620,4 +621,55 @@ export const codeDrafts = pgTable(
       .defaultNow(),
   },
   (table) => [primaryKey({ columns: [table.userId, table.assignmentKey] })],
+);
+
+// Planner week template (#84c): minutes per ISO weekday, minutes[1] Monday.
+// Checks, RLS and grants live in migration 0038; learners write their own
+// row under RLS.
+export const studyWeekPlans = pgTable('study_week_plans', {
+  userId: uuid('user_id')
+    .primaryKey()
+    .references(() => authUsers.id, { onDelete: 'cascade' }),
+  minutes: integer('minutes').array().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+// Spaced-review schedule of a lesson flagged "review later" (#84c). Written
+// only through planner_private.save_review (migration 0038); turning the flag
+// off deletes the row.
+export const lessonReviewSchedule = pgTable(
+  'lesson_review_schedule',
+  {
+    userId: uuid('user_id').notNull(),
+    lessonKey: text('lesson_key').notNull(),
+    step: smallint('step').notNull(),
+    dueOn: date('due_on').notNull(),
+    lastReviewedOn: date('last_reviewed_on'),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.lessonKey] })],
+);
+
+// Full Track milestone badges (#84c), recorded once and never changed. Written
+// only through planner_private.record_milestones (migration 0038).
+export const learnerMilestones = pgTable(
+  'learner_milestones',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => authUsers.id, { onDelete: 'cascade' }),
+    threshold: smallint('threshold').notNull(),
+    versionLabel: text('version_label').notNull(),
+    recordedAt: timestamp('recorded_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.threshold] })],
 );

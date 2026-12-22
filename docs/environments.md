@@ -826,3 +826,68 @@ In the same transaction, before `commit;`, restore the 0007 checks: `alter table
 If the count is more than `0`, do not roll the API and web back to a build from before admin-unpublish. Keep this release's code: its schemas know both actions. The audit rows are append-only and must not be deleted, and the old database functions accept them, but the old API and web reject them. To switch the feature off, run from the owner connection `revoke execute on function content_admin.withdraw(uuid, uuid), content_admin.discard(uuid, uuid) from elzero_api;`. The withdraw and discard routes then answer 500, and the rest of `/admin` keeps working. Leave the functions, the index and the wider checks in place. If an older build must be deployed anyway, know what breaks: `/admin/audit` answers 500 on every page that holds a removal row (the first page, newest first, right after a withdraw), the detail page of the withdrawn version and of every discarded draft fails, and discarded drafts show up again in the catalog and become publishable again. In that case, after that deploy, run the transaction above without restoring the 0007 checks; the withdrawn version stays `archived` and shows up again in the release history.
 
 Reversing a withdrawal itself is not a migration step: import the content again under a new label and review and publish it (the checked-in inventory is `content/front-end-development.inventory.json`, and the old snapshot stays in `content_admin.imports`).
+
+### Planner schedule migration
+
+Migration `0038_planner_schedule` (#84c) adds `public.study_week_plans` (a learner's week template, written by the learner under forced RLS), `public.lesson_review_schedule` and `public.learner_milestones` (read-only to their learner, written only through `planner_private.save_review` and `planner_private.record_milestones`, executable only by `elzero_api`), the guard `public.learner_milestones_guard()` and the trigger `lesson_notes_review_cleared` on `public.lesson_notes`, which clears a lesson's review schedule when its flag goes off. No existing table, column, grant, policy or function changes, and nothing is backfilled. It runs in one transaction, so a failure changes nothing. It goes to the owner for review before merge, and it must not be applied to the live database until the owner's final approval; the team never applies it.
+
+Rollout order: merge, wait until both Render (API) and Vercel (web) show the new deploy live, then apply 0038 soon. Until then the new routes (`/v1/habits/week`, `/v1/habits/week-plan`, `/v1/habits/review-schedule` and `/v1/rewards/milestones`) answer `503`, `GET /v1/progress` is unchanged (recording a milestone is skipped), and the planner's week and review cards show their error states. Older code runs fine on a 0038 database.
+
+Owner steps:
+
+1. Review the PR: the migration, the five routes and the docs. Merge only after your yes.
+2. Wait until both deploys show live on Render and Vercel.
+3. In the project folder, get the merged code: `git checkout main && git pull`, then `pnpm install --frozen-lockfile`.
+4. Apply it with the owner connection, as in [deploy](deploy.md) (session pooler, port 5432). Type your own connection string where shown and never paste it into chat or a file in the repo:
+   `MIGRATION_DATABASE_URL='<your owner connection string>' pnpm --filter @elzero/database db:migrate`
+   It prints `Migrations applied.` On `Migrations failed`, nothing changed; send the team the error text without the connection string.
+5. Run `VERIFY_DATABASE_URL='<your owner connection string>' pnpm --filter @elzero/database verify:staging` and the checks below.
+
+Checks:
+
+```sql
+select c.relname, c.relrowsecurity, c.relforcerowsecurity from pg_class c
+where c.oid in ('public.study_week_plans'::regclass,
+  'public.lesson_review_schedule'::regclass, 'public.learner_milestones'::regclass);
+
+select r.role,
+  has_table_privilege(r.role, 'public.study_week_plans', 'INSERT') as plan_write,
+  has_table_privilege(r.role, 'public.lesson_review_schedule', 'INSERT') as review_write,
+  has_table_privilege(r.role, 'public.learner_milestones', 'SELECT') as milestones_read,
+  has_function_privilege(r.role, 'planner_private.save_review(uuid, text, integer, integer, date, date)', 'EXECUTE') as can_review,
+  has_function_privilege(r.role, 'planner_private.record_milestones(uuid, integer[], text)', 'EXECUTE') as can_record
+from (values ('anon'), ('authenticated'), ('service_role'), ('elzero_api')) as r(role);
+
+select p.oid::regprocedure, p.prosecdef, p.proconfig from pg_proc p
+join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'planner_private';
+```
+
+RLS is on and forced (`true`, `true`) for the three tables. `plan_write` and `milestones_read` are `true` only for `authenticated`, `review_write` is `false` for every role, and `can_review` and `can_record` are `true` only for `elzero_api`. The three functions show `prosecdef` `true` and `proconfig` `{search_path=""}`. `pnpm --filter @elzero/database test` runs the synthetic fixture checks, which apply 0038 alone on the earlier database and compare the catalog and every row.
+
+To pause the writes and keep the reads, from the owner connection:
+
+```sql
+revoke execute on function planner_private.save_review(uuid, text, integer, integer, date, date), planner_private.record_milestones(uuid, integer[], text) from elzero_api;
+revoke insert, update, delete on public.study_week_plans from authenticated;
+```
+
+The week plan and review writes then answer `503`, and recording milestones is skipped. To restore them, run the matching grants by hand, because `db:migrate` skips 0038 once it is recorded:
+
+```sql
+grant execute on function planner_private.save_review(uuid, text, integer, integer, date, date), planner_private.record_milestones(uuid, integer[], text) to elzero_api;
+grant insert, update, delete on public.study_week_plans to authenticated;
+```
+
+Full removal needs a separate reviewed migration, after the previous API and web are deployed, in one transaction:
+
+```sql
+begin;
+drop trigger lesson_notes_review_cleared on public.lesson_notes;
+drop schema planner_private cascade;
+drop table public.lesson_review_schedule, public.study_week_plans, public.learner_milestones;
+drop function public.learner_milestones_guard();
+delete from drizzle.__drizzle_migrations where created_at = 1766966400000;
+commit;
+```
+
+It deletes the learners' week plans, review dates and recorded milestones. Notes, review-later flags, streak and XP are untouched.

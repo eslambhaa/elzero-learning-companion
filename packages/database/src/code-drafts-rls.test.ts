@@ -174,6 +174,10 @@ test('AC1: journal has 0032_code_drafts once, idx 32, right after 0031_idempoten
     33: '0033_certificate_public_links',
     34: '0034_lesson_read_ids',
     35: '0035_content_removal', // admin-unpublish
+    36: '0036_assignment_review', // may be absent; a present one must match
+    37: '0037_friend_challenges', // may be absent; a present one must match
+    38: '0038_planner_schedule', // may be absent; a present one must match
+    39: '0039_project_showcase', // may be absent; a present one must match
   };
   const later = entries.filter((e) => e.idx > entry.idx);
   assert.ok(

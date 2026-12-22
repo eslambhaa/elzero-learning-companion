@@ -533,17 +533,25 @@ after(() => database?.close());
 
 // --- A1: journal and file ------------------------------------------------------
 
-test(`A1: journal has ${tag} once, last, idx ${idx}, right after ${previousTag}, one day later, with breakpoints`, () => {
+test(`A1: journal has ${tag} once, followed only by the allowed entries, idx ${idx}, right after ${previousTag}, one day later, with breakpoints`, () => {
   const entries = journal();
   const mine = entries.filter((e) => e.tag === tag);
   assert.equal(mine.length, 1, `one ${tag} entry`);
   const entry = mine[0];
   assert.ok(existsSync(migrationPath), 'SQL file');
   assert.equal(entry.idx, idx, `idx ${idx}`);
-  assert.equal(
-    entry.idx,
-    Math.max(...entries.map((e) => e.idx)),
-    `${tag} is the last entry`,
+  // Only the shared allowed followers (the open 0036 to 0039) may follow.
+  // An entry may be absent, but a present one must match.
+  const following: Record<number, string> = {
+    36: '0036_assignment_review',
+    37: '0037_friend_challenges',
+    38: '0038_planner_schedule',
+    39: '0039_project_showcase',
+  };
+  const later = entries.filter((e) => e.idx > entry.idx);
+  assert.ok(
+    later.every((e) => following[e.idx] === e.tag),
+    `only the allowed followers come after ${tag}`,
   );
   assert.equal(
     entries.find((e) => e.idx === idx - 1)?.tag,
@@ -557,7 +565,7 @@ test(`A1: journal has ${tag} once, last, idx ${idx}, right after ${previousTag},
   );
   assert.equal(entry.when, when, 'when = previous tail + 86400000');
   assert.equal(entry.breakpoints, true, 'breakpoints: true');
-  const others = entries.filter((e) => e !== entry);
+  const others = entries.filter((e) => e !== entry && !later.includes(e));
   assert.ok(
     others.every((e) => Number(e.tag.slice(0, 4)) < idx),
     `no other entry numbered ${idx} or later`,
