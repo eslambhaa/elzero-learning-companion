@@ -2035,13 +2035,13 @@ test('AC20: supabase/, .github/, apps/api/ and packages/ are unchanged (build ou
     ],
     [
       '../../api/',
-      // re-taken for #41 assignments-live + #176 + #123 (merge)
-      '9a40bb5130f465d90fc618d9d05924d06c90244ce42463751eff2e4e65133fb9',
+      // re-taken for #41 assignments-live + #176 + #123 + #84c (merge)
+      '744e88976b4eb5fd33e9727dec151648947b202258e75fc31e7adb96bc11d9cc',
     ],
     [
       '../../../packages/',
-      // re-taken for #41 assignments-live + #176 + #123 (merge)
-      'f4cfdfe4db9024504628041fe76df93f52735adbd010be7df22ee52052fd0df0',
+      // re-taken for #41 assignments-live + #176 + #123 + #84c (merge)
+      'a777d35d852c328977834caedb8fe31808073f1d64e709dd5fa4df31549dcc76',
     ],
   ] as const)
     assert.equal(treeDigest(path), digest, `${path} is unchanged`);

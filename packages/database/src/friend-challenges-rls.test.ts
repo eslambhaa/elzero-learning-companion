@@ -203,7 +203,7 @@ after(() => database.close());
 
 // --- A1: journal and file -------------------------------------------------------
 
-test('A1: journal has 0037_friend_challenges once, idx 37, when 1766880000000, last, right after the previous tail', () => {
+test('A1: journal has 0037_friend_challenges once, idx 37, when 1766880000000, right after the previous tail, followed only by 0038_planner_schedule', () => {
   const entries = journal();
   const mine = entries.filter((e) => e.tag === tag);
   assert.equal(mine.length, 1, 'one 0037_friend_challenges entry');
@@ -216,8 +216,16 @@ test('A1: journal has 0037_friend_challenges once, idx 37, when 1766880000000, l
     true,
     'breakpoints',
   );
-  assert.equal(entries.at(-1), entry, 'last entry');
-  const others = entries.filter((e) => e !== entry);
+  // Only 0038_planner_schedule (#84c) may follow 0037.
+  const following: Record<number, string> = {
+    38: '0038_planner_schedule',
+  };
+  const later = entries.filter((e) => e.idx > entry.idx);
+  assert.ok(
+    later.every((e) => following[e.idx] === e.tag && e.when > entry.when),
+    'only 0038_planner_schedule comes after 0037, and later',
+  );
+  const others = entries.filter((e) => e !== entry && !later.includes(e));
   assert.ok(
     others.every((e) => Number(e.tag.slice(0, 4)) < idx && e.idx < idx),
     'no other entry numbered 0037 or later',
