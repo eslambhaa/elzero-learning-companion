@@ -160,12 +160,13 @@ test('AC1: journal has idx 25 / 0025_admin_roles as the last entry, after 0024_c
     36: '0036_assignment_review',
     37: '0037_friend_challenges',
     38: '0038_planner_schedule',
+    39: '0039_project_showcase',
   };
   assert.ok(
     journal.entries
       .filter((e) => e.idx > 25)
       .every((e) => later[e.idx] === e.tag),
-    'only 0026_review_queue, 0027_admin_actions, 0028_notifications, 0029_analytics, 0030_audit_uuid_ids, 0031_idempotency_key_retention, 0032_code_drafts, 0033_certificate_public_links, 0034_lesson_read_ids, 0035_content_removal, 0036_assignment_review, 0037_friend_challenges and 0038_planner_schedule after 0025',
+    'only 0026_review_queue, 0027_admin_actions, 0028_notifications, 0029_analytics, 0030_audit_uuid_ids, 0031_idempotency_key_retention, 0032_code_drafts, 0033_certificate_public_links, 0034_lesson_read_ids, 0035_content_removal, 0036_assignment_review, 0037_friend_challenges, 0038_planner_schedule and 0039_project_showcase after 0025',
   );
   assert.equal(
     journal.entries.filter((e) => e.idx === 25).length,

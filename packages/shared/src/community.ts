@@ -73,6 +73,8 @@ export const communityStatusSchema = z.object({
   joined: z.boolean(),
   alias: z.string().optional(),
   invitation_eligible: z.literal(true).optional(),
+  // Present only while a moderator has paused the learner's access (#124).
+  suspended: z.literal(true).optional(),
 });
 export type CommunityStatus = z.infer<typeof communityStatusSchema>;
 
