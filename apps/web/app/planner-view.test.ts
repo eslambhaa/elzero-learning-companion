@@ -17,22 +17,31 @@ import {
   etaResponseSchema,
   habitsConfig,
   planResponseSchema,
-  reviewQueueResponseSchema,
+  reviewItemResponseSchema,
+  reviewScheduleConfig,
+  reviewScheduleResponseSchema,
+  streakConfig,
   studyTodayResponseSchema,
+  weekPlanConfig,
+  weekResponseSchema,
   weeklySummaryResponseSchema,
   type EtaResponse,
   type PlanResponse,
-  type ReviewQueueResponse,
+  type ReviewScheduleResponse,
   type StudyTodayResponse,
+  type WeekResponse,
   type WeeklySummaryResponse,
 } from '@elzero/shared';
 import { habitsText } from './habits-view';
 
 // #84b: the planner page /planner restyled to the Figma Planner frames.
-// Spec: .abdy/jobs/84b/spec.md.
+// Spec: .abdy/jobs/84b/spec.md; #84c Part B (week plan, spaced review):
+// .abdy/jobs/84c/spec.md A20 to A29.
 // Contract (beyond the spec text):
 // - planner/planner-board.tsx (server, no 'use client') exports
-//   PlannerBoard({ locale, today, eta, plan, review, week, timeZone, timer }),
+//   PlannerBoard({ locale, today, eta, plan, review, week, weekPlan,
+//   timeZone, timer }); since #84c `review` is the getReviewSchedule() result
+//   and `weekPlan` the getWeek() result.
 //   PlannerHeader({ locale }) and PlannerSignedOut({ locale }). `today`, `eta`,
 //   `plan`, `review` and `week` are the api-client results ({ ok: true, data }
 //   | { ok: false, error }), `timeZone` the saved zone or null and `timer` the
@@ -45,13 +54,22 @@ import { habitsText } from './habits-view';
 //   text with every tag removed (no space added in place of a tag).
 // - planner/planner-view.tsx still exports PlannerView({ locale, initial,
 //   actions }).
+// - #84c: planner/week-plan-form.tsx and planner/review-actions.tsx are the
+//   two new client islands; planner/actions.ts adds saveWeekPlanAction and
+//   saveReviewAction. planner-copy.ts adds weekdayText(locale, date, 'short'
+//   | 'long'), dueText(locale, today, dueOn) returning { tone, text },
+//   weekPlanValues(week) (the 7 form values in week order),
+//   isoMinutes(week, values) (week order back to ISO order) and
+//   weekPlanErrors(values) (one message key or null per field).
 // Class names read: planner-page, planner-header, eyebrow, planner-eta,
 // planner-eta-chip, planner-layout, planner-main, planner-side,
 // planner-timer-area, planner-timer, planner-card-head, planner-timer-body,
 // planner-clock, planner-controls, planner-estimate, planner-today,
 // planner-plan, planner-plan-list, planner-plan-item, planner-review,
 // planner-review-list, planner-review-item, planner-week, planner-week-stats,
-// planner-signed-out, habits-card, dashboard-pill-*.
+// planner-signed-out, habits-card, dashboard-pill-*; #84c: planner-week-plan,
+// planner-days, planner-day, planner-day-today, planner-week-plan-form,
+// planner-review-due, planner-review-actions.
 
 // --- Harness -----------------------------------------------------------------
 
@@ -330,18 +348,28 @@ const planData = (items?: PlanResponse['items']): PlanResponse =>
 
 const lessonOne = 'lsn-one-arrays';
 const lessonTwo = 'lsn-two-dom';
-const reviewItem = (lessonKey: string, title: string, updatedAt: string) => ({
-  lessonKey,
-  title,
-  updatedAt,
-});
+// #84c: the review list is the spaced-review schedule. "Today" is the API's
+// own day; the page never reads the clock.
+const reviewToday = '2026-12-14';
+const reviewItem = (
+  lessonKey: string,
+  title: string,
+  dueOn: string,
+  step = 0,
+  lastReviewedOn: string | null = null,
+) => ({ lessonKey, title, step, dueOn, lastReviewedOn });
 const reviewData = (
-  items?: ReviewQueueResponse['items'],
-): ReviewQueueResponse =>
-  reviewQueueResponseSchema.parse({
+  items?: ReviewScheduleResponse['items'],
+  today = reviewToday,
+): ReviewScheduleResponse =>
+  reviewScheduleResponseSchema.parse({
+    configVersion: 1,
+    today,
     items: items ?? [
-      reviewItem(lessonOne, 'Arrays and loops', '2026-12-13T22:30:00Z'),
-      reviewItem(lessonTwo, 'الدوال والنطاق', '2026-12-10T08:00:00Z'),
+      // Overdue by a day, after two reviews.
+      reviewItem(lessonOne, 'Arrays and loops', '2026-12-13', 2, '2026-12-06'),
+      // Flagged with no schedule yet: due today at step 0.
+      reviewItem(lessonTwo, 'الدوال والنطاق', reviewToday),
     ],
   });
 const manyReviews = (n: number) =>
@@ -350,10 +378,82 @@ const manyReviews = (n: number) =>
       reviewItem(
         `lsn-item-${String.fromCharCode(97 + i)}`,
         `Lesson ${String.fromCharCode(65 + i)}`,
-        '2026-12-12T10:00:00Z',
+        reviewToday,
       ),
     ),
   );
+
+// The week of Sunday 13 to Saturday 19 December 2026, today Monday 14th.
+// minutes are in ISO order (Monday first); days in week order (Sunday first).
+// Sunday missed 15 of 60 minutes; they carry over 3 a day to today and the
+// four later days with a plan above 0 (Wednesday is a rest day).
+const weekPlanDay = (
+  date: string,
+  weekday: number,
+  plannedMinutes: number | null,
+  suggestedMinutes: number | null,
+  focusMinutes = 0,
+  completedItems = 0,
+  streak: 'counted' | 'grace' | 'none' = 'none',
+) => ({
+  date,
+  weekday,
+  plannedMinutes,
+  suggestedMinutes,
+  focusMinutes,
+  completedItems,
+  streak,
+});
+const weekPlanData = (over: Partial<WeekResponse> = {}): WeekResponse =>
+  weekResponseSchema.parse({
+    configVersion: 1,
+    today: '2026-12-14',
+    weekStart: '2026-12-13',
+    plan: 'week_plan',
+    minutes: [60, 60, 0, 60, 60, 60, 60],
+    dailyTasksGoal: 3,
+    days: [
+      weekPlanDay('2026-12-13', 7, 60, null, 45, 2, 'counted'),
+      weekPlanDay('2026-12-14', 1, 60, 63, 20, 1, 'grace'),
+      weekPlanDay('2026-12-15', 2, 60, 63),
+      weekPlanDay('2026-12-16', 3, 0, 0),
+      weekPlanDay('2026-12-17', 4, 60, 63),
+      weekPlanDay('2026-12-18', 5, 60, 63),
+      weekPlanDay('2026-12-19', 6, 60, 63),
+    ],
+    ...over,
+  });
+// No template: every day follows the 45-minute daily goal.
+const dailyGoalWeek = () =>
+  weekPlanData({
+    plan: 'daily_goal',
+    minutes: null,
+    days: [
+      weekPlanDay('2026-12-13', 7, 45, null, 45, 1, 'counted'),
+      weekPlanDay('2026-12-14', 1, 45, 45),
+      weekPlanDay('2026-12-15', 2, 45, 45),
+      weekPlanDay('2026-12-16', 3, 45, 45),
+      weekPlanDay('2026-12-17', 4, 45, 45),
+      weekPlanDay('2026-12-18', 5, 45, 45),
+      weekPlanDay('2026-12-19', 6, 45, 45),
+    ],
+  });
+// No template and no goal: no day has a plan.
+const noPlanWeek = () =>
+  weekPlanData({
+    plan: 'none',
+    minutes: null,
+    dailyTasksGoal: null,
+    days: [
+      weekPlanDay('2026-12-13', 7, null, null, 30, 3, 'counted'),
+      weekPlanDay('2026-12-14', 1, null, null, 10, 0),
+      weekPlanDay('2026-12-15', 2, null, null),
+      weekPlanDay('2026-12-16', 3, null, null),
+      weekPlanDay('2026-12-17', 4, null, null),
+      weekPlanDay('2026-12-18', 5, null, null),
+      weekPlanDay('2026-12-19', 6, null, null),
+    ],
+  });
 
 const weekData = (
   over: Partial<WeeklySummaryResponse> = {},
@@ -400,8 +500,9 @@ type BoardProps = {
   today?: Result<StudyTodayResponse>;
   eta?: Result<EtaResponse>;
   plan?: Result<PlanResponse>;
-  review?: Result<ReviewQueueResponse>;
+  review?: Result<ReviewScheduleResponse>;
   week?: Result<WeeklySummaryResponse>;
+  weekPlan?: Result<WeekResponse>;
   timeZone?: string | null;
   timeZoneFailed?: boolean;
 };
@@ -424,6 +525,7 @@ async function renderBoard(props: BoardProps = {}) {
       plan: ok(planData()),
       review: ok(reviewData()),
       week: ok(weekData()),
+      weekPlan: ok(weekPlanData()),
       timeZone: 'Africa/Cairo',
       timer: createElement(View, {
         locale,
@@ -491,9 +593,10 @@ const t = {
     openCourse: 'Open course',
     defaults:
       'Where a daily goal is not saved, the plan assumes 3 tasks and about 20 min per task.',
+    // #84b's line; #84c removes it (A25).
     weekly:
       'A weekly schedule is not available yet; this plan is for today only.',
-    review: 'Review later',
+    review: 'Spaced review',
     openLesson: 'Open lesson',
     flagged: 'Flagged on ',
     limit: 'Showing the newest 20 flagged lessons.',
@@ -543,7 +646,7 @@ const t = {
     defaults:
       'حين لا يكون هدف يومي محفوظًا، تفترض الخطة ٣ مهام وحوالي ٢٠ دقيقة لكل مهمة.',
     weekly: 'جدول الأسبوع غير متاح بعد؛ هذه الخطة لليوم فقط.',
-    review: 'مراجعة لاحقًا',
+    review: 'المراجعة المتباعدة',
     openLesson: 'افتح الدرس',
     flagged: 'أُضيف للمراجعة في ',
     limit: 'يظهر هنا آخر ٢٠ من الدروس المحددة للمراجعة.',
@@ -557,6 +660,70 @@ const t = {
   },
 } as const;
 
+// #84c Part B copy (spec A22 to A26).
+const w = {
+  en: {
+    title: "This week's plan",
+    edit: 'Edit week plan',
+    today: 'Today',
+    counted: 'Counted for your streak',
+    grace: 'Counted with the 12-hour grace',
+    note: 'Focus minutes are a timer estimate; done items include ones you marked yourself.',
+    dailyGoal: 'Every day follows your daily goal.',
+    none: 'Set the minutes for each day with Edit week plan, or save a daily minutes goal.',
+    noPlanDay: 'No plan',
+    save: 'Save',
+    useDaily: 'Use my daily goal',
+    cancel: 'Cancel',
+    fieldError: 'Enter a whole number from 0 to 480 in steps of 5.',
+    overdue: 'Overdue',
+    dueToday: 'Due today',
+    tomorrow: 'Tomorrow',
+    markReviewed: 'Mark reviewed',
+    changeDate: 'Change date',
+    newDate: 'New review date',
+    changed: 'This item changed on another device; showing the latest.',
+    gone: 'This lesson is no longer in your review list.',
+    steps: 'Review gaps grow step by step: 1, 3, 7, 14, then every 30 days.',
+    reviewStep1: 'Review 1',
+    reviewStep2: 'Review 2',
+    reviewStep10: 'Review 10',
+    failed: 'That did not work. Try again.',
+    rateLimited: 'Too many changes. Wait a moment and try again.',
+    unavailable: 'The planner service is unavailable.',
+  },
+  ar: {
+    title: 'خطة الأسبوع',
+    edit: 'تعديل خطة الأسبوع',
+    today: 'اليوم',
+    counted: 'يوم محتسب في السلسلة',
+    grace: 'محتسب بمهلة ١٢ ساعة',
+    note: 'دقائق التركيز تقدير من المؤقت، والمهام المكتملة تشمل ما علّمته بنفسك.',
+    dailyGoal: 'كل الأيام تتبع هدفك اليومي.',
+    none: 'حدّد دقائق كل يوم من تعديل خطة الأسبوع، أو احفظ هدفًا يوميًا للدقائق.',
+    noPlanDay: 'لا خطة',
+    save: 'حفظ',
+    useDaily: 'استخدم هدفي اليومي',
+    cancel: 'إلغاء',
+    fieldError: 'أدخل عددًا صحيحًا من ٠ إلى ٤٨٠ بخطوات من ٥.',
+    overdue: 'متأخرة',
+    dueToday: 'اليوم',
+    tomorrow: 'غدًا',
+    markReviewed: 'تمت المراجعة',
+    changeDate: 'تغيير الموعد',
+    newDate: 'موعد المراجعة الجديد',
+    changed: 'تغيّر هذا العنصر من جهاز آخر؛ تم عرض الأحدث.',
+    gone: 'لم يعد هذا الدرس في قائمة المراجعة.',
+    steps: 'تتباعد المراجعات خطوة بخطوة: ١ و٣ و٧ و١٤ ثم كل ٣٠ يومًا.',
+    reviewStep1: 'المراجعة ١',
+    reviewStep2: 'المراجعة ٢',
+    reviewStep10: 'المراجعة ١٠',
+    failed: 'لم تنجح العملية. حاول مرة أخرى.',
+    rateLimited: 'تغييرات كثيرة. انتظر لحظة ثم حاول مرة أخرى.',
+    unavailable: 'خدمة المخطط غير متاحة.',
+  },
+} as const;
+
 const titles = (box: string) =>
   [...box.matchAll(/<h3\b[^>]*>([\s\S]*?)<\/h3>/g)].map((m) => ({
     inner: m[1]!,
@@ -567,7 +734,7 @@ const withoutHrefs = (html: string) => html.replace(/\bhref="[^"]*"/g, '');
 
 // --- AC 1, 2, 30: page, loading and boundaries --------------------------------
 
-test('AC1: the page checks sign-in first, then reads all six results in one Promise.all and passes the timer slot', () => {
+test('AC1 and A21: the page checks sign-in first, then reads all seven results in one Promise.all and passes the timer slot', () => {
   const page = read('./planner/page.tsx');
   assert.doesNotMatch(page, /['"]use client['"]/);
   assert.match(
@@ -582,13 +749,15 @@ test('AC1: the page checks sign-in first, then reads all six results in one Prom
     /if\s*\(\s*!\s*\w+\s*\)\s*return\s*\(?\s*<PlannerSignedOut\s+locale=\{locale\}\s*\/>/,
   );
   assert.ok(out >= 0, 'signed out renders <PlannerSignedOut locale />');
+  // #84c (A21): the review list comes from the schedule, plus the week.
   const reads = [
     'getStudyToday',
     'getEta',
     'getPlan',
-    'getReviewQueue',
+    'getReviewSchedule',
     'getWeeklySummary',
     'getSavedPreferences',
+    'getWeek',
   ];
   for (const name of reads) {
     const call = `${name}(`;
@@ -599,11 +768,20 @@ test('AC1: the page checks sign-in first, then reads all six results in one Prom
     assert.equal(page.split(call).length - 1, 1, `${call} is called once`);
   }
   const alls = [...page.matchAll(/Promise\.all\(\[([\s\S]*?)\]\)/g)].filter(
-    (m) => /get(StudyToday|Eta|Plan|ReviewQueue|WeeklySummary)\(/.test(m[1]!),
+    (m) =>
+      /get(StudyToday|Eta|Plan|ReviewSchedule|ReviewQueue|WeeklySummary|Week)\(/.test(
+        m[1]!,
+      ),
   );
   assert.equal(alls.length, 1, 'one data Promise.all');
   for (const name of reads)
     assert.match(alls[0]![1]!, new RegExp(`\\b${name}\\(\\)`), name);
+  // In this order (A21).
+  assert.deepEqual(
+    [...alls[0]![1]!.matchAll(/\b(get\w+)\(\)/g)].map((m) => m[1]),
+    reads,
+  );
+  assert.doesNotMatch(page, /getReviewQueue/, 'the dashboard keeps it');
   const board = page.slice(page.search(/<PlannerBoard\b/));
   assert.ok(page.search(/<PlannerBoard\b/) > out, 'the board after the check');
   for (const prop of [
@@ -613,6 +791,7 @@ test('AC1: the page checks sign-in first, then reads all six results in one Prom
     'plan',
     'review',
     'week',
+    'weekPlan',
     'timeZone',
     'timer',
   ])
@@ -665,6 +844,7 @@ test('AC2: loading renders the header without an estimate and a status line, wit
 test('AC30 and AC31: no client code, fetch, writes, storage or clock in the server planner files; no new dependency', () => {
   const dir = new URL('./planner/', import.meta.url);
   const files = readdirSync(dir).filter((name) => /\.(ts|tsx)$/.test(name));
+  // #84c adds the two client islands (A24, A26).
   assert.deepEqual([...files].sort(), [
     'actions.ts',
     'loading.tsx',
@@ -672,6 +852,8 @@ test('AC30 and AC31: no client code, fetch, writes, storage or clock in the serv
     'planner-board.tsx',
     'planner-copy.ts',
     'planner-view.tsx',
+    'review-actions.tsx',
+    'week-plan-form.tsx',
   ]);
   for (const name of [
     'planner-board.tsx',
@@ -692,6 +874,21 @@ test('AC30 and AC31: no client code, fetch, writes, storage or clock in the serv
         /import\s*\{[^}]*\}\s*from\s*'[./]*api-client'/,
         `${name} imports no api-client value`,
       );
+  }
+  // #84c islands: client code that writes only through the server actions.
+  for (const name of ['week-plan-form.tsx', 'review-actions.tsx']) {
+    const source = readFileSync(new URL(name, dir), 'utf8');
+    assert.match(source, /^'use client';/, name);
+    assert.doesNotMatch(source, /\bfetch\(/, name);
+    assert.doesNotMatch(source, /\bmethod:/, name);
+    assert.doesNotMatch(source, /localStorage|sessionStorage/, name);
+    assert.doesNotMatch(source, /Date\.now\(\)|new Date\(\)/, name);
+    assert.doesNotMatch(
+      source,
+      /import\s*\{[^}]*\}\s*from\s*'[./]*api-client'/,
+      `${name} imports no api-client value`,
+    );
+    assert.match(source, /from '\.\/actions'/, `${name}: the server actions`);
   }
   const pkg = JSON.parse(read('../package.json')) as {
     dependencies: Record<string, string>;
@@ -718,11 +915,24 @@ test('AC30 and AC31: no client code, fetch, writes, storage or clock in the serv
 const sha = (path: string) =>
   createHash('sha256').update(read(path)).digest('hex');
 
-test('AC6 and AC30: actions.ts, planner-timer.ts and planner-timer.test.ts are unchanged', () => {
+/** The timer actions of actions.ts: from their comment to reloadToday's end. */
+const timerActions = (source: string) => {
+  const start = source.indexOf('// The timer controls call these');
+  const last = source.indexOf('export async function reloadToday()');
+  assert.ok(start >= 0 && last > start, 'the timer actions');
+  return source.slice(start, source.indexOf('\n}\n', last) + 3);
+};
+
+test('AC6 and AC30: the timer actions, planner-timer.ts and planner-timer.test.ts are unchanged', () => {
+  // #84c adds two actions to actions.ts (A24, A26), so the whole-file pin
+  // (358a9804…, #84b) became a pin of the timer block, taken on release
+  // 61f1608 before the change; the block must stay byte-identical.
   assert.equal(
-    sha('./planner/actions.ts'),
-    '358a980434e9a5cca94c8e373617d173853560888c36695aa4669ea82e1fceac',
-    'planner/actions.ts',
+    createHash('sha256')
+      .update(timerActions(read('./planner/actions.ts')))
+      .digest('hex'),
+    'd0160827c3234ffd9f10e1a244ae9d554d994cfd8d6e5ebd916b384a0d4a8568',
+    'planner/actions.ts timer block',
   );
   assert.equal(
     sha('./planner-timer.ts'),
@@ -740,9 +950,19 @@ test('AC6 and AC30: actions.ts, planner-timer.ts and planner-timer.test.ts are u
   ]
     .map((m) => m[1])
     .sort();
-  assert.deepEqual(names, ['reloadToday', 'sendTimerAction', 'startTimer']);
+  assert.deepEqual(names, [
+    'reloadToday',
+    'saveReviewAction',
+    'saveWeekPlanAction',
+    'sendTimerAction',
+    'startTimer',
+  ]);
+  assert.match(actions, /^'use server';/);
   assert.match(actions, /idempotencyKeySchema\.safeParse\(/);
   assert.match(actions, /studySessionActionSchema\.safeParse\(/);
+  assert.match(actions, /weekPlanPutSchema\.safeParse\(/);
+  assert.match(actions, /reviewActionSchema\.safeParse\(/);
+  assert.match(actions, /contentKeySchema\.safeParse\(/);
 });
 
 test('AC6: the island keeps every timer call, effect and string', () => {
@@ -1016,7 +1236,7 @@ test('AC4: weeksText covers the Arabic plural forms and English', async () => {
 
 // --- AC 5, 27: layout and outline -------------------------------------------------------
 
-test('AC5 and AC27: DOM order header, main (timer area, plan), side (review, summary); headings follow it', async () => {
+test('AC5, AC27 and A22: DOM order header, main (timer area, week plan, plan), side (review, summary); headings follow it', async () => {
   for (const locale of ['en', 'ar'] as const) {
     const html = await renderBoard({ locale });
     const layout = byClass(html, 'planner-layout');
@@ -1030,9 +1250,12 @@ test('AC5 and AC27: DOM order header, main (timer area, plan), side (review, sum
     assert.ok(
       indexOfClass(main, 'planner-timer-area') >= 0 &&
         indexOfClass(main, 'planner-timer-area') <
+          indexOfClass(main, 'planner-week-plan') &&
+        indexOfClass(main, 'planner-week-plan') <
           indexOfClass(main, 'planner-plan'),
-      'timer area then plan',
+      'timer area, then the week plan (A22), then plan',
     );
+    assert.ok(!hasClass(side, 'planner-week-plan'), 'the week plan is main');
     assert.ok(
       indexOfClass(side, 'planner-review') >= 0 &&
         indexOfClass(side, 'planner-review') <
@@ -1056,13 +1279,14 @@ test('AC5 and AC27: DOM order header, main (timer area, plan), side (review, sum
       'today card then the estimate hint',
     );
     const outline = headings(html).filter((h) => /^h[12]/.test(h));
-    assert.equal(outline.length, 6, outline.join(' | '));
+    assert.equal(outline.length, 7, outline.join(' | '));
     assert.equal(outline[0], `h1 ${t[locale].h1}`);
     assert.equal(outline[1], `h2 ${t[locale].timer}`);
     assert.ok(outline[2]!.startsWith(`h2 ${t[locale].today}`), outline[2]);
-    assert.equal(outline[3], `h2 ${t[locale].plan}`);
-    assert.equal(outline[4], `h2 ${t[locale].review}`);
-    assert.equal(outline[5], `h2 ${t[locale].week}`);
+    assert.equal(outline[3], `h2 ${w[locale].title}`);
+    assert.equal(outline[4], `h2 ${t[locale].plan}`);
+    assert.equal(outline[5], `h2 ${t[locale].review}`);
+    assert.equal(outline[6], `h2 ${t[locale].week}`);
     assert.equal((html.match(/<h1\b/g) ?? []).length, 1);
     assert.equal(
       (html.match(/<h3\b/g) ?? []).length,
@@ -1083,7 +1307,10 @@ test('AC27: every svg is aria-hidden in every state', async () => {
       plan: failed('failed'),
       review: failed('failed'),
       week: failed('failed'),
+      weekPlan: failed('failed'),
     }),
+    await renderBoard({ locale: 'ar', weekPlan: ok(noPlanWeek()) }),
+    await renderBoard({ weekPlan: ok(dailyGoalWeek()) }),
     await renderSignedOut('en'),
     await renderHeader('ar'),
   ];
@@ -1536,7 +1763,7 @@ test('AC14 follow-up: with one goal missing, the line names only the default in 
   assert.match(ar, /<bdi>٣<\/bdi>/);
 });
 
-test('AC15 and AC16: empty, failed, and the weekly-schedule line last in every state', async () => {
+test('AC15, AC16 and A25: empty and failed; the weekly-schedule line is gone, so the card ends with its own last line', async () => {
   for (const locale of ['en', 'ar'] as const) {
     const states: Result<PlanResponse>[] = [
       ok(planData()),
@@ -1550,7 +1777,17 @@ test('AC15 and AC16: empty, failed, and the weekly-schedule line last in every s
         await renderBoard({ locale, plan, today: ok(noGoals()) }),
       );
       const all = lines(box);
-      assert.equal(all.at(-1), t[locale].weekly, `${locale} last line`);
+      // #84c (A25): the weekly line is removed in every state.
+      assert.ok(!all.includes(t[locale].weekly), `${locale}: no weekly line`);
+      assert.equal(
+        all.at(-1),
+        !plan.ok
+          ? plan.error === 'unauthenticated'
+            ? habitsText[locale].signIn
+            : habitsText[locale].error
+          : t[locale].defaults,
+        `${locale}: the card's own last line`,
+      );
       assert.doesNotMatch(box, /<button\b/);
       if (!plan.ok) {
         assert.ok(!hasClass(box, 'planner-plan-list'));
@@ -1591,10 +1828,12 @@ test('AC17: the review card head with the icon, the title and a neutral count ch
     );
     const head = byClass(box, 'habits-card-head');
     assert.match(head, /<h2 id="planner-review-title">/);
+    // #84c (A26): "Spaced review"; the dashboard keeps habitsText's title.
     assert.equal(
       flat(head.match(/<h2\b[^>]*>([\s\S]*?)<\/h2>/)?.[1] ?? ''),
-      habitsText[locale].reviewTitle,
+      t[locale].review,
     );
+    assert.notEqual(t[locale].review, habitsText[locale].reviewTitle);
     assert.ok(svgCount(head.split('<h2')[0]!) >= 1, 'the refresh icon');
     assert.deepEqual(badges(head), [
       { tone: 'neutral', text: locale === 'en' ? '2 lessons' : 'درسان' },
@@ -1633,7 +1872,7 @@ test('AC17: lessonsText and the chip cover the Arabic plural forms and English',
   }
 });
 
-test('AC18: items in API order: <bdi> title, the flag date, an Open lesson link; no key, due label or course chip', async () => {
+test('AC18 and A26: items in API order: <bdi> title, the due label, the review step, an Open lesson link and the two actions; no key or course chip', async () => {
   for (const locale of ['en', 'ar'] as const) {
     const box = reviewBox(await renderBoard({ locale }));
     const list = byClass(box, 'planner-review-list');
@@ -1656,50 +1895,125 @@ test('AC18: items in API order: <bdi> title, the flag date, an Open lesson link;
       );
       assert.match(link[0]!.inner, /<span class="visually-hidden">/);
       assert.match(link[0]!.cls, /\bdashboard-pill-outlined\b/);
-      assert.equal(badges(item).length, 0, 'no course chip or due label');
-      assert.doesNotMatch(item, /<button\b/);
+      // One due label and no course chip (D8).
+      assert.deepEqual(
+        badges(item),
+        [
+          [{ tone: 'warning', text: w[locale].overdue }],
+          [{ tone: 'info', text: w[locale].dueToday }],
+        ][i],
+      );
+      assert.ok(!lines(item).some((l) => l.startsWith(t[locale].flagged)));
+      const actions = buttons(item);
+      assert.deepEqual(
+        actions.map((b) => b.text),
+        [
+          `${w[locale].markReviewed}: ${['Arrays and loops', 'الدوال والنطاق'][i]}`,
+          `${w[locale].changeDate}: ${['Arrays and loops', 'الدوال والنطاق'][i]}`,
+          w[locale].save,
+        ],
+      );
     });
+    // "Review {step}" only after a first review.
+    assert.ok(lines(items[0]!).includes(w[locale].reviewStep2));
+    assert.ok(
+      !lines(items[1]!).some((l) => /^(Review|المراجعة) /.test(l)),
+      'step 0 has no step line',
+    );
     for (const key of [lessonOne, lessonTwo])
       assert.ok(!withoutHrefs(box).includes(key), `${key} as text`);
   }
 });
 
-test('AC18 and AC19: the flag date follows the saved zone, else UTC with a note, whatever process.env.TZ is', async () => {
-  for (const zone of ['UTC', 'Asia/Tokyo', 'America/Los_Angeles'])
+test('A26: the due label reads dueOn against the API today: overdue, today, tomorrow and in n days with the Arabic forms', async () => {
+  const at = (dueOn: string) =>
+    reviewData([reviewItem(lessonOne, 'Arrays and loops', dueOn)]);
+  const cases: [string, string, string, string][] = [
+    ['2026-12-01', 'warning', 'Overdue', 'متأخرة'],
+    ['2026-12-13', 'warning', 'Overdue', 'متأخرة'],
+    ['2026-12-14', 'info', 'Due today', 'اليوم'],
+    ['2026-12-15', 'neutral', 'Tomorrow', 'غدًا'],
+    ['2026-12-16', 'neutral', 'In 2 days', 'بعد يومين'],
+    ['2026-12-17', 'neutral', 'In 3 days', 'بعد ٣ أيام'],
+    ['2026-12-25', 'neutral', 'In 11 days', 'بعد ١١ يومًا'],
+    // Across a month and a year.
+    ['2027-01-13', 'neutral', 'In 30 days', 'بعد ٣٠ يومًا'],
+    ['2027-03-14', 'neutral', 'In 90 days', 'بعد ٩٠ يومًا'],
+  ];
+  for (const zone of ['UTC', 'Pacific/Kiritimati', 'America/Los_Angeles'])
     await inZone(zone, async () => {
-      for (const locale of ['en', 'ar'] as const) {
-        const cairo = allByClass(
-          reviewBox(await renderBoard({ locale })),
-          'planner-review-item',
-        )[0]!;
-        const time = cairo.match(
-          /<time\b[^>]*dateTime="2026-12-13T22:30:00Z"[^>]*>([\s\S]*?)<\/time>/,
+      for (const [dueOn, tone, en, ar] of cases) {
+        const enBox = reviewBox(await renderBoard({ review: ok(at(dueOn)) }));
+        assert.deepEqual(
+          badges(byClass(enBox, 'planner-review-item')),
+          [{ tone, text: en }],
+          `${zone} en ${dueOn}`,
         );
-        assert.ok(time, `${zone} ${locale}: the <time>`);
-        const line = lines(cairo).find((l) => l.startsWith(t[locale].flagged));
-        assert.equal(
-          line,
-          locale === 'en'
-            ? 'Flagged on December 14, 2026'
-            : 'أُضيف للمراجعة في ١٤ ديسمبر ٢٠٢٦',
-          `${zone} ${locale} Cairo`,
+        const arBox = reviewBox(
+          await renderBoard({ locale: 'ar', review: ok(at(dueOn)) }),
         );
-        const cairoBox = reviewBox(await renderBoard({ locale }));
-        assert.ok(!lines(cairoBox).includes(t[locale].utc), 'no UTC note');
-        for (const timeZone of [null, 'Not/AZone']) {
-          const box = reviewBox(await renderBoard({ locale, timeZone }));
-          const first = allByClass(box, 'planner-review-item')[0]!;
-          assert.equal(
-            lines(first).find((l) => l.startsWith(t[locale].flagged)),
-            locale === 'en'
-              ? 'Flagged on December 13, 2026'
-              : 'أُضيف للمراجعة في ١٣ ديسمبر ٢٠٢٦',
-            `${zone} ${locale} ${timeZone}`,
-          );
-          assert.ok(lines(box).includes(t[locale].utc), 'the UTC note');
-        }
+        assert.deepEqual(
+          badges(byClass(arBox, 'planner-review-item')),
+          [{ tone, text: ar }],
+          `${zone} ar ${dueOn}`,
+        );
       }
     });
+  const dueText = await helper('dueText');
+  for (const [dueOn, tone, en, ar] of cases) {
+    const enDue = dueText('en', '2026-12-14', dueOn) as {
+      tone: string;
+      text: unknown;
+    };
+    assert.equal(enDue.tone, tone);
+    assert.equal(plain(enDue.text), en);
+    const arDue = dueText('ar', '2026-12-14', dueOn) as {
+      tone: string;
+      text: unknown;
+    };
+    assert.equal(plain(arDue.text), ar);
+  }
+  // The API's today decides, not the item's own dates.
+  const later = reviewBox(
+    await renderBoard({
+      review: ok(
+        reviewData(
+          [reviewItem(lessonOne, 'Arrays and loops', '2026-12-14')],
+          '2026-12-15',
+        ),
+      ),
+    }),
+  );
+  assert.deepEqual(badges(byClass(later, 'planner-review-item')), [
+    { tone: 'warning', text: 'Overdue' },
+  ]);
+});
+
+test('A26: the review step line, the steps line from the config, and the helpers keep the calendar dates', async () => {
+  assert.deepEqual(reviewScheduleConfig.intervalsDays, [1, 3, 7, 14, 30]);
+  for (const locale of ['en', 'ar'] as const) {
+    const box = reviewBox(await renderBoard({ locale }));
+    assert.ok(lines(box).includes(w[locale].steps), `${locale} steps line`);
+    const steps = reviewBox(
+      await renderBoard({
+        locale,
+        review: ok(
+          reviewData([
+            reviewItem(lessonOne, 'Arrays and loops', '2026-12-20', 1),
+            reviewItem(lessonTwo, 'DOM', '2026-12-20', 10),
+          ]),
+        ),
+      }),
+    );
+    const [one, ten] = allByClass(steps, 'planner-review-item');
+    assert.ok(lines(one!).includes(w[locale].reviewStep1), `${locale} 1`);
+    assert.ok(lines(ten!).includes(w[locale].reviewStep10), `${locale} 10`);
+    const empty = reviewBox(
+      await renderBoard({ locale, review: ok(reviewData([])) }),
+    );
+    assert.ok(!lines(empty).includes(w[locale].steps), 'not when empty');
+  }
+  // The helpers the copy tests pin still read calendar dates from their parts.
   const flaggedDateText = await helper('flaggedDateText');
   assert.equal(
     plain(flaggedDateText('en', '2026-12-13T22:30:00Z', 'Africa/Cairo')),
@@ -1724,6 +2038,29 @@ test('AC18 and AC19: the flag date follows the saved zone, else UTC with a note,
   );
 });
 
+test('AC19 and A26: the UTC note follows the saved zone whatever process.env.TZ is; the due label never moves with it', async () => {
+  for (const zone of ['UTC', 'Asia/Tokyo', 'America/Los_Angeles'])
+    await inZone(zone, async () => {
+      for (const locale of ['en', 'ar'] as const) {
+        const cairoBox = reviewBox(await renderBoard({ locale }));
+        assert.ok(!lines(cairoBox).includes(t[locale].utc), 'no UTC note');
+        const first = allByClass(cairoBox, 'planner-review-item')[0]!;
+        assert.deepEqual(badges(first), [
+          { tone: 'warning', text: w[locale].overdue },
+        ]);
+        for (const timeZone of [null, 'Not/AZone']) {
+          const box = reviewBox(await renderBoard({ locale, timeZone }));
+          assert.deepEqual(
+            badges(allByClass(box, 'planner-review-item')[0]!),
+            [{ tone: 'warning', text: w[locale].overdue }],
+            `${zone} ${locale} ${timeZone}`,
+          );
+          assert.ok(lines(box).includes(t[locale].utc), 'the UTC note');
+        }
+      }
+    });
+});
+
 test('AC19 follow-up: a saved UTC or GMT zone shows no "not saved" note; a failed read never claims it is unsaved', async () => {
   const unread = {
     en: 'Dates follow UTC because your time zone could not be read.',
@@ -1735,12 +2072,10 @@ test('AC19 follow-up: a saved UTC or GMT zone shows no "not saved" note; a faile
       assert.ok(!lines(box).includes(t[locale].utc), `${locale} ${timeZone}`);
       assert.ok(!lines(box).includes(unread[locale]), `${locale} ${timeZone}`);
       const first = allByClass(box, 'planner-review-item')[0]!;
-      assert.equal(
-        lines(first).find((l) => l.startsWith(t[locale].flagged)),
-        locale === 'en'
-          ? 'Flagged on December 13, 2026'
-          : 'أُضيف للمراجعة في ١٣ ديسمبر ٢٠٢٦',
-        `${locale} ${timeZone}: the date in UTC`,
+      assert.deepEqual(
+        badges(first),
+        [{ tone: 'warning', text: w[locale].overdue }],
+        `${locale} ${timeZone}: the due label from the API's dates`,
       );
     }
     const failedRead = reviewBox(
@@ -1836,6 +2171,8 @@ test('AC20: empty shows reviewEmpty; failed shows CardFailed with no count, list
       assert.ok(!hasClass(box, 'planner-review-list'));
       assert.ok(!lines(box).includes(t[locale].utc), 'no UTC note');
       assert.equal((box.match(/<h3\b/g) ?? []).length, 0);
+      assert.doesNotMatch(box, /<button\b/, 'no review action');
+      assert.ok(!lines(box).includes(w[locale].steps), 'no steps line');
       if (error === 'unauthenticated') {
         assert.equal(banners(box), 0);
         assert.ok(lines(box).includes(habitsText[locale].signIn));
@@ -1996,13 +2333,14 @@ test('AC22 and AC23: "verified" appears only as "not verified" and in the honest
 
 // --- Per-card failure -------------------------------------------------------------
 
-test('AC31: each of today, eta, plan, review and week failed alone leaves the other four rendered', async () => {
+test('AC31 and A22: each of today, eta, plan, review, week and the week plan failed alone leaves the other five rendered', async () => {
   const parts = {
     today: (html: string) => hasClass(html, 'planner-today'),
     eta: (html: string) => hasClass(html, 'planner-eta-chip'),
     plan: (html: string) => hasClass(html, 'planner-plan-list'),
     review: (html: string) => hasClass(html, 'planner-review-list'),
     week: (html: string) => hasClass(html, 'planner-week-stats'),
+    weekPlan: (html: string) => hasClass(html, 'planner-days'),
   };
   for (const locale of ['en', 'ar'] as const)
     for (const broken of Object.keys(parts) as (keyof typeof parts)[]) {
@@ -2018,11 +2356,12 @@ test('AC31: each of today, eta, plan, review and week failed alone leaves the ot
         'planner-plan-title',
         'planner-review-title',
         'planner-week-title',
+        'planner-week-plan-title',
       ])
         assert.ok(html.includes(`aria-labelledby="${id}"`), `${broken}: ${id}`);
       assert.equal(
         banners(html),
-        ['plan', 'review', 'week'].includes(broken) ? 1 : 0,
+        ['plan', 'review', 'week', 'weekPlan'].includes(broken) ? 1 : 0,
         `${locale}: ${broken} banners`,
       );
     }
@@ -2044,13 +2383,11 @@ const bannedText = [
   'Schedule (Flexible)',
   'Grace',
   'سماح',
-  'Spaced',
   'F29',
   'F30',
   'PRD',
   'Quick Review',
   'مراجعة سريعة',
-  'Tomorrow',
   'In 2 days',
   'بعد يومين',
   'Last Week',
@@ -2060,15 +2397,12 @@ const bannedText = [
   '2027',
   '1,240',
   '9 Days',
-  'الأحد',
-  'الإثنين',
-  'الثلاثاء',
-  'الأربعاء',
-  'الخميس',
-  'الجمعة',
-  'السبت',
 ];
-const weekdays = /\b(Sun|Mon|Tue|Wed|Thu|Fri|Sat)\b/;
+// #84c (A29): weekday names now come from Intl at run time, so the rendered
+// text may hold them ("Tomorrow" and "Spaced" are spec text too); no source
+// may spell one out.
+const weekdayLiterals =
+  /\b(?:Sun|Mon|Tue|Wed|Thu|Fri|Sat)(?:day|urday|nesday|sday|rsday)?\b|الأحد|الإثنين|الاثنين|الثلاثاء|الأربعاء|الخميس|الجمعة|السبت/;
 const rawKeys = [
   courseOne,
   courseTwo,
@@ -2081,6 +2415,13 @@ const rawKeys = [
   'insufficient_data',
   'completedItems',
   'timerMinutes',
+  'week_plan',
+  'daily_goal',
+  'plannedMinutes',
+  'suggestedMinutes',
+  'focusMinutes',
+  'lastReviewedOn',
+  'configVersion',
 ];
 
 test('AC28 and AC29: no banned text, key, template text, glyph or bidi mark in any state', async () => {
@@ -2103,6 +2444,21 @@ test('AC28 and AC29: no banned text, key, template text, glyph or bidi mark in a
       review: failed('unavailable'),
       week: failed('unauthenticated'),
     },
+    // #84c: every week plan kind and failure, and the due labels (none at
+    // +2 days, whose text stays banned as a Figma sample).
+    { weekPlan: ok(dailyGoalWeek()) },
+    { weekPlan: ok(noPlanWeek()) },
+    { weekPlan: failed('failed') },
+    { weekPlan: failed('unauthenticated') },
+    {
+      review: ok(
+        reviewData([
+          reviewItem(lessonOne, 'Arrays and loops', '2026-12-15', 1),
+          reviewItem(lessonTwo, 'DOM', '2026-12-17', 3, '2026-12-10'),
+          reviewItem('lsn-three-x', 'CSS', '2027-03-14', 10, '2026-12-14'),
+        ]),
+      ),
+    },
   ];
   for (const locale of ['en', 'ar'] as const) {
     const renders = [
@@ -2116,7 +2472,6 @@ test('AC28 and AC29: no banned text, key, template text, glyph or bidi mark in a
       const text = textOf(html);
       for (const banned of bannedText)
         assert.ok(!text.includes(banned), `${locale}: "${banned}"`);
-      assert.doesNotMatch(text, weekdays, `${locale}: weekday name`);
       assert.doesNotMatch(text, /#\s?\d/, `${locale}: # followed by a digit`);
       assert.ok(
         !text.split(t[locale].estimate).join('').includes('XP'),
@@ -2126,7 +2481,7 @@ test('AC28 and AC29: no banned text, key, template text, glyph or bidi mark in a
         assert.ok(!withoutHrefs(html).includes(raw), `${locale}: raw ${raw}`);
       assert.doesNotMatch(
         html,
-        /IC\(|\{(?:n|w|window|pace|tasks|minutes|items|days|hours|date|title|weeks|remaining|h|m)\}/,
+        /IC\(|\{(?:n|w|window|pace|tasks|minutes|items|days|hours|date|title|weeks|remaining|h|m|focus|planned|d|step)\}/,
         `${locale}: template text`,
       );
       assert.doesNotMatch(html, glyphs, `${locale}: glyph or emoji`);
@@ -2155,6 +2510,9 @@ test('AC28: the planner sources hold no bidi or hidden mark, no zone literal, no
     assert.doesNotMatch(source, /signDisplay|dateStyle/, name);
     assert.doesNotMatch(source, /Africa\/|Asia\/|America\//, name);
   }
+  // A29: no weekday literal in the copy or the board.
+  for (const name of ['planner-copy.ts', 'planner-board.tsx'])
+    assert.doesNotMatch(read(`./planner/${name}`), weekdayLiterals, name);
   const copy = read('./planner/planner-copy.ts');
   assert.match(copy, /new Intl\.PluralRules\('ar'\)/);
   assert.match(copy, /maximumFractionDigits:\s*1/);
@@ -2409,4 +2767,839 @@ test('AC25: buttons in the planner are at least 44px tall at 920px and below', (
     );
   assert.ok(tall(920), 'at 920px');
   assert.ok(tall(320), 'at 320px');
+});
+
+// --- #84c Part B: week plan, spaced review (spec .abdy/jobs/84c A20 to A29) ---
+
+type Call = { url: string; init: RequestInit };
+const realFetch = globalThis.fetch;
+async function withFetch<T>(
+  respond: (call: Call) => Response,
+  run: () => Promise<T>,
+): Promise<{ result: T; calls: Call[] }> {
+  const calls: Call[] = [];
+  globalThis.fetch = (async (url: string | URL, init: RequestInit = {}) => {
+    const call = { url: String(url), init };
+    calls.push(call);
+    return respond(call);
+  }) as typeof fetch;
+  const before = process.env.NEXT_PUBLIC_API_URL;
+  process.env.NEXT_PUBLIC_API_URL = 'http://api.test';
+  try {
+    return { result: await run(), calls };
+  } finally {
+    globalThis.fetch = realFetch;
+    if (before === undefined) delete process.env.NEXT_PUBLIC_API_URL;
+    else process.env.NEXT_PUBLIC_API_URL = before;
+  }
+}
+const json = (status: number, body: unknown) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json' },
+  });
+const problem = (status: number, code: string) =>
+  json(status, { code, message: code, requestId: 'req-1' });
+const reviewedItem = () =>
+  reviewItemResponseSchema.parse({
+    today: '2026-12-14',
+    item: {
+      lessonKey: lessonOne,
+      step: 3,
+      dueOn: '2026-12-21',
+      lastReviewedOn: '2026-12-14',
+    },
+  });
+
+test('A20: getWeek and getReviewSchedule are getRequest lines with the shared schemas; the writes use the study helper; no local schema', () => {
+  const client = read('./api-client.ts');
+  assert.match(
+    client,
+    /export const getWeek = \(\) =>\s*getRequest\('habits\/week', weekResponseSchema\);/,
+  );
+  assert.match(
+    client,
+    /export const getReviewSchedule = \(\) =>\s*getRequest\('habits\/review-schedule', reviewScheduleResponseSchema\);/,
+  );
+  assert.match(
+    client,
+    /export const getMilestones = \(\) =>\s*getRequest\('rewards\/milestones', milestonesResponseSchema\);/,
+  );
+  // getReviewQueue stays for the dashboard.
+  assert.match(client, /export const getReviewQueue = \(\) =>/);
+  for (const name of ['saveWeekPlan', 'saveReview']) {
+    const at = client.search(
+      new RegExp(`export (?:function|const) ${name}\\b`),
+    );
+    assert.ok(at >= 0, `${name} is exported`);
+    const body = client.slice(at, client.indexOf('\n}\n', at) + 2);
+    assert.match(body, /\bstudyRequest\(/, `${name} uses studyRequest`);
+  }
+  assert.doesNotMatch(
+    client,
+    /\b\w*(?:[Ww]eek|[Rr]eview[Ss]chedule|[Mm]ilestone)\w*Schema\s*=\s*z\./,
+    'no local schema',
+  );
+  const imports = client.match(
+    /^import \{([\s\S]*?)\} from '@elzero\/shared';/m,
+  )?.[1];
+  for (const name of [
+    'weekResponseSchema',
+    'reviewScheduleResponseSchema',
+    'reviewItemResponseSchema',
+    'milestonesResponseSchema',
+  ])
+    assert.match(imports ?? '', new RegExp(`\\b${name}\\b`), name);
+});
+
+for (const [name, path, body] of [
+  ['getWeek', 'habits/week', () => weekPlanData()],
+  ['getReviewSchedule', 'habits/review-schedule', () => reviewData()],
+] as const)
+  test(`A20: ${name} GETs /v1/${path} with only the bearer and maps every outcome`, async () => {
+    const get = await exported<() => Promise<unknown>>('./api-client', name);
+    const { result, calls } = await withFetch(
+      () => json(200, body()),
+      () => get(),
+    );
+    assert.deepEqual(result, { ok: true, data: body() });
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0]!.url, `http://api.test/v1/${path}`);
+    assert.equal((calls[0]!.init.method ?? 'GET').toUpperCase(), 'GET');
+    assert.equal(calls[0]!.init.body, undefined);
+    const headers = new Headers(calls[0]!.init.headers);
+    assert.equal(headers.get('authorization'), `Bearer ${sessionValue}`);
+    for (const [response, error] of [
+      [problem(401, 'unauthenticated'), 'unauthenticated'],
+      [problem(503, 'service_unavailable'), 'unavailable'],
+      [problem(500, 'internal_error'), 'failed'],
+      [json(200, { ...body(), extra: 1 }), 'failed'],
+    ] as const) {
+      const { result: outcome } = await withFetch(
+        () => response.clone(),
+        () => get(),
+      );
+      assert.deepEqual(outcome, { ok: false, error }, error);
+    }
+  });
+
+test('A20: saveWeekPlan PUTs the minutes and saveReview POSTs the action, with conflict, notFound and rateLimited kinds', async () => {
+  const saveWeekPlan = await exported<(m: unknown) => Promise<unknown>>(
+    './api-client',
+    'saveWeekPlan',
+  );
+  const saveReview = await exported<
+    (key: string, action: unknown) => Promise<unknown>
+  >('./api-client', 'saveReview');
+  const minutes = [30, 30, 0, 30, 30, 60, 60];
+  const put = await withFetch(
+    () => json(200, weekPlanData()),
+    () => saveWeekPlan(minutes),
+  );
+  assert.deepEqual(put.result, { ok: true, data: weekPlanData() });
+  assert.equal(put.calls.length, 1);
+  assert.equal(put.calls[0]!.url, 'http://api.test/v1/habits/week-plan');
+  assert.equal(put.calls[0]!.init.method, 'PUT');
+  assert.deepEqual(JSON.parse(String(put.calls[0]!.init.body)), { minutes });
+  const headers = new Headers(put.calls[0]!.init.headers);
+  assert.equal(headers.get('authorization'), `Bearer ${sessionValue}`);
+  assert.equal(headers.get('content-type'), 'application/json');
+  const reset = await withFetch(
+    () => json(200, weekPlanData({ plan: 'daily_goal' })),
+    () => saveWeekPlan(null),
+  );
+  assert.deepEqual(JSON.parse(String(reset.calls[0]!.init.body)), {
+    minutes: null,
+  });
+  const post = await withFetch(
+    () => json(200, reviewedItem()),
+    () => saveReview(lessonOne, { action: 'reviewed', step: 2 }),
+  );
+  assert.deepEqual(post.result, { ok: true, data: reviewedItem() });
+  assert.equal(
+    post.calls[0]!.url,
+    `http://api.test/v1/habits/review-schedule/${lessonOne}`,
+  );
+  assert.equal(post.calls[0]!.init.method, 'POST');
+  assert.deepEqual(JSON.parse(String(post.calls[0]!.init.body)), {
+    action: 'reviewed',
+    step: 2,
+  });
+  for (const [response, error] of [
+    [problem(409, 'review_changed'), 'conflict'],
+    [problem(404, 'review_not_flagged'), 'notFound'],
+    [problem(429, 'rate_limited'), 'rateLimited'],
+    [problem(400, 'invalid_request'), 'invalid'],
+    [problem(401, 'unauthenticated'), 'unauthenticated'],
+    [problem(503, 'service_unavailable'), 'unavailable'],
+    [problem(500, 'internal_error'), 'failed'],
+    [json(200, { today: '2026-12-14' }), 'failed'],
+  ] as const) {
+    const review = await withFetch(
+      () => response.clone(),
+      () =>
+        saveReview(lessonOne, {
+          action: 'reschedule',
+          step: 1,
+          dueOn: '2026-12-20',
+        }),
+    );
+    assert.deepEqual(review.result, { ok: false, error }, `review ${error}`);
+    const week = await withFetch(
+      () => response.clone(),
+      () => saveWeekPlan(minutes),
+    );
+    if (error !== 'failed' || response.status !== 200)
+      assert.deepEqual(week.result, { ok: false, error }, `week ${error}`);
+  }
+});
+
+test('A24 and A26: the server actions check their input before any request and return only the error kind', async () => {
+  const mod = await load('./planner/actions');
+  const saveWeekPlanAction = mod.saveWeekPlanAction as (
+    m: unknown,
+  ) => Promise<{ error: string | null }>;
+  const saveReviewAction = mod.saveReviewAction as (
+    key: unknown,
+    action: unknown,
+  ) => Promise<{ error: string | null }>;
+  assert.equal(typeof saveWeekPlanAction, 'function');
+  assert.equal(typeof saveReviewAction, 'function');
+  const minutes = [60, 60, 0, 60, 60, 60, 60];
+  const ok200 = await withFetch(
+    () => json(200, weekPlanData()),
+    () => saveWeekPlanAction(minutes),
+  );
+  assert.deepEqual(ok200.result, { error: null });
+  assert.deepEqual(JSON.parse(String(ok200.calls[0]!.init.body)), { minutes });
+  const toDaily = await withFetch(
+    () => json(200, dailyGoalWeek()),
+    () => saveWeekPlanAction(null),
+  );
+  assert.deepEqual(toDaily.result, { error: null });
+  for (const bad of [
+    [60, 60],
+    [60, 60, 0, 60, 60, 60, 61],
+    [60, 60, 0, 60, 60, 60, 485],
+    [60, 60, -5, 60, 60, 60, 60],
+    ['60', 60, 0, 60, 60, 60, 60],
+    undefined,
+  ]) {
+    const { result, calls } = await withFetch(
+      () => json(200, weekPlanData()),
+      () => saveWeekPlanAction(bad),
+    );
+    assert.deepEqual(result, { error: 'invalid' }, JSON.stringify(bad));
+    assert.equal(calls.length, 0, 'no request');
+  }
+  const limited = await withFetch(
+    () => problem(429, 'rate_limited'),
+    () => saveWeekPlanAction(minutes),
+  );
+  assert.deepEqual(limited.result, { error: 'rateLimited' });
+  const reviewed = await withFetch(
+    () => json(200, reviewedItem()),
+    () => saveReviewAction(lessonOne, { action: 'reviewed', step: 2 }),
+  );
+  assert.deepEqual(reviewed.result, { error: null });
+  for (const [response, error] of [
+    [problem(409, 'review_changed'), 'conflict'],
+    [problem(404, 'review_not_flagged'), 'notFound'],
+  ] as const) {
+    const { result } = await withFetch(
+      () => response,
+      () =>
+        saveReviewAction(lessonOne, {
+          action: 'reschedule',
+          step: 0,
+          dueOn: '2026-12-20',
+        }),
+    );
+    assert.deepEqual(result, { error });
+  }
+  for (const [key, action] of [
+    ['../escape', { action: 'reviewed', step: 0 }],
+    ['Lsn-Upper', { action: 'reviewed', step: 0 }],
+    [lessonOne, { action: 'reschedule', step: 0 }],
+    [lessonOne, { action: 'reviewed', step: 11 }],
+    [lessonOne, { action: 'reviewed', step: 0, userId: 'someone' }],
+    [lessonOne, { action: 'remove' }],
+    [7, { action: 'reviewed', step: 0 }],
+  ] as const) {
+    const { result, calls } = await withFetch(
+      () => json(200, reviewedItem()),
+      () => saveReviewAction(key, action),
+    );
+    assert.deepEqual(result, { error: 'invalid' }, JSON.stringify(action));
+    assert.equal(calls.length, 0, 'no request');
+  }
+});
+
+const weekPlanBox = (html: string) => labelled(html, 'planner-week-plan-title');
+const dayTiles = (html: string) =>
+  allByClass(byClass(weekPlanBox(html), 'planner-days'), 'planner-day');
+
+test('A22: the week card head holds the calendar icon, the h2 and the Edit week plan toggle', async () => {
+  for (const locale of ['en', 'ar'] as const) {
+    const box = weekPlanBox(await renderBoard({ locale }));
+    assert.match(
+      box,
+      /^<section\b[^>]*class="[^"]*\bhabits-card\b[^"]*\bplanner-week-plan\b/,
+    );
+    const head = byClass(box, 'habits-card-head');
+    assert.match(head, /<h2 id="planner-week-plan-title">/);
+    assert.equal(
+      flat(head.match(/<h2\b[^>]*>([\s\S]*?)<\/h2>/)?.[1] ?? ''),
+      w[locale].title,
+    );
+    assert.ok(svgCount(head.split('<h2')[0]!) >= 1, 'the calendar icon');
+    const toggle = buttons(head);
+    assert.equal(toggle.length, 1, 'the toggle at the inline end');
+    assert.equal(toggle[0]!.text, w[locale].edit);
+    assert.match(toggle[0]!.attrs, /aria-expanded="false"/);
+    assert.match(toggle[0]!.attrs, /aria-controls="planner-week-plan-form"/);
+    assert.ok(head.indexOf('<h2') < head.indexOf('<button'));
+    assert.ok(!textOf(box).includes('Rebalance'), 'never "Rebalance"');
+  }
+});
+
+test('A22 and A23: seven tiles in API order, Sunday first, with Intl weekday names and the day in <bdi>', async () => {
+  for (const zone of ['UTC', 'Pacific/Kiritimati', 'America/Los_Angeles'])
+    await inZone(zone, async () => {
+      for (const locale of ['en', 'ar'] as const) {
+        const html = await renderBoard({ locale });
+        const list = byClass(weekPlanBox(html), 'planner-days');
+        assert.match(list, /^<ol\b/);
+        const tiles = dayTiles(html);
+        assert.equal(tiles.length, 7);
+        for (const tile of tiles) assert.match(tile, /^<li\b/);
+        const names = tiles.map((tile) => lines(tile)[0]);
+        assert.deepEqual(
+          names,
+          locale === 'en'
+            ? [
+                'Sun 13',
+                'Mon 14',
+                'Tue 15',
+                'Wed 16',
+                'Thu 17',
+                'Fri 18',
+                'Sat 19',
+              ]
+            : [
+                'الأحد ١٣',
+                'الاثنين ١٤',
+                'الثلاثاء ١٥',
+                'الأربعاء ١٦',
+                'الخميس ١٧',
+                'الجمعة ١٨',
+                'السبت ١٩',
+              ],
+          `${zone} ${locale}`,
+        );
+        for (const tile of tiles)
+          assert.match(
+            tile,
+            locale === 'en' ? /<bdi>1\d<\/bdi>/ : /<bdi>١[٣-٩]<\/bdi>/,
+          );
+      }
+    });
+  const weekdayText = await helper('weekdayText');
+  assert.equal(plain(weekdayText('en', '2026-12-13', 'long')), 'Sunday');
+  assert.equal(plain(weekdayText('en', '2026-12-19', 'short')), 'Sat');
+  assert.equal(plain(weekdayText('ar', '2026-12-14', 'long')), 'الاثنين');
+  const copy = read('./planner/planner-copy.ts');
+  assert.match(copy, /weekday:\s*(?:'short'|style|length|form)/);
+  assert.match(copy, /timeZone:\s*'UTC'/);
+});
+
+test('A23: today, past and future tiles: minutes, carry-over, done items and the streak status, in both languages', async () => {
+  const expected = {
+    en: [
+      ['Sun 13', '45/60 min', '2 done', w.en.counted],
+      [
+        'Mon 14',
+        w.en.today,
+        '20/63 min',
+        'Includes 3 min carried over',
+        '1 done',
+        w.en.grace,
+      ],
+      ['Tue 15', 'Planned: 63 min', 'Includes 3 min carried over'],
+      ['Wed 16', 'Planned: 0 min'],
+      ['Thu 17', 'Planned: 63 min', 'Includes 3 min carried over'],
+      ['Fri 18', 'Planned: 63 min', 'Includes 3 min carried over'],
+      ['Sat 19', 'Planned: 63 min', 'Includes 3 min carried over'],
+    ],
+    ar: [
+      ['الأحد ١٣', '٤٥/٦٠ د', 'مهمتان مكتملتان', w.ar.counted],
+      [
+        'الاثنين ١٤',
+        w.ar.today,
+        '٢٠/٦٣ د',
+        'يشمل ٣ د مرحَّلة',
+        'مهمة واحدة مكتملة',
+        w.ar.grace,
+      ],
+      ['الثلاثاء ١٥', 'المخطط: ٦٣ د', 'يشمل ٣ د مرحَّلة'],
+      ['الأربعاء ١٦', 'المخطط: ٠ د'],
+      ['الخميس ١٧', 'المخطط: ٦٣ د', 'يشمل ٣ د مرحَّلة'],
+      ['الجمعة ١٨', 'المخطط: ٦٣ د', 'يشمل ٣ د مرحَّلة'],
+      ['السبت ١٩', 'المخطط: ٦٣ د', 'يشمل ٣ د مرحَّلة'],
+    ],
+  };
+  for (const locale of ['en', 'ar'] as const) {
+    const tiles = dayTiles(await renderBoard({ locale }));
+    tiles.forEach((tile, i) =>
+      assert.deepEqual(lines(tile), expected[locale][i], `${locale} ${i}`),
+    );
+    // Today: aria-current, the today class and visible text.
+    assert.match(tiles[1]!, /^<li\b[^>]*aria-current="date"/);
+    assert.ok(hasClass(tiles[1]!, 'planner-day-today'));
+    for (const i of [0, 2, 3, 4, 5, 6]) {
+      assert.doesNotMatch(tiles[i]!, /^<li\b[^>]*aria-current/);
+      assert.ok(!hasClass(tiles[i]!, 'planner-day-today'));
+    }
+    // The counted check is an icon plus hidden text; grace is visible text.
+    assert.match(
+      tiles[0]!,
+      new RegExp(`<span class="visually-hidden">${w[locale].counted}</span>`),
+    );
+    assert.ok(svgCount(tiles[0]!) >= 1, 'the check icon');
+    assert.ok(svgCount(tiles[1]!) >= 1, 'the clock icon');
+    assert.doesNotMatch(
+      tiles[1]!,
+      new RegExp(`visually-hidden">${w[locale].grace}`),
+    );
+    for (const i of [2, 3, 4, 5, 6]) assert.equal(svgCount(tiles[i]!), 0);
+    // Numbers sit in <bdi>.
+    assert.match(
+      tiles[1]!,
+      locale === 'en' ? /<bdi>20\/63<\/bdi>/ : /<bdi>٢٠\/٦٣<\/bdi>/,
+    );
+  }
+  assert.equal(streakConfig.graceHours, 12);
+});
+
+test('A23: the notes under the list: the honesty line always, the daily-goal line, and one prompt instead of minute lines with no plan', async () => {
+  for (const locale of ['en', 'ar'] as const) {
+    const plan = weekPlanBox(await renderBoard({ locale }));
+    const after = (box: string) => lines(box.slice(box.indexOf('</ol>')));
+    assert.deepEqual(after(plan).slice(0, 1), [w[locale].note]);
+    assert.ok(!lines(plan).includes(w[locale].dailyGoal));
+    assert.ok(!lines(plan).includes(w[locale].none));
+    const daily = weekPlanBox(
+      await renderBoard({ locale, weekPlan: ok(dailyGoalWeek()) }),
+    );
+    assert.ok(after(daily).includes(w[locale].note));
+    assert.ok(after(daily).includes(w[locale].dailyGoal));
+    assert.deepEqual(
+      dayTiles(await renderBoard({ locale, weekPlan: ok(dailyGoalWeek()) }))
+        .slice(2, 3)
+        .map((tile) => lines(tile)[1]),
+      [locale === 'en' ? 'Planned: 45 min' : 'المخطط: ٤٥ د'],
+    );
+    const noneHtml = await renderBoard({ locale, weekPlan: ok(noPlanWeek()) });
+    const none = weekPlanBox(noneHtml);
+    assert.ok(after(none).includes(w[locale].note));
+    assert.equal(
+      lines(none).filter((l) => l === w[locale].none).length,
+      1,
+      'one prompt',
+    );
+    const tiles = dayTiles(noneHtml);
+    for (const tile of tiles)
+      assert.ok(
+        !lines(tile).some((l) =>
+          /min|Planned|No plan|د$|المخطط|لا خطة/.test(l),
+        ),
+        `${locale}: no minute line with no plan`,
+      );
+    assert.deepEqual(lines(tiles[0]!), [
+      locale === 'en' ? 'Sun 13' : 'الأحد ١٣',
+      locale === 'en' ? '3 done' : '٣ مهام مكتملة',
+      w[locale].counted,
+    ]);
+  }
+});
+
+test('A23: a null plan shows No plan and focus alone; no carry line when the suggestion is not above the plan', async () => {
+  const mixed = weekPlanData({
+    days: [
+      weekPlanDay('2026-12-13', 7, null, null, 15, 0),
+      weekPlanDay('2026-12-14', 1, null, null, 5, 0),
+      weekPlanDay('2026-12-15', 2, null, null),
+      weekPlanDay('2026-12-16', 3, 30, 30),
+      weekPlanDay('2026-12-17', 4, 30, 30),
+      weekPlanDay('2026-12-18', 5, 30, 30),
+      weekPlanDay('2026-12-19', 6, 30, 30),
+    ],
+  });
+  for (const locale of ['en', 'ar'] as const) {
+    const tiles = dayTiles(await renderBoard({ locale, weekPlan: ok(mixed) }));
+    assert.equal(lines(tiles[0]!)[1], locale === 'en' ? '15 min' : '١٥ د');
+    assert.equal(lines(tiles[1]!)[2], locale === 'en' ? '5 min' : '٥ د');
+    assert.equal(lines(tiles[2]!)[1], w[locale].noPlanDay);
+    for (const tile of tiles.slice(3))
+      assert.ok(
+        !lines(tile).some((l) => /carried|مرحَّلة/.test(l)),
+        'no carry line',
+      );
+  }
+});
+
+test('A23: doneText covers the Arabic plural forms and English', async () => {
+  const doneText = await helper('doneText');
+  const ar: Record<number, string> = {
+    0: '٠ مهمة مكتملة',
+    1: 'مهمة واحدة مكتملة',
+    2: 'مهمتان مكتملتان',
+    3: '٣ مهام مكتملة',
+    11: '١١ مهمة مكتملة',
+    100: '١٠٠ مهمة مكتملة',
+  };
+  for (const [n, text] of Object.entries(ar))
+    assert.equal(plain(doneText('ar', Number(n))), text, `ar ${n}`);
+  assert.equal(plain(doneText('en', 0)), '0 done');
+  assert.equal(plain(doneText('en', 1)), '1 done');
+  assert.equal(plain(doneText('en', 12)), '12 done');
+});
+
+test('A22 and A31: a failed week shows CardFailed with no tiles, toggle or form', async () => {
+  for (const locale of ['en', 'ar'] as const)
+    for (const error of ['failed', 'unavailable', 'unauthenticated']) {
+      const html = await renderBoard({ locale, weekPlan: failed(error) });
+      const box = weekPlanBox(html);
+      assert.ok(!hasClass(box, 'planner-days'));
+      assert.doesNotMatch(box, /<button\b|<form\b|<input\b/);
+      assert.ok(!html.includes('planner-week-plan-form'));
+      assert.match(box, /<h2 id="planner-week-plan-title">/);
+      if (error === 'unauthenticated') {
+        assert.equal(banners(box), 0);
+        assert.ok(lines(box).includes(habitsText[locale].signIn));
+      } else {
+        assert.equal(banners(box), 1);
+        assert.ok(textOf(box).includes(habitsText[locale].error));
+      }
+    }
+});
+
+test('A24: the closed form: seven labelled number fields in week order, prefilled, and its buttons', async () => {
+  for (const locale of ['en', 'ar'] as const) {
+    const box = weekPlanBox(await renderBoard({ locale }));
+    const form = byClass(box, 'planner-week-plan-form');
+    assert.match(form, /^<form\b[^>]*\bid="planner-week-plan-form"/);
+    assert.match(form, /^<form\b[^>]*\bhidden=""/, 'closed at first');
+    const inputs = [...form.matchAll(/<input\b([^>]*)>/g)].map((m) => m[1]!);
+    assert.equal(inputs.length, 7);
+    const labelText = [
+      ...form.matchAll(/<label\b[^>]*for="([^"]+)"[^>]*>([\s\S]*?)<\/label>/g),
+    ].map((m) => ({ for: m[1]!, text: flat(m[2]!) }));
+    assert.deepEqual(
+      labelText.map((l) => l.text),
+      locale === 'en'
+        ? [
+            'Sunday',
+            'Monday',
+            'Tuesday',
+            'Wednesday',
+            'Thursday',
+            'Friday',
+            'Saturday',
+          ]
+        : [
+            'الأحد',
+            'الاثنين',
+            'الثلاثاء',
+            'الأربعاء',
+            'الخميس',
+            'الجمعة',
+            'السبت',
+          ],
+    );
+    inputs.forEach((input, i) => {
+      assert.equal(attr(input, 'type'), 'number');
+      assert.equal(attr(input, 'inputMode'), 'numeric');
+      assert.equal(attr(input, 'min'), '0');
+      assert.equal(attr(input, 'max'), String(weekPlanConfig.maxDayMinutes));
+      assert.equal(attr(input, 'step'), String(weekPlanConfig.minuteStep));
+      assert.equal(attr(input, 'id'), labelText[i]!.for);
+      // Week order Sunday first, from the ISO-ordered minutes.
+      assert.equal(
+        attr(input, 'value'),
+        ['60', '60', '60', '0', '60', '60', '60'][i],
+      );
+    });
+    assert.deepEqual(
+      buttons(form).map((b) => b.text),
+      [w[locale].save, w[locale].useDaily, w[locale].cancel],
+    );
+    assert.match(buttons(form)[0]!.attrs, /type="submit"/);
+    for (const b of buttons(form).slice(1))
+      assert.match(b.attrs, /type="button"/);
+    // Without a week plan there is nothing to reset.
+    for (const week of [dailyGoalWeek(), noPlanWeek()]) {
+      const other = byClass(
+        weekPlanBox(await renderBoard({ locale, weekPlan: ok(week) })),
+        'planner-week-plan-form',
+      );
+      assert.deepEqual(
+        buttons(other).map((b) => b.text),
+        [w[locale].save, w[locale].cancel],
+      );
+    }
+  }
+  const daily = byClass(
+    await renderBoard({ weekPlan: ok(dailyGoalWeek()) }),
+    'planner-week-plan-form',
+  );
+  assert.deepEqual(
+    [...daily.matchAll(/<input\b([^>]*)>/g)].map((m) => attr(m[1]!, 'value')),
+    ['45', '45', '45', '45', '45', '45', '45'],
+  );
+  const none = byClass(
+    await renderBoard({ weekPlan: ok(noPlanWeek()) }),
+    'planner-week-plan-form',
+  );
+  assert.deepEqual(
+    [...none.matchAll(/<input\b([^>]*)>/g)].map((m) => attr(m[1]!, 'value')),
+    ['', '', '', '', '', '', ''],
+  );
+});
+
+test('A24: the form helpers: values in week order, back to ISO order, and per-field checks that match weekPlanPutSchema', async () => {
+  const weekPlanValues = await helper('weekPlanValues');
+  const isoMinutes = await helper('isoMinutes');
+  const weekPlanErrors = await helper('weekPlanErrors');
+  assert.deepEqual(weekPlanValues(weekPlanData()), [
+    '60',
+    '60',
+    '60',
+    '0',
+    '60',
+    '60',
+    '60',
+  ]);
+  assert.deepEqual(
+    weekPlanValues(weekPlanData({ minutes: [5, 10, 15, 20, 25, 30, 35] })),
+    ['35', '5', '10', '15', '20', '25', '30'],
+  );
+  assert.deepEqual(weekPlanValues(dailyGoalWeek()), Array(7).fill('45'));
+  assert.deepEqual(weekPlanValues(noPlanWeek()), Array(7).fill(''));
+  // Week order Sunday..Saturday back to ISO Monday..Sunday; empty is 0.
+  assert.deepEqual(
+    isoMinutes(weekPlanData(), ['10', '20', '30', '', '50', '60', '70']),
+    [20, 30, 0, 50, 60, 70, 10],
+  );
+  assert.deepEqual(
+    weekPlanErrors(['0', '480', '', ' 15 ', '5', '60', '475']),
+    Array(7).fill(null),
+  );
+  assert.deepEqual(
+    weekPlanErrors(['-5', '485', '7', '2.5', 'abc', '60', '1e2']),
+    ['invalid', 'invalid', 'invalid', 'invalid', 'invalid', null, 'invalid'],
+  );
+});
+
+test('A24: the island toggles with aria-expanded, saves only on submit, refreshes and returns focus, and keeps the values on an error', () => {
+  const form = read('./planner/week-plan-form.tsx');
+  for (const needle of [
+    'aria-expanded={open}',
+    'aria-controls={formId}',
+    'saveWeekPlanAction(',
+    'router.refresh()',
+    'toggleRef.current?.focus()',
+    'onSubmit=',
+    'weekPlanErrors(',
+    'isoMinutes(',
+    'aria-invalid',
+    'aria-describedby',
+    '<Banner',
+    'saveWeekPlanAction(null)',
+  ])
+    assert.ok(form.includes(needle), needle);
+  assert.match(form, /from 'next\/navigation'/);
+  assert.match(form, /useRouter\(\)/);
+  // No autosave: nothing calls the action from a change handler or effect.
+  assert.doesNotMatch(form, /onChange=\{[^}]*saveWeekPlanAction/);
+  assert.doesNotMatch(form, /useEffect\([\s\S]*?saveWeekPlanAction/);
+  // The values are kept on an error: only success closes the form.
+  const success = form.indexOf('router.refresh()');
+  assert.ok(success >= 0);
+  assert.match(form, /writeErrorText\(|rateLimited|unavailable/);
+});
+
+test('A26: each review item has the two actions; the date panel is closed, limited to today .. today + 90 and labelled', async () => {
+  for (const locale of ['en', 'ar'] as const) {
+    const box = reviewBox(await renderBoard({ locale }));
+    const items = allByClass(box, 'planner-review-item');
+    items.forEach((item, i) => {
+      const actions = byClass(item, 'planner-review-actions');
+      const [mark, change, save] = buttons(actions);
+      assert.ok(mark && change && save);
+      assert.match(change.attrs, /aria-expanded="false"/);
+      const controls = attr(change.attrs, 'aria-controls');
+      assert.ok(controls, 'aria-controls');
+      const panel = actions.match(
+        new RegExp(`<div\\b[^>]*id="${controls}"[^>]*>`),
+      )?.[0];
+      assert.ok(panel, 'the controlled panel');
+      assert.match(panel, /hidden=""/);
+      const input = actions.match(/<input\b([^>]*)>/)?.[1] ?? '';
+      assert.equal(attr(input, 'type'), 'date');
+      assert.equal(attr(input, 'min'), '2026-12-14');
+      assert.equal(attr(input, 'max'), '2027-03-14');
+      // Overdue items start at today; others at their own date.
+      assert.equal(attr(input, 'value'), '2026-12-14');
+      const id = attr(input, 'id');
+      assert.ok(id);
+      assert.match(
+        actions,
+        new RegExp(
+          `<label\\b[^>]*for="${id}"[^>]*>${w[locale].newDate}</label>`,
+        ),
+      );
+      assert.ok(!actions.includes(lessonOne) && !actions.includes(lessonTwo));
+      assert.equal(i < 2, true);
+    });
+    assert.equal(
+      reviewScheduleConfig.rescheduleMaxDays,
+      90,
+      'today + 90 is 2027-03-14',
+    );
+  }
+  const later = byClass(
+    reviewBox(
+      await renderBoard({
+        review: ok(
+          reviewData([
+            reviewItem(lessonOne, 'Arrays and loops', '2026-12-20', 1),
+          ]),
+        ),
+      }),
+    ),
+    'planner-review-actions',
+  );
+  assert.equal(
+    attr(later.match(/<input\b([^>]*)>/)![1]!, 'value'),
+    '2026-12-20',
+  );
+});
+
+test('A26: the review island posts the item step, disables while pending, refreshes, and shows the 409 and 404 notices', () => {
+  const island = read('./planner/review-actions.tsx');
+  for (const needle of [
+    'saveReviewAction(',
+    "action: 'reviewed'",
+    "action: 'reschedule'",
+    'router.refresh()',
+    'disabled={pending}',
+    'aria-expanded={open}',
+    "'conflict'",
+    "'notFound'",
+    '<Banner',
+    'type="date"',
+  ])
+    assert.ok(island.includes(needle), needle);
+  assert.match(island, /useTransition\(|useState\(/);
+  for (const locale of ['en', 'ar'] as const) {
+    const copy = read('./planner/planner-copy.ts');
+    assert.ok(copy.includes(w[locale].changed), `${locale} 409 text`);
+    assert.ok(copy.includes(w[locale].gone), `${locale} 404 text`);
+  }
+});
+
+test('A25: the weekly key is gone from both languages of the copy', () => {
+  const copy = read('./planner/planner-copy.ts');
+  assert.doesNotMatch(copy, /^\s*weekly:/m);
+  for (const locale of ['en', 'ar'] as const)
+    assert.ok(!copy.includes(t[locale].weekly), `${locale} weekly text`);
+});
+
+test('A24 and A26: the write errors keep the timer texts; the review notices name what happened', async () => {
+  const writeErrorText = await helper('writeErrorText');
+  const reviewNoticeText = await helper('reviewNoticeText');
+  for (const locale of ['en', 'ar'] as const) {
+    assert.equal(
+      plain(writeErrorText(locale, 'rateLimited')),
+      w[locale].rateLimited,
+    );
+    assert.equal(
+      plain(writeErrorText(locale, 'unavailable')),
+      w[locale].unavailable,
+    );
+    for (const error of ['failed', 'invalid', 'unauthenticated'])
+      assert.equal(plain(writeErrorText(locale, error)), w[locale].failed);
+    assert.equal(
+      plain(reviewNoticeText(locale, 'conflict')),
+      w[locale].changed,
+    );
+    assert.equal(plain(reviewNoticeText(locale, 'notFound')), w[locale].gone);
+    assert.equal(plain(reviewNoticeText(locale, 'failed')), w[locale].failed);
+  }
+  const view = read('./planner/planner-view.tsx');
+  for (const text of [
+    w.en.failed,
+    w.en.rateLimited,
+    w.ar.failed,
+    w.ar.rateLimited,
+  ])
+    assert.ok(view.includes(text), 'the same texts as the timer');
+});
+
+test('A22 and A28: the days grid is 4 columns from 720px, 2 from 400px and 1 below; the tiles wrap and today uses the accent surface', () => {
+  for (const width of [720, 1099, 1440])
+    assert.equal(
+      squash(value('.planner-days', 'grid-template-columns', width)),
+      'repeat(4,minmax(0,1fr))',
+      `${width}px`,
+    );
+  for (const width of [400, 719])
+    assert.equal(
+      squash(value('.planner-days', 'grid-template-columns', width)),
+      'repeat(2,minmax(0,1fr))',
+      `${width}px`,
+    );
+  for (const width of [320, 399])
+    assert.equal(
+      squash(value('.planner-days', 'grid-template-columns', width)),
+      'minmax(0,1fr)',
+      `${width}px`,
+    );
+  assert.equal(value('.planner-days', 'display', 320), 'grid');
+  assert.equal(value('.planner-days', 'list-style', 320), 'none');
+  assert.equal(value('.planner-day', 'min-inline-size', 320), '0');
+  assert.equal(value('.planner-day', 'overflow-wrap', 320), 'anywhere');
+  assert.equal(
+    value('.planner-day-today', 'background', 320),
+    'var(--accent-soft)',
+  );
+  assert.match(
+    value('.planner-day-today', 'border-color', 320) ?? '',
+    /var\(--accent\)/,
+  );
+  // The form fields are 44px tall at 920px and below, like the buttons.
+  assert.ok(
+    plannerRules.some(
+      (rule) =>
+        applies(rule.media, 920) &&
+        rule.selectors.some((s) =>
+          /planner-week-plan-form input|planner-review-actions input/.test(s),
+        ) &&
+        rule.decls.some(([p, v]) => p === 'min-block-size' && px(v!) >= 44),
+    ),
+    'fields at 920px',
+  );
+  assert.ok(
+    plannerRules.some(
+      (rule) =>
+        rule.selectors.some((s) =>
+          /\.planner-page input:focus-visible/.test(s),
+        ) &&
+        rule.decls.some(
+          ([p, v]) => p === 'outline' && /^3px solid var\(--focus\)$/.test(v!),
+        ),
+    ),
+    'the 3px focus ring on the fields',
+  );
 });

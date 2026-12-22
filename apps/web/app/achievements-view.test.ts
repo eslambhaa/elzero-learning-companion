@@ -14,8 +14,11 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { AppRouterContext } from 'next/dist/shared/lib/app-router-context.shared-runtime';
 import {
   badgeLabels,
+  milestoneBadgeConfig,
+  milestonesResponseSchema,
   rewardsResponseSchema,
   streakResponseSchema,
+  type MilestonesResponse,
   type RewardsResponse,
   type StreakResponse,
 } from '@elzero/shared';
@@ -25,7 +28,8 @@ import { habitsText } from './habits-view';
 // Contract (beyond the spec text):
 // - api-client.ts exports getRewards() and getStreak() (AC 1).
 // - achievements/achievements-view.tsx (server, no 'use client') exports
-//   AchievementsView({ locale, rewards, streak, timeZone, stageNames }),
+//   AchievementsView({ locale, rewards, streak, milestones, timeZone,
+//   stageNames }); #84c adds `milestones`, the getMilestones() result.
 //   AchievementsHeader({ locale, rewards? }) and AchievementsSignedOut({
 //   locale }). `rewards` and `streak` are the getRewards() and getStreak()
 //   results ({ ok: true, data } | { ok: false, error }), `timeZone` the saved
@@ -353,6 +357,20 @@ const emptyRewards = () =>
     badges: [],
     ledger: [],
   });
+// #84c: none recorded and the 7-day badge not earned, so the default count
+// stays the rewards badges'.
+const milestonesData = (
+  recorded: Partial<Record<10 | 25 | 50 | 100, string>> = {},
+  streak: MilestonesResponse['streak'] = { days: 7, earned: false },
+): MilestonesResponse =>
+  milestonesResponseSchema.parse({
+    configVersion: 1,
+    milestones: ([10, 25, 50, 100] as const).map((threshold) => ({
+      threshold,
+      recordedAt: recorded[threshold] ?? null,
+    })),
+    streak,
+  });
 const streakData = (over: Partial<StreakResponse> = {}): StreakResponse =>
   streakResponseSchema.parse({
     current: 4,
@@ -366,6 +384,7 @@ type Props = {
   locale?: Locale;
   rewards?: Result<RewardsResponse>;
   streak?: Result<StreakResponse>;
+  milestones?: Result<MilestonesResponse>;
   timeZone?: string | null;
   timeZoneFailed?: boolean;
   stageNames?: Record<string, string>;
@@ -380,6 +399,7 @@ async function render(props: Props = {}) {
       locale: 'en',
       rewards: ok(rewardsData()),
       streak: ok(streakData()),
+      milestones: ok(milestonesData()),
       timeZone: 'Africa/Cairo',
       stageNames: { html: 'HTML' },
       ...props,
@@ -492,6 +512,23 @@ const fixedKinds = [
   'first_project',
   'placement_passed',
 ] as const;
+// #84c (A27): the five tiles after the three fixed ones.
+const milestoneNames = {
+  en: [
+    '10% of Full Track',
+    '25% of Full Track',
+    '50% of Full Track',
+    '100% of Full Track',
+    '7-day streak',
+  ],
+  ar: [
+    '١٠% من المسار الكامل',
+    '٢٥% من المسار الكامل',
+    '٥٠% من المسار الكامل',
+    '١٠٠% من المسار الكامل',
+    'سلسلة ٧ أيام',
+  ],
+} as const;
 const tiles = (html: string) => {
   const grid = byClass(
     byClass(html, 'achievements-badges'),
@@ -580,6 +617,8 @@ test('AC1: getRewards and getStreak are two getRequest lines with the shared sch
 for (const [name, path, body] of [
   ['getRewards', 'rewards', () => rewardsData()],
   ['getStreak', 'streak', () => streakData()],
+  // #84c (A20).
+  ['getMilestones', 'rewards/milestones', () => milestonesData()],
 ] as const)
   test(`AC1: ${name} GETs /v1/${path} with only the bearer and maps every outcome`, async () => {
     const get = await exported<() => Promise<unknown>>('./api-client', name);
@@ -634,7 +673,7 @@ for (const [name, path, body] of [
 
 // --- AC 2, 3, 26: page, loading and boundaries ---------------------------------------
 
-test('AC2: the page checks sign-in first, then reads all four results in one Promise.all and passes plain stage names', () => {
+test('AC2 and A27: the page checks sign-in first, then reads all five results in one Promise.all and passes plain stage names', () => {
   const page = read('./achievements/page.tsx');
   assert.doesNotMatch(page, /^\s*['"]use client['"]/m);
   assert.match(
@@ -655,13 +694,15 @@ test('AC2: the page checks sign-in first, then reads all four results in one Pro
     'getStreak(',
     'getSavedPreferences(',
     'getRoadmap(',
+    'getMilestones(',
   ])
     assert.ok(
       page.indexOf(call) > out,
       `${call} comes after the sign-in check`,
     );
   const alls = [...page.matchAll(/Promise\.all\(\[([\s\S]*?)\]\)/g)].filter(
-    (m) => /get(Rewards|Streak|SavedPreferences|Roadmap)\(/.test(m[1]!),
+    (m) =>
+      /get(Rewards|Streak|SavedPreferences|Roadmap|Milestones)\(/.test(m[1]!),
   );
   assert.equal(alls.length, 1, 'one data Promise.all');
   for (const call of [
@@ -669,6 +710,7 @@ test('AC2: the page checks sign-in first, then reads all four results in one Pro
     /\bgetStreak\(\)/,
     /\bgetSavedPreferences\(\)/,
     /\bgetRoadmap\(\)/,
+    /\bgetMilestones\(\)/,
   ])
     assert.match(alls[0]![1]!, call);
   for (const call of [
@@ -676,8 +718,13 @@ test('AC2: the page checks sign-in first, then reads all four results in one Pro
     'getStreak(',
     'getSavedPreferences(',
     'getRoadmap(',
+    'getMilestones(',
   ])
     assert.equal(page.split(call).length - 1, 1, `${call} is called once`);
+  assert.match(
+    page,
+    /<AchievementsView\b[\s\S]*\bmilestones=\{\s*milestones\s*\}/,
+  );
   assert.match(page, /\bstageTitle\(/);
   assert.match(page, /<AchievementsView\b[\s\S]*\bstageNames=/);
   assert.doesNotMatch(
@@ -696,6 +743,7 @@ test('AC2: the page checks sign-in first, then reads all four results in one Pro
     .filter(Boolean)
     .sort();
   assert.deepEqual(api, [
+    'getMilestones',
     'getRewards',
     'getRoadmap',
     'getSavedPreferences',
@@ -933,7 +981,7 @@ test('AC23: every svg is aria-hidden in every state', async () => {
 
 // --- AC 7-10: badges -------------------------------------------------------------
 
-test('AC7 and AC9: none earned shows the three fixed kinds locked, in order, with a zero count', async () => {
+test('AC7, AC9 and A27: none earned shows the three fixed kinds and the five milestone tiles locked, in order, with a zero count', async () => {
   for (const locale of ['en', 'ar'] as const) {
     const html = await render({ locale, rewards: ok(emptyRewards()) });
     const box = card(html, t[locale].badges);
@@ -950,9 +998,19 @@ test('AC7 and AC9: none earned shows the three fixed kinds locked, in order, wit
     const list = tiles(html);
     assert.deepEqual(
       list.map((tile) => tile.name),
-      fixedKinds.map((kind) => badgeLabels[kind][locale]),
+      [
+        ...fixedKinds.map((kind) => badgeLabels[kind][locale]),
+        ...milestoneNames[locale],
+      ],
     );
-    for (const [i, tile] of list.entries()) {
+    for (const tile of list.slice(3)) {
+      assert.ok(tile.locked, `${tile.name} locked`);
+      assert.deepEqual(
+        tile.status.map(({ tone, text }) => ({ tone, text })),
+        [{ tone: 'neutral', text: t[locale].notEarned }],
+      );
+    }
+    for (const [i, tile] of list.slice(0, 3).entries()) {
       assert.match(tile.html, /^<li\b/);
       assert.ok(tile.locked, `${tile.name} locked`);
       assert.deepEqual(
@@ -991,11 +1049,15 @@ test('AC7, AC8 and AC9: earned, stage, unknown and empty-key badges', async () =
     );
     assert.deepEqual(
       list.map((tile) => tile.name),
-      [...fixedKinds.map((kind) => badgeLabels[kind][locale]), stageName],
+      [
+        ...fixedKinds.map((kind) => badgeLabels[kind][locale]),
+        ...milestoneNames[locale],
+        stageName,
+      ],
     );
     assert.deepEqual(
       list.map((tile) => tile.locked),
-      [false, true, true, false],
+      [false, true, true, true, true, true, true, true, false],
     );
     for (const tile of list)
       assert.deepEqual(
@@ -1005,8 +1067,8 @@ test('AC7, AC8 and AC9: earned, stage, unknown and empty-key badges', async () =
           : [{ tone: 'success', text: t[locale].earned }],
         tile.name,
       );
-    assert.match(list[3]!.h3, /<bdi\b[^>]*>HTML<\/bdi>/);
-    assert.ok(list[3]!.text.includes(t[locale].descriptions.stage_complete));
+    assert.match(list[8]!.h3, /<bdi\b[^>]*>HTML<\/bdi>/);
+    assert.ok(list[8]!.text.includes(t[locale].descriptions.stage_complete));
     assert.equal(
       textOf(byClass(card(html, t[locale].badges), 'achievements-badge-count')),
       locale === 'en' ? '2 earned' : 'شارتان مكتسبتان',
@@ -1036,12 +1098,13 @@ test('AC8: a stage key without a name reads "Stage complete", never the key; dup
       list.map((tile) => tile.name),
       [
         ...fixedKinds.map((kind) => badgeLabels[kind][locale]),
+        ...milestoneNames[locale],
         t[locale].stageFallback,
       ],
     );
     assert.deepEqual(
       list.map((tile) => tile.locked),
-      [true, false, true, false],
+      [true, false, true, true, true, true, true, true, false],
     );
     assert.doesNotMatch(html, /zz-stage-key/);
     assert.doesNotMatch(html, /\{stage\}/);
@@ -1057,8 +1120,10 @@ test('AC7: a locked tile has the lock icon and the locked class; an earned one h
     rewards: ok(rewardsData({ badges: [...fixedKinds] })),
   });
   const none = await render({ rewards: ok(emptyRewards()) });
-  const earnedTiles = tiles(earnedAll);
+  // The three fixed kinds, then the five milestone tiles (#84c), locked here.
+  const earnedTiles = tiles(earnedAll).slice(0, 3);
   const lockedTiles = tiles(none);
+  assert.equal(tiles(earnedAll).length, 3 + 5);
   assert.equal(earnedTiles.length, 3);
   for (const [i, tile] of earnedTiles.entries()) {
     assert.ok(!tile.locked);
@@ -1667,6 +1732,9 @@ const bannedText = [
   'Immutable',
   'PRD',
   'XP-9',
+  // #84c (A29): the Figma sample names.
+  'Verified Streak',
+  'Track Milestone',
 ];
 const rawCodes = [
   'assignment_pass',
@@ -1701,6 +1769,19 @@ test('AC24 and AC25: no banned text, raw code, template text, glyph or bidi mark
     { streak: failed('failed') },
     { rewards: failed('unauthenticated'), streak: failed('unavailable') },
     { timeZone: null },
+    // #84c: milestones recorded and the 7-day badge earned, or no streak read.
+    {
+      milestones: ok(
+        milestonesData(
+          {
+            10: '2026-11-02T21:30:00.000Z',
+            25: '2026-12-01T09:00:00.000Z',
+          },
+          { days: 7, earned: true },
+        ),
+      ),
+    },
+    { milestones: ok(milestonesData({}, null)), timeZone: null },
   ];
   for (const locale of ['en', 'ar'] as const) {
     const renders = [
@@ -1981,4 +2062,178 @@ test('AC7: a locked tile has a dashed border and muted text', () => {
     decls.some(([prop, val]) => prop === 'color' && val === 'var(--muted)'),
     'muted text',
   );
+});
+
+// --- #84c Part B: milestone and streak badges (spec .abdy/jobs/84c A27) ----------
+
+const milestoneText = {
+  en: {
+    description: (n: string) =>
+      `Recorded the first time your Full Track progress reaches ${n}%. Progress includes lessons you mark complete.`,
+    streak: 'Seven days in a row with server-checked activity.',
+    failed: 'Milestone badges could not be loaded.',
+  },
+  ar: {
+    description: (n: string) =>
+      `تُسجَّل أول مرة يبلغ فيها تقدمك في المسار الكامل ${n}%. يشمل التقدم الدروس التي تعلّمها بنفسك.`,
+    streak: 'سبعة أيام متتالية بنشاط تحقّق منه الخادم.',
+    failed: 'تعذّر تحميل شارات الإنجاز.',
+  },
+} as const;
+
+test('A27: the five tiles follow the fixed kinds, with honest descriptions, the number in <bdi> and no XP', async () => {
+  assert.deepEqual(milestoneBadgeConfig.thresholds, [10, 25, 50, 100]);
+  assert.equal(milestoneBadgeConfig.streakDays, 7);
+  for (const locale of ['en', 'ar'] as const) {
+    const html = await render({ locale });
+    const list = tiles(html).slice(3, 8);
+    assert.deepEqual(
+      list.map((tile) => tile.name),
+      milestoneNames[locale],
+    );
+    const digits =
+      locale === 'en' ? ['10', '25', '50', '100'] : ['١٠', '٢٥', '٥٠', '١٠٠'];
+    list.slice(0, 4).forEach((tile, i) => {
+      assert.match(tile.h3, new RegExp(`<bdi\\b[^>]*>${digits[i]}%?</bdi>`));
+      assert.ok(
+        tile.text.includes(milestoneText[locale].description(digits[i]!)),
+        `${locale} ${digits[i]} description`,
+      );
+      assert.doesNotMatch(tile.text, /verified|موثّق|XP/i);
+    });
+    assert.ok(list[4]!.text.includes(milestoneText[locale].streak));
+    assert.doesNotMatch(list[4]!.text, /XP/);
+  }
+});
+
+test('A27: a recorded milestone shows its date in the saved zone; the earned streak reads Earned; the count includes them', async () => {
+  const milestones = ok(
+    milestonesData(
+      {
+        // 23:30 in Cairo on 2 November, 21:30 UTC.
+        10: '2026-11-02T21:30:00.000Z',
+        25: '2026-12-01T09:00:00.000Z',
+      },
+      { days: 7, earned: true },
+    ),
+  );
+  for (const zone of ['UTC', 'Pacific/Kiritimati', 'America/Los_Angeles'])
+    await inZone(zone, async () => {
+      for (const locale of ['en', 'ar'] as const) {
+        const html = await render({ locale, milestones });
+        const list = tiles(html).slice(3, 8);
+        assert.deepEqual(
+          list.map((tile) => tile.locked),
+          [false, false, true, true, false],
+        );
+        assert.deepEqual(
+          list.map((tile) =>
+            tile.status.map(({ tone, text }) => ({ tone, text })),
+          ),
+          locale === 'en'
+            ? [
+                [{ tone: 'success', text: 'Recorded November 2, 2026' }],
+                [{ tone: 'success', text: 'Recorded December 1, 2026' }],
+                [{ tone: 'neutral', text: t.en.notEarned }],
+                [{ tone: 'neutral', text: t.en.notEarned }],
+                [{ tone: 'success', text: t.en.earned }],
+              ]
+            : [
+                [{ tone: 'success', text: 'سُجّلت في ٢ نوفمبر ٢٠٢٦' }],
+                [{ tone: 'success', text: 'سُجّلت في ١ ديسمبر ٢٠٢٦' }],
+                [{ tone: 'neutral', text: t.ar.notEarned }],
+                [{ tone: 'neutral', text: t.ar.notEarned }],
+                [{ tone: 'success', text: t.ar.earned }],
+              ],
+          `${zone} ${locale}`,
+        );
+        assert.match(
+          list[0]!.html,
+          /<time\b[^>]*dateTime="2026-11-02T21:30:00.000Z"/,
+        );
+        // Two rewards badges plus two milestones and the streak.
+        assert.equal(
+          textOf(
+            byClass(card(html, t[locale].badges), 'achievements-badge-count'),
+          ),
+          locale === 'en' ? '5 earned' : '٥ شارات مكتسبة',
+        );
+      }
+    });
+  // In UTC (no saved zone) 21:30 on 2 November stays the 2nd; Tokyo is the 3rd.
+  const utc = tiles(await render({ milestones, timeZone: null }))[3]!;
+  assert.equal(utc.status[0]!.text, 'Recorded November 2, 2026');
+  const tokyo = tiles(await render({ milestones, timeZone: 'Asia/Tokyo' }))[3]!;
+  assert.equal(tokyo.status[0]!.text, 'Recorded November 3, 2026');
+  const recordedDateText =
+    await copy<(l: Locale, iso: string, zone: string | null) => unknown>(
+      'recordedDateText',
+    );
+  assert.equal(
+    plain(recordedDateText('en', '2026-11-02T21:30:00.000Z', 'Africa/Cairo')),
+    'November 2, 2026',
+  );
+  assert.equal(
+    plain(recordedDateText('en', '2026-11-02T22:30:00.000Z', 'Africa/Cairo')),
+    'November 3, 2026',
+  );
+});
+
+test('A27: a failed milestones read hides the five tiles and shows one muted line; no streak read hides only its tile', async () => {
+  for (const locale of ['en', 'ar'] as const) {
+    for (const error of ['failed', 'unavailable', 'unauthenticated']) {
+      const html = await render({ locale, milestones: failed(error) });
+      const list = tiles(html);
+      assert.deepEqual(
+        list.map((tile) => tile.name),
+        [
+          ...fixedKinds.map((kind) => badgeLabels[kind][locale]),
+          badgeLabels.stage_complete[locale].replace('{stage}', 'HTML'),
+        ],
+      );
+      const box = card(html, t[locale].badges);
+      assert.match(
+        box,
+        new RegExp(`<p class="hint">${milestoneText[locale].failed}</p>`),
+      );
+      assert.equal(banners(box), 0, 'no banner for the milestones');
+      assert.equal(
+        textOf(byClass(box, 'achievements-badge-count')),
+        locale === 'en' ? '2 earned' : 'شارتان مكتسبتان',
+      );
+      // The rest of the page's bans still hold.
+      for (const banned of ['Verified Streak', 'Track Milestone', '7-Day'])
+        assert.ok(!textOf(html).includes(banned), banned);
+    }
+    const ok200 = card(await render({ locale }), t[locale].badges);
+    assert.ok(!textOf(ok200).includes(milestoneText[locale].failed));
+    const noStreak = tiles(
+      await render({ locale, milestones: ok(milestonesData({}, null)) }),
+    );
+    assert.deepEqual(
+      noStreak.slice(3, 7).map((tile) => tile.name),
+      milestoneNames[locale].slice(0, 4),
+    );
+    assert.ok(
+      !noStreak.some((tile) => tile.name === milestoneNames[locale][4]),
+      'no streak tile without a streak read',
+    );
+  }
+  // A failed rewards read still fails the whole card (AC10).
+  const html = await render({ rewards: failed('failed') });
+  assert.ok(!hasClass(card(html, t.en.badges), 'achievements-badge-grid'));
+  assert.ok(!textOf(html).includes(milestoneText.en.failed));
+});
+
+test('A27: the view takes the milestones result and imports only the shared types', () => {
+  const view = read('./achievements/achievements-view.tsx');
+  assert.match(view, /type MilestonesResponse/);
+  assert.match(view, /milestones: Milestones/);
+  assert.doesNotMatch(view, /no milestone or streak badge/);
+  const copyFile = read('./achievements/achievements-copy.ts');
+  for (const locale of ['en', 'ar'] as const) {
+    assert.ok(copyFile.includes(milestoneText[locale].streak), locale);
+    assert.ok(copyFile.includes(milestoneText[locale].failed), locale);
+  }
+  assert.doesNotMatch(copyFile, /percent'|style:\s*'percent'/);
 });
