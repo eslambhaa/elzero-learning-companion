@@ -147,6 +147,22 @@ function reject(
   );
 }
 
+// #176: the caller's connection already closed (the web timed out and
+// aborted). A share change is then not written: the web reports the result
+// as unknown and reloads /me, so a write landing later could show the wrong
+// state or bring a link back after the learner turned it off elsewhere.
+const callerGone = (request: FastifyRequest) =>
+  request.raw.socket?.destroyed === true;
+
+// Writes nothing and sends nothing (the connection is gone). Only the
+// category is logged, never a code.
+function abandonShare(request: FastifyRequest) {
+  request.log.warn(
+    { category: 'certificate_share_abandoned' },
+    'certificate share abandoned',
+  );
+}
+
 const failureCode = (error: unknown) =>
   error && typeof error === 'object' && 'code' in error
     ? (error as { code: unknown }).code
@@ -376,6 +392,8 @@ export function registerCertificates(
         if (shown.verificationCode !== update.verificationCode)
           return reject(request, reply, 'certificate_share_stale');
         let share: CertificateShareRecord | null;
+        // #176: right before each write, the web must still be waiting.
+        if (callerGone(request)) return abandonShare(request);
         if (!update.enabled)
           share = await store.setShare(userId, false, update.shareCode);
         else {
@@ -387,6 +405,7 @@ export function registerCertificates(
               { category: 'certificate_share_code_conflict' },
               'certificate share code conflict',
             );
+            if (callerGone(request)) return abandonShare(request);
             share = await store.setShare(userId, true, generateShare());
           }
           if (!share) throw new Error('No share link returned.');
@@ -413,11 +432,15 @@ export function registerCertificates(
           },
           'certificate share failed',
         );
-        // The owner stopped sharing (execute revoked on set_share).
+        // The owner stopped sharing (execute revoked on set_share), or
+        // (#176) the database cancelled set_share at its own timeout, below
+        // the web's: nothing was written.
         return reject(
           request,
           reply,
-          code === 'unavailable' ? 'service_unavailable' : 'internal_error',
+          code === 'unavailable' || code === 'timeout'
+            ? 'service_unavailable'
+            : 'internal_error',
         );
       }
     },

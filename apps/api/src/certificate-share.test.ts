@@ -148,11 +148,14 @@ function stubApp({
   rows = new Map<string, Row>(),
   links = new Map<string, Link>(),
   setShare,
+  find,
   codes,
   log = logs,
 }: {
   rows?: Map<string, Row>;
   links?: Map<string, Link>;
+  // #176: a find that can hold the request (the web gives up meanwhile).
+  find?: (userId: string) => Promise<Row | null>;
   setShare?: (
     userId: string,
     enabled: boolean,
@@ -171,6 +174,7 @@ function stubApp({
     },
     async find(userId: string) {
       record('find', [userId]);
+      if (find) return find(userId);
       return rows.get(userId) ?? null;
     },
     async issue() {
@@ -1639,4 +1643,192 @@ test('round 5 real store: a stale switch, a changed link, and issuing before 003
     await app.close();
     await database.close();
   }
+});
+
+// --- #176 AC9, AC10: no write after the web gave up; a store timeout is 503 ---
+// Spec: .abdy/jobs/176/spec.md (case 3). The web aborts a request it gave up
+// on; the handler checks the caller's connection right before each
+// store.setShare call (the code-conflict retry included) and, if it closed,
+// writes nothing and logs only certificate_share_abandoned. The store's own
+// timeout is CertificateError 'timeout', answered 503 service_unavailable.
+
+/** A gate the stub store waits on, and a promise for when it is reached. */
+function gate() {
+  let reach!: () => void;
+  let release!: () => void;
+  const reached = new Promise<void>((done) => (reach = done));
+  const released = new Promise<void>((done) => (release = done));
+  return {
+    reached,
+    release,
+    pass: async () => {
+      reach();
+      await released;
+    },
+  };
+}
+const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
+/** Waits up to `ms` for `check` to hold. */
+async function until(check: () => boolean, ms = 2000) {
+  for (const end = Date.now() + ms; Date.now() < end && !check();)
+    await pause(10);
+}
+/** Starts a real HTTP PUT /me/share; abort() is the web giving up. */
+async function realPut(app: App, sub: string, body: object) {
+  await app.listen({ port: 0, host: '127.0.0.1' });
+  const address = app.server.address();
+  assert.ok(address && typeof address === 'object', 'listening');
+  const controller = new AbortController();
+  const answer = fetch(
+    `http://127.0.0.1:${address.port}/v1/certificates/me/share`,
+    {
+      method: 'PUT',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${await sign(sub)}`,
+      },
+      body: JSON.stringify(body),
+      // A handler that never answers fails the test instead of hanging it.
+      signal: AbortSignal.any([controller.signal, AbortSignal.timeout(5000)]),
+    },
+  ).then(
+    async (res) => ({ status: res.status, body: await res.text() }),
+    (error: unknown) => ({ aborted: (error as Error).name }),
+  );
+  return { answer, abort: () => controller.abort() };
+}
+/** Closes a listening app without waiting on a socket left open. */
+async function closeReal(app: App) {
+  app.server.closeAllConnections();
+  await app.close();
+}
+const abandonedLogged = (lines: string[]) =>
+  lines.some((line) => line.includes('"certificate_share_abandoned"'));
+function noCodesIn(lines: string[], me: string) {
+  const text = lines.join('\n');
+  for (const value of [sample, otherSample, verification, me])
+    assert.equal(text.includes(value), false, 'no code or user id logged');
+}
+
+test('#176 AC9: control: over real HTTP, a request the web waits for still writes', async () => {
+  const me = learner();
+  const held = gate();
+  const lines: string[] = [];
+  const { app, count } = stubApp({
+    rows: new Map([[me, activeRow()]]),
+    find: async () => {
+      await held.pass();
+      return activeRow();
+    },
+    codes: () => sample,
+    log: lines,
+  });
+  try {
+    const { answer } = await realPut(app, me, onBody);
+    await held.reached;
+    held.release();
+    const result = await answer;
+    assert.deepEqual(
+      'status' in result && result.status,
+      200,
+      JSON.stringify(result),
+    );
+    assert.equal(count('setShare'), 1);
+    assert.equal(abandonedLogged(lines), false);
+  } finally {
+    await closeReal(app);
+  }
+});
+
+for (const enabled of [true, false])
+  test(`#176 AC9: turning ${enabled ? 'on' : 'off'}: when the web gave up before the write, setShare is never called and only certificate_share_abandoned is logged`, async () => {
+    const me = learner();
+    const held = gate();
+    const lines: string[] = [];
+    const { app, count, links } = stubApp({
+      rows: new Map([[me, activeRow()]]),
+      links: new Map(enabled ? [] : [[me, { shareCode: sample, sharedAt }]]),
+      find: async () => {
+        await held.pass();
+        return activeRow();
+      },
+      codes: () => otherSample,
+      log: lines,
+    });
+    try {
+      const { answer, abort } = await realPut(app, me, switchBody(enabled));
+      await held.reached;
+      abort();
+      assert.deepEqual(await answer, { aborted: 'AbortError' });
+      // Let the server see the closed connection, then let find answer.
+      await pause(100);
+      held.release();
+      await until(() => abandonedLogged(lines) || count('setShare') > 0);
+      assert.equal(count('setShare'), 0, 'no write after the web gave up');
+      assert.ok(abandonedLogged(lines), 'certificate_share_abandoned');
+      // The link is as it was.
+      assert.equal(links.get(me)?.shareCode, enabled ? undefined : sample);
+      assert.equal(
+        lines.some((line) => line.includes('"certificate_share_failed"')),
+        false,
+        'not logged as a failure',
+      );
+      noCodesIn(lines, me);
+    } finally {
+      await closeReal(app);
+    }
+  });
+
+test('#176 AC9: the code-conflict retry is skipped when the web gave up during the first write', async () => {
+  const me = learner();
+  const held = gate();
+  const lines: string[] = [];
+  const { app, calls } = stubApp({
+    rows: new Map([[me, activeRow()]]),
+    setShare: async () => {
+      await held.pass();
+      throw fail('code_conflict');
+    },
+    codes: () => sample,
+    log: lines,
+  });
+  try {
+    const { answer, abort } = await realPut(app, me, onBody);
+    await held.reached;
+    abort();
+    assert.deepEqual(await answer, { aborted: 'AbortError' });
+    await pause(100);
+    held.release();
+    const setShares = () => calls.filter((c) => c.name === 'setShare').length;
+    await until(() => abandonedLogged(lines) || setShares() > 1);
+    assert.equal(setShares(), 1, 'no retry after the web gave up');
+    assert.ok(abandonedLogged(lines), 'certificate_share_abandoned');
+    noCodesIn(lines, me);
+  } finally {
+    await closeReal(app);
+  }
+});
+
+test('#176 AC10: a store timeout is 503 service_unavailable for on and off, with no code logged', async () => {
+  const me = learner();
+  const lines: string[] = [];
+  const { app } = stubApp({
+    rows: new Map([[me, activeRow()]]),
+    links: new Map([[me, { shareCode: sample, sharedAt }]]),
+    setShare: async () => {
+      throw fail('timeout');
+    },
+    log: lines,
+  });
+  try {
+    for (const enabled of [true, false])
+      problem(
+        await put(app, me, switchBody(enabled)),
+        503,
+        'service_unavailable',
+      );
+  } finally {
+    await app.close();
+  }
+  noCodesIn(lines, me);
 });
