@@ -343,11 +343,12 @@ test('AC1: journal has 0031_idempotency_key_retention once, right after 0030_aud
     33: '0033_certificate_public_links',
     34: '0034_lesson_read_ids',
     35: '0035_content_removal', // admin-unpublish
+    36: '0036_assignment_review',
   };
   const later = entries.filter((e) => e.idx > entry.idx);
   assert.ok(
     later.every((e) => following[e.idx] === e.tag),
-    'only 0032_code_drafts, 0033_certificate_public_links, 0034_lesson_read_ids and 0035_content_removal come after 0031',
+    'only 0032_code_drafts, 0033_certificate_public_links, 0034_lesson_read_ids, 0035_content_removal and 0036_assignment_review come after 0031',
   );
   assert.equal(
     entries.find((e) => e.idx === 30)?.tag,

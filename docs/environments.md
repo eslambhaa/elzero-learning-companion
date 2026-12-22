@@ -826,3 +826,57 @@ In the same transaction, before `commit;`, restore the 0007 checks: `alter table
 If the count is more than `0`, do not roll the API and web back to a build from before admin-unpublish. Keep this release's code: its schemas know both actions. The audit rows are append-only and must not be deleted, and the old database functions accept them, but the old API and web reject them. To switch the feature off, run from the owner connection `revoke execute on function content_admin.withdraw(uuid, uuid), content_admin.discard(uuid, uuid) from elzero_api;`. The withdraw and discard routes then answer 500, and the rest of `/admin` keeps working. Leave the functions, the index and the wider checks in place. If an older build must be deployed anyway, know what breaks: `/admin/audit` answers 500 on every page that holds a removal row (the first page, newest first, right after a withdraw), the detail page of the withdrawn version and of every discarded draft fails, and discarded drafts show up again in the catalog and become publishable again. In that case, after that deploy, run the transaction above without restoring the 0007 checks; the withdrawn version stays `archived` and shows up again in the release history.
 
 Reversing a withdrawal itself is not a migration step: import the content again under a new label and review and publish it (the checked-in inventory is `content/front-end-development.inventory.json`, and the old snapshot stays in `content_admin.imports`).
+
+### Assignment submission review migration
+
+Migration `0036_assignment_review` (assignments-live, #41) follows `0035_content_removal`; if main moves, renumber it. It puts assignment submissions in front of a human reviewer under an honest reason, with at most one waiting unclaimed review per learner and assignment. It does three things and nothing else: it widens the check constraint `manual_reviews_reason_check` on `public.manual_reviews` so `reason` also accepts `assignment_submission`; it replaces `manual_review_private.open_review(uuid, text)` with `create or replace`, the 0017 body with `assignment_submission` added to the accepted reasons and one added step for that reason: while the learner has an unclaimed `assignment_submission` review (`review_needed`, no reviewer) for the same assignment key, a new submission is stored but opens no second review, and `open_review` returns the waiting one (a lock per learner and assignment serializes parallel submissions); once a reviewer claims it, the next submission opens a new review; and it replaces `manual_review_private.review_queue(uuid, integer)` with `create or replace`, the 0026 body with one predicate changed so a stuck check of a submission that already has an `assignment_submission` review is not listed again. `create or replace` keeps the owner, the ACL, `security definer` and `search_path = ''` of both functions, so only `elzero_api` executes them. No table, column, index, policy or grant changes, existing reviews are untouched, and nothing is backfilled: only submissions made after the new API is live open a review. The migration runs in one transaction, so a failure changes nothing. It goes to the owner for review before merge; the team never applies it.
+
+Rollout order: apply 0036 before the new API serves submissions, because the new API calls `open_review` with `assignment_submission` in the same transaction as each submission and, without 0036, `open_review` refuses that reason and `POST /v1/submissions` answers `500` (nothing is stored). Today every real stage is `unknown`, so the old API refuses every real submission anyway; the old API keeps working with 0036 applied. So merge, apply 0036 right away at a quiet time, then check the deploys.
+
+Owner steps:
+
+1. Review the PR: the migration and the change to `POST /v1/submissions`. Merge only after your yes.
+2. In the project folder, get the merged code: `git checkout main && git pull`, then `pnpm install --frozen-lockfile`.
+3. Apply it with the owner connection, as in [deploy](deploy.md) (session pooler, port 5432). Type your own connection string where shown and never paste it into chat or a file in the repo:
+   `MIGRATION_DATABASE_URL='<your owner connection string>' pnpm --filter @elzero/database db:migrate`
+   It prints `Migrations applied.` On `Migrations failed`, nothing changed; send the team the error text without the connection string.
+4. Run `VERIFY_DATABASE_URL='<your owner connection string>' pnpm --filter @elzero/database verify:staging` and the checks below.
+5. After the deploys are live, as a test learner submit a GitHub link on one assignment, then as a reviewer open `/admin/reviews` and see an "Assignment submission" row with its key. Reviews need an approved rubric version and a reviewer role (admin actions).
+
+Checks:
+
+```sql
+select pg_get_constraintdef(c.oid)
+from pg_constraint c
+where c.conrelid = 'public.manual_reviews'::regclass and c.conname = 'manual_reviews_reason_check';
+
+select r.role, f.fn, has_function_privilege(r.role, f.fn, 'EXECUTE') as can_execute
+from (values ('anon'), ('authenticated'), ('service_role'), ('elzero_api')) as r(role)
+cross join (values
+  ('manual_review_private.open_review(uuid, text)'),
+  ('manual_review_private.review_queue(uuid, integer)')
+) as f(fn)
+order by 1, 2;
+```
+
+The first returns the four reasons `project_submission`, `check_failed`, `appeal` and `assignment_submission`. In the second, `can_execute` is `true` only for `elzero_api`. `pnpm --filter @elzero/database test` runs the synthetic fixture checks, which apply 0036 alone on a database at the entry before it and compare the catalog, every constraint and every row with the ones before.
+
+To reverse it, first deploy the API from before this change, so no new `assignment_submission` review is opened. Then run this script from the owner connection, with the two old function bodies pasted where its comments say: copy each `create function ... $$;` statement from the named file and change `create function` to `create or replace function`. The owner and grants stay.
+
+```sql
+begin;
+do $$
+begin
+  if exists (select 1 from public.manual_reviews where reason = 'assignment_submission') then
+    raise exception 'assignment_submission reviews exist; the old reason check cannot come back';
+  end if;
+end
+$$;
+alter table public.manual_reviews drop constraint manual_reviews_reason_check, add constraint manual_reviews_reason_check check (reason in ('project_submission', 'check_failed', 'appeal'));
+-- here: the manual_review_private.open_review function of 0017_manual_review.sql, as create or replace function
+-- here: the manual_review_private.review_queue function of 0026_review_queue.sql, as create or replace function
+delete from drizzle.__drizzle_migrations where created_at = 1766793600000;
+commit;
+```
+
+When any `assignment_submission` review exists, the script stops at its first step and changes nothing (run `rollback;` to end the transaction): the old constraint cannot come back while such rows exist, and the script never deletes or changes a review or its audit. In that case leave 0036 in place (the old API works with it) and ask the team; those reviews are learners' work and are kept.

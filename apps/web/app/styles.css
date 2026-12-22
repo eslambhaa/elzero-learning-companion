@@ -8873,3 +8873,97 @@ html[data-reduced-motion='true'] .mascot-launcher .ui-mascot {
   flex: none;
   color: var(--accent);
 }
+/* Assignments live (issue 41): every assignment is linked from its stage
+   row, the lesson outline and its own page. The stage row lists its
+   assignments under the actions; the assignment page adds the group list in
+   the check column, and a human-review note stands in for the check runner
+   outside HTML and CSS. Links are at least 44px tall and keep a 3px focus
+   ring. Existing variables, logical properties and the shape scale only. */
+.stage-group-assignments {
+  display: flex;
+  flex-wrap: wrap;
+  flex: 1 1 100%;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-inline-size: 0;
+}
+.stage-group-assignments a,
+.assignment-group-nav a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 44px;
+  padding-inline: 0.875rem;
+  border: 1px solid var(--border);
+  border-radius: 9999px;
+  background: var(--surface);
+  color: var(--accent);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.stage-group-assignments a:hover,
+.assignment-group-nav a:hover {
+  border-color: var(--accent);
+}
+.stage-group-assignments a:focus-visible,
+.assignment-group-nav a:focus-visible,
+.lesson-outline-assignments:focus-visible,
+.lesson-outline-elzero:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+.lesson-outline-elzero {
+  display: inline-flex;
+  align-items: center;
+  justify-self: center;
+  gap: 0.375rem;
+  min-block-size: 44px;
+  color: var(--accent);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+.lesson-outline-elzero .roadmap-icon {
+  flex: none;
+}
+.assignment-group-nav {
+  display: grid;
+  gap: 0.75rem;
+  min-inline-size: 0;
+}
+.assignment-group-nav h2 {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 750;
+}
+.assignment-group-nav ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.assignment-group-nav a[aria-current='page'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--surface);
+}
+.assignment-review-note p {
+  margin: 0;
+}
+@media (min-width: 1100px) {
+  .assignment-grid {
+    grid-template-areas:
+      'submit status'
+      'check group';
+  }
+  .assignment-grid > .assignment-review-note {
+    grid-area: check;
+  }
+  .assignment-grid > .assignment-group-nav {
+    grid-area: group;
+  }
+}

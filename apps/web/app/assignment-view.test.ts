@@ -1083,11 +1083,11 @@ test('AC10 and AC18: the grid holds status, submit and check in that order; h2s 
 const honesty = {
   en: [
     'A GitHub link is never verified automatically, and a submission alone is not a pass.',
-    'Check and manual review results are not shown on this page yet.',
+    'Your link goes to a human reviewer. Check and review results are not shown on this page yet.',
   ],
   ar: [
     'رابط GitHub لا يُوثَّق تلقائيًا، والتسليم وحده ليس نجاحًا.',
-    'نتائج الفحص والمراجعة اليدوية لا تظهر في هذه الصفحة بعد.',
+    'يذهب رابطك إلى مراجع بشري. نتائج الفحص والمراجعة لا تظهر في هذه الصفحة بعد.',
   ],
 };
 
@@ -1347,8 +1347,8 @@ const outcomes = {
     'أدخل رابط مستودع على GitHub يبدأ بـ https://github.com/.',
   ],
   accessUnknown: [
-    'This stage cannot take submissions yet because its unlock rules have not been reviewed. Your link was not saved.',
-    'لا تستقبل هذه المرحلة تسليمات بعد، لأن شروط فتحها لم تُراجع. لم يُحفظ رابطك.',
+    'This stage cannot take your link right now. Your link was not saved.',
+    'لا تستقبل هذه المرحلة رابطك الآن. لم يُحفظ رابطك.',
   ],
   locked: [
     'Complete the earlier stages first. Your link was not saved.',
@@ -1709,7 +1709,7 @@ test('AC10: two columns with named areas from 1100px, one column below, no order
     value('.assignment-grid', 'grid-template-areas', 1440)
       ?.replace(/"/g, "'")
       .replace(/\s+/g, ' '),
-    "'submit status' 'check status'",
+    "'submit status' 'check group'",
   );
   assert.equal(
     value('.assignment-grid', 'gap', 1440) ??

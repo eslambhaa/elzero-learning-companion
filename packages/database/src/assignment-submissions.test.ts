@@ -243,7 +243,6 @@ test('refused and unknown assignments store nothing', async () => {
     ['other.task', 'not_found'],
     ['Not A Key', 'not_found'],
     ['second.task', 'locked'],
-    ['absent.task', 'unknown'],
   ]) {
     assert.deepEqual(
       await submit(user, assignment, url, key),
@@ -255,6 +254,17 @@ test('refused and unknown assignments store nothing', async () => {
   assert.equal(await count('assignment_private.idempotency_keys', user), 0);
   // A refused key stays free for a later request.
   assert.equal((await submit(user, 'base.task', url, key)).outcome, 'ok');
+});
+
+test('#41: an assignment on an unknown stage is recorded, submitted and unverified', async () => {
+  const user = await newUser();
+  const result = await submit(user, 'absent.task', url, 'unknown-stage-key');
+  assert.equal(result.outcome, 'ok');
+  assert.ok(result.outcome === 'ok');
+  assert.equal(result.submission.assignmentKey, 'absent.task');
+  assert.equal(result.submission.status, 'submitted');
+  assert.equal(result.submission.verificationStatus, 'unverified');
+  assert.equal(await count('public.assignment_submissions', user), 1);
 });
 
 test('the store rejects an invalid learner, key or URL', async () => {

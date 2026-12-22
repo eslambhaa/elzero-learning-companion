@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import type { RoadmapResponse } from '@elzero/shared';
 import type { ApiResult } from '../../api-preferences';
 import type { Locale } from '../../preferences';
+import { localizedTitle } from '../../lesson-player';
 import {
   countLabel,
   formatDay,
@@ -51,7 +52,8 @@ const text = {
     range: 'Lessons',
     ungrouped: 'Lessons without grouped assignments',
     openLessons: 'Lessons',
-    openAssignments: 'Assignments',
+    openAssignments: 'Open on Elzero Web School',
+    groupAssignments: 'Assignments in this group',
     opensElzero: '(opens Elzero Web School)',
     opensNewTab: '(opens in a new tab)',
     requirements: 'Stage completion requirements',
@@ -84,7 +86,8 @@ const text = {
     range: 'الدروس',
     ungrouped: 'دروس بلا تكليفات مجمّعة',
     openLessons: 'الدروس',
-    openAssignments: 'التكليفات',
+    openAssignments: 'افتحها على موقع أكاديمية الزيرو',
+    groupAssignments: 'تكليفات هذه المجموعة',
     opensElzero: '(يفتح موقع أكاديمية الزيرو)',
     opensNewTab: '(يفتح في تبويب جديد)',
     requirements: 'شروط إكمال المرحلة',
@@ -195,7 +198,7 @@ function GroupRow({
           )}
           {group.assignmentsUrl && (
             <External
-              className="stage-button stage-button-filled"
+              className="stage-button stage-button-outlined"
               href={group.assignmentsUrl}
               hint={t.opensElzero}
               describedBy={titleId}
@@ -205,6 +208,20 @@ function GroupRow({
             </External>
           )}
         </div>
+      )}
+      {!locked && group.assignments.length > 0 && (
+        <ul className="stage-group-assignments" aria-label={t.groupAssignments}>
+          {group.assignments.map((assignment) => (
+            <li key={assignment.key}>
+              <Link
+                href={`/assignments/${encodeURIComponent(assignment.key)}`}
+                aria-describedby={titleId}
+              >
+                <bdi>{localizedTitle(assignment, locale)}</bdi>
+              </Link>
+            </li>
+          ))}
+        </ul>
       )}
     </li>
   );

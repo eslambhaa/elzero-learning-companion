@@ -505,7 +505,6 @@ test('AC18: invalid, not_found and stage-refused requests delete no key and stor
     ['missing.task', 'not_found'],
     ['base.lesson-one', 'not_found'],
     ['second.task', 'locked'],
-    ['absent.task', 'unknown'],
   ])
     assert.deepEqual(
       await submit(user, assignmentKey, url, 'refused-key-0001'),
