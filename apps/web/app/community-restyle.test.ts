@@ -569,6 +569,28 @@ test('AC25: every existing key keeps its value (the copy change is additive only
   for (const locale of locales) {
     for (const key of topKeys) delete before[locale][key];
     delete before[locale].friends.scopeNote;
+    // #123 Part B: the challenge copy is new too.
+    const added123 = before[locale] as unknown as Record<string, unknown> & {
+      notices: Record<string, string>;
+      errors: Record<string, string>;
+    };
+    delete added123.challenges;
+    for (const key of [
+      'challengeSent',
+      'challengeAccepted',
+      'challengeDeclined',
+      'challengeCancelled',
+      'challengeLeft',
+    ])
+      delete added123.notices[key];
+    for (const key of [
+      'not_friends',
+      'challenge_exists',
+      'incoming_challenge_exists',
+      'challenge_limit',
+      'challenge_not_found',
+    ])
+      delete added123.errors[key];
   }
   // The canonical (sorted-key) JSON of communityText on abdy/85b (4eaabc5).
   assert.equal(
@@ -597,7 +619,8 @@ test('AC1: the page source keeps its reads, branches, actions and friends wiring
   );
   assert.match(
     page,
-    /Promise\.all\(\[\s*getLeaderboard\(\),\s*status\.data\.joined \? getFriends\(\) : Promise\.resolve\(null\),?\s*\]\)/,
+    // #123 Part B: the challenges read joins the same batch.
+    /Promise\.all\(\[\s*getLeaderboard\(\),\s*status\.data\.joined \? getFriends\(\) : Promise\.resolve\(null\),\s*status\.data\.joined \? getFriendChallenges\(\) : Promise\.resolve\(null\),?\s*\]\)/,
   );
   for (const [key, action] of [
     ['join', 'joinAction'],
@@ -613,6 +636,12 @@ test('AC1: the page source keeps its reads, branches, actions and friends wiring
     ['block', 'blockAction'],
     ['unblock', 'unblockAction'],
     ['report', 'reportAction'],
+    // #123 Part B.
+    ['loadChallenges', 'loadChallengesAction'],
+    ['challenge', 'challengeAction'],
+    ['acceptChallenge', 'acceptChallengeAction'],
+    ['declineChallenge', 'declineChallengeAction'],
+    ['cancelChallenge', 'cancelChallengeAction'],
   ])
     assert.match(page, new RegExp(`\\b${key}: ${action},`), key);
   assert.match(
@@ -637,6 +666,8 @@ test('AC1: signed in, the page reads the status, then the leaderboard and (membe
       { status: member },
       [
         'GET /v1/community',
+        // #123 Part B.
+        'GET /v1/community/challenges',
         'GET /v1/community/friends',
         'GET /v1/community/leaderboard',
       ],
@@ -1263,7 +1294,8 @@ test('AC2: the views keep their props, run/act logic, focus effect and alias fie
   const view = read('./community/community-view.tsx');
   assert.match(
     view,
-    /export function CommunityView\(\{\s*locale,\s*status,\s*rows,\s*actions,\s*friends = null,?\s*\}/,
+    // #123 Part B adds challenges = null.
+    /export function CommunityView\(\{\s*locale,\s*status,\s*rows,\s*actions,\s*friends = null,\s*challenges = null,?\s*\}/,
   );
   assert.match(
     view,
@@ -1299,7 +1331,8 @@ test('AC2: the views keep their props, run/act logic, focus effect and alias fie
   const card = read('./community/friends-card.tsx');
   assert.match(
     card,
-    /export function FriendsCard\(\{\s*locale,\s*friends,\s*actions,\s*onOutcome,?\s*\}/,
+    // #123 Part B adds challenges.
+    /export function FriendsCard\(\{\s*locale,\s*friends,\s*challenges,\s*actions,\s*onOutcome,?\s*\}/,
   );
   for (const fact of [
     'const act = (',
@@ -1462,20 +1495,25 @@ test('AC31: actions.ts, api-client.ts, content.ts and page-content.tsx are uncha
     assert.equal(sha(read(path)), digest, path);
 });
 
-test('AC31: actions.ts keeps its 13 actions, api-client has no new community function, and no dependency is added', () => {
+test('AC31: actions.ts keeps its 13 actions plus the 5 #123 challenge actions, api-client gains only the 5 challenge functions, and no dependency is added', () => {
   const acts = read('./community/actions.ts');
   assert.deepEqual(
     [...acts.matchAll(/^export async function (\w+)/gm)]
       .map((m) => m[1])
       .sort(),
     [
+      'acceptChallengeAction',
       'acceptRequestAction',
       'aliasAction',
       'blockAction',
+      'cancelChallengeAction',
       'cancelRequestAction',
+      'challengeAction',
+      'declineChallengeAction',
       'declineRequestAction',
       'findMemberAction',
       'joinAction',
+      'loadChallengesAction',
       'loadFriendsAction',
       'removeFriendAction',
       'reportAction',
@@ -1497,17 +1535,22 @@ test('AC31: actions.ts keeps its 13 actions, api-client has no new community fun
       .map((m) => m[1])
       .sort(),
     [
+      'acceptFriendChallenge',
       'answerFriendRequest',
       'blockMember',
+      'cancelFriendChallenge',
       'cancelFriendRequest',
       'changeCommunityAlias',
+      'declineFriendChallenge',
       'findCommunityMember',
       'getCommunity',
+      'getFriendChallenges',
       'getFriends',
       'getLeaderboard',
       'joinCommunity',
       'removeFriend',
       'reportMember',
+      'sendFriendChallenge',
       'sendFriendRequest',
       'unblockMember',
       'withdrawCommunity',
