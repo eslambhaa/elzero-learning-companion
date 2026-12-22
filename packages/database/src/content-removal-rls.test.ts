@@ -533,15 +533,14 @@ after(() => database?.close());
 
 // --- A1: journal and file ------------------------------------------------------
 
-test(`A1: journal has ${tag} once, last, idx ${idx}, right after ${previousTag}, one day later, with breakpoints`, () => {
+test(`A1: journal has ${tag} once, idx ${idx}, right after ${previousTag}, one day later, with breakpoints, followed only by 0036_assignment_review, 0037_friend_challenges, 0038_planner_schedule and 0039_project_showcase`, () => {
   const entries = journal();
   const mine = entries.filter((e) => e.tag === tag);
   assert.equal(mine.length, 1, `one ${tag} entry`);
   const entry = mine[0];
   assert.ok(existsSync(migrationPath), 'SQL file');
   assert.equal(entry.idx, idx, `idx ${idx}`);
-  // Only the entries reserved by open work (#192, #191, #84c) and #124 may
-  // follow 0035; each may be absent.
+  // Only 0036_assignment_review (#41), 0037_friend_challenges (#123), 0038_planner_schedule (#84c) and 0039_project_showcase (#124) may follow 0035.
   const following: Record<number, string> = {
     36: '0036_assignment_review',
     37: '0037_friend_challenges',
@@ -551,7 +550,7 @@ test(`A1: journal has ${tag} once, last, idx ${idx}, right after ${previousTag},
   const later = entries.filter((e) => e.idx > entry.idx);
   assert.ok(
     later.every((e) => following[e.idx] === e.tag),
-    `${tag} is the last entry but the reserved 0036 to 0039`,
+    'only 0036_assignment_review, 0037_friend_challenges, 0038_planner_schedule and 0039_project_showcase come after 0035',
   );
   assert.equal(
     entries.find((e) => e.idx === idx - 1)?.tag,
@@ -568,7 +567,11 @@ test(`A1: journal has ${tag} once, last, idx ${idx}, right after ${previousTag},
   const others = entries.filter((e) => e !== entry && !later.includes(e));
   assert.ok(
     others.every((e) => Number(e.tag.slice(0, 4)) < idx),
-    `no other entry numbered ${idx} or later`,
+    `no other entry numbered ${idx} before it`,
+  );
+  assert.ok(
+    entry.when > Math.max(...others.map((e) => e.when)),
+    'when after every earlier entry',
   );
 });
 

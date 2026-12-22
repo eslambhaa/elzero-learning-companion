@@ -1,4 +1,4 @@
-import type { CommunityStore } from '@elzero/database';
+import type { CommunityStore, PreferenceStore } from '@elzero/database';
 import {
   aliasSchema,
   checkAlias,
@@ -8,6 +8,10 @@ import {
   communityReportSchema,
   communityStatusSchema,
   communityTargetSchema,
+  friendChallengeCreatedSchema,
+  friendChallengeCreateSchema,
+  friendChallengeKeys,
+  friendChallengesResponseSchema,
   friendRequestCreatedSchema,
   friendsResponseSchema,
   leaderboardQuerySchema,
@@ -24,6 +28,8 @@ import {
 } from './write-limit.js';
 import { isSuspended } from './showcase.js';
 
+const knownChallengeKeys: ReadonlySet<string> = new Set(friendChallengeKeys);
+
 const errors = {
   unauthenticated: [401, 'Sign in to continue.'],
   invalid_request: [400, 'The request is invalid.'],
@@ -38,6 +44,11 @@ const errors = {
   incoming_request_exists: [409, 'This member already sent you a request.'],
   request_limit: [409, 'You have too many pending requests.'],
   request_not_found: [404, 'This request was not found.'],
+  not_friends: [409, 'You can challenge friends only.'],
+  challenge_exists: [409, 'You already have this challenge with this friend.'],
+  incoming_challenge_exists: [409, 'This friend already challenged you.'],
+  challenge_limit: [409, 'You have too many open challenges.'],
+  challenge_not_found: [404, 'This challenge was not found.'],
   rate_limited: [429, 'Please try again later.'],
   internal_error: [500, 'Something went wrong.'],
   service_unavailable: [503, 'The community is not configured.'],
@@ -67,10 +78,12 @@ const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 // Community gate and opt-in pseudonym leaderboard (B033). The learner is the
 // verified caller; eligibility comes from the server Full Track % only, and
 // the database function re-checks it on join. Nobody is listed without an
-// explicit join, and no output or log carries a user id.
+// explicit join, and no output or log carries a user id. preferences gives
+// the inviter's time zone for friend challenges (UTC when missing).
 export function registerCommunity(
   v1: FastifyInstance,
   store: CommunityStore | null,
+  preferences: PreferenceStore | null = null,
 ) {
   const guarded =
     (
@@ -345,6 +358,80 @@ export function registerCommunity(
       return reply.code(202).send();
     }),
   );
+
+  // Friend challenges (#123): a friend invited to one of the #28 challenges
+  // over the inviter's current period, verified passes only, no XP. Writes
+  // share the 34a write budget; ids in paths are challenge ids only.
+  v1.get(
+    '/community/challenges',
+    guarded(async (userId, _request, _reply, store) => {
+      const rows = await store.challenges(userId);
+      // A stored key that is no longer in challengeSeeds is skipped, so one
+      // retired challenge cannot fail the whole list.
+      return friendChallengesResponseSchema.parse({
+        challenges: rows
+          .filter((row) => knownChallengeKeys.has(row.key))
+          .map((row) => ({
+            challenge_id: row.challenge_id,
+            role: row.role,
+            alias: row.alias,
+            key: row.key,
+            kind: row.kind,
+            version: row.version,
+            target: row.target,
+            period_end: row.period_end,
+            ends_at: row.ends_at.toISOString(),
+            state: row.state,
+            my_progress: row.my_progress,
+            friend_progress: row.friend_progress,
+          })),
+      });
+    }),
+  );
+
+  v1.post(
+    '/community/challenges',
+    write(async (userId, request, reply, store) => {
+      const body = friendChallengeCreateSchema.safeParse(request.body);
+      if (!body.success) return reject(request, reply, 'invalid_request');
+      const saved = preferences ? await preferences.get(userId) : null;
+      const id = await store.createChallenge(
+        userId,
+        body.data.alias,
+        body.data.key,
+        saved?.timeZone ?? 'UTC',
+        new Date(),
+      );
+      return reply
+        .code(201)
+        .send(friendChallengeCreatedSchema.parse({ challenge_id: id }));
+    }),
+  );
+
+  for (const [action, accept] of [
+    ['accept', true],
+    ['decline', false],
+  ] as const)
+    v1.post(
+      `/community/challenges/:id/${action}`,
+      write(async (userId, request, reply, store) => {
+        const id = param(request, 'id');
+        if (!uuid.test(id))
+          return reject(request, reply, 'challenge_not_found');
+        await store.respondChallenge(userId, id, accept);
+        return reply.code(204).send();
+      }),
+    );
+
+  v1.delete(
+    '/community/challenges/:id',
+    write(async (userId, request, reply, store) => {
+      const id = param(request, 'id');
+      if (!uuid.test(id)) return reject(request, reply, 'challenge_not_found');
+      await store.cancelChallenge(userId, id);
+      return reply.code(204).send();
+    }),
+  );
 }
 
 // A store failure with a known code (CommunityError) maps to its API code;
@@ -361,6 +448,11 @@ const storeCodes: Record<string, Code> = {
   incoming_request_exists: 'incoming_request_exists',
   request_limit: 'request_limit',
   request_not_found: 'request_not_found',
+  not_friends: 'not_friends',
+  challenge_exists: 'challenge_exists',
+  incoming_challenge_exists: 'incoming_challenge_exists',
+  challenge_limit: 'challenge_limit',
+  challenge_not_found: 'challenge_not_found',
 };
 function codeOf(error: unknown): Code | null {
   const code = (error as { code?: unknown } | null)?.code;

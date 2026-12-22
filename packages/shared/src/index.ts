@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { contentKeySchema } from './content-registry.js';
 import { lessonSelfReportSchema } from './lesson.js';
+import { timeZoneSchema } from './time-zone.js';
 export const healthResponseSchema = z.object({ status: z.literal('ok') });
 export type HealthResponse = z.infer<typeof healthResponseSchema>;
 export const problemDetailsSchema = z.object({
@@ -23,22 +24,9 @@ export const localeSchema = z.enum(['ar', 'en']);
 export type Locale = z.infer<typeof localeSchema>;
 export const themeSchema = z.enum(['light', 'dark']);
 export type Theme = z.infer<typeof themeSchema>;
-// IANA zone names start with a letter; this rejects UTC-offset forms such as
-// +02:00, which Intl also accepts.
-export const timeZoneSchema = z
-  .string()
-  .min(1)
-  .max(64)
-  .refine((value) => {
-    if (!/^[A-Za-z]/.test(value)) return false;
-    try {
-      new Intl.DateTimeFormat('en', { timeZone: value });
-      return true;
-    } catch {
-      return false;
-    }
-  }, 'Invalid time zone');
-export type TimeZone = z.infer<typeof timeZoneSchema>;
+// Defined in its own module so streak.ts can use it without importing this
+// barrel (which would make an import cycle).
+export { timeZoneSchema, type TimeZone } from './time-zone.js';
 // Provisional bounds: the PRD treats goal values as a tunable assumption, so
 // these are deliberately wide and await owner review. There is no default or
 // recommended goal.
@@ -202,3 +190,4 @@ export * from './admin-actions.js';
 export * from './review-queue.js';
 export * from './notifications.js';
 export * from './analytics.js';
+export * from './planner.js';

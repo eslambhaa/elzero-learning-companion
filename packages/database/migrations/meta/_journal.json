@@ -255,6 +255,27 @@
       "breakpoints": true
     },
     {
+      "idx": 36,
+      "version": "7",
+      "when": 1766793600000,
+      "tag": "0036_assignment_review",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1766880000000,
+      "tag": "0037_friend_challenges",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1766966400000,
+      "tag": "0038_planner_schedule",
+      "breakpoints": true
+    },
+    {
       "idx": 39,
       "version": "7",
       "when": 1767052800000,

@@ -27,6 +27,7 @@ export const adminReviewsCopy = {
       project_submission: 'Project',
       check_failed: 'Failed check',
       appeal: 'Appeal',
+      assignment_submission: 'Assignment submission',
     },
     states: {
       review_needed: 'Not scored yet',
@@ -78,6 +79,7 @@ export const adminReviewsCopy = {
       submittedLabel: 'Submitted',
       github: 'Open submission on GitHub',
       newTab: '(opens in a new tab)',
+      task: 'Read the task on Elzero Web School',
       urlLabel: 'Submission URL',
       checkStopped: (attempts: string) =>
         `The automated check stopped after ${attempts} attempts.`,
@@ -153,6 +155,7 @@ export const adminReviewsCopy = {
       project_submission: 'مشروع',
       check_failed: 'فحص متوقف',
       appeal: 'تظلّم',
+      assignment_submission: 'تسليم تكليف',
     },
     states: {
       review_needed: 'لم تُقيَّم بعد',
@@ -203,6 +206,7 @@ export const adminReviewsCopy = {
       submittedLabel: 'تاريخ التسليم',
       github: 'افتح التسليم على GitHub',
       newTab: '(يُفتح في علامة تبويب جديدة)',
+      task: 'اقرأ نص التكليف على موقع أكاديمية الزيرو',
       urlLabel: 'رابط التسليم',
       checkStopped: (attempts: string) =>
         `توقّف الفحص الآلي بعد ${attempts} محاولات.`,

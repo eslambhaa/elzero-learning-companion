@@ -25,6 +25,9 @@ export const NOTIFICATION_WRITES_PER_WINDOW = 30;
 export const ANALYTICS_READS_PER_WINDOW = 10;
 // Code editor draft saves (#126); draft reads are not limited.
 export const DRAFT_WRITES_PER_WINDOW = 30;
+// Planner week-plan saves and review-schedule moves (#84c), one shared limit;
+// reads are not limited.
+export const PLANNER_WRITES_PER_WINDOW = 30;
 export const WRITE_WINDOW_MS = 60_000;
 export const WRITE_MAX_IDENTITIES = 10_000;
 

@@ -533,8 +533,15 @@ test('#124 A18: index.ts creates the store and app.ts registers both modules aft
   const index = read('apps/api/src/index.ts');
   assert.match(index, /showcase:\s*database\s*&&\s*createShowcaseStore\(/);
   const app = read('apps/api/src/app.ts');
-  const community = app.indexOf('registerCommunity(v1, community);');
-  assert.ok(community >= 0, 'registerCommunity(v1, community) unchanged');
+  // #123 (friend challenges) passes the preferences store to the community
+  // routes; the call is otherwise unchanged.
+  const community = app.indexOf(
+    'registerCommunity(v1, community, preferences);',
+  );
+  assert.ok(
+    community >= 0,
+    'registerCommunity(v1, community, preferences) unchanged',
+  );
   assert.ok(
     app.indexOf('registerShowcase(v1') > community,
     'registerShowcase after',

@@ -68,6 +68,11 @@ const group = (extra: Partial<Group> = {}): Group => ({
   lessonKey: 'html.lesson-01',
   assignmentsUrl:
     'https://elzero.org/courses/html/assignments/elements-and-comments',
+  assignments: [1, 2, 3, 4].map((n) => ({
+    key: `html.assignment-0${n}`,
+    titleEn: `Assignment ${n}`,
+    titleAr: null,
+  })),
   ...extra,
 });
 const savedNote = (reviewLater: boolean): Props['note'] => ({
@@ -246,6 +251,7 @@ test('AC1: the breadcrumb uses titleAr in Arabic, the lesson range when untitled
     titleAr: null,
     assignmentCount: 0,
     assignmentsUrl: null,
+    assignments: [],
   });
   assert.match(
     textOf(breadcrumb(render(ok(), { group: untitled })).body),
@@ -363,41 +369,48 @@ test('AC2 and Q2: the full course outline is the fallback when there is no group
   assert.match(rows(middle)[0]!, /href="\/learn\/html\.lesson-06"/);
 });
 
-test('AC4: the Assignments pill opens Elzero in a new tab with the hidden hint, and the lesson-groups link is always there', () => {
+test('AC4 (#41): the Assignments pill opens the first assignment on our site, a small link opens Elzero in a new tab, and the lesson-groups link is always there', () => {
   const html = render(ok());
   const block = outline(html);
-  const pill = links(block).find((entry) =>
-    entry.href.startsWith('https://elzero.org/courses/html/assignments/'),
+  const pill = links(block).find(
+    (entry) => entry.href === '/assignments/html.assignment-01',
   );
   assert.ok(pill, 'no Assignments link');
-  assert.match(pill.attrs, /target="_blank"/);
-  assert.match(pill.attrs, /rel="noopener noreferrer"/);
-  assert.equal(
-    pill.text,
-    `Assignments ${range(1, 5)} (4 assignments) (opens Elzero Web School)`,
+  assert.doesNotMatch(pill.attrs, /target=/);
+  assert.equal(pill.text, `Assignments ${range(1, 5)} (4 assignments)`);
+  assert.doesNotMatch(pill.inner, /visually-hidden/);
+  assert.equal((pill.inner.match(/<svg\b/g) ?? []).length, 1, 'code icon');
+  assert.match(pill.inner, new RegExp(`dir="ltr"[^>]*>${range(1, 5)}<`));
+  const external = links(block).find((entry) =>
+    entry.href.startsWith('https://elzero.org/courses/html/assignments/'),
   );
+  assert.ok(external, 'no Elzero link');
+  assert.match(external.attrs, /target="_blank"/);
+  assert.match(external.attrs, /rel="noopener noreferrer"/);
+  assert.equal(external.text, 'on Elzero Web School (opens Elzero Web School)');
   assert.match(
-    pill.inner,
+    external.inner,
     /class="visually-hidden">\s*\(opens Elzero Web School\)</,
   );
-  assert.ok(
-    (pill.inner.match(/<svg\b/g) ?? []).length >= 2,
-    'code and external icons',
-  );
-  assert.match(pill.inner, new RegExp(`dir="ltr"[^>]*>${range(1, 5)}<`));
   const groups = links(block).find((entry) => entry.href === '/roadmap/html');
   assert.ok(groups, 'no lesson-groups link');
   assert.equal(groups.text, 'HTML lesson groups');
   assert.match(groups.inner, /<bdi\b[^>]*>HTML<\/bdi>/);
-  // Both stay outside the collapsible list.
-  assert.doesNotMatch(list(html).body, /elzero\.org|href="\/roadmap/);
+  // They stay outside the collapsible list.
+  assert.doesNotMatch(
+    list(html).body,
+    /elzero\.org|href="\/roadmap|href="\/assignments/,
+  );
 
   const ar = links(outline(render(ok(), { locale: 'ar' })));
-  const arPill = ar.find((entry) => entry.href.includes('/assignments/'));
+  const arPill = ar.find(
+    (entry) => entry.href === '/assignments/html.assignment-01',
+  );
   assert.ok(arPill);
+  assert.equal(arPill.text, `تكليفات الدروس ${range(1, 5)} (4 تكليفات)`);
   assert.equal(
-    arPill.text,
-    `تكليفات الدروس ${range(1, 5)} (4 تكليفات) (يفتح موقع أكاديمية الزيرو)`,
+    ar.find((entry) => entry.href.startsWith('https://elzero.org/'))?.text,
+    'على موقع أكاديمية الزيرو (يفتح موقع أكاديمية الزيرو)',
   );
   assert.equal(
     ar.find((entry) => entry.href === '/roadmap/html')?.text,
@@ -405,18 +418,19 @@ test('AC4: the Assignments pill opens Elzero in a new tab with the hidden hint, 
   );
 });
 
-test('AC4: no Assignments pill without a URL or with zero listed assignments; the fallback still links the lesson groups', () => {
+test('AC4: no Assignments pill with zero listed assignments; the fallback still links the lesson groups', () => {
   const uncovered = group({
     key: 'html.lessons-01-05',
     titleEn: null,
     titleAr: null,
     assignmentCount: 0,
     assignmentsUrl: null,
+    assignments: [],
   });
-  const zero = group({ assignmentCount: 0 });
+  const zero = group({ assignmentCount: 0, assignments: [] });
   for (const g of [uncovered, zero, null]) {
     const block = outline(render(ok(), { group: g }));
-    assert.doesNotMatch(block, /elzero\.org/);
+    assert.doesNotMatch(block, /elzero\.org|href="\/assignments/);
     assert.doesNotMatch(textOf(block), /Assignments/);
     assert.ok(links(block).some((entry) => entry.href === '/roadmap/html'));
   }

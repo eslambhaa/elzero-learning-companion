@@ -1,4 +1,4 @@
-import { resolveTimeZone } from '@elzero/shared';
+import { assignmentCheckCatalog, resolveTimeZone } from '@elzero/shared';
 import type { SubmissionError } from '../../api-client';
 import type { Locale } from '../../preferences';
 
@@ -46,7 +46,14 @@ export const assignmentText = {
       notVerified:
         'A GitHub link is never verified automatically, and a submission alone is not a pass.',
       noResults:
-        'Check and manual review results are not shown on this page yet.',
+        'Your link goes to a human reviewer. Check and review results are not shown on this page yet.',
+    },
+    review: {
+      title: 'Human review',
+      text: 'This course has no automatic check here. A human reviewer reviews your link.',
+    },
+    group: {
+      title: 'Assignments in this group',
     },
     form: {
       title: 'Submit a GitHub link',
@@ -63,7 +70,7 @@ export const assignmentText = {
       invalid:
         'Enter a GitHub repository link that starts with https://github.com/.',
       accessUnknown:
-        'This stage cannot take submissions yet because its unlock rules have not been reviewed. Your link was not saved.',
+        'This stage cannot take your link right now. Your link was not saved.',
       locked: 'Complete the earlier stages first. Your link was not saved.',
       notFound: 'This assignment was not found. Your link was not saved.',
       rateLimited: 'Too many submissions for now. Try again later.',
@@ -103,7 +110,15 @@ export const assignmentText = {
       link: 'الرابط',
       submittedOn: 'تاريخ التسليم',
       notVerified: 'رابط GitHub لا يُوثَّق تلقائيًا، والتسليم وحده ليس نجاحًا.',
-      noResults: 'نتائج الفحص والمراجعة اليدوية لا تظهر في هذه الصفحة بعد.',
+      noResults:
+        'يذهب رابطك إلى مراجع بشري. نتائج الفحص والمراجعة لا تظهر في هذه الصفحة بعد.',
+    },
+    review: {
+      title: 'مراجعة بشرية',
+      text: 'لا يوجد فحص آلي لهذا المسار هنا. يراجع رابطك مراجع بشري.',
+    },
+    group: {
+      title: 'تكليفات هذه المجموعة',
     },
     form: {
       title: 'تسليم رابط GitHub',
@@ -118,8 +133,7 @@ export const assignmentText = {
     outcomes: {
       saved: 'حُفظ رابطك كتسليم غير موثّق.',
       invalid: 'أدخل رابط مستودع على GitHub يبدأ بـ https://github.com/.',
-      accessUnknown:
-        'لا تستقبل هذه المرحلة تسليمات بعد، لأن شروط فتحها لم تُراجع. لم يُحفظ رابطك.',
+      accessUnknown: 'لا تستقبل هذه المرحلة رابطك الآن. لم يُحفظ رابطك.',
       locked: 'أكمل المراحل السابقة أولًا. لم يُحفظ رابطك.',
       notFound: 'لم يُعثر على هذا التكليف. لم يُحفظ رابطك.',
       rateLimited: 'عدد التسليمات كبير الآن. حاول لاحقًا.',
@@ -185,4 +199,23 @@ export function keepSubmissionKey(
   sameValue: boolean,
 ): boolean {
   return sameValue && (lastError === 'unavailable' || lastError === 'failed');
+}
+
+/**
+ * Whether the page shows the browser check runner (#41, S4): only for the
+ * HTML and CSS courses, whose generic criteria it checks, or for a key with
+ * its own check definition (the local smoke fixture). Other courses get a
+ * human-review note instead.
+ */
+export function hasBrowserCheck(
+  courseKey: string,
+  assignmentKey: string,
+): boolean {
+  return (
+    courseKey === 'html' ||
+    courseKey === 'css' ||
+    assignmentCheckCatalog.definitions.some(
+      (definition) => definition.assignmentKey === assignmentKey,
+    )
+  );
 }

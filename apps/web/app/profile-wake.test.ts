@@ -751,7 +751,7 @@ const unchanged: [string, string][] = [
   ],
   [
     './styles.css',
-    '2d828f3839a1b18e87d0646dd39f23ed2a4ad1a0575a7b5bfafc665857116f44',
+    '8e11875b01f4abec62ea441e703bab2862db2be99497a011fab67169a9a55441',
   ],
   [
     './layout.tsx',
@@ -863,12 +863,13 @@ const unchangedTrees: [string, string][] = [
   ],
   [
     './learn/',
-    'a72f35f8a89752a30e74657eed6bf0bd792c9955348f1f712b8e94f930ce7a5b',
+    // re-taken for assignments-live (#41)
+    '16da04d18d7e640537c7b8cd85e20ba8bcd3cbde4b1e0ef214b86c47f8aa0f0c',
   ],
   [
     './admin/',
-    // re-taken for admin-unpublish
-    'c73872415976bd7bd7417b3dc58c9d1cf81f3b58f91cbc17beb00f5807482376',
+    // re-taken for admin-unpublish and assignments-live (#41)
+    '1dad7e525359a07449d8bc5e0175e4d9bcaa0ef4aae62df014022ca99fde1d6c',
   ],
   [
     './onboarding/',
