@@ -391,7 +391,7 @@ export function createApp({
       registerStreak(v1, streak, preferences);
       registerChallenges(v1, challenges, preferences);
       registerRewards(v1, rewards);
-      registerCommunity(v1, community);
+      registerCommunity(v1, community, preferences);
       registerCertificates(
         v1,
         certificates,

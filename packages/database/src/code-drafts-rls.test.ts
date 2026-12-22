@@ -168,16 +168,17 @@ test('AC1: journal has 0032_code_drafts once, idx 32, right after 0031_idempoten
   const entry = mine[0];
   assert.ok(existsSync(migrationPath), 'SQL file');
   assert.equal(entry.idx, 32, 'idx 32');
-  // Only 0033_certificate_public_links (#128) and 0034_lesson_read_ids (#81b)
-  // may follow 0032.
+  // Only 0033_certificate_public_links (#128), 0034_lesson_read_ids (#81b)
+  // and 0037_friend_challenges (#123) may follow 0032.
   const following: Record<number, string> = {
     33: '0033_certificate_public_links',
     34: '0034_lesson_read_ids',
+    37: '0037_friend_challenges',
   };
   const later = entries.filter((e) => e.idx > entry.idx);
   assert.ok(
     later.every((e) => following[e.idx] === e.tag),
-    'only 0033_certificate_public_links and 0034_lesson_read_ids come after 0032',
+    'only 0033_certificate_public_links, 0034_lesson_read_ids and 0037_friend_challenges come after 0032',
   );
   assert.equal(
     entries.find((e) => e.idx === 31)?.tag,

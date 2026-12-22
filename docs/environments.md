@@ -763,3 +763,34 @@ reset role;
 In the first, `can_read` is `true` only for `elzero_api`. The second returns `true`, `s`, `{search_path=""}` and the same `proacl` you recorded in step 3. The sample call returns the lesson's id and the length of its outline; every outline entry has an `id`. `pnpm --filter @elzero/database test` runs the synthetic fixture checks, which apply 0034 alone on a 0033 database and compare every answer with the one before.
 
 To reverse it, re-apply the 0010 function body from the owner connection: copy the `create function lesson_read.get_lesson(lesson_key text) ... $$;` statement from `packages/database/migrations/0010_lesson_read.sql`, change `create function` to `create or replace function`, and run it. The owner and grants stay. Do this before you deploy an API from before #81b, because that API answers `500` for a lesson that carries ids. With the 0010 body, the #81b API still opens lessons (none shows as done) and its completion write answers `500`. Then roll the web and the API back together, both to commits from before #81b: the web from before #81b parses the lesson response strictly, so while it is live with the #81b API every lesson page shows the lesson load error (a #81b web with an older API still opens lessons, without done marks). Check that both deploys finished, then open one lesson. Then remove the record with `delete from drizzle.__drizzle_migrations where created_at = 1766620800000;` (journal entry 34). Recorded completions stay.
+
+### Friend challenges migration
+
+Migration `0037_friend_challenges` (#123) must follow `0034_lesson_read_ids` and the 0035 and 0036 migrations of the jobs that land before it; if main moves, renumber it. It adds `public.friend_challenges` with forced RLS, the owner policy, a partial unique index for open challenges, two lookup indexes and every privilege revoked from `public`, `anon`, `authenticated`, `service_role` and `elzero_api`; four `community_private` functions executable only by `elzero_api` (`create_challenge(uuid, text, text, text, integer, integer, date, timestamptz, timestamptz)`, `respond_challenge(uuid, uuid, boolean)`, `cancel_challenge(uuid, uuid)`, `challenges(uuid)`); two helpers executable by nobody (`are_friends(uuid, uuid)`, `challenge_progress(uuid, timestamptz, timestamptz, integer)`); and it replaces `community_private.remove_friend(uuid, text)` and `community_private.block_member(uuid, text)` with `create or replace`, keeping their owner and ACL. Grants and revokes are by signature, so the 13 existing `community_private` ACLs stay. It writes no XP. It is security-sensitive and goes to the owner for review before merge; the team never applies it, and it must not be applied to the live database before the owner's final approval.
+
+After approval, apply it to an isolated staging database with the owner migration command, after the API with the challenge routes is live (an older API simply never calls the new functions). Verify RLS enabled and forced (`select relrowsecurity, relforcerowsecurity from pg_class where oid = 'public.friend_challenges'::regclass`), that `has_table_privilege` is false for every client role and privilege on the table, and the functions with one loop:
+
+```sql
+select r.role, f.fn, has_function_privilege(r.role, f.fn, 'EXECUTE') as can_execute
+from (values ('anon'), ('authenticated'), ('service_role'), ('elzero_api')) as r(role)
+cross join (values
+  ('community_private.create_challenge(uuid, text, text, text, integer, integer, date, timestamptz, timestamptz)'),
+  ('community_private.respond_challenge(uuid, uuid, boolean)'),
+  ('community_private.cancel_challenge(uuid, uuid)'),
+  ('community_private.challenges(uuid)'),
+  ('community_private.are_friends(uuid, uuid)'),
+  ('community_private.challenge_progress(uuid, timestamptz, timestamptz, integer)'),
+  ('community_private.remove_friend(uuid, text)'),
+  ('community_private.block_member(uuid, text)')) as f(fn)
+order by 1, 2;
+```
+
+`can_execute` is `true` only for `elzero_api`, and only on `create_challenge`, `respond_challenge`, `cancel_challenge`, `challenges`, `remove_friend` and `block_member`. With two authorized staging test members who are friends, confirm an invite, accept (both see progress), decline, leave, and that a block removes the challenge for both, and that no response carries a user id. `pnpm test:local-rls` must still pass on the local stack.
+
+To reverse it:
+
+1. Deploy an API without the challenge routes and a web build without the Challenges section.
+2. As the owner, `create or replace` `community_private.remove_friend` and `community_private.block_member` with their 0023 bodies (copy them from `packages/database/migrations/0023_community_friends.sql` and change `create function` to `create or replace function`). The owner and grants stay.
+3. Drop the four granted functions and the two helpers: `drop function community_private.create_challenge(uuid, text, text, text, integer, integer, date, timestamptz, timestamptz), community_private.respond_challenge(uuid, uuid, boolean), community_private.cancel_challenge(uuid, uuid), community_private.challenges(uuid), community_private.challenge_progress(uuid, timestamptz, timestamptz, integer), community_private.are_friends(uuid, uuid);`
+4. `drop table public.friend_challenges;` This deletes challenge history only; no XP, friendship or report is touched.
+5. Remove the record (journal entry 37): `delete from drizzle.__drizzle_migrations where created_at = 1766880000000;`
