@@ -1,7 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createElement } from 'react';
+import { readFileSync } from 'node:fs';
+import { createElement, type FC, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { idempotencyKeySchema } from '@elzero/shared';
 import { LessonView, offlineLine } from './learn/[lesson]/lesson-view';
 
 // #81a lesson workspace (AC 1-18, 20-22, 24). Contract: .abdy/jobs/81/tests.md.
@@ -667,19 +669,182 @@ test('AC10: at the course edges Previous or Next is a disabled span', () => {
   );
 });
 
-test('AC10 and 81b: no completion control, progress figure or extra XP anywhere in the workspace', () => {
+// --- #81b Part B: the "mark lesson complete" button and outline done marks ---
+// Spec: .abdy/jobs/81b/spec.md (Part B). Contract beyond the spec text, in
+// .abdy/jobs/81b/tests-b.md:
+// - LessonView's `actions` prop takes `complete` beside save and reload (the
+//   markLessonComplete server action). The older helpers above pass only save
+//   and reload, so the view must accept actions without `complete`.
+// - lesson-view.tsx also exports:
+//   createCompletion({ lessonKey, done, complete, onChange? }) → { press(),
+//     get() }: the click logic, kept out of React so it runs without a DOM.
+//     press() calls complete(lessonKey, attempt) at most once at a time;
+//     get() is the current state, which the tests only pass back to the two
+//     components below; onChange(state) runs on every change.
+//   CompletionButton({ locale, state, onPress, describedBy }): the one
+//     <button class="lesson-button lesson-complete" data-status="idle |
+//     saving | done"> and, next to it, its visually hidden role="status"
+//     announcement.
+//   CompletionMessage({ locale, state }): the role="status" container with
+//     class lesson-complete-message that holds the error message (empty when
+//     there is none). It sits under the action row.
+
+const selfReport = {
+  status: 'completed',
+  evidenceSource: 'self_report',
+  verificationStatus: 'unverified',
+  completedAt: '2026-12-20T10:00:00.000Z',
+} as const;
+/** A lesson read with the 81b fields: the caller's completion and done rows. */
+const tracked = (
+  options: NonNullable<Parameters<typeof lesson>[0]> & {
+    done?: boolean;
+    completed?: number[];
+  } = {},
+): Data => {
+  const base = lesson(options);
+  const completed = new Set(options.completed ?? []);
+  return {
+    ...base,
+    lesson: { ...base.lesson, completion: options.done ? selfReport : null },
+    outline: base.outline.map((entry) => ({
+      ...entry,
+      completed: completed.has(entry.number),
+    })),
+  };
+};
+type CompleteOutcome =
+  { ok: true; completedAt: string } | { ok: false; error: string };
+type CompleteAction = (
+  lessonKey: unknown,
+  attempt: unknown,
+) => Promise<CompleteOutcome>;
+const neverCalled = {
+  count: 0,
+  complete: (async () => {
+    neverCalled.count += 1;
+    return { ok: false, error: 'failed' };
+  }) as CompleteAction,
+};
+/** Renders the workspace with all three actions, as page.tsx passes them. */
+const renderB = (
+  result: Props['result'],
+  options: {
+    locale?: Props['locale'];
+    group?: Group | null;
+    complete?: CompleteAction;
+  } = {},
+) => {
+  const props = {
+    locale: options.locale ?? 'en',
+    result,
+    note: savedNote(false),
+    scope: 'user-a',
+    actions: {
+      save: async () => ({ status: 'failed' as const }),
+      reload: async () => ({ status: 'failed' as const }),
+      complete: options.complete ?? neverCalled.complete,
+    },
+    group: options.group === undefined ? group() : options.group,
+  } as Props;
+  return clean(renderToStaticMarkup(createElement(LessonView, props)));
+};
+const copyB = {
+  en: {
+    idle: 'Mark lesson complete (0 XP)',
+    saving: 'Recording…',
+    done: 'Marked complete (self-reported)',
+    announce: 'Marked complete (self-reported)',
+    suffix: '(marked complete)',
+    info: "Watching the video doesn't count as progress and earns 0 XP. Marking the lesson complete is a self-report: it counts in your progress, earns 0 XP, isn't verification and can't be undone for now. XP and verification come from assignments.",
+    oldInfo:
+      'Watching the video earns 0 XP and does not count as progress; XP and verification come from assignments.',
+    review: 'Review later',
+  },
+  ar: {
+    idle: 'إعلان إكمال الدرس (0 XP)',
+    saving: 'جارٍ التسجيل…',
+    done: 'مُعلن كمكتمل (إقرار ذاتي)',
+    announce: 'تم تسجيل الإكمال (إقرار ذاتي)',
+    suffix: '(مُعلن كمكتمل)',
+    info: 'مشاهدة الفيديو لا تُحتسب كتقدّم ولا تمنح XP. إعلان إكمال الدرس إقرار ذاتي: يُحتسب في تقدّمك، يمنح 0 XP، ولا يُعد تحققًا، ولا يمكن التراجع عنه حاليًا. النقاط والتحقق يأتيان من التكليفات.',
+    oldInfo:
+      'مشاهدة الفيديو لا تمنحك أي نقاط XP ولا تُحتسب كتقدّم؛ النقاط والتحقق يأتيان من التكليفات.',
+    review: 'مراجعة لاحقًا',
+  },
+} as const;
+
+/** The whole element that starts at `start` (the index of its "<"). */
+const outerAt = (html: string, start: number) => {
+  const tag = /^<(\w+)/.exec(html.slice(start))?.[1];
+  assert.ok(tag, `no tag at ${start}`);
+  const re = new RegExp(`<${tag}\\b[^>]*>|</${tag}>`, 'g');
+  re.lastIndex = start;
+  let depth = 0;
+  for (let match = re.exec(html); match; match = re.exec(html)) {
+    depth += match[0].startsWith('</') ? -1 : 1;
+    if (depth === 0) return html.slice(start, re.lastIndex);
+  }
+  return html.slice(start);
+};
+/** The whole element carrying class `name` (the first one after `from`). */
+const elementWith = (html: string, name: string, from = 0) => {
+  const at = classAt(html, name, from);
+  assert.ok(at >= 0, `no .${name}`);
+  return outerAt(html, html.lastIndexOf('<', at));
+};
+/** Every completion button in the markup: its attributes and its content. */
+const completionButtons = (html: string) =>
+  [...html.matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/g)]
+    .filter((match) => hasClass(match[1]!, 'lesson-complete'))
+    .map((match) => ({ attrs: match[1]!, inner: match[2]! }));
+const onlyButton = (html: string) => {
+  const found = completionButtons(html);
+  assert.equal(found.length, 1, 'exactly one completion button');
+  return found[0]!;
+};
+const statusRegions = (html: string) =>
+  [...html.matchAll(/role="status"/g)].map((match) => {
+    const outer = outerAt(html, html.lastIndexOf('<', match.index!));
+    const open = outer.match(/^<\w+\b([^>]*)>/)!;
+    const inner = outer.slice(open[0].length, outer.lastIndexOf('</'));
+    return { attrs: open[1]!, inner, text: textOf(inner) };
+  });
+
+test('AC26 (rewrites the 81a "no completion" test): no progress figure, and XP only in the info line and the button\'s (0 XP)', () => {
   for (const locale of ['en', 'ar'] as const)
-    for (const data of [lesson(), lesson({ video: false })]) {
-      const html = render(ok(data), { locale });
+    for (const data of [
+      tracked(),
+      tracked({ video: false }),
+      tracked({ done: true, completed: [2] }),
+      tracked({ completed: [1, 3] }),
+    ]) {
+      const html = renderB(ok(data), { locale });
       const text = textOf(withoutHrefs(html));
-      assert.doesNotMatch(
-        text,
-        /Mark lesson complete|Marked complete|إعلان إكمال|self-reported/i,
+      // The control exists now, in its not-done or done wording.
+      assert.ok(
+        text.includes(
+          data.lesson.completion ? copyB[locale].done : copyB[locale].idle,
+        ),
+        `${locale}: completion control`,
       );
       assert.doesNotMatch(text, /%/);
       assert.doesNotMatch(html, /<progress\b|role="progressbar"|<meter\b/);
-      const rest = textOf(html.replace(xpLinePattern, ''));
-      assert.doesNotMatch(rest, /XP/, `${locale}: XP outside the 0 XP notice`);
+      const rest = textOf(
+        html
+          .replace(xpLinePattern, '')
+          .replace(
+            /<button\b[^>]*class="[^"]*\blesson-complete\b[^"]*"[^>]*>[\s\S]*?<\/button>/,
+            '',
+          ),
+      );
+      assert.doesNotMatch(rest, /XP/, `${locale}: XP elsewhere`);
+      // The button's only XP is "(0 XP)".
+      const label = textOf(onlyButton(html).inner);
+      assert.equal(
+        label.match(/XP/g)?.length ?? 0,
+        label.includes('(0 XP)') ? 1 : 0,
+      );
       assert.doesNotMatch(
         text,
         /Saved to Cloud|محفوظ سحابيًا|Simulate|محاكاة|v1\.2|14:22/,
@@ -877,4 +1042,595 @@ test('AC21: no template leftovers, glyph icons or emoji in either language, and 
         for (const svg of html.match(/<svg\b[^>]*>/g) ?? [])
           assert.match(svg, /aria-hidden="true"/);
       }
+});
+
+// --- #81b Part B (continued): button, states, outline marks -------------------
+
+type Mod = Record<string, unknown>;
+type Component = (props: Record<string, unknown>) => ReactNode;
+type Controller = { press(): Promise<void>; get(): unknown };
+type CreateCompletion = (options: {
+  lessonKey: string;
+  done: boolean;
+  complete: CompleteAction;
+  onChange?: (state: unknown) => void;
+}) => Controller;
+// The new exports are read lazily, so each test fails alone until they exist.
+async function viewExport<T>(name: string): Promise<T> {
+  const mod = (await import('./learn/[lesson]/lesson-view')) as unknown as Mod;
+  assert.equal(typeof mod[name], 'function', `lesson-view exports ${name}`);
+  return mod[name] as T;
+}
+const parts = async () => ({
+  create: await viewExport<CreateCompletion>('createCompletion'),
+  Button: await viewExport<Component>('CompletionButton'),
+  Message: await viewExport<Component>('CompletionMessage'),
+});
+const renderPart = (part: Component, props: Record<string, unknown>): string =>
+  clean(
+    renderToStaticMarkup(
+      createElement(part as FC<Record<string, unknown>>, props),
+    ),
+  );
+const deferred = <T>() => {
+  let resolve!: (value: T) => void;
+  let reject!: (reason: unknown) => void;
+  const promise = new Promise<T>((yes, no) => {
+    resolve = yes;
+    reject = no;
+  });
+  return { promise, resolve, reject };
+};
+/** A complete() stub that answers from a list and records its calls. */
+const scripted = (answers: (CompleteOutcome | Error)[]) => {
+  const calls: [unknown, unknown][] = [];
+  const complete: CompleteAction = async (lessonKey, attempt) => {
+    calls.push([lessonKey, attempt]);
+    const answer = answers[Math.min(calls.length, answers.length) - 1]!;
+    if (answer instanceof Error) throw answer;
+    return answer;
+  };
+  return { calls, complete };
+};
+const success: CompleteOutcome = {
+  ok: true,
+  completedAt: '2026-12-22T12:00:00.000Z',
+};
+const failure = (error: string): CompleteOutcome => ({ ok: false, error });
+const LESSON = 'html.lesson-02';
+
+/** The rendered button and message for a controller's current state. */
+const show = async (controller: Controller, locale: 'en' | 'ar' = 'en') => {
+  const { Button, Message } = await parts();
+  const button = renderPart(Button, {
+    locale,
+    state: controller.get(),
+    onPress: () => undefined,
+    describedBy: 'lesson-info',
+  });
+  const message = renderPart(Message, { locale, state: controller.get() });
+  return { button, message, only: onlyButton(button) };
+};
+const assertIdle = (
+  shown: { only: { attrs: string; inner: string } },
+  locale: 'en' | 'ar',
+) => {
+  assert.equal(textOf(shown.only.inner), copyB[locale].idle, locale);
+  assert.match(shown.only.attrs, /data-status="idle"/);
+  assert.doesNotMatch(shown.only.attrs, /aria-busy="true"/);
+  assert.doesNotMatch(shown.only.attrs, /aria-disabled="true"/);
+};
+
+// Placement and markup (AC 15, 25)
+
+test('AC15: the action row holds the completion button first, then Review later, then Previous and Next', () => {
+  for (const locale of ['en', 'ar'] as const) {
+    const html = renderB(ok(tracked()), { locale });
+    const card = actions(html);
+    const row = elementWith(card, 'lesson-actions-row');
+    const button = row.search(
+      /<button\b[^>]*class="[^"]*\blesson-complete\b[^"]*"/,
+    );
+    const review = row.search(
+      /<button\b[^>]*class="[^"]*\blesson-review-later\b[^"]*"/,
+    );
+    const nav = classAt(row, 'lesson-actions-nav');
+    assert.ok(button >= 0, `${locale}: the completion button is in row 1`);
+    assert.ok(button < review && review < nav, `${locale}: DOM order`);
+    // Exactly one completion control on the page, a real button.
+    const only = onlyButton(html);
+    assert.match(only.attrs, /type="button"/);
+    assert.ok(hasClass(only.attrs, 'lesson-button'), 'a lesson pill');
+    assert.match(only.attrs, /data-status="idle"/);
+    assert.doesNotMatch(only.attrs, /aria-pressed/);
+    assert.doesNotMatch(only.attrs, /\bdisabled=""/);
+    assert.doesNotMatch(only.attrs, /aria-(busy|disabled)="true"/);
+    // The label is the text; the icon is a decorative SVG, never a glyph.
+    assert.equal(textOf(only.inner), copyB[locale].idle);
+    assert.match(only.inner, /<svg\b[^>]*aria-hidden="true"/);
+    assert.doesNotMatch(only.inner, glyphs);
+    assert.doesNotMatch(only.inner, /[○✓]/u);
+  }
+});
+
+test('AC15 and AC19: the button is described by the info line', () => {
+  for (const locale of ['en', 'ar'] as const)
+    for (const done of [false, true]) {
+      const html = renderB(ok(tracked({ done })), { locale });
+      const only = onlyButton(html);
+      const described = only.attrs.match(/aria-describedby="([^"]+)"/)?.[1];
+      assert.ok(described, `${locale} ${done}: aria-describedby`);
+      const line = html.match(xpLinePattern)?.[0];
+      assert.ok(line, 'no .lesson-xp');
+      assert.match(line, new RegExp(`\\bid="${described}"`));
+    }
+});
+
+test('AC25: "0 XP" is isolated left-to-right and the parenthesised part does not wrap', () => {
+  const css = readFileSync(new URL('./styles.css', import.meta.url), 'utf8');
+  for (const locale of ['en', 'ar'] as const) {
+    const only = onlyButton(renderB(ok(tracked()), { locale }));
+    const kept = only.inner.match(
+      /<(\w+)\b([^>]*)>\(<bdi dir="ltr">0 XP<\/bdi>\)<\/\1>/,
+    );
+    assert.ok(kept, `${locale}: "(0 XP)" in one element with an LTR bdi`);
+    const name = kept[2]!.match(/class="([^"\s]+)/)?.[1];
+    assert.ok(name, `${locale}: the "(0 XP)" element has a class`);
+    const nowrap = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].some(
+      ([, selector, body]) =>
+        selector!
+          .split(',')
+          .some((one) =>
+            new RegExp(`\\.${name}(?![\\w-])[^\\s>+~]*\\s*$`).test(one.trim()),
+          ) && /white-space:\s*nowrap/.test(body!),
+    );
+    assert.ok(nowrap, `.${name} keeps white-space: nowrap`);
+  }
+});
+
+// Initial state, info line and live regions (AC 16, 19, 20)
+
+test('AC16: a lesson the learner already marked renders the done state on first paint', () => {
+  for (const locale of ['en', 'ar'] as const) {
+    const idle = onlyButton(renderB(ok(tracked()), { locale }));
+    const done = onlyButton(
+      renderB(ok(tracked({ done: true, completed: [2] })), { locale }),
+    );
+    assert.equal(textOf(done.inner), copyB[locale].done);
+    assert.match(done.attrs, /data-status="done"/);
+    assert.match(done.attrs, /aria-disabled="true"/);
+    assert.match(done.attrs, /type="button"/);
+    assert.doesNotMatch(done.attrs, /aria-busy="true"/);
+    // aria-disabled, not disabled, so focus is never lost.
+    assert.doesNotMatch(done.attrs, /\bdisabled=""/);
+    assert.doesNotMatch(done.inner, /XP/);
+    // The filled check replaces the outline one.
+    const svg = (inner: string) => inner.match(/<svg\b[\s\S]*?<\/svg>/)?.[0];
+    assert.ok(svg(done.inner), 'done icon');
+    assert.match(svg(done.inner)!, /aria-hidden="true"/);
+    assert.notEqual(svg(done.inner), svg(idle.inner), 'another icon when done');
+    assert.doesNotMatch(done.inner, glyphs);
+  }
+});
+
+test('AC19: the info line says how a self-report counts, in both languages, with its icon', () => {
+  for (const locale of ['en', 'ar'] as const)
+    for (const done of [false, true]) {
+      const html = renderB(ok(tracked({ done })), { locale });
+      const line = actions(html).match(xpLinePattern);
+      assert.ok(line, 'no .lesson-xp');
+      assert.equal(textOf(line[1]!), copyB[locale].info, `${locale} ${done}`);
+      assert.match(line[1]!, /<svg\b[^>]*aria-hidden="true"/);
+      assert.ok(!textOf(html).includes(copyB[locale].oldInfo), 'old line gone');
+    }
+});
+
+test('AC18 and AC20: the announcement and the message regions exist on first paint and are empty', () => {
+  for (const locale of ['en', 'ar'] as const)
+    for (const done of [false, true]) {
+      const card = actions(renderB(ok(tracked({ done })), { locale }));
+      const row = elementWith(card, 'lesson-actions-row');
+      // The hidden announcement next to the button.
+      const announce = statusRegions(row).filter((region) =>
+        hasClass(region.attrs, 'visually-hidden'),
+      );
+      assert.equal(announce.length, 1, `${locale} ${done}: one announcement`);
+      assert.equal(announce[0]!.text, '', 'nothing announced on load');
+      // The message container under row 1, before the info line.
+      const message = elementWith(card, 'lesson-complete-message');
+      assert.match(message, /role="status"/);
+      assert.equal(
+        textOf(message),
+        '',
+        `${locale} ${done}: no message on load`,
+      );
+      const at = card.indexOf(message);
+      assert.ok(at > card.indexOf(row), 'under row 1');
+      assert.ok(at < card.search(xpLinePattern), 'above the info line');
+    }
+});
+
+// Saving, done and errors (AC 17, 18, 20; D6)
+
+test('AC17 and AC20: one press saves once, shows Recording…, then the done state with an announcement', async () => {
+  const { create } = await parts();
+  for (const locale of ['en', 'ar'] as const) {
+    const answer = deferred<CompleteOutcome>();
+    const calls: [unknown, unknown][] = [];
+    const changes: unknown[] = [];
+    const controller = create({
+      lessonKey: LESSON,
+      done: false,
+      complete: (lessonKey, attempt) => {
+        calls.push([lessonKey, attempt]);
+        return answer.promise;
+      },
+      onChange: (state) => changes.push(state),
+    });
+    assertIdle(await show(controller, locale), locale);
+    const first = controller.press();
+    // A double click, then Enter and Space on the busy button: still one call.
+    const again = [controller.press(), controller.press(), controller.press()];
+    assert.equal(calls.length, 1, 'exactly one action call');
+    assert.equal(calls[0]![0], LESSON);
+    assert.ok(
+      idempotencyKeySchema.safeParse(calls[0]![1]).success,
+      'a valid idempotency key',
+    );
+    const saving = await show(controller, locale);
+    assert.equal(textOf(saving.only.inner), copyB[locale].saving);
+    assert.match(saving.only.attrs, /data-status="saving"/);
+    assert.match(saving.only.attrs, /aria-busy="true"/);
+    assert.match(saving.only.attrs, /aria-disabled="true"/);
+    assert.doesNotMatch(saving.only.attrs, /\bdisabled=""/);
+    assert.match(saving.only.inner, /<svg\b[^>]*aria-hidden="true"/);
+    assert.doesNotMatch(saving.only.inner, /spinner|lesson-spin/);
+    answer.resolve(success);
+    await Promise.all([first, ...again]);
+    assert.equal(calls.length, 1, 'still one call once it settled');
+    const done = await show(controller, locale);
+    assert.equal(textOf(done.only.inner), copyB[locale].done);
+    assert.match(done.only.attrs, /data-status="done"/);
+    assert.match(done.only.attrs, /aria-disabled="true"/);
+    assert.equal(textOf(done.message), '', 'no message after success');
+    const announce = statusRegions(done.button);
+    assert.equal(announce.length, 1);
+    assert.ok(hasClass(announce[0]!.attrs, 'visually-hidden'));
+    assert.equal(announce[0]!.text, copyB[locale].announce);
+    assert.ok(changes.length >= 2, 'onChange saw saving and done');
+    // Pressing a done button does nothing.
+    await controller.press();
+    assert.equal(calls.length, 1, 'no call once done');
+  }
+});
+
+test('AC16 and AC17: a lesson that starts done never calls the action and announces nothing', async () => {
+  const { create } = await parts();
+  for (const locale of ['en', 'ar'] as const) {
+    const stub = scripted([success]);
+    const controller = create({
+      lessonKey: LESSON,
+      done: true,
+      complete: stub.complete,
+    });
+    await controller.press();
+    await controller.press();
+    assert.equal(stub.calls.length, 0);
+    const shown = await show(controller, locale);
+    assert.equal(textOf(shown.only.inner), copyB[locale].done);
+    assert.equal(statusRegions(shown.button)[0]?.text ?? '', '');
+    assert.equal(textOf(shown.message), '');
+  }
+});
+
+test('D6 and AC17: retries on one mount reuse the idempotency key; a new mount gets a new one', async () => {
+  const { create } = await parts();
+  const stub = scripted([
+    failure('unavailable'),
+    failure('failed'),
+    failure('rateLimited'),
+    success,
+  ]);
+  const controller = create({
+    lessonKey: LESSON,
+    done: false,
+    complete: stub.complete,
+  });
+  for (let i = 0; i < 4; i += 1) await controller.press();
+  assert.equal(stub.calls.length, 4);
+  const keys = new Set(stub.calls.map(([, attempt]) => attempt));
+  assert.equal(keys.size, 1, 'one key across retries');
+  const other = scripted([success]);
+  await create({
+    lessonKey: LESSON,
+    done: false,
+    complete: other.complete,
+  }).press();
+  assert.notEqual(other.calls[0]![1], stub.calls[0]![1], 'a new mount');
+});
+
+test('AC18: after a conflict the next try uses a new idempotency key, which then stays stable', async () => {
+  const { create } = await parts();
+  const stub = scripted([failure('conflict'), failure('unavailable'), success]);
+  const controller = create({
+    lessonKey: LESSON,
+    done: false,
+    complete: stub.complete,
+  });
+  for (let i = 0; i < 3; i += 1) await controller.press();
+  const [first, second, third] = stub.calls.map(([, attempt]) => attempt);
+  assert.notEqual(second, first, 'a new key after the conflict');
+  assert.equal(third, second, 'the new key is reused by the next retry');
+  for (const key of [first, second])
+    assert.ok(idempotencyKeySchema.safeParse(key).success);
+});
+
+const errorCopy = {
+  en: {
+    unauthenticated:
+      'Your session ended. Sign in and try again. Nothing was recorded.',
+    locked: 'Complete the earlier stages first. Nothing was recorded.',
+    notFound: 'This lesson was not found. Nothing was recorded.',
+    rateLimited: 'Too many requests right now. Try again shortly.',
+    conflict: "It couldn't be recorded. Try again.",
+    unavailable: "Completion couldn't be recorded right now. Try again.",
+    failed: "Completion couldn't be recorded right now. Try again.",
+    invalid: "Completion couldn't be recorded right now. Try again.",
+  },
+  ar: {
+    unauthenticated: 'انتهت جلستك. سجّل الدخول ثم حاول مرة أخرى. لم يُسجَّل شيء.',
+    locked: 'أكمل المراحل السابقة أولًا. لم يُسجَّل شيء.',
+    notFound: 'لم يُعثر على هذا الدرس. لم يُسجَّل شيء.',
+    rateLimited: 'طلبات كثيرة الآن. حاول بعد قليل.',
+    conflict: 'تعذّر التسجيل. حاول مرة أخرى.',
+    unavailable: 'تعذّر تسجيل الإكمال الآن. حاول مرة أخرى.',
+    failed: 'تعذّر تسجيل الإكمال الآن. حاول مرة أخرى.',
+    invalid: 'تعذّر تسجيل الإكمال الآن. حاول مرة أخرى.',
+  },
+} as const;
+const signIn = { en: 'Sign in', ar: 'تسجيل الدخول' } as const;
+
+test('AC18: every error returns the button to not done and shows its message in the status container', async () => {
+  const { create } = await parts();
+  for (const locale of ['en', 'ar'] as const)
+    for (const [error, message] of Object.entries(errorCopy[locale])) {
+      const controller = create({
+        lessonKey: LESSON,
+        done: false,
+        complete: scripted([failure(error)]).complete,
+      });
+      await controller.press();
+      const shown = await show(controller, locale);
+      assertIdle(shown, locale);
+      const region = statusRegions(shown.message);
+      assert.equal(region.length, 1, `${locale} ${error}: one status region`);
+      assert.ok(hasClass(region[0]!.attrs, 'lesson-complete-message'));
+      const found = links(region[0]!.inner);
+      if (error === 'unauthenticated') {
+        assert.equal(region[0]!.text, `${message} ${signIn[locale]}`);
+        assert.deepEqual(
+          found.map((entry) => [entry.href, entry.text]),
+          [['/login', signIn[locale]]],
+        );
+      } else {
+        assert.equal(region[0]!.text, message, `${locale} ${error}`);
+        assert.equal(found.length, 0, `${locale} ${error}: no link`);
+      }
+      assert.match(region[0]!.inner, /<svg\b[^>]*aria-hidden="true"/);
+      assert.doesNotMatch(region[0]!.inner, glyphs);
+      // Nothing is announced as done.
+      assert.ok(!textOf(shown.button).includes(copyB[locale].announce));
+    }
+});
+
+test('AC18: each try replaces the message; a later success clears it', async () => {
+  const { create } = await parts();
+  const controller = create({
+    lessonKey: LESSON,
+    done: false,
+    complete: scripted([failure('locked'), failure('rateLimited'), success])
+      .complete,
+  });
+  await controller.press();
+  await controller.press();
+  const second = await show(controller);
+  assert.equal(
+    textOf(second.message),
+    errorCopy.en.rateLimited,
+    'only the newest message',
+  );
+  assert.ok(!textOf(second.message).includes(errorCopy.en.locked));
+  await controller.press();
+  const done = await show(controller);
+  assert.equal(textOf(done.message), '');
+  assert.equal(textOf(done.only.inner), copyB.en.done);
+});
+
+test('AC17 and AC18: an action that throws settles as the generic error, and the button can be pressed again', async () => {
+  const { create } = await parts();
+  const stub = scripted([new Error('server action failed'), success]);
+  const controller = create({
+    lessonKey: LESSON,
+    done: false,
+    complete: stub.complete,
+  });
+  await controller.press();
+  const failed = await show(controller);
+  assertIdle(failed, 'en');
+  assert.equal(textOf(failed.message), errorCopy.en.failed);
+  await controller.press();
+  assert.equal(stub.calls.length, 2);
+  assert.equal(stub.calls[1]![1], stub.calls[0]![1], 'the same key');
+  assert.equal(textOf((await show(controller)).only.inner), copyB.en.done);
+});
+
+// Outline done marks (AC 21)
+
+const svgOf = (row: string) => row.match(/<svg\b[\s\S]*?<\/svg>/g) ?? [];
+
+test('AC21: done rows show a decorative check and a hidden suffix; other rows show nothing', () => {
+  for (const locale of ['en', 'ar'] as const) {
+    const html = renderB(ok(tracked({ completed: [1, 4] })), { locale });
+    const plain = renderB(ok(tracked()), { locale });
+    const found = rows(html);
+    assert.equal(found.length, 5);
+    const play = svgOf(rows(plain)[1]!)[0];
+    assert.ok(play, 'the play icon on the current row');
+    found.forEach((row, index) => {
+      const n = index + 1;
+      const entries = links(row);
+      assert.equal(entries.length, 1, `row ${n} holds one link`);
+      const hidden = [
+        ...row.matchAll(/<span class="visually-hidden">([\s\S]*?)<\/span>/g),
+      ].map((match) => textOf(match[1]!));
+      if (n === 1 || n === 4) {
+        assert.equal(svgOf(row).length, 1, `${locale} row ${n}: one icon`);
+        assert.match(svgOf(row)[0]!, /aria-hidden="true"/);
+        assert.notEqual(svgOf(row)[0], play, 'a check, not the play icon');
+        assert.deepEqual(hidden, [copyB[locale].suffix], `${locale} row ${n}`);
+        assert.ok(
+          entries[0]!.text.endsWith(copyB[locale].suffix),
+          `${locale} row ${n}: the link names the mark`,
+        );
+      } else if (n === 2) {
+        assert.match(row, /aria-current="page"/);
+        assert.deepEqual(svgOf(row), [play], 'the current row keeps play');
+        assert.deepEqual(hidden, []);
+      } else {
+        assert.equal(svgOf(row).length, 0, `${locale} row ${n}: no icon`);
+        assert.deepEqual(hidden, [], `${locale} row ${n}: no suffix`);
+        assert.ok(!textOf(row).includes(copyB[locale].suffix));
+      }
+      assert.doesNotMatch(row, glyphs);
+    });
+    // The k/N chip stays a position: no count of done lessons.
+    const chip = (markup: string) =>
+      elementWith(outline(markup), 'lesson-outline-chip');
+    assert.equal(chip(html), chip(plain));
+    assert.doesNotMatch(textOf(outline(html)), /%/);
+  }
+});
+
+test('AC21: the current done row keeps aria-current and shows the check instead of the play icon', () => {
+  for (const locale of ['en', 'ar'] as const) {
+    const plain = rows(renderB(ok(tracked()), { locale }))[1]!;
+    const html = renderB(ok(tracked({ done: true, completed: [2] })), {
+      locale,
+    });
+    assert.equal((html.match(/aria-current="page"/g) ?? []).length, 1);
+    const row = rows(html)[1]!;
+    assert.match(row, /aria-current="page"/);
+    assert.match(row, /href="\/learn\/html\.lesson-02"/);
+    assert.equal(svgOf(row).length, 1, 'one icon');
+    assert.notEqual(svgOf(row)[0], svgOf(plain)[0], 'the check replaces play');
+    assert.match(svgOf(row)[0]!, /aria-hidden="true"/);
+    assert.ok(links(row)[0]!.text.endsWith(copyB[locale].suffix));
+  }
+});
+
+test('AC21: the current row follows the completion state, so a mark made on this page shows without a reload', () => {
+  // The read says the lesson is done but the outline row was read as not
+  // done: the row follows the same state as the button.
+  for (const locale of ['en', 'ar'] as const) {
+    const plain = rows(renderB(ok(tracked()), { locale }))[1]!;
+    const row = rows(
+      renderB(ok(tracked({ done: true, completed: [] })), { locale }),
+    )[1]!;
+    assert.notEqual(svgOf(row)[0], svgOf(plain)[0]);
+    assert.ok(links(row)[0]!.text.endsWith(copyB[locale].suffix));
+  }
+  // The outline reads the state the button reads (source check).
+  const code = readFileSync(
+    new URL('./learn/[lesson]/lesson-view.tsx', import.meta.url),
+    'utf8',
+  );
+  const button = code.match(/<CompletionButton\b[\s\S]*?\/>/)?.[0] ?? '';
+  const use = button.match(/\bstate=\{\s*([A-Za-z_$][\w$]*)/);
+  assert.ok(use, 'the workspace renders <CompletionButton state={…}>');
+  const outlineJsx = code.match(/<Outline\b[\s\S]*?\/>/)?.[0] ?? '';
+  assert.match(
+    outlineJsx,
+    new RegExp(`(?<![\\w$.])${use[1]}\\b`),
+    'the outline is given the completion state',
+  );
+});
+
+test('AC21: with no completed rows the outline shows no done mark in either language', () => {
+  for (const locale of ['en', 'ar'] as const) {
+    const html = renderB(ok(tracked()), { locale });
+    assert.ok(!textOf(outline(html)).includes(copyB[locale].suffix));
+    const found = rows(html);
+    assert.equal(found.filter((row) => svgOf(row).length > 0).length, 1);
+  }
+});
+
+// Focus mode, signed out (AC 22, 23)
+
+test('AC22: in focus mode the completion button is not inside anything the stylesheet hides', () => {
+  const css = readFileSync(
+    new URL('./styles.css', import.meta.url),
+    'utf8',
+  ).replace(/\/\*[\s\S]*?\*\//g, '');
+  const hidden = [
+    ...css.matchAll(/([^{}]*html\[data-focus-mode\][^{}]*)\{([^}]*)\}/g),
+  ]
+    .filter(([, , body]) => /display:\s*none/.test(body!))
+    .flatMap(([, selectors]) =>
+      selectors!
+        .split(',')
+        .map((one) => one.trim().replace(/^html\[data-focus-mode\]\s*/, '')),
+    );
+  assert.ok(hidden.includes('.lesson-outline'), 'focus rules found');
+  for (const selector of hidden)
+    assert.doesNotMatch(
+      selector,
+      /lesson-(complete|actions)/,
+      `${selector} is hidden in focus mode`,
+    );
+  const html = renderB(ok(tracked()));
+  const at = html.search(/<button\b[^>]*class="[^"]*\blesson-complete\b/);
+  assert.ok(at >= 0);
+  for (const selector of hidden) {
+    const name = selector.match(/^\.([\w-]+)$/)?.[1];
+    if (!name) continue;
+    for (
+      let from = classAt(html, name);
+      from >= 0;
+      from = classAt(html, name, from + 1)
+    ) {
+      const start = html.lastIndexOf('<', from);
+      const end = start + outerAt(html, start).length;
+      assert.ok(at < start || at > end, `inside .${name}`);
+    }
+  }
+});
+
+test('AC23: an error or signed-out layout renders no completion button and calls nothing', () => {
+  neverCalled.count = 0;
+  for (const locale of ['en', 'ar'] as const)
+    for (const error of [
+      'unauthenticated',
+      'notFound',
+      'locked',
+      'unavailable',
+      'failed',
+    ] as const) {
+      const html = renderB({ ok: false, error }, { locale });
+      assert.equal(completionButtons(html).length, 0, `${locale} ${error}`);
+      assert.doesNotMatch(html, /lesson-complete/);
+      assert.ok(!textOf(html).includes(copyB[locale].idle));
+    }
+  assert.equal(neverCalled.count, 0);
+});
+
+test('AC14 and AC24: rendering the workspace never calls the completion action', () => {
+  const stub = scripted([success]);
+  for (const locale of ['en', 'ar'] as const)
+    for (const data of [
+      tracked(),
+      tracked({ video: false }),
+      tracked({ done: true }),
+    ])
+      renderB(ok(data), { locale, complete: stub.complete });
+  assert.equal(stub.calls.length, 0);
 });

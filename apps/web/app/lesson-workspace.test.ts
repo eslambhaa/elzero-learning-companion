@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
 
 // #81a source and stylesheet checks (AC 5, 7, 13-15, 17, 19-20, 23).
 // Contract: .abdy/jobs/81/tests.md.
@@ -114,14 +116,14 @@ test('AC23 and AC24: the page looks up the group on the server and adds no API c
   assert.doesNotMatch(page, /^\s*['"]use client['"]/);
 });
 
-test('AC7: watching sends nothing: the actions stay note-only and the view has no progress or fetch code', () => {
+test('AC26 and AC24 (rewrites the 81a AC7 test): the actions are notes plus markLessonComplete, and the view has no fetch code', () => {
   const source = read('./learn/[lesson]/actions.ts');
   const exported = [
     ...source.matchAll(/export\s+(?:async\s+)?(?:function|const|let)\s+(\w+)/g),
   ]
     .map((match) => match[1]!)
     .sort();
-  assert.deepEqual(exported, ['reloadNote', 'saveNote']);
+  assert.deepEqual(exported, ['markLessonComplete', 'reloadNote', 'saveNote']);
   assert.doesNotMatch(source, /export\s*\{/);
   for (const path of [
     './learn/[lesson]/lesson-view.tsx',
@@ -130,9 +132,14 @@ test('AC7: watching sends nothing: the actions stay note-only and the view has n
     const code = read(path);
     assert.doesNotMatch(
       code,
-      /\/progress|saveLessonProgress|lessonProgress|\bfetch\(|sendBeacon|XMLHttpRequest/,
+      /\/v1\/|\/progress\b|\bfetch\(|sendBeacon|XMLHttpRequest|markLessonComplete|recordLessonCompletion/,
       path,
     );
+    // Types only from the API client: the view never calls it.
+    for (const match of code.matchAll(
+      /import\s+(type\s+)?[^;]*?from\s*'[./]*api-client'/g,
+    ))
+      assert.ok(match[1], `${path} imports api-client at run time`);
   }
   // Player events only change what is shown.
   const code = view();
@@ -467,4 +474,499 @@ test('AC10: Next is tonal and the current outline row uses the accent tokens', (
       value('.lesson-outline-row', 'background-color', 1440),
     'var(--surface-container-low)',
   );
+});
+
+// --- #81b Part B: wiring, source and stylesheet checks ------------------------
+// Spec: .abdy/jobs/81b/spec.md (Part B); contract in .abdy/jobs/81b/tests-b.md.
+
+/** The body of the top-level declaration that starts at `marker`. */
+const declaration = (code: string, marker: string) => {
+  const start = code.indexOf(marker);
+  assert.ok(start >= 0, `no ${marker}`);
+  const end = code.indexOf('\n}\n', start);
+  return code.slice(start, end < 0 ? code.length : end + 2);
+};
+
+test('AC14: the page passes markLessonComplete in the actions prop and calls no API itself', () => {
+  const page = read('./learn/[lesson]/page.tsx');
+  assert.match(
+    page,
+    /import\s*\{[^}]*\bmarkLessonComplete\b[^}]*\}\s*from\s*'\.\/actions'/,
+  );
+  const prop = page.match(/actions=\{\{([^}]*)\}\}/)?.[1] ?? '';
+  const entries = prop
+    .split(',')
+    .map((entry) => entry.trim().replace(/\s+/g, ' '))
+    .filter(Boolean)
+    .sort();
+  assert.deepEqual(entries, [
+    'complete: markLessonComplete',
+    'reload: reloadNote',
+    'save: saveNote',
+  ]);
+  assert.doesNotMatch(page, /\bfetch\(|recordLessonCompletion/);
+});
+
+test('AC24: only the completion press calls the action; player events never do', () => {
+  const code = view();
+  // The action is called only inside the completion controller.
+  const controller = declaration(code, 'function createCompletion');
+  const outside = code.replace(controller, '');
+  assert.match(controller, /\bcomplete\(/, 'the controller calls complete');
+  assert.doesNotMatch(outside, /\bcomplete\(/, 'complete( outside the press');
+  // press() is reached only from the button's click handler: the nearest
+  // enclosing declaration or JSX attribute is an on… handler.
+  const presses = [...outside.matchAll(/\.press\(/g)];
+  assert.ok(presses.length > 0, 'the workspace presses the controller');
+  for (const match of presses) {
+    const before = outside.slice(0, match.index!);
+    const owners = [
+      ...before.matchAll(/(?:const|let|function)\s+(\w+)|\b(\w+)=\{/g),
+    ];
+    const owner = owners.at(-1);
+    const name = owner?.[1] ?? owner?.[2] ?? '';
+    assert.match(name, /^on[A-Z]\w*$/, `press() inside ${name || 'nothing'}`);
+  }
+  // Player code and the online/offline listeners know nothing of it.
+  const embed = declaration(code, 'function YouTubeEmbed');
+  assert.doesNotMatch(embed, /complete|press|Completion/i);
+  const onFailure = code.slice(
+    code.indexOf('const onFailure'),
+    code.indexOf(');', code.indexOf('const onFailure')),
+  );
+  assert.doesNotMatch(onFailure, /complete|press/i);
+  const network = code.slice(
+    code.indexOf("addEventListener('offline'") - 200,
+    code.indexOf("removeEventListener('online'"),
+  );
+  assert.doesNotMatch(network, /complete|press/i);
+});
+
+test('AC13: the server action validates its input, sends no user id and revalidates the lesson path', () => {
+  const source = read('./learn/[lesson]/actions.ts');
+  assert.match(source, /^\s*['"]use server['"]/);
+  assert.match(source, /\bcontentKeySchema\b/);
+  assert.match(source, /\bidempotencyKeySchema\b/);
+  assert.match(
+    source,
+    /import\s*\{[^}]*\brecordLessonCompletion\b[^}]*\}\s*from\s*'\.\.\/\.\.\/api-client'/,
+  );
+  assert.match(
+    source,
+    /revalidatePath\(\s*['`]\/learn\/['`]?\s*(\+\s*)?(\$\{\s*)?encodeURIComponent\(/,
+  );
+  assert.doesNotMatch(source, /userId|user_id|getSignedInUserId/);
+});
+
+// AC 15, 17, 18, 25: the stylesheet
+
+const completeRules = rules.filter((rule) =>
+  rule.selectors.some((selector) => /\.lesson-complete\b/.test(selector)),
+);
+
+test('AC15: the completion button is 40px tall on desktop and at least 44px at 920px and below', () => {
+  const size = (width: number) =>
+    value('.lesson-complete', 'min-block-size', width) ??
+    value('.lesson-button', 'min-block-size', width);
+  assert.equal(size(1440), '40px');
+  assert.equal(size(1121), '40px');
+  for (const width of [920, 600, 320]) {
+    const found = size(width);
+    assert.ok(found && px(found) >= 44, `${width}px: ${found}`);
+  }
+});
+
+test('AC25: the done state takes the accent container tone, not success green', () => {
+  const done = completeRules.filter((rule) =>
+    rule.selectors.some((selector) =>
+      /\.lesson-complete\[data-status='done'\]$/.test(selector),
+    ),
+  );
+  assert.ok(done.length > 0, ".lesson-complete[data-status='done'] rule");
+  const decls = new Map(
+    done.flatMap((rule) => rule.decls) as [string, string][],
+  );
+  assert.equal(
+    decls.get('background') ?? decls.get('background-color'),
+    'var(--accent-soft)',
+  );
+  assert.match(decls.get('color') ?? '', /^var\(--[\w-]+\)$/);
+  assert.notEqual(decls.get('color'), 'var(--accent-soft)');
+  for (const rule of completeRules)
+    for (const [prop, val] of rule.decls)
+      assert.doesNotMatch(
+        val!,
+        /--success/,
+        `${rule.selectors.join(', ')} { ${prop} }`,
+      );
+  // The done tone is not undone by the disabled look of other pills.
+  for (const rule of rules)
+    if (rule.selectors.some((selector) => /aria-disabled/.test(selector)))
+      assert.ok(
+        !rule.selectors.some((selector) =>
+          /^\.lesson-button\[aria-disabled='true'\]$/.test(selector),
+        ),
+        'a generic aria-disabled pill rule would override the done tone',
+      );
+});
+
+test('AC18: the error message uses the danger container tone', () => {
+  const message = rules.filter((rule) =>
+    rule.selectors.some((selector) =>
+      /^\.lesson-complete-message\b/.test(selector),
+    ),
+  );
+  assert.ok(message.length > 0, '.lesson-complete-message rule');
+  const tones = message.flatMap((rule) =>
+    rule.decls
+      .filter(([prop]) => prop === 'background' || prop === 'background-color')
+      .map(([, val]) => val),
+  );
+  assert.ok(tones.includes('var(--danger-soft)'), tones.join(', '));
+});
+
+test('AC17: no spinner: completion rules never animate', () => {
+  assert.ok(completeRules.length > 0, 'completion rules found');
+  for (const rule of completeRules)
+    for (const [prop, val] of rule.decls)
+      if (/^animation/.test(prop!))
+        assert.equal(val, 'none', rule.selectors.join(', '));
+});
+
+test('AC25: the 3px focus ring shows on the button in every state', () => {
+  assert.equal(
+    value('button:focus-visible', 'outline', 1440),
+    '3px solid var(--focus)',
+  );
+  for (const rule of completeRules)
+    for (const [prop, val] of rule.decls)
+      if (/^outline(-color|-style|-width)?$/.test(prop!))
+        assert.match(val!, /var\(--focus\)/, rule.selectors.join(', '));
+});
+
+// AC 12 and 13: the API client and the server action, with fetch stubbed.
+
+// The API client reads the bearer from the Supabase session; a fixed session
+// stands in for it, as in placement-view.test.ts. revalidatePath needs a Next
+// request store, so its calls are recorded instead.
+const sessionValue = 'session-value-81b';
+const session: { value: string | null } = { value: sessionValue };
+const requireHere = createRequire(import.meta.url);
+const supabaseServer = fileURLToPath(
+  new URL('./supabase-server.ts', import.meta.url),
+);
+requireHere.cache[supabaseServer] = {
+  id: supabaseServer,
+  filename: supabaseServer,
+  loaded: true,
+  exports: {
+    createSupabaseServerClient: async () => ({
+      auth: {
+        getSession: async () => ({
+          data: {
+            session: session.value ? { access_token: session.value } : null,
+          },
+        }),
+        getUser: async () => ({ data: { user: null }, error: null }),
+      },
+    }),
+    getSignedIn: async () => session.value !== null,
+    getSignedInUserId: async () => null,
+  },
+} as never;
+const revalidated: string[] = [];
+const nextCache = requireHere.resolve('next/cache');
+requireHere.cache[nextCache] = {
+  id: nextCache,
+  filename: nextCache,
+  loaded: true,
+  exports: {
+    revalidatePath: (path: string) => {
+      revalidated.push(path);
+    },
+    revalidateTag: () => undefined,
+    unstable_noStore: () => undefined,
+  },
+} as never;
+
+type Mod = Record<string, unknown>;
+// Read lazily, so each test fails alone until the export exists.
+async function exported<T>(path: string, name: string): Promise<T> {
+  const mod = (await import(path)) as Mod;
+  assert.equal(typeof mod[name], 'function', `${path} exports ${name}`);
+  return mod[name] as T;
+}
+type Call = { url: string; init: RequestInit };
+const realFetch = globalThis.fetch;
+async function withFetch<T>(
+  respond: (call: Call) => Response,
+  run: () => Promise<T>,
+): Promise<{ result: T; calls: Call[]; logs: string[] }> {
+  const calls: Call[] = [];
+  const logs: string[] = [];
+  const methods = ['log', 'info', 'warn', 'error', 'debug'] as const;
+  const saved = methods.map((name) => console[name]);
+  for (const name of methods)
+    console[name] = (...args: unknown[]) => {
+      logs.push(args.map((arg) => String(arg)).join(' '));
+    };
+  globalThis.fetch = (async (url: string | URL, init: RequestInit = {}) => {
+    const call = { url: String(url), init };
+    calls.push(call);
+    return respond(call);
+  }) as typeof fetch;
+  process.env.NEXT_PUBLIC_API_URL = 'http://api.test';
+  process.env.NEXT_PUBLIC_SUPABASE_URL = 'http://supabase.test';
+  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = 'publishable-test';
+  try {
+    return { result: await run(), calls, logs };
+  } finally {
+    globalThis.fetch = realFetch;
+    methods.forEach((name, i) => (console[name] = saved[i]!));
+    session.value = sessionValue;
+  }
+}
+const json = (status: number, body: unknown) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json' },
+  });
+const problem = (status: number, code: string) =>
+  json(status, { code, message: code, requestId: 'req-1' });
+const progressBody = (lessonKey = 'html.lesson-02') => ({
+  lessonKey,
+  progress: {
+    status: 'completed',
+    evidenceSource: 'self_report',
+    verificationStatus: 'unverified',
+    completedAt: '2026-12-22T12:00:00.000Z',
+  },
+  stageAccess: { state: 'unknown' },
+});
+const ATTEMPT = '6f1c2b8e-0a4d-4c55-9a3e-2f0b7d9c1e11';
+type Record81 = (key: string, idempotencyKey: string) => Promise<unknown>;
+const headerOf = (init: RequestInit, name: string) =>
+  new Headers(init.headers).get(name);
+
+test('AC12: recordLessonCompletion PUTs {"status":"completed"} with the key, the bearer and no-store', async () => {
+  const record = await exported<Record81>(
+    './api-client',
+    'recordLessonCompletion',
+  );
+  const body = progressBody();
+  const { result, calls, logs } = await withFetch(
+    () => json(200, body),
+    () => record('html.lesson-02', ATTEMPT),
+  );
+  assert.deepEqual(result, { ok: true, data: body });
+  assert.equal(calls.length, 1);
+  const [{ url, init }] = calls as [Call];
+  assert.equal(url, 'http://api.test/v1/lessons/html.lesson-02/progress');
+  assert.equal(init.method, 'PUT');
+  assert.equal(init.body, '{"status":"completed"}');
+  assert.equal(headerOf(init, 'idempotency-key'), ATTEMPT);
+  assert.equal(headerOf(init, 'authorization'), `Bearer ${sessionValue}`);
+  assert.match(headerOf(init, 'content-type') ?? '', /^application\/json/);
+  assert.equal(init.cache, 'no-store');
+  assert.ok(init.signal, 'a timeout signal');
+  // The token stays out of the result and the logs.
+  assert.ok(!JSON.stringify(result).includes(sessionValue));
+  assert.ok(!logs.join('\n').includes(sessionValue), 'token logged');
+  // The key is encoded into the path.
+  const { calls: encoded } = await withFetch(
+    () => json(200, progressBody()),
+    () => record('a/b c', ATTEMPT),
+  );
+  assert.equal(
+    encoded[0]!.url,
+    'http://api.test/v1/lessons/a%2Fb%20c/progress',
+  );
+});
+
+test('AC12: recordLessonCompletion maps every status, a timeout, a network error and a bad body', async () => {
+  const record = await exported<Record81>(
+    './api-client',
+    'recordLessonCompletion',
+  );
+  const cases: [string, () => Response, string][] = [
+    ['400', () => problem(400, 'invalid_request'), 'invalid'],
+    ['401', () => problem(401, 'unauthenticated'), 'unauthenticated'],
+    ['403', () => problem(403, 'stage_locked'), 'locked'],
+    ['403 no body', () => new Response(null, { status: 403 }), 'locked'],
+    ['404', () => problem(404, 'lesson_not_found'), 'notFound'],
+    ['409', () => problem(409, 'idempotency_key_reused'), 'conflict'],
+    ['429', () => problem(429, 'rate_limited'), 'rateLimited'],
+    ['503', () => problem(503, 'service_unavailable'), 'unavailable'],
+    ['500', () => problem(500, 'internal_error'), 'failed'],
+    [
+      'timeout',
+      () => {
+        throw new DOMException('The operation timed out.', 'TimeoutError');
+      },
+      'unavailable',
+    ],
+    [
+      'network',
+      () => {
+        throw new TypeError('fetch failed');
+      },
+      'unavailable',
+    ],
+    ['not json', () => new Response('<html>', { status: 200 }), 'failed'],
+    [
+      'verified claim',
+      () =>
+        json(200, {
+          ...progressBody(),
+          progress: {
+            ...progressBody().progress,
+            verificationStatus: 'verified',
+          },
+        }),
+      'failed',
+    ],
+    [
+      'extra field',
+      () => json(200, { ...progressBody(), userId: 'someone' }),
+      'failed',
+    ],
+    [
+      'lessonId instead of lessonKey',
+      () => {
+        const { lessonKey, ...rest } = progressBody();
+        return json(200, { ...rest, lessonId: lessonKey });
+      },
+      'failed',
+    ],
+  ];
+  for (const [name, respond, error] of cases) {
+    const { result, logs } = await withFetch(respond, () =>
+      record('html.lesson-02', ATTEMPT),
+    );
+    assert.deepEqual(result, { ok: false, error }, name);
+    assert.ok(!JSON.stringify(result).includes(sessionValue), name);
+    assert.ok(!logs.join('\n').includes(sessionValue), `${name}: token logged`);
+  }
+});
+
+test('AC12: no session or no API URL answers without a request; the read uses the 3 s timeout', async () => {
+  const record = await exported<Record81>(
+    './api-client',
+    'recordLessonCompletion',
+  );
+  const respond = () => json(200, progressBody());
+  const { result: noToken, calls: none } = await withFetch(
+    respond,
+    async () => {
+      session.value = null;
+      return record('html.lesson-02', ATTEMPT);
+    },
+  );
+  assert.deepEqual(noToken, { ok: false, error: 'unauthenticated' });
+  assert.equal(none.length, 0);
+  const { result: noBase, calls: noCalls } = await withFetch(
+    respond,
+    async () => {
+      delete process.env.NEXT_PUBLIC_API_URL;
+      return record('html.lesson-02', ATTEMPT);
+    },
+  );
+  assert.deepEqual(noBase, { ok: false, error: 'unavailable' });
+  assert.equal(noCalls.length, 0);
+  const client = read('./api-client.ts');
+  const fn = declaration(
+    client,
+    'export async function recordLessonCompletion',
+  );
+  assert.match(fn, /AbortSignal\.timeout\(timeoutMs\)/);
+  assert.match(fn, /lessonProgressResponseSchema/);
+});
+
+type Mark = (lessonKey: unknown, attempt: unknown) => Promise<unknown>;
+
+test('AC13: markLessonComplete records the lesson, returns completedAt and revalidates the lesson page', async () => {
+  const mark = await exported<Mark>(
+    './learn/[lesson]/actions',
+    'markLessonComplete',
+  );
+  revalidated.length = 0;
+  const { result, calls } = await withFetch(
+    () => json(200, progressBody()),
+    () => mark('html.lesson-02', ATTEMPT),
+  );
+  assert.deepEqual(result, {
+    ok: true,
+    completedAt: '2026-12-22T12:00:00.000Z',
+  });
+  assert.equal(calls.length, 1);
+  assert.equal(
+    calls[0]!.url,
+    'http://api.test/v1/lessons/html.lesson-02/progress',
+  );
+  assert.equal(headerOf(calls[0]!.init, 'idempotency-key'), ATTEMPT);
+  // Only the status is sent: the API takes the user from the token.
+  assert.equal(calls[0]!.init.body, '{"status":"completed"}');
+  assert.deepEqual(revalidated, ['/learn/html.lesson-02']);
+});
+
+test('AC13: markLessonComplete refuses a bad key or attempt without a request', async () => {
+  const mark = await exported<Mark>(
+    './learn/[lesson]/actions',
+    'markLessonComplete',
+  );
+  revalidated.length = 0;
+  const bad: [unknown, unknown][] = [
+    ['Bad Key', ATTEMPT],
+    ['', ATTEMPT],
+    [undefined, ATTEMPT],
+    [42, ATTEMPT],
+    ['html.lesson-02', 'short'],
+    ['html.lesson-02', 'has spaces in it'],
+    ['html.lesson-02', 'x'.repeat(129)],
+    ['html.lesson-02', undefined],
+    ['html.lesson-02', 12345678],
+  ];
+  for (const [key, attempt] of bad) {
+    const { result, calls } = await withFetch(
+      () => json(200, progressBody()),
+      () => mark(key, attempt),
+    );
+    assert.deepEqual(
+      result,
+      { ok: false, error: 'invalid' },
+      `${String(key)} ${String(attempt)}`,
+    );
+    assert.equal(calls.length, 0, `${String(key)}: no request`);
+  }
+  assert.deepEqual(revalidated, [], 'nothing revalidated');
+});
+
+test('AC13: markLessonComplete passes errors through and revalidates nothing on failure', async () => {
+  const mark = await exported<Mark>(
+    './learn/[lesson]/actions',
+    'markLessonComplete',
+  );
+  revalidated.length = 0;
+  for (const [status, error] of [
+    [401, 'unauthenticated'],
+    [403, 'locked'],
+    [404, 'notFound'],
+    [409, 'conflict'],
+    [429, 'rateLimited'],
+    [503, 'unavailable'],
+  ] as const) {
+    const { result } = await withFetch(
+      () => problem(status, 'code'),
+      () => mark('html.lesson-02', ATTEMPT),
+    );
+    assert.deepEqual(result, { ok: false, error }, String(status));
+  }
+  const { result: offline } = await withFetch(
+    () => {
+      throw new TypeError('fetch failed');
+    },
+    () => mark('html.lesson-02', ATTEMPT),
+  );
+  assert.deepEqual(offline, { ok: false, error: 'unavailable' });
+  assert.deepEqual(revalidated, []);
 });
