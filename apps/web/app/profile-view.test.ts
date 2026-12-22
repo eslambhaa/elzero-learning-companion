@@ -2417,8 +2417,8 @@ const unchangedDirs: [string, string][] = [
   ],
   [
     './community/',
-    // re-taken for #123 (friend challenges web)
-    '3a32a35cb470c943c5d3f86d429035a111def77e07628cfe37552b1f20967be6',
+    // re-taken for #123 (friend challenges web, committed tree)
+    '5d9f4802a4e2b78ba05f0aa75949aaaf4185fb345b96a37d59e698dd973b71e6',
   ],
   [
     // #176: the certificate share race cases changed this folder.

@@ -692,8 +692,8 @@ test('AC1: under apps/web/app/, tests aside, only the six files of §4 change (n
       './',
       (rel) => !/\.test\.tsx?$/.test(rel) && !changedFiles.includes(rel),
     ),
-    // re-taken for #41 assignments-live + #176 (merge) and #123 web
-    '77b460caa5d1dba58efe0246f28c44bdfe9aa4d2a65c83078b6ac11439876095',
+    // re-taken for #41 assignments-live + #176 (merge) and #123 web (committed tree)
+    'e4f420df24642e32ff02925b836d7889f598728d58569c1953d984e830519db6',
   );
   for (const path of changedFiles)
     assert.ok(existsSync(new URL(path, import.meta.url)), path);
