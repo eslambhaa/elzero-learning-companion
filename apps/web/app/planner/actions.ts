@@ -1,7 +1,15 @@
 'use server';
-import { idempotencyKeySchema, studySessionActionSchema } from '@elzero/shared';
+import {
+  contentKeySchema,
+  idempotencyKeySchema,
+  reviewActionSchema,
+  studySessionActionSchema,
+  weekPlanPutSchema,
+} from '@elzero/shared';
 import {
   getStudyToday,
+  saveReview,
+  saveWeekPlan,
   startStudySession,
   updateStudySession,
   type StudyError,
@@ -31,4 +39,22 @@ export async function sendTimerAction(id: unknown, action: unknown) {
 }
 export async function reloadToday() {
   return getStudyToday();
+}
+
+// The week plan form and the review actions (#84c). Each checks its input
+// with the shared schema before any request and returns only the error kind;
+// the page then refreshes to read the API's own result.
+export async function saveWeekPlanAction(minutes: unknown) {
+  const parsed = weekPlanPutSchema.safeParse({ minutes });
+  if (!parsed.success) return { error: 'invalid' as StudyError };
+  const result = await saveWeekPlan(parsed.data.minutes);
+  return { error: result.ok ? null : result.error };
+}
+export async function saveReviewAction(lessonKey: unknown, action: unknown) {
+  const key = contentKeySchema.safeParse(lessonKey);
+  const parsed = reviewActionSchema.safeParse(action);
+  if (!key.success || !parsed.success)
+    return { error: 'invalid' as StudyError };
+  const result = await saveReview(key.data, parsed.data);
+  return { error: result.ok ? null : result.error };
 }

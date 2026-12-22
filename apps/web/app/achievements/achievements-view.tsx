@@ -5,6 +5,7 @@ import {
   resolveTimeZone,
   streakConfig,
   timeZoneSchema,
+  type MilestonesResponse,
   type RewardsResponse,
   type StreakResponse,
 } from '@elzero/shared';
@@ -28,19 +29,26 @@ import {
   formatNumber,
   ledgerEventText,
   ledgerMomentText,
+  milestoneDescription,
+  milestoneName,
   parseBadges,
+  recordedDateText,
   stageBadgeName,
+  streakBadgeName,
   xpText,
 } from './achievements-copy';
 
 // The achievements page (#84a, Figma Achievements frames). A server module:
-// the page fetches the rewards and streak results and the plain stage names,
-// and this view only renders them. Each card handles its own result, so one
-// failed request never blanks another card. Nothing here is simulated: no
-// milestone or streak badge, no earned date, no catalog total, no raw code.
+// the page fetches the rewards, streak and milestones results and the plain
+// stage names, and this view only renders them. Each card handles its own
+// result, so one failed request never blanks another card. Nothing here is
+// simulated: milestone badges (#84c) show the server's own first-recorded
+// date, the 7-day badge only the server's verdict; no catalog total, no XP
+// for them, no raw code.
 
 type Rewards = ApiResult<RewardsResponse>;
 type Streak = ApiResult<StreakResponse>;
+type Milestones = ApiResult<MilestonesResponse>;
 type LedgerRow = RewardsResponse['ledger'][number];
 
 const signInHref = `/login?next=${encodeURIComponent('/achievements')}`;
@@ -125,11 +133,14 @@ function BadgeTile({
   name,
   description,
   earned,
+  earnedText,
 }: {
   locale: Locale;
   name: ReactNode;
-  description: string;
+  description: ReactNode;
   earned: boolean;
+  /** The earned chip's text; "Earned" when not given. */
+  earnedText?: ReactNode;
 }) {
   const t = achievementsText[locale];
   return (
@@ -146,7 +157,7 @@ function BadgeTile({
       <h3>{name}</h3>
       <p className="achievements-badge-description">{description}</p>
       {earned ? (
-        <StatusBadge tone="success">{t.earned}</StatusBadge>
+        <StatusBadge tone="success">{earnedText ?? t.earned}</StatusBadge>
       ) : (
         <StatusBadge tone="neutral">
           <AppIcon name="lock" size={14} />
@@ -157,14 +168,69 @@ function BadgeTile({
   );
 }
 
+/** The milestone and 7-day streak tiles (#84c), after the fixed kinds. */
+function MilestoneTiles({
+  locale,
+  data,
+  timeZone,
+}: {
+  locale: Locale;
+  data: MilestonesResponse;
+  timeZone: string | null;
+}) {
+  const t = achievementsText[locale];
+  return (
+    <>
+      {data.milestones.map(({ threshold, recordedAt }) => (
+        <BadgeTile
+          key={`milestone-${threshold}`}
+          locale={locale}
+          name={milestoneName(locale, threshold)}
+          description={milestoneDescription(locale, threshold)}
+          earned={recordedAt !== null}
+          earnedText={
+            recordedAt !== null && (
+              <>
+                {t.recordedBefore}
+                <time dateTime={recordedAt}>
+                  {recordedDateText(locale, recordedAt, timeZone)}
+                </time>
+              </>
+            )
+          }
+        />
+      ))}
+      {data.streak && (
+        <BadgeTile
+          locale={locale}
+          name={streakBadgeName(locale, data.streak.days)}
+          description={t.streakBadgeDescription}
+          earned={data.streak.earned}
+        />
+      )}
+    </>
+  );
+}
+
+/** How many milestone and streak badges are earned. */
+const milestonesEarned = (milestones: Milestones) =>
+  milestones.ok
+    ? milestones.data.milestones.filter((m) => m.recordedAt !== null).length +
+      (milestones.data.streak?.earned ? 1 : 0)
+    : 0;
+
 function BadgeGrid({
   locale,
   badges,
   stageNames,
+  milestones,
+  timeZone,
 }: {
   locale: Locale;
   badges: { fixed: Set<FixedBadge>; stages: string[] };
   stageNames: Record<string, string>;
+  milestones: Milestones;
+  timeZone: string | null;
 }) {
   const t = achievementsText[locale];
   return (
@@ -178,6 +244,13 @@ function BadgeGrid({
           earned={badges.fixed.has(kind)}
         />
       ))}
+      {milestones.ok && (
+        <MilestoneTiles
+          locale={locale}
+          data={milestones.data}
+          timeZone={timeZone}
+        />
+      )}
       {badges.stages.map((key) => (
         <BadgeTile
           key={`stage-${key}`}
@@ -200,10 +273,14 @@ function BadgesCard({
   locale,
   rewards,
   stageNames,
+  milestones,
+  timeZone,
 }: {
   locale: Locale;
   rewards: Rewards;
   stageNames: Record<string, string>;
+  milestones: Milestones;
+  timeZone: string | null;
 }) {
   const t = achievementsText[locale];
   const badges = rewards.ok ? parseBadges(rewards.data.badges) : null;
@@ -220,12 +297,26 @@ function BadgesCard({
       >
         {badges && (
           <span className="achievements-badge-count">
-            {earnedCountText(locale, badges.fixed.size + badges.stages.length)}
+            {earnedCountText(
+              locale,
+              badges.fixed.size +
+                badges.stages.length +
+                milestonesEarned(milestones),
+            )}
           </span>
         )}
       </CardHead>
       {rewards.ok && badges ? (
-        <BadgeGrid locale={locale} badges={badges} stageNames={stageNames} />
+        <>
+          <BadgeGrid
+            locale={locale}
+            badges={badges}
+            stageNames={stageNames}
+            milestones={milestones}
+            timeZone={timeZone}
+          />
+          {!milestones.ok && <p className="hint">{t.milestonesFailed}</p>}
+        </>
       ) : (
         !rewards.ok && <CardFailed result={rewards} locale={locale} />
       )}
@@ -469,6 +560,7 @@ export function AchievementsView({
   locale,
   rewards,
   streak,
+  milestones,
   timeZone,
   timeZoneFailed = false,
   stageNames,
@@ -476,6 +568,8 @@ export function AchievementsView({
   locale: Locale;
   rewards: Rewards;
   streak: Streak;
+  /** The milestone and 7-day badges (#84c). */
+  milestones: Milestones;
   /** The saved zone, or null when none is saved or the read failed. */
   timeZone: string | null;
   /** True when the saved preferences could not be read. */
@@ -486,7 +580,13 @@ export function AchievementsView({
     <section className="page-content achievements-page">
       <AchievementsHeader locale={locale} rewards={rewards} />
       <div className="achievements-grid">
-        <BadgesCard locale={locale} rewards={rewards} stageNames={stageNames} />
+        <BadgesCard
+          locale={locale}
+          rewards={rewards}
+          stageNames={stageNames}
+          milestones={milestones}
+          timeZone={timeZone}
+        />
         <div className="achievements-side">
           <StreakCard
             locale={locale}

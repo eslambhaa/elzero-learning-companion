@@ -1703,9 +1703,9 @@ const gating: Record<string, string> = {
     'beb0f4140bd9537fe209816488fef77859ac9988fce7ae288b39c19cb67ab06a',
   './admin/reason-field.tsx':
     '6252fcc4e5609fce75c6d9569121b922a5fdb22d2b7a1ed325828b6f1e4d343a',
-  // re-taken for admin-unpublish
+  // re-taken for admin-unpublish, then for #84c (planner web)
   './api-client.ts':
-    'fc82bf0b0b608bb861b1098c99315dfcaeaeab348c39a5adb1e4037499d0e77d',
+    '2c2018a1d0b0121cd657d4526e2ddc0709bfd72b4e2f5b89f81960cf4d7c6e3f',
   './content.ts':
     '8950b6dd696c31c172e303e9fb14814669f2c7b94f7c9483988909ea94f945c0',
   './page-content.tsx':

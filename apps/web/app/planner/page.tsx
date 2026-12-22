@@ -1,9 +1,10 @@
 import {
   getEta,
   getPlan,
-  getReviewQueue,
+  getReviewSchedule,
   getSavedPreferences,
   getStudyToday,
+  getWeek,
   getWeeklySummary,
 } from '../api-client';
 import { pageMetadata } from '../page-content';
@@ -17,22 +18,24 @@ export async function generateMetadata() {
   return pageMetadata('planner');
 }
 
-// The planner page (#84b). Signed out, nothing is read. Signed in, the six
-// reads run together; the timer island keeps its own server actions, which
-// are the page's only writes.
+// The planner page (#84b, #84c). Signed out, nothing is read. Signed in, the
+// seven reads run together; the timer island keeps its own server actions,
+// and the week plan form and the review actions use ./actions, the page's
+// only writes.
 export default async function Planner() {
   const [{ locale }, signedIn] = await Promise.all([
     getPreferences(),
     getSignedIn(),
   ]);
   if (!signedIn) return <PlannerSignedOut locale={locale} />;
-  const [today, eta, plan, review, week, saved] = await Promise.all([
+  const [today, eta, plan, review, week, saved, weekPlan] = await Promise.all([
     getStudyToday(),
     getEta(),
     getPlan(),
-    getReviewQueue(),
+    getReviewSchedule(),
     getWeeklySummary(),
     getSavedPreferences(),
+    getWeek(),
   ]);
   return (
     <PlannerBoard
@@ -42,6 +45,7 @@ export default async function Planner() {
       plan={plan}
       review={review}
       week={week}
+      weekPlan={weekPlan}
       timeZone={saved.ok ? saved.data.timeZone : null}
       timeZoneFailed={!saved.ok}
       timer={

@@ -1920,9 +1920,9 @@ const unchanged: Record<string, string> = {
     'e72eadbddfa718a00780f75add6d2c6071dd07f4a37622fe78a8ff3f0a1c7925',
   './admin/admin-nav.tsx':
     '67f55726e6414ecf3e50af1656a66be11ebffd761fb9eac2486e6d5a4731208d',
-  // re-taken for admin-unpublish
+  // re-taken for admin-unpublish, then for #84c (planner web)
   './api-client.ts':
-    'fc82bf0b0b608bb861b1098c99315dfcaeaeab348c39a5adb1e4037499d0e77d',
+    '2c2018a1d0b0121cd657d4526e2ddc0709bfd72b4e2f5b89f81960cf4d7c6e3f',
 };
 const server: Record<string, string> = {
   '../middleware.ts':

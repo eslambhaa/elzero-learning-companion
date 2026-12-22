@@ -2308,6 +2308,10 @@ test('AC22 and AC23: "verified" appears only as "not verified" and in the honest
     const html = await renderBoard({ locale });
     let text = lines(html).join('\n');
     text = text.split(t[locale].honesty).join('');
+    // #84c (A23): a week-plan day may say it counted for the streak, which
+    // is server-checked (streak_days); "Streak" stays banned everywhere else.
+    for (const status of [w[locale].counted, w[locale].grace])
+      text = text.split(status).join('');
     if (locale === 'en') {
       text = text.split('not verified').join('');
       assert.doesNotMatch(text, /verif/i);
@@ -2402,7 +2406,7 @@ const bannedText = [
 // text may hold them ("Tomorrow" and "Spaced" are spec text too); no source
 // may spell one out.
 const weekdayLiterals =
-  /\b(?:Sun|Mon|Tue|Wed|Thu|Fri|Sat)(?:day|urday|nesday|sday|rsday)?\b|الأحد|الإثنين|الاثنين|الثلاثاء|الأربعاء|الخميس|الجمعة|السبت/;
+  /\b(?:Sun|Mon|Tue|Wed|Thu|Fri|Sat)(?:day|urday|nesday|sday|rsday)?\b|(?:الأحد|الإثنين|الاثنين|الثلاثاء|الأربعاء|الخميس|الجمعة|السبت)(?![\u0621-\u064A])/;
 const rawKeys = [
   courseOne,
   courseTwo,

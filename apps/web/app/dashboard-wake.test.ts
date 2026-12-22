@@ -491,7 +491,16 @@ function imports(source: string) {
 }
 
 test('AC2: api-client.ts changes only by wakeProbeTimeoutMs, probeApi and the healthResponseSchema import', () => {
-  const client = read('./api-client.ts');
+  const source = read('./api-client.ts');
+  // #84c Part B widens studyRequest's method to PUT (the week plan) and
+  // changes nothing else in it, so the check reads it as on main.
+  const widened =
+    "  init: {\n    method: 'GET' | 'POST' | 'PATCH' | 'PUT';\n    key?: string;\n    body?: object;\n  },";
+  assert.equal(source.split(widened).length - 1, 1, 'studyRequest takes PUT');
+  const client = source.replace(
+    widened,
+    "  init: { method: 'GET' | 'POST' | 'PATCH'; key?: string; body?: object },",
+  );
   const decls = declarations(client);
   assert.ok(decls.has('probeApi'), 'probeApi is declared');
   assert.ok(decls.has('wakeProbeTimeoutMs'), 'wakeProbeTimeoutMs is declared');
@@ -509,6 +518,19 @@ test('AC2: api-client.ts changes only by wakeProbeTimeoutMs, probeApi and the he
   // admin-unpublish adds removeContentVersion (withdraw or discard).
   assert.ok(decls.has('removeContentVersion'), 'removeContentVersion');
   decls.delete('removeContentVersion');
+  // #84c Part B adds the planner reads and writes and their two parsers.
+  for (const name of [
+    'getWeek',
+    'getReviewSchedule',
+    'getMilestones',
+    'saveWeekPlan',
+    'saveReview',
+    'parseWeek',
+    'parseReviewItem',
+  ]) {
+    assert.ok(decls.has(name), `${name} is declared`);
+    decls.delete(name);
+  }
   const entries = [...decls].sort(([a], [b]) => a.localeCompare(b));
   // Every other declaration as on main (db0af52): 141 of them.
   assert.equal(entries.length, 141, 'no declaration added or removed');
@@ -523,6 +545,12 @@ test('AC2: api-client.ts changes only by wakeProbeTimeoutMs, probeApi and the he
         '@elzero/shared:healthResponseSchema',
         '@elzero/shared:lessonProgressResponseSchema',
         '@elzero/shared:type LessonProgressResponse',
+        // #84c Part B.
+        '@elzero/shared:milestonesResponseSchema',
+        '@elzero/shared:reviewItemResponseSchema',
+        '@elzero/shared:reviewScheduleResponseSchema',
+        '@elzero/shared:weekResponseSchema',
+        '@elzero/shared:type ReviewAction',
       ].includes(pair),
   );
   assert.equal(
