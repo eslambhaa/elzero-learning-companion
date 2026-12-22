@@ -1449,7 +1449,7 @@ const unchanged: Record<string, string> = {
   './community/actions.ts':
     '93770b31763b51cd915a6ff77aa27a306b57719e77679d7573a77799d8e504d2',
   './api-client.ts':
-    'aee5ea249fe95effdec9b090d1cee71cefa4d0c30827bd9d52868e0ebedfa86a',
+    '02caecdc9c093916956a4b4ae2a20f3b9ce738a88c593302b2a02f05ce088757',
   './content.ts':
     '8950b6dd696c31c172e303e9fb14814669f2c7b94f7c9483988909ea94f945c0',
   './page-content.tsx':

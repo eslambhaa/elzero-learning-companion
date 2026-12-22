@@ -497,6 +497,15 @@ test('AC2: api-client.ts changes only by wakeProbeTimeoutMs, probeApi and the he
   assert.ok(decls.has('wakeProbeTimeoutMs'), 'wakeProbeTimeoutMs is declared');
   decls.delete('probeApi');
   decls.delete('wakeProbeTimeoutMs');
+  // #81b Part B adds the lesson completion write and its two types.
+  for (const name of [
+    'recordLessonCompletion',
+    'LessonCompletionError',
+    'LessonCompletionResult',
+  ]) {
+    assert.ok(decls.has(name), `${name} is declared`);
+    decls.delete(name);
+  }
   const entries = [...decls].sort(([a], [b]) => a.localeCompare(b));
   // Every other declaration as on main (db0af52): 141 of them.
   assert.equal(entries.length, 141, 'no declaration added or removed');
@@ -506,7 +515,12 @@ test('AC2: api-client.ts changes only by wakeProbeTimeoutMs, probeApi and the he
     'every other declaration is byte for byte the main one',
   );
   const names = imports(client).filter(
-    (pair) => pair !== '@elzero/shared:healthResponseSchema',
+    (pair) =>
+      ![
+        '@elzero/shared:healthResponseSchema',
+        '@elzero/shared:lessonProgressResponseSchema',
+        '@elzero/shared:type LessonProgressResponse',
+      ].includes(pair),
   );
   assert.equal(
     sha(JSON.stringify(names)),
@@ -1973,8 +1987,14 @@ test('AC11: one #179 section appended at the end, after 85d; everything before i
   );
 });
 
+// The 81b lesson completion rules follow the #179 section at the end of the
+// file, so this section ends at their header.
+const header81b = '/* Lesson completion, part 81b:';
+
 test('AC11, AC15 and AC18: section selectors stay on the dashboard, logical sides only, no motion', () => {
-  const { sectionRules } = sheet();
+  const { section } = sheet();
+  const end = section.indexOf(`\n${header81b}`);
+  const sectionRules = parseCss(end < 0 ? section : section.slice(0, end));
   assert.ok(sectionRules.length > 0, 'the section has rules');
   for (const rule of sectionRules)
     for (const selector of rule.selectors) {
