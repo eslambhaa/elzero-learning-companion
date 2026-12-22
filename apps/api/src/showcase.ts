@@ -167,6 +167,9 @@ export function registerShowcase(
     }),
   );
 
+  // Only the caller's own projects and entries. A suspended learner, or one
+  // who left the community, still gets 200 here, so they can find the entry
+  // ids to unpublish; a learner who never joined gets community_not_joined.
   v1.get(
     '/community/showcase/mine',
     guarded(async (userId, _request, _reply, store) => {
