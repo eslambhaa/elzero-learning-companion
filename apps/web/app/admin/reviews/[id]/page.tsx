@@ -1,4 +1,5 @@
 import { getAdminMe, getReviewerWork } from '../../../api-client';
+import { assignmentEntry } from '../../../roadmap/stage-catalog';
 import { getPreferences } from '../../../server-preferences';
 import { AdminNav } from '../../admin-nav';
 import { adminCopy } from '../../copy';
@@ -62,6 +63,11 @@ export default async function AdminReview({
           locale={locale}
           work={result.ok ? result.data : null}
           error={result.ok ? undefined : result.error}
+          taskUrl={
+            result.ok
+              ? (assignmentEntry(result.data.assignment.key)?.sourceUrl ?? null)
+              : null
+          }
           actions={{
             saveScores: saveReviewScoresAction,
             finalize: finalizeReviewAction,

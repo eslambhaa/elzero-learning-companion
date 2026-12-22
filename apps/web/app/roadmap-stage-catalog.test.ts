@@ -76,6 +76,11 @@ test('stageDetail lists the HTML groups with looked-up lesson keys and Elzero pa
     lessonKey: 'html.lesson-01',
     assignmentsUrl:
       'https://elzero.org/courses/html/assignments/elements-and-comments',
+    assignments: [1, 2, 3, 4].map((n) => ({
+      key: `html.assignment-0${n}`,
+      titleEn: `Assignment ${n}`,
+      titleAr: null,
+    })),
   });
   assert.equal(detail.groups[1]!.lessonKey, 'html.lesson-06');
   assert.equal(detail.groups[6]!.lastLesson, 37);
@@ -170,6 +175,7 @@ test('React lessons 11-20 that no group covers get one trailing row with only le
     assignmentCount: 0,
     lessonKey: 'reactjs.lesson-11',
     assignmentsUrl: null,
+    assignments: [],
   });
 });
 
@@ -224,6 +230,7 @@ test('#81 lessonGroup returns the uncovered React row with no assignments', () =
       assignmentCount: 0,
       lessonKey: 'reactjs.lesson-11',
       assignmentsUrl: null,
+      assignments: [],
     });
   assert.equal(lessonGroup('reactjs', 10)!.key, 'reactjs.assignments-07-10');
 });

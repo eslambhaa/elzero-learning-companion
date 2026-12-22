@@ -539,7 +539,8 @@ const unchanged: [string, string][] = [
   ],
   [
     './styles.css',
-    '2d828f3839a1b18e87d0646dd39f23ed2a4ad1a0575a7b5bfafc665857116f44',
+    // re-taken for assignments-live (#41): the assignment links' styles
+    '8e11875b01f4abec62ea441e703bab2862db2be99497a011fab67169a9a55441',
   ],
   [
     './layout.tsx',
@@ -691,8 +692,8 @@ test('AC1: under apps/web/app/, tests aside, only the six files of §4 change (n
       './',
       (rel) => !/\.test\.tsx?$/.test(rel) && !changedFiles.includes(rel),
     ),
-    // re-taken for #176
-    '02bccaad3a678985371164939f0922e6e07651bc4f8730a81932d14f443e17da',
+    // re-taken for #41 assignments-live + #176 (merge)
+    '85af55c2a583599e10e3b044276ebfe542059c7bf1d4cf2f7f96ac5f87e57241',
   );
   for (const path of changedFiles)
     assert.ok(existsSync(new URL(path, import.meta.url)), path);
@@ -1135,11 +1136,12 @@ test('AC8: text gains exactly loadFailedTitle and loadFailedBody in en and ar, a
       2,
       `${key} in en and ar`,
     );
-  // The block on main (6de74c2), with the two new entries taken out.
+  // The block on main (6de74c2), with the two new entries taken out, and
+  // onElzero (assignments-live, #41) taken out too.
   assert.equal(
     sha(
       block[0].replace(
-        /\n\s*loadFailed(?:Title|Body):\s*(?:'[^']*'|"[^"]*"),/g,
+        /\n\s*(?:loadFailed(?:Title|Body)|onElzero):\s*(?:'[^']*'|"[^"]*"),/g,
         '',
       ),
     ),
@@ -1187,7 +1189,9 @@ const viewDigests: Record<Locale, Record<string, string>> = {
     unavailable:
       '3727608c85d43fa073d78dd5af2cdeccff3dac0a9cfbb33e0e96b1f57d346c9e',
     failed: 'b532bc429a7ac4aef13b1aab8183d159492d091850c16f0bba6bbf388aee5c2e',
-    ok: '413595350b0f0442469b71b474462897b71506ff3c8c9469988819442957d563',
+    // re-taken for assignments-live (#41): the Assignments pill links our
+    // first assignment and a small link opens Elzero.
+    ok: '7b18ee826bfdfbcee8bcc97c4abccf7b797f743147a73e3980dbf789345e26e9',
   },
   ar: {
     unauthenticated:
@@ -1198,7 +1202,8 @@ const viewDigests: Record<Locale, Record<string, string>> = {
     unavailable:
       '83c7902ad79b59df0cceeccc12aa2b0e6b7a7a04efbe2821cf8949cb49974bd2',
     failed: 'e8dae5f485fd585c0afa9c8dd2081df92ba247eb1f013c89f52f7a5fe25745db',
-    ok: '5a9d52c70aa632a2079c4b8a1d81f5217f6bc39c817f37b9c6510a23c70a3204',
+    // re-taken for assignments-live (#41), as en.
+    ok: '5c1d5ce5a7eb53a9b76c8624aff63a1da41b17ac0ed7eda43e443d1b360c2ecd',
   },
 };
 // The lesson-view.test.ts fixtures (its lesson(), group() and savedNote()).
@@ -1228,6 +1233,13 @@ const viewGroup = {
   lessonKey: 'html.lesson-01',
   assignmentsUrl:
     'https://elzero.org/courses/html/assignments/elements-and-comments',
+  // assignments-live (#41): the group lists its assignments, as in
+  // lesson-view.test.ts.
+  assignments: [1, 2, 3, 4].map((n) => ({
+    key: `html.assignment-0${n}`,
+    titleEn: `Assignment ${n}`,
+    titleAr: null,
+  })),
 };
 async function renderLessonView(locale: Locale, result: unknown) {
   const LessonView = await exported<React.FC<Record<string, unknown>>>(
@@ -2023,13 +2035,13 @@ test('AC20: supabase/, .github/, apps/api/ and packages/ are unchanged (build ou
     ],
     [
       '../../api/',
-      // re-taken for #176
-      '440406cc298f5887f83d449137cee7d62aeba77d2814b9566085cf40a582b7d6',
+      // re-taken for #41 assignments-live + #176 (merge)
+      '926977740f90ceb1d5d7b6c723cbd706cf55e35ae04c2aab0450529066726daa',
     ],
     [
       '../../../packages/',
-      // re-taken for #176
-      '6ff2306a859ff5a4683893066a122952f61e5fdb6d7e75cedce2da8f36131faa',
+      // re-taken for #41 assignments-live + #176 (merge)
+      '1c7132ed8976086f6e82ee7a0ca326e29784377cc3a8abb78517ed1f5b3bb25b',
     ],
   ] as const)
     assert.equal(treeDigest(path), digest, `${path} is unchanged`);
