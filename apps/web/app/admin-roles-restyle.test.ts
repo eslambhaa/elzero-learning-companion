@@ -1975,9 +1975,9 @@ const unchanged: Record<string, string> = {
     '6252fcc4e5609fce75c6d9569121b922a5fdb22d2b7a1ed325828b6f1e4d343a',
   './admin/actions-copy.ts':
     '8031560ec9ad7b7854d07b7ccd9fac0b45eab5981cdcbc2e976494ce38e2c843',
-  // re-taken for admin-unpublish
+  // re-taken for admin-unpublish and #123 web
   './api-client.ts':
-    'fc82bf0b0b608bb861b1098c99315dfcaeaeab348c39a5adb1e4037499d0e77d',
+    '470659fa978cec6fe0e021052f4eccc1b3090939533209fd1dcef4b3c4558157',
 };
 // The server side that decides every permission and writes every audit row.
 const server: Record<string, string> = {

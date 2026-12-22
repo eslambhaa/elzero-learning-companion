@@ -8967,3 +8967,119 @@ html[data-reduced-motion='true'] .mascot-launcher .ui-mascot {
     grid-area: group;
   }
 }
+
+/* Friend challenges (issue 123): the Challenges section inside the Friends
+   card, between Requests and Your friends. Each item follows the dashboard
+   challenge item (a title and state chip, then a progress row and bar per
+   side) inside a bordered tile like the friend rows; the Challenge dialog's
+   choices sit in a bordered group like the report reasons. Existing
+   variables and logical properties only. */
+.friend-challenges > .hint {
+  margin: 0;
+}
+.friend-challenge-list {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.friend-challenge-item {
+  display: grid;
+  gap: 0.5rem;
+  min-inline-size: 0;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.friend-challenge-head,
+.friend-challenge-progress {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 0.5rem;
+}
+.friend-challenge-head h4 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.friend-challenge-item p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.friend-challenge-with bdi {
+  font-weight: 600;
+}
+.friend-challenge-side {
+  display: grid;
+  gap: 0.25rem;
+  min-inline-size: 0;
+}
+.friend-challenge-progress {
+  font-size: 0.875rem;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.friend-challenge-numbers {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  font-variant-numeric: tabular-nums;
+}
+.friend-challenge-side .ui-progress-bar {
+  block-size: 0.375rem;
+}
+.friend-challenge-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+}
+.friend-challenge-actions .ui-button {
+  min-block-size: 36px;
+  padding-inline: 0.75rem;
+}
+.friend-challenge-picker {
+  display: grid;
+  gap: 0.75rem;
+}
+.friend-challenge-options {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding-block: 0.5rem;
+  padding-inline: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.friend-challenge-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+.friend-challenge-option input {
+  margin-block-start: 0.25rem;
+}
+.friend-challenge-option-text {
+  display: grid;
+  gap: 0.125rem;
+  min-inline-size: 0;
+}
+.friend-challenge-option-title {
+  font-weight: 600;
+}
+.friend-challenge-picker input:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+@media (max-width: 920px) {
+  .friend-challenge-actions .ui-button,
+  .friend-challenge-picker .ui-button {
+    min-block-size: 44px;
+  }
+}

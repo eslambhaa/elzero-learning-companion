@@ -514,8 +514,8 @@ const unchanged: [string, string][] = [
   ],
   [
     './api-client.ts',
-    // re-taken for admin-unpublish
-    'fc82bf0b0b608bb861b1098c99315dfcaeaeab348c39a5adb1e4037499d0e77d',
+    // re-taken for admin-unpublish and #123 web
+    '470659fa978cec6fe0e021052f4eccc1b3090939533209fd1dcef4b3c4558157',
   ],
   [
     './supabase-server.ts',
@@ -539,8 +539,8 @@ const unchanged: [string, string][] = [
   ],
   [
     './styles.css',
-    // re-taken for assignments-live (#41): the assignment links' styles
-    '8e11875b01f4abec62ea441e703bab2862db2be99497a011fab67169a9a55441',
+    // re-taken for assignments-live (#41): the assignment links' styles and #123 web
+    '8ea7b0032677faebf6fe7085bb1ee840bfa1a23a9a234c3b970fb30f8377c5dd',
   ],
   [
     './layout.tsx',
@@ -692,8 +692,8 @@ test('AC1: under apps/web/app/, tests aside, only the six files of §4 change (n
       './',
       (rel) => !/\.test\.tsx?$/.test(rel) && !changedFiles.includes(rel),
     ),
-    // re-taken for #41 assignments-live + #176 (merge)
-    '85af55c2a583599e10e3b044276ebfe542059c7bf1d4cf2f7f96ac5f87e57241',
+    // re-taken for #41 assignments-live + #176 (merge) and #123 web (committed tree)
+    'e4f420df24642e32ff02925b836d7889f598728d58569c1953d984e830519db6',
   );
   for (const path of changedFiles)
     assert.ok(existsSync(new URL(path, import.meta.url)), path);
