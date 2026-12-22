@@ -506,6 +506,9 @@ test('AC2: api-client.ts changes only by wakeProbeTimeoutMs, probeApi and the he
     assert.ok(decls.has(name), `${name} is declared`);
     decls.delete(name);
   }
+  // admin-unpublish adds removeContentVersion (withdraw or discard).
+  assert.ok(decls.has('removeContentVersion'), 'removeContentVersion');
+  decls.delete('removeContentVersion');
   const entries = [...decls].sort(([a], [b]) => a.localeCompare(b));
   // Every other declaration as on main (db0af52): 141 of them.
   assert.equal(entries.length, 141, 'no declaration added or removed');

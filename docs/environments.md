@@ -764,6 +764,69 @@ In the first, `can_read` is `true` only for `elzero_api`. The second returns `tr
 
 To reverse it, re-apply the 0010 function body from the owner connection: copy the `create function lesson_read.get_lesson(lesson_key text) ... $$;` statement from `packages/database/migrations/0010_lesson_read.sql`, change `create function` to `create or replace function`, and run it. The owner and grants stay. Do this before you deploy an API from before #81b, because that API answers `500` for a lesson that carries ids. With the 0010 body, the #81b API still opens lessons (none shows as done) and its completion write answers `500`. Then roll the web and the API back together, both to commits from before #81b: the web from before #81b parses the lesson response strictly, so while it is live with the #81b API every lesson page shows the lesson load error (a #81b web with an older API still opens lessons, without done marks). Check that both deploys finished, then open one lesson. Then remove the record with `delete from drizzle.__drizzle_migrations where created_at = 1766620800000;` (journal entry 34). Recorded completions stay.
 
+### Content removal migration
+
+Migration `0035_content_removal` (admin-unpublish, owner request 2026-12-22) must follow `0034_lesson_read_ids`; if main moves, renumber it. It lets an admin withdraw a published content version (publisher grant) or discard a never-published draft (editor grant) from `/admin`. Nothing is deleted. It widens the two `content_admin.audit` check constraints (`audit_action_check`, `audit_check`, same names) to allow `withdraw` and `discard`, adds the unique index `content_admin_single_removal` (one removal row per import), adds `content_admin.withdraw(uuid, uuid)` and `content_admin.discard(uuid, uuid)`, and replaces five function bodies with `create or replace`: `content_admin.catalog` and `content_admin.transition` (0007), `content_admin.detail` (0030), `release_history.list_releases` and `release_history.compare_releases` (0008). Each body is the old one plus only the discard check or the withdraw filter, and `create or replace` keeps the owner, `security definer`, `search_path = ''` and the ACL. Only `elzero_api` executes the two new functions. No table, foreign key, policy or other grant changes, and the migration writes no data row. It runs in one transaction, so a failure changes nothing. It goes to the owner for review before merge, and it must not be applied to the live database until the owner's final approval; the team never applies it.
+
+Withdraw moves the track's current published version to `archived` with no replacement. Learners then see no content on that track until another version is published, and the version leaves the learner release history. Its rows, its snapshot and every learner row stay. Today the only live content is the published version labelled "html test", so withdrawing it empties the site until another version is published. To show content again, import a file (the old one under a new label, or new content), then review and publish it. Discard hides a draft from the catalog; its snapshot and audit rows stay, and its label stays taken.
+
+Rollout order: merge, wait until both Render (API) and Vercel (web) show the new deploy live, then apply 0035. Until 0035 is applied, the new routes answer `500` and the rest of `/admin` works as before.
+
+Owner steps:
+
+1. Review the PR: the migration, the `POST /v1/admin/content-versions/:id/withdraw` and `/:id/discard` routes and the two forms on `/admin`. Merge only after your yes.
+2. Wait until both deploys show live on Render and Vercel.
+3. In the project folder, get the merged code: `git checkout main && git pull`, then `pnpm install --frozen-lockfile`.
+4. Apply it with the owner connection, as in [deploy](deploy.md) (session pooler, port 5432). Type your own connection string where shown and never paste it into chat or a file in the repo:
+   `MIGRATION_DATABASE_URL='<your owner connection string>' pnpm --filter @elzero/database db:migrate`
+   It prints `Migrations applied.` On `Migrations failed`, nothing changed; send the team the error text without the connection string.
+5. Run `VERIFY_DATABASE_URL='<your owner connection string>' pnpm --filter @elzero/database verify:staging` and the checks below.
+
+Checks:
+
+```sql
+select r.role,
+  has_function_privilege(r.role, 'content_admin.withdraw(uuid, uuid)', 'EXECUTE') as can_withdraw,
+  has_function_privilege(r.role, 'content_admin.discard(uuid, uuid)', 'EXECUTE') as can_discard
+from (values ('anon'), ('authenticated'), ('service_role'), ('elzero_api')) as r(role);
+
+select pg_get_constraintdef(c.oid) from pg_constraint c
+where c.conrelid = 'content_admin.audit'::regclass
+  and c.conname in ('audit_action_check', 'audit_check');
+
+select indexdef from pg_indexes
+where schemaname = 'content_admin' and indexname = 'content_admin_single_removal';
+
+select count(*) from content_admin.audit where action in ('withdraw', 'discard');
+```
+
+In the first, both columns are `true` only for `elzero_api`. The constraints list `withdraw` and `discard`, the index exists, and the count is `0` until someone uses the new forms. `pnpm --filter @elzero/database test` runs the synthetic fixture checks, which apply 0035 alone on a 0034 database and compare the catalog, the constraints and every row.
+
+To reverse it, first count the removal rows, before you deploy anything, from the owner connection: `select count(*) from content_admin.audit where action in ('withdraw', 'discard');`. The answer decides the path.
+
+If the count is `0`, deploy the previous API and web first, so no caller uses the new routes. Then, from the owner connection, in one transaction:
+
+```sql
+begin;
+drop function content_admin.withdraw(uuid, uuid);
+drop function content_admin.discard(uuid, uuid);
+-- Recreate content_admin.catalog and content_admin.transition from
+-- packages/database/migrations/0007_content_admin.sql, content_admin.detail
+-- from 0030_audit_uuid_ids.sql, and release_history.list_releases and
+-- release_history.compare_releases from 0008_release_history.sql: copy each
+-- statement and change `create function` to `create or replace function`
+-- (detail in 0030 already reads `create or replace`).
+drop index content_admin.content_admin_single_removal;
+delete from drizzle.__drizzle_migrations where created_at = 1766707200000;
+commit;
+```
+
+In the same transaction, before `commit;`, restore the 0007 checks: `alter table content_admin.audit drop constraint audit_action_check, drop constraint audit_check, add constraint audit_action_check check (action in ('import', 'review', 'publish', 'grant', 'revoke')), add constraint audit_check check (...)` with the `audit_check` definition from `0007_content_admin.sql`. Run the count once more before you commit; if it is no longer `0`, roll back and take the path below.
+
+If the count is more than `0`, do not roll the API and web back to a build from before admin-unpublish. Keep this release's code: its schemas know both actions. The audit rows are append-only and must not be deleted, and the old database functions accept them, but the old API and web reject them. To switch the feature off, run from the owner connection `revoke execute on function content_admin.withdraw(uuid, uuid), content_admin.discard(uuid, uuid) from elzero_api;`. The withdraw and discard routes then answer 500, and the rest of `/admin` keeps working. Leave the functions, the index and the wider checks in place. If an older build must be deployed anyway, know what breaks: `/admin/audit` answers 500 on every page that holds a removal row (the first page, newest first, right after a withdraw), the detail page of the withdrawn version and of every discarded draft fails, and discarded drafts show up again in the catalog and become publishable again. In that case, after that deploy, run the transaction above without restoring the 0007 checks; the withdrawn version stays `archived` and shows up again in the release history.
+
+Reversing a withdrawal itself is not a migration step: import the content again under a new label and review and publish it (the checked-in inventory is `content/front-end-development.inventory.json`, and the old snapshot stays in `content_admin.imports`).
+
 ### Friend challenges migration
 
 Migration `0037_friend_challenges` (#123) must follow `0034_lesson_read_ids` and the 0035 and 0036 migrations of the jobs that land before it; if main moves, renumber it. It adds `public.friend_challenges` with forced RLS, the owner policy, a partial unique index for open challenges, two lookup indexes and every privilege revoked from `public`, `anon`, `authenticated`, `service_role` and `elzero_api`; four `community_private` functions executable only by `elzero_api` (`create_challenge(uuid, text, text, text, integer, integer, date, timestamptz, timestamptz)`, `respond_challenge(uuid, uuid, boolean)`, `cancel_challenge(uuid, uuid)`, `challenges(uuid)`); two helpers executable by nobody (`are_friends(uuid, uuid)`, `challenge_progress(uuid, timestamptz, timestamptz, integer)`); and it replaces `community_private.remove_friend(uuid, text)` and `community_private.block_member(uuid, text)` with `create or replace`, keeping their owner and ACL. Grants and revokes are by signature, so the 13 existing `community_private` ACLs stay. It writes no XP. It is security-sensitive and goes to the owner for review before merge; the team never applies it, and it must not be applied to the live database before the owner's final approval.

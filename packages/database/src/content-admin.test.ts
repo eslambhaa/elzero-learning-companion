@@ -386,3 +386,92 @@ test('a baseline that returns to no publication still requires a fresh review', 
     );
   });
 });
+
+// admin-unpublish A4/A8 (spec .abdy/jobs/admin-unpublish/spec.md): the store
+// gains withdraw(actor, target) and discard(actor, target), with the call
+// pattern of transition. They are read by name, so a missing method fails
+// here alone; content-removal-rls.test.ts covers the functions themselves.
+type Removal = (actor: string, target: string) => Promise<unknown>;
+type Outcome = {
+  outcome: string;
+  data?: { action: string; actor: string; baselineId: string | null };
+};
+function removal(
+  store: ReturnType<typeof createContentAdminStore>,
+  name: 'withdraw' | 'discard',
+) {
+  const method = (store as unknown as Record<string, unknown>)[name];
+  assert.equal(typeof method, 'function', `store.${name}`);
+  return method as Removal;
+}
+
+test('admin-unpublish A4/A8: the store withdraws the published version without a replacement and discards a draft', async () => {
+  const { client, db, userA } = fixture;
+  const store = createContentAdminStore(db);
+  const published = (
+    await client.query<{ id: string }>(
+      `select v.id from public.content_versions v join public.tracks t on t.id = v.track_id
+        where t.key = 'front-end' and v.status = 'published'`,
+    )
+  ).rows[0]?.id;
+  assert.ok(published, 'the release published above');
+  const progressBefore = (await oldContent())[5];
+  let draftId = '';
+  await withRole('elzero_api', async () => {
+    const withdrawn = (await removal(store, 'withdraw')(
+      userA,
+      published,
+    )) as Outcome;
+    assert.equal(withdrawn.outcome, 'ok');
+    assert.equal(withdrawn.data?.action, 'withdraw');
+    assert.equal(withdrawn.data?.actor, userA);
+    assert.equal(withdrawn.data?.baselineId, published);
+    assert.deepEqual(await removal(store, 'withdraw')(userA, published), {
+      outcome: 'conflict',
+    });
+    const next = structuredClone(snapshot);
+    next.label = 'to-discard';
+    const created = (await store.importSnapshot(userA, next)) as {
+      outcome: string;
+      data: { id: string };
+    };
+    assert.equal(created.outcome, 'ok');
+    draftId = created.data.id;
+    const discarded = (await removal(store, 'discard')(
+      userA,
+      draftId,
+    )) as Outcome;
+    assert.equal(discarded.outcome, 'ok');
+    assert.equal(discarded.data?.action, 'discard');
+    assert.equal(discarded.data?.baselineId, null, 'no publication left');
+    assert.deepEqual(await store.detail(userA, draftId), {
+      outcome: 'missing',
+    });
+    const catalog = (await store.catalog(userA)) as {
+      data: { versions: { id: string; status: string }[] };
+    };
+    assert.ok(!catalog.data.versions.some((v) => v.id === draftId));
+    assert.equal(
+      catalog.data.versions.find((v) => v.id === published)?.status,
+      'archived',
+    );
+  });
+  const now = await oldContent();
+  assert.equal(now[1].find((row) => row.id === published)?.status, 'archived');
+  assert.equal(now[1].find((row) => row.id === oldVersion)?.status, 'archived');
+  assert.equal(
+    now[1].filter((row) => row.status === 'published').length,
+    0,
+    'no older version is published again',
+  );
+  assert.deepEqual(now[5], progressBefore, 'learner progress unchanged');
+  assert.equal(
+    (
+      await client.query('select id from content_admin.imports where id = $1', [
+        draftId,
+      ])
+    ).rows.length,
+    1,
+    'the discarded snapshot stays',
+  );
+});

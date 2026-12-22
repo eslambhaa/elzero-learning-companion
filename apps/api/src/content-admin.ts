@@ -6,6 +6,7 @@ import {
   contentAdminDetailSchema,
   contentAdminEventSchema,
   contentAdminLegacyEntitiesSchema,
+  contentAdminRemovalSchema,
   contentAdminTargetSchema,
   contentImportErrorDetails,
   contentImportMaxBytes,
@@ -223,6 +224,24 @@ export function registerContentAdmin(
                     comparison.data.baselineRevision,
                     action,
                   )
+                : Promise.resolve({ outcome: 'invalid' });
+            },
+            contentAdminEventSchema.parse,
+          ),
+        });
+      }
+      // Withdraw a publication (publisher) or discard a draft (editor). The
+      // body is a strict empty object; the database rechecks the state.
+      for (const action of ['withdraw', 'discard'] as const) {
+        admin.post(`/content-versions/:id/${action}`, {
+          bodyLimit: 1024,
+          handler: run(
+            store,
+            (actor, request, db) => {
+              const target = contentAdminTargetSchema.safeParse(request.params);
+              const body = contentAdminRemovalSchema.safeParse(request.body);
+              return target.success && body.success
+                ? db[action](actor, target.data.id)
                 : Promise.resolve({ outcome: 'invalid' });
             },
             contentAdminEventSchema.parse,

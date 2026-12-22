@@ -59,6 +59,9 @@ export const achievementsText = {
       placement_passed: 'Earned when you pass a placement test.',
       stage_complete: 'Recorded when you complete this stage.',
     },
+    loadFailedTitle: "Your achievements couldn't load",
+    loadFailedBody:
+      'The server answered, but your achievements could not be loaded. Try again in a moment.',
   },
   ar: {
     title: 'الإنجازات',
@@ -108,6 +111,9 @@ export const achievementsText = {
       placement_passed: 'تُمنح عند اجتياز اختبار تحديد المستوى.',
       stage_complete: 'تُسجَّل عند إتمامك هذه المرحلة.',
     },
+    loadFailedTitle: 'تعذّر تحميل إنجازاتك',
+    loadFailedBody:
+      'استجاب الخادم، لكن تعذّر تحميل إنجازاتك. حاول مرة أخرى بعد قليل.',
   },
 } as const;
 

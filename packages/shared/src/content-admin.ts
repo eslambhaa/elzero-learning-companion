@@ -177,9 +177,12 @@ export const contentAdminTargetSchema = z.object({ id: uuid }).strict();
 export const contentAdminActionSchema = z
   .object({ baselineId: uuid.nullable(), baselineRevision: uuid.nullable() })
   .strict();
+// Withdraw and discard take no input: the target ID and its state under the
+// database lock pin them.
+export const contentAdminRemovalSchema = z.object({}).strict();
 export const contentAdminEventSchema = z
   .object({
-    action: z.enum(['import', 'review', 'publish']),
+    action: z.enum(['import', 'review', 'publish', 'withdraw', 'discard']),
     actor: uuid,
     at: z.string().datetime({ offset: true }),
     baselineId: uuid.nullable(),

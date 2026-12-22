@@ -283,28 +283,33 @@ after(() => database.close());
 
 // --- AC1: journal and file -----------------------------------------------------
 
-test('AC1: journal has 0034_lesson_read_ids once, idx 34, right after 0033_certificate_public_links, followed only by 0037_friend_challenges', () => {
+test('AC1: journal has 0034_lesson_read_ids once, idx 34, right after 0033_certificate_public_links, followed only by 0035_content_removal and 0037_friend_challenges', () => {
   const entries = journal();
   const mine = entries.filter((e) => e.tag === tag);
   assert.equal(mine.length, 1, 'one 0034_lesson_read_ids entry');
   const entry = mine[0];
   assert.ok(existsSync(migrationPath), 'SQL file');
   assert.equal(entry.idx, 34, 'idx 34');
+  // Only 0035_content_removal (admin-unpublish) and 0037_friend_challenges
+  // (#123) may follow 0034.
+  const following: Record<number, string> = {
+    35: '0035_content_removal',
+    37: '0037_friend_challenges',
+  };
+  const later = entries.filter((e) => Number(e.tag.slice(0, 4)) > 34);
+  assert.ok(
+    later.every((e) => following[e.idx] === e.tag),
+    'only 0035_content_removal and 0037_friend_challenges come after 0034',
+  );
   assert.equal(
     entries.find((e) => e.idx === 33)?.tag,
     '0033_certificate_public_links',
     'stacked on 0033',
   );
-  // Only 0037_friend_challenges (#123) may follow 0034.
-  const later = entries.filter((e) => Number(e.tag.slice(0, 4)) > 34);
-  assert.ok(
-    later.every((e) => e.idx === 37 && e.tag === '0037_friend_challenges'),
-    'followed only by 0037_friend_challenges',
-  );
   const others = entries.filter((e) => e !== entry && !later.includes(e));
   assert.ok(
     others.every((e) => Number(e.tag.slice(0, 4)) < 34),
-    'no other entry numbered 0034',
+    'no other entry numbered 0034 or later',
   );
   assert.ok(
     entry.when > Math.max(...others.map((e) => e.when)),

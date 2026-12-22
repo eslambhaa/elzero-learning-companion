@@ -301,8 +301,9 @@ test('adminAuditActions has the five role and content actions and the six review
   assert.ok(Array.isArray(actions), 'adminAuditActions');
   for (const action of reviewActions)
     assert.ok(actions.includes(action), action);
-  // 37c adds xp.reverse, certificate.revoke and rubric.approve.
-  assert.equal(actions.length, 14);
+  // 37c adds xp.reverse, certificate.revoke and rubric.approve;
+  // admin-unpublish adds content.withdraw and content.discard.
+  assert.equal(actions.length, 16);
 });
 
 test('auditEventSchema accepts review events with a user or no recorded actor', () => {
