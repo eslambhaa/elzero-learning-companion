@@ -1915,12 +1915,14 @@ const unchanged: Record<string, string> = {
     '277befdd65dbfe70cd4df1e035abc26f73bfa9cfd6264c3f11e76f6e20bc7fe8',
   './admin/reviews-copy.ts':
     'c0523cb906974dcfd09f06e693ce0c78f51edc689bbf5a171e9d5704c3af30ca',
+  // re-taken for admin-unpublish
   './admin/copy.ts':
-    '466d57aa7ef6832afde3bf09530652feb36015427c012af663376a9a8af020ab',
+    'e72eadbddfa718a00780f75add6d2c6071dd07f4a37622fe78a8ff3f0a1c7925',
   './admin/admin-nav.tsx':
     '67f55726e6414ecf3e50af1656a66be11ebffd761fb9eac2486e6d5a4731208d',
+  // re-taken for admin-unpublish
   './api-client.ts':
-    '02caecdc9c093916956a4b4ae2a20f3b9ce738a88c593302b2a02f05ce088757',
+    'fc82bf0b0b608bb861b1098c99315dfcaeaeab348c39a5adb1e4037499d0e77d',
 };
 const server: Record<string, string> = {
   '../middleware.ts':
@@ -1945,8 +1947,9 @@ const server: Record<string, string> = {
   '../../../packages/shared/src/manual-review.ts':
     'af601bd775d5f049cc3cd91411e83d4573a772deed00c062885e6f842718458c',
   // Re-taken for #115 (uuid audit ids): event and cursor ids are uuids.
+  // re-taken for admin-unpublish
   '../../../packages/shared/src/admin-roles.ts':
-    'c8fe79982d8124cb104ed66879a65b08695d7027703a852689138991b778998e',
+    '1d82e14e49930570052e1deb23a6ba4ebb1bd09cc9f2de9dd8e272609fe4dcca',
 };
 
 test('AC5/AC26: the reviews actions, refusal and copy, the admin copy, the sub-navigation and the API client are unchanged', () => {

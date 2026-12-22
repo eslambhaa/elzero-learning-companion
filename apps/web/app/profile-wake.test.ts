@@ -740,7 +740,8 @@ const unchanged: [string, string][] = [
   ],
   [
     './api-client.ts',
-    '02caecdc9c093916956a4b4ae2a20f3b9ce738a88c593302b2a02f05ce088757',
+    // re-taken for admin-unpublish
+    'fc82bf0b0b608bb861b1098c99315dfcaeaeab348c39a5adb1e4037499d0e77d',
   ],
   [
     './track-cards.tsx',
@@ -823,7 +824,8 @@ const unchangedTrees: [string, string][] = [
   ],
   [
     './admin/',
-    'b2f8ca801a943fb2fd84ccca8ee16463f521e620d54e49fd84d28faed3fecf22',
+    // re-taken for admin-unpublish
+    'c73872415976bd7bd7417b3dc58c9d1cf81f3b58f91cbc17beb00f5807482376',
   ],
   [
     './onboarding/',

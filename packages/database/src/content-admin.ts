@@ -29,6 +29,10 @@ export function createContentAdminStore(db: Database) {
       call(
         sql`content_admin.transition(${actor}::uuid, ${target}::uuid, ${baseline}::uuid, ${revision}::uuid, ${action})`,
       ),
+    withdraw: (actor: string, target: string) =>
+      call(sql`content_admin.withdraw(${actor}::uuid, ${target}::uuid)`),
+    discard: (actor: string, target: string) =>
+      call(sql`content_admin.discard(${actor}::uuid, ${target}::uuid)`),
   };
 }
 

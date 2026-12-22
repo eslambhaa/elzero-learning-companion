@@ -461,7 +461,10 @@ test('adminAuditActions gains xp.reverse, certificate.revoke and rubric.approve 
   assert.ok(Array.isArray(actions), 'adminAuditActions');
   for (const action of [...newActions, 'role.grant', 'review.claimed'])
     assert.ok(actions.includes(action), action);
-  assert.equal(actions.length, 14);
+  // admin-unpublish adds content.withdraw and content.discard (16 actions).
+  for (const action of ['content.withdraw', 'content.discard'])
+    assert.ok(actions.includes(action), action);
+  assert.equal(actions.length, 16);
 });
 
 test('auditEventSchema accepts the three new actions with their fields', () => {
