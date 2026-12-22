@@ -822,7 +822,7 @@ const unchangedTrees: [string, string][] = [
   ],
   [
     './learn/',
-    '6d130844a71cfdef2d532d2fb23bce2d8df6d673e7812c8614115aef287e628b',
+    'a72f35f8a89752a30e74657eed6bf0bd792c9955348f1f712b8e94f930ce7a5b',
   ],
   [
     './admin/',

@@ -53,7 +53,8 @@ import {
 // lesson-breadcrumb, lesson-title, lesson-message, lesson-grid,
 // dashboard-hero, is-muted, dashboard-waking, dashboard-waking-alone,
 // dashboard-pill, dashboard-pill-primary, ui-banner.
-// Digests marked "main" were taken on 6de74c2 before any change.
+// Digests marked "main" were taken on 6de74c2 before any change; those the
+// base moved were re-pinned on a2a47f8 (#189).
 
 // --- Harness (as profile-wake.test.ts) -----------------------------------------
 
@@ -519,11 +520,11 @@ const unchanged: [string, string][] = [
   ],
   [
     './habits-blocks.tsx',
-    'f2b126d71b92f0850d10fcb0898f914ccc2f0be1f2744d1aa3802b0aad3c425e',
+    '90de7a58a3e05b1b83c77992fd8e13e4ba5b95abca28e68901c70d3f1970c4fb',
   ],
   [
     './habits-view.ts',
-    'a42c2a219f6d5569c81f6543bcda23bc53e616940bd5eb6cfa33190ff22ee709',
+    'b45288d14c195b46fb8859162b35c4e124993bc053543a9a5b30b082aad6820e',
   ],
   [
     './styles.css',
@@ -559,7 +560,7 @@ const unchanged: [string, string][] = [
   ],
   [
     './learn/[lesson]/actions.ts',
-    'be8132edf290a9355a63d8bdd5709c3fcd805921210bbfe0503d65fbcf70fa00',
+    'fd5967cf95b5dec24fc61c0a2eeb2f7b9d7d236e4c72948e850a2822a3fce96c',
   ],
   [
     './learn/[lesson]/lesson-notes.tsx',
@@ -616,7 +617,7 @@ test('AC1: the shared, dashboard and page files the spec names are byte-identica
 test('AC1: every file in dashboard/ and profile/ is byte-identical to main', () => {
   assert.equal(
     treeDigest('./dashboard/'),
-    '8071b4cac661de1f7f398432d77cc13039f82413215c2b8db84797ec9d682892',
+    '9a27a2ae201c54854e3af981780b245bd3fbc9d536e726c57dccbc8b3bfa4c87',
     'dashboard/',
   );
   assert.equal(
@@ -632,7 +633,7 @@ test('AC1: under apps/web/app/, tests aside, only the six files of §4 change (n
       './',
       (rel) => !/\.test\.tsx?$/.test(rel) && !changedFiles.includes(rel),
     ),
-    'bc2631272678c3de53ce7aadccde2b265fe04042cf3a8114ab36a2cd609c85e2',
+    '399aa536814453fd6da73b7261ef9ffe55847b787eb45ad3e624c05e5687beb4',
   );
   for (const path of changedFiles)
     assert.ok(existsSync(new URL(path, import.meta.url)), path);
@@ -1083,7 +1084,7 @@ test('AC8: text gains exactly loadFailedTitle and loadFailedBody in en and ar, a
         '',
       ),
     ),
-    '9c6bd740fc53786304d21e5a9f2acadec6548c0dceae1eeb0633003961784620',
+    '33e6d563097ade26b66e30534b987a7a7be637598071a39524b726235f9b4925',
   );
 });
 
@@ -1248,7 +1249,7 @@ test('AC10: learn/[lesson]/page.tsx keeps its one Promise.all, then returns <Les
     '  // The group comes from',
     {
       head: '504ff3c5bb3375ec0a39a7caff1efe58e6b1e0bacae2c9cbf05941a287e2864c',
-      tail: '8c6b0433a6ca140eb52ce667c0474a8963abbed4ce19643ff9d4d6820a099993',
+      tail: 'e32029bbd0155bfb093ac576db4e1ab01b4278c9669d63c1476962c70ffd4398',
     },
   );
   assert.ok(blank(branch.replace(lessonGate, '')), 'the gate alone');
@@ -1257,6 +1258,7 @@ test('AC10: learn/[lesson]/page.tsx keeps its one Promise.all, then returns <Les
 
 test('AC10: learn/[lesson]/page.tsx adds only allUnavailable and LessonWaking', () => {
   assert.deepEqual(importsOf(read(LESSON_PAGE)), {
+    '../../account-mark': ['accountMark'],
     '../../api-client': ['getLesson', 'getLessonNote'],
     '../../api-reachability': ['allUnavailable'],
     '../../roadmap/stage-catalog': ['lessonGroup'],
@@ -1962,11 +1964,11 @@ test('AC20: supabase/, .github/, apps/api/ and packages/ are unchanged (build ou
     ],
     [
       '../../api/',
-      'c520fe3fb45e6690e23d2236439477491680ab1a722e28b218b28f97e9c2aa71',
+      '782d77dcc5b05b00439dfd4bf541b03678d36559806a8b6293de5965ad8dbea9',
     ],
     [
       '../../../packages/',
-      '00d54de30eeefacc75c4ccc8ddc384b169c71e810ce921ee1dc4812fc782cb6b',
+      '4910a410623712e9127d167b31fa4c72ca2595a8cb88a7210df49aa521c118e5',
     ],
   ] as const)
     assert.equal(treeDigest(path), digest, `${path} is unchanged`);
