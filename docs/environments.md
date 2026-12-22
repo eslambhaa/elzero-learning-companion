@@ -904,3 +904,34 @@ commit;
 ```
 
 When any `assignment_submission` review exists, the script stops at its first step and changes nothing (run `rollback;` to end the transaction): the old constraint cannot come back while such rows exist, and the script never deletes or changes a review or its audit. In that case leave 0036 in place (the old API works with it) and ask the team; those reviews are learners' work and are kept.
+
+### Friend challenges migration
+
+Migration `0037_friend_challenges` (#123) must follow `0034_lesson_read_ids` and the 0035 and 0036 migrations of the jobs that land before it; if main moves, renumber it. It adds `public.friend_challenges` with forced RLS, the owner policy, a partial unique index for open challenges, two lookup indexes and every privilege revoked from `public`, `anon`, `authenticated`, `service_role` and `elzero_api`; four `community_private` functions executable only by `elzero_api` (`create_challenge(uuid, text, text, text, integer, integer, date, timestamptz, timestamptz)`, `respond_challenge(uuid, uuid, boolean)`, `cancel_challenge(uuid, uuid)`, `challenges(uuid)`); two helpers executable by nobody (`are_friends(uuid, uuid)`, `challenge_progress(uuid, timestamptz, timestamptz, integer)`); and it replaces `community_private.remove_friend(uuid, text)` and `community_private.block_member(uuid, text)` with `create or replace`, keeping their owner and ACL. Grants and revokes are by signature, so the 13 existing `community_private` ACLs stay. It writes no XP. It is security-sensitive and goes to the owner for review before merge; the team never applies it, and it must not be applied to the live database before the owner's final approval.
+
+After approval, apply it to an isolated staging database with the owner migration command first, then deploy the API with the challenge routes. The older API never calls the new functions, so it is unaffected by the migration; an API with the challenge routes on a database without 0037 answers `500` on those routes until the migration is applied. Verify RLS enabled and forced (`select relrowsecurity, relforcerowsecurity from pg_class where oid = 'public.friend_challenges'::regclass`), that `has_table_privilege` is false for every client role and privilege on the table, and the functions with one loop:
+
+```sql
+select r.role, f.fn, has_function_privilege(r.role, f.fn, 'EXECUTE') as can_execute
+from (values ('anon'), ('authenticated'), ('service_role'), ('elzero_api')) as r(role)
+cross join (values
+  ('community_private.create_challenge(uuid, text, text, text, integer, integer, date, timestamptz, timestamptz)'),
+  ('community_private.respond_challenge(uuid, uuid, boolean)'),
+  ('community_private.cancel_challenge(uuid, uuid)'),
+  ('community_private.challenges(uuid)'),
+  ('community_private.are_friends(uuid, uuid)'),
+  ('community_private.challenge_progress(uuid, timestamptz, timestamptz, integer)'),
+  ('community_private.remove_friend(uuid, text)'),
+  ('community_private.block_member(uuid, text)')) as f(fn)
+order by 1, 2;
+```
+
+`can_execute` is `true` only for `elzero_api`, and only on `create_challenge`, `respond_challenge`, `cancel_challenge`, `challenges`, `remove_friend` and `block_member`. With two authorized staging test members who are friends, confirm an invite, accept (both see progress), decline, leave, and that a block removes the challenge for both, and that no response carries a user id. `pnpm test:local-rls` must still pass on the local stack.
+
+To reverse it:
+
+1. Deploy an API without the challenge routes and a web build without the Challenges section.
+2. As the owner, `create or replace` `community_private.remove_friend` and `community_private.block_member` with their 0023 bodies (copy them from `packages/database/migrations/0023_community_friends.sql` and change `create function` to `create or replace function`). The owner and grants stay.
+3. Drop the four granted functions and the two helpers: `drop function community_private.create_challenge(uuid, text, text, text, integer, integer, date, timestamptz, timestamptz), community_private.respond_challenge(uuid, uuid, boolean), community_private.cancel_challenge(uuid, uuid), community_private.challenges(uuid), community_private.challenge_progress(uuid, timestamptz, timestamptz, integer), community_private.are_friends(uuid, uuid);`
+4. `drop table public.friend_challenges;` This deletes challenge history only; no XP, friendship or report is touched.
+5. Remove the record (journal entry 37): `delete from drizzle.__drizzle_migrations where created_at = 1766880000000;`

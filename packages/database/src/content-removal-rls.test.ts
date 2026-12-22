@@ -533,21 +533,22 @@ after(() => database?.close());
 
 // --- A1: journal and file ------------------------------------------------------
 
-test(`A1: journal has ${tag} once, idx ${idx}, right after ${previousTag}, one day later, with breakpoints, followed only by 0036_assignment_review`, () => {
+test(`A1: journal has ${tag} once, idx ${idx}, right after ${previousTag}, one day later, with breakpoints, followed only by 0036_assignment_review and 0037_friend_challenges`, () => {
   const entries = journal();
   const mine = entries.filter((e) => e.tag === tag);
   assert.equal(mine.length, 1, `one ${tag} entry`);
   const entry = mine[0];
   assert.ok(existsSync(migrationPath), 'SQL file');
   assert.equal(entry.idx, idx, `idx ${idx}`);
-  // Only 0036_assignment_review (#41) may follow 0035.
+  // Only 0036_assignment_review (#41) and 0037_friend_challenges (#123) may follow 0035.
   const following: Record<number, string> = {
     36: '0036_assignment_review',
+    37: '0037_friend_challenges',
   };
   const later = entries.filter((e) => e.idx > entry.idx);
   assert.ok(
     later.every((e) => following[e.idx] === e.tag),
-    'only 0036_assignment_review comes after 0035',
+    'only 0036_assignment_review and 0037_friend_challenges come after 0035',
   );
   assert.equal(
     entries.find((e) => e.idx === idx - 1)?.tag,
@@ -565,6 +566,10 @@ test(`A1: journal has ${tag} once, idx ${idx}, right after ${previousTag}, one d
   assert.ok(
     others.every((e) => Number(e.tag.slice(0, 4)) < idx),
     `no other entry numbered ${idx} before it`,
+  );
+  assert.ok(
+    entry.when > Math.max(...others.map((e) => e.when)),
+    'when after every earlier entry',
   );
 });
 
