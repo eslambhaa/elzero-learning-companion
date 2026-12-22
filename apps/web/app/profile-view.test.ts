@@ -2364,10 +2364,12 @@ const unchangedFiles: [string, string][] = [
     'a341ed07b8a6f218795eb9a7194cc9fc78beda387805317d90f4cd75e68a119e',
   ],
 ];
+// ./achievements/ and ./progress/ changed in #183b, through page.tsx and
+// the copy file only (pinned there file by file).
 const unchangedDirs: [string, string][] = [
   [
     './achievements/',
-    '5382be38a975ba864d9f83c13b654a26ad3e85647d21ce19b9238a2b2c467ba7',
+    '3e5883c18717badf5d241b5a2bf36799e4174ded9d4f3400649ba2e913724204',
   ],
   [
     './settings/',
@@ -2383,7 +2385,7 @@ const unchangedDirs: [string, string][] = [
   ],
   [
     './progress/',
-    '8bcb97961ddaa0026175c46a7721f613ca8db22f2abdc16fc85bb77f2f76cf20',
+    '5d47e7f9a36653294e0b8c2566884481eb82c62dff44ec4eaf8ce3b0e902ca15',
   ],
 ];
 

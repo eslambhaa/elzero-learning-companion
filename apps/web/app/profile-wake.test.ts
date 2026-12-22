@@ -25,6 +25,7 @@ import {
 // #183 (server-waking state for signed-in pages, starting with /profile),
 // round 1. Spec: .abdy/jobs/183/spec.md. Q1 is not answered, so the default
 // holds: /progress and /achievements are a follow-up and are not tested here.
+// #183b covers them and a signed-in lesson page (pages-wake.test.ts).
 // Contract the tests read:
 //
 // - apps/web/app/server-waking.tsx ('use client') exports
@@ -812,6 +813,8 @@ function treeDigest(path: string): string {
 }
 // Whole trees on main (86f4f93). profile-view.test.ts AC34 covers
 // achievements/, settings/, community/, certificate/ and progress/.
+// ./learn/ changed in #183b, through learn/[lesson]/page.tsx and
+// learn/[lesson]/lesson-view.tsx only (pinned there file by file).
 const unchangedTrees: [string, string][] = [
   [
     './planner/',
@@ -819,7 +822,7 @@ const unchangedTrees: [string, string][] = [
   ],
   [
     './learn/',
-    '4b31504ab7b94fd75ac59b2adc8de6c0330cbbc909a09bd2df75f62fc5efb971',
+    '6d130844a71cfdef2d532d2fb23bce2d8df6d673e7812c8614115aef287e628b',
   ],
   [
     './admin/',
@@ -1168,7 +1171,13 @@ test('AC10: ServerWaking and DashboardWaking render only behind a page sign-in g
   );
   assert.deepEqual(
     all.filter(([, s]) => renders(s, 'ServerWaking')).map(([p]) => p),
-    ['dashboard/dashboard-waking.tsx', 'profile/page.tsx'],
+    [
+      'achievements/page.tsx',
+      'dashboard/dashboard-waking.tsx',
+      'learn/[lesson]/lesson-view.tsx',
+      'profile/page.tsx',
+      'progress/page.tsx',
+    ],
   );
   assert.deepEqual(
     all.filter(([, s]) => renders(s, 'DashboardWaking')).map(([p]) => p),

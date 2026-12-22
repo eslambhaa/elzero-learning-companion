@@ -20,6 +20,8 @@ import {
   PlayIcon,
 } from '../../roadmap/roadmap-icons';
 import type { StageGroup } from '../../roadmap/stage-model';
+import { ServerWaking } from '../../server-waking';
+import { wakingText } from '../../waking-copy';
 import { LessonNotes, useLessonNote, type NoteActions } from './lesson-notes';
 
 const text = {
@@ -79,6 +81,9 @@ const text = {
     unavailable: 'The lesson service is unavailable.',
     error: 'The lesson could not be loaded.',
     toRoadmap: 'Back to the roadmap',
+    loadFailedTitle: "This lesson couldn't load",
+    loadFailedBody:
+      'The server answered, but this lesson could not be loaded. Try again in a moment.',
   },
   ar: {
     roadmap: 'المسار',
@@ -134,6 +139,9 @@ const text = {
     unavailable: 'خدمة الدروس غير متاحة.',
     error: 'تعذّر تحميل الدرس.',
     toRoadmap: 'العودة إلى المسار',
+    loadFailedTitle: 'تعذّر تحميل هذا الدرس',
+    loadFailedBody:
+      'استجاب الخادم، لكن تعذّر تحميل هذا الدرس. حاول مرة أخرى بعد قليل.',
   },
 };
 type Text = (typeof text)['en'];
@@ -1103,6 +1111,41 @@ function LessonWorkspace({
   );
 }
 
+// The page header that the error messages and the waking panel share.
+function LessonPageHeader({ t }: { t: Text }) {
+  return (
+    <div className="lesson-header">
+      <div className="lesson-heading">
+        <Breadcrumb t={t} />
+        <h1 className="lesson-title">{t.lesson}</h1>
+      </div>
+    </div>
+  );
+}
+
+// The shared waking panel (#183) for a signed-in learner whose lesson read
+// found the API asleep (#183b). It lives here because the lesson copy is in
+// this client module; the page renders it only after its sign-in check.
+export function LessonWaking({ locale }: { locale: Locale }) {
+  return (
+    <ServerWaking
+      pageClassName="lesson-page"
+      header={<LessonPageHeader t={text[locale]} />}
+      text={{
+        wakingTitle: wakingText[locale].wakingTitle,
+        wakingBody: wakingText[locale].wakingBody,
+        wakingAction: wakingText[locale].wakingAction,
+        gaveUpTitle: wakingText[locale].gaveUpTitle,
+        gaveUpBody: wakingText[locale].gaveUpBody,
+        gaveUpAction: wakingText[locale].gaveUpAction,
+        loadFailedTitle: text[locale].loadFailedTitle,
+        loadFailedBody: text[locale].loadFailedBody,
+      }}
+      layout={{}}
+    />
+  );
+}
+
 export function LessonView({
   locale,
   result,
@@ -1139,12 +1182,7 @@ export function LessonView({
   }[result.error];
   return (
     <section className="lesson-page">
-      <div className="lesson-header">
-        <div className="lesson-heading">
-          <Breadcrumb t={t} />
-          <h1 className="lesson-title">{t.lesson}</h1>
-        </div>
-      </div>
+      <LessonPageHeader t={t} />
       <div className="lesson-message">
         <InfoIcon />
         <div className="lesson-message-body">
