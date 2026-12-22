@@ -1444,17 +1444,18 @@ test('AC6: exactly five hidden placeholders follow the panel, and no per-card er
 });
 
 test('AC7: the panel drives probes through the reducer, a timer and router.refresh in a transition', () => {
-  const source = read('./dashboard/dashboard-waking.tsx');
+  // #183: the logic moved to the shared ./server-waking.tsx.
+  const source = read('./server-waking.tsx');
   assert.match(source, /^'use client';/);
   assert.match(
     source,
-    /import\s*\{[^}]*\bwakeApiAction\b[^}]*\}\s*from\s*'\.\/actions'/,
+    /import\s*\{[^}]*\bwakeApiAction\b[^}]*\}\s*from\s*'\.\/dashboard\/actions'/,
   );
   for (const name of ['wakeInit', 'wakeReducer', 'nextWakeDelay'])
     assert.match(
       source,
       new RegExp(
-        `import\\s*\\{[^}]*\\b${name}\\b[^}]*\\}\\s*from\\s*'\\.\\./api-reachability'`,
+        `import\\s*\\{[^}]*\\b${name}\\b[^}]*\\}\\s*from\\s*'\\./api-reachability'`,
       ),
       name,
     );
@@ -1480,7 +1481,25 @@ test('AC7: the panel drives probes through the reducer, a timer and router.refre
     'gaveUpBody',
     'gaveUpAction',
   ])
-    assert.match(source, new RegExp(`\\b${key}\\b`), key);
+    assert.match(source, new RegExp(`\\bt\\.${key}\\b`), key);
+  // #183: the dashboard wrapper passes the same keys from dashboardText.
+  const wrapper = read('./dashboard/dashboard-waking.tsx');
+  assert.match(wrapper, /\bdashboardText\b/);
+  for (const key of [
+    'wakingTitle',
+    'wakingBody',
+    'wakingAction',
+    'gaveUpTitle',
+    'gaveUpBody',
+    'gaveUpAction',
+    'loadFailedTitle',
+    'loadFailedBody',
+  ])
+    assert.match(
+      wrapper,
+      new RegExp(`\\b${key}:\\s*(?:t|dashboardText\\[locale\\])\\.${key}\\b`),
+      `wrapper ${key}`,
+    );
   assert.doesNotMatch(
     source,
     /\.focus\(|autoFocus|tabIndex=\{?-1/,
@@ -1500,12 +1519,12 @@ test('AC7: the panel drives probes through the reducer, a timer and router.refre
 });
 
 test('AC7 (round 2): a deadline of its own per round, answers tagged with their round, honest give-up copy', () => {
-  const source = read('./dashboard/dashboard-waking.tsx');
+  const source = read('./server-waking.tsx');
   for (const name of ['wakeDeadlineMs', 'wakeLoadFailed'])
     assert.match(
       source,
       new RegExp(
-        `import\\s*\\{[^}]*\\b${name}\\b[^}]*\\}\\s*from\\s*'\\.\\./api-reachability'`,
+        `import\\s*\\{[^}]*\\b${name}\\b[^}]*\\}\\s*from\\s*'\\./api-reachability'`,
       ),
       name,
     );
@@ -1536,15 +1555,19 @@ test('AC7 (round 2): a deadline of its own per round, answers tagged with their 
   // Given up, the same element leaves the grid for a plain block.
   assert.match(
     source,
-    /className=\{gaveUp \? 'dashboard-waking-alone' : 'dashboard-grid'\}/,
+    /className=\{gaveUp \? layout\.alone : layout\.waiting\}/,
+  );
+  assert.match(
+    read('./dashboard/dashboard-waking.tsx'),
+    /waiting: 'dashboard-grid', alone: 'dashboard-waking-alone'/,
   );
 });
 
 test('AC7 (round 3): finished refreshes are recorded in any phase; Try again reloads past a stuck call; signed out reloads once per round', () => {
-  const source = read('./dashboard/dashboard-waking.tsx');
+  const source = read('./server-waking.tsx');
   assert.match(
     source,
-    /import\s*\{[^}]*\bwakeRetryChoice\b[^}]*\}\s*from\s*'\.\.\/api-reachability'/,
+    /import\s*\{[^}]*\bwakeRetryChoice\b[^}]*\}\s*from\s*'\.\/api-reachability'/,
   );
   // The refresh's end carries its round and is not limited to "refreshing".
   assert.match(
@@ -1576,7 +1599,7 @@ test('AC7 (round 3): finished refreshes are recorded in any phase; Try again rel
   // rendered, so a late answer from an ended round reloads nothing.
   assert.match(
     source,
-    /import\s*\{[^}]*\bwakeSignedOutReload\b[^}]*\}\s*from\s*'\.\.\/api-reachability'/,
+    /import\s*\{[^}]*\bwakeSignedOutReload\b[^}]*\}\s*from\s*'\.\/api-reachability'/,
   );
   assert.match(
     source,
@@ -1774,6 +1797,9 @@ test('AC10: the new modules make no write call', () => {
     './dashboard/retry-button.tsx',
     './api-reachability.ts',
     './dashboard/page.tsx',
+    './server-waking.tsx',
+    './waking-copy.ts',
+    './profile/page.tsx',
   ])
     assert.doesNotMatch(
       read(path),

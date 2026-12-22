@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
-import { AppIcon, Card, StatusBadge } from '@elzero/ui';
+import { AppIcon, Banner, Card, StatusBadge } from '@elzero/ui';
 import type {
   AdminMeResponse,
   CertificateMeResponse,
@@ -14,7 +14,9 @@ import {
 } from '../achievements/achievements-copy';
 import { publishedDateText } from '../settings/settings-copy';
 import type { AdminRoleResult } from '../api-client';
+import { RetryButton } from '../dashboard/retry-button';
 import type { Locale } from '../preferences';
+import { wakingText } from '../waking-copy';
 import {
   adminWorkspaceHref,
   profileText,
@@ -431,6 +433,7 @@ export function ProfileView({
   certificate,
   timeZone,
   admin,
+  retry = false,
 }: {
   locale: Locale;
   rewards: Result<RewardsResponse>;
@@ -439,11 +442,20 @@ export function ProfileView({
   certificate: Result<CertificateMeResponse>;
   timeZone: string | null;
   admin?: AdminRoleResult<AdminMeResponse>;
+  /** Some cards failed while the server answered others (#183). */
+  retry?: boolean;
 }) {
   const adminHref = adminWorkspaceHref(admin);
   return (
     <section className="page-content profile-page">
       <ProfileHeader locale={locale} />
+      {retry ? (
+        <div className="dashboard-retry">
+          <Banner tone="warning" action={<RetryButton locale={locale} />}>
+            {wakingText[locale].partialNotice}
+          </Banner>
+        </div>
+      ) : null}
       <div className="profile-columns">
         <div className="profile-main">
           <IdentityCard
