@@ -4,11 +4,18 @@ import {
   getSavedPreferences,
   getStreak,
 } from '../api-client';
+import { allUnavailable } from '../api-reachability';
 import { stageTitle } from '../roadmap/stage-model';
 import { getPreferences } from '../server-preferences';
+import { ServerWaking } from '../server-waking';
 import { getSignedIn } from '../supabase-server';
+import { wakingText } from '../waking-copy';
 import { achievementsText } from './achievements-copy';
-import { AchievementsSignedOut, AchievementsView } from './achievements-view';
+import {
+  AchievementsHeader,
+  AchievementsSignedOut,
+  AchievementsView,
+} from './achievements-view';
 
 export async function generateMetadata() {
   const { locale } = await getPreferences();
@@ -33,6 +40,24 @@ export default async function Achievements() {
     getSavedPreferences(),
     getRoadmap(),
   ]);
+  if (allUnavailable([rewards, streak, saved, roadmap]))
+    return (
+      <ServerWaking
+        pageClassName="page-content achievements-page"
+        header={<AchievementsHeader locale={locale} />}
+        text={{
+          wakingTitle: wakingText[locale].wakingTitle,
+          wakingBody: wakingText[locale].wakingBody,
+          wakingAction: wakingText[locale].wakingAction,
+          gaveUpTitle: wakingText[locale].gaveUpTitle,
+          gaveUpBody: wakingText[locale].gaveUpBody,
+          gaveUpAction: wakingText[locale].gaveUpAction,
+          loadFailedTitle: achievementsText[locale].loadFailedTitle,
+          loadFailedBody: achievementsText[locale].loadFailedBody,
+        }}
+        layout={{}}
+      />
+    );
   const stageNames: Record<string, string> = {};
   if (roadmap.ok)
     for (const stage of roadmap.data.stages) {
