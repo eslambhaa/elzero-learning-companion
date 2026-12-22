@@ -519,6 +519,7 @@ test('AC2: api-client.ts changes only by wakeProbeTimeoutMs, probeApi and the he
   assert.ok(decls.has('removeContentVersion'), 'removeContentVersion');
   decls.delete('removeContentVersion');
   // #84c Part B adds the planner reads and writes and their two parsers.
+  // #123 Part B adds the five friend challenge calls and their path helper.
   for (const name of [
     'getWeek',
     'getReviewSchedule',
@@ -527,6 +528,12 @@ test('AC2: api-client.ts changes only by wakeProbeTimeoutMs, probeApi and the he
     'saveReview',
     'parseWeek',
     'parseReviewItem',
+    'challengePath',
+    'getFriendChallenges',
+    'sendFriendChallenge',
+    'acceptFriendChallenge',
+    'declineFriendChallenge',
+    'cancelFriendChallenge',
   ]) {
     assert.ok(decls.has(name), `${name} is declared`);
     decls.delete(name);
@@ -536,7 +543,8 @@ test('AC2: api-client.ts changes only by wakeProbeTimeoutMs, probeApi and the he
   assert.equal(entries.length, 141, 'no declaration added or removed');
   assert.equal(
     sha(JSON.stringify(entries)),
-    '67912bab7ec1a7656c162c2c268910abad1d9c135e1c2e0912db7818836d7df8',
+    // re-taken for #123 (friend challenges web)
+    'aa094c9095d0164ec1d52a0fdeb008181d0219c37ea70200c3f069f8b6852d2a',
     'every other declaration is byte for byte the main one',
   );
   const names = imports(client).filter(
@@ -551,6 +559,10 @@ test('AC2: api-client.ts changes only by wakeProbeTimeoutMs, probeApi and the he
         '@elzero/shared:reviewScheduleResponseSchema',
         '@elzero/shared:weekResponseSchema',
         '@elzero/shared:type ReviewAction',
+        // #123 Part B.
+        '@elzero/shared:friendChallengeCreatedSchema',
+        '@elzero/shared:friendChallengesResponseSchema',
+        '@elzero/shared:type FriendChallengesResponse',
       ].includes(pair),
   );
   assert.equal(

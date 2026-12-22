@@ -336,6 +336,8 @@ test('api-client has one function per friends route; the page passes friends to 
     '/v1/community/friend-requests',
     '/v1/community/blocks',
     '/v1/community/reports',
+    // #123 Part B.
+    '/v1/community/challenges',
   ])
     assert.ok(client.includes(path), path);
   for (const method of ["'POST'", "'DELETE'"])

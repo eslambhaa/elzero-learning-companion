@@ -5,6 +5,7 @@ import { AppIcon, Banner, Button, Card } from '@elzero/ui';
 import { communityConfig } from '@elzero/shared';
 import type {
   CommunityStatus,
+  FriendChallengesResponse,
   FriendsResponse,
   LeaderboardResponse,
 } from '@elzero/shared';
@@ -30,6 +31,7 @@ export function CommunityView({
   rows,
   actions,
   friends = null,
+  challenges,
 }: {
   locale: Locale;
   status: CommunityStatus;
@@ -37,6 +39,10 @@ export function CommunityView({
   actions: CommunityActions;
   // GET /v1/community/friends for a member; null when that fetch failed.
   friends?: FriendsResponse | null;
+  // GET /v1/community/challenges for a member; null when that fetch failed.
+  // Left out (undefined), the Challenges section is not shown: the friends
+  // card then renders as it did before #123.
+  challenges?: FriendChallengesResponse | null;
 }) {
   const t = communityText[locale];
   const router = useRouter();
@@ -202,6 +208,7 @@ export function CommunityView({
               <FriendsCard
                 locale={locale}
                 friends={friends}
+                challenges={challenges}
                 actions={actions}
                 onOutcome={friendOutcome}
               />

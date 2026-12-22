@@ -515,8 +515,8 @@ const unchanged: [string, string][] = [
   ],
   [
     './api-client.ts',
-    // re-taken for admin-unpublish, then for #84c (planner web)
-    '2c2018a1d0b0121cd657d4526e2ddc0709bfd72b4e2f5b89f81960cf4d7c6e3f',
+    // re-taken for admin-unpublish and #123 web, then for #84c (planner web)
+    '470659fa978cec6fe0e021052f4eccc1b3090939533209fd1dcef4b3c4558157',
   ],
   [
     './supabase-server.ts',
@@ -540,9 +540,8 @@ const unchanged: [string, string][] = [
   ],
   [
     './styles.css',
-    // re-taken for assignments-live (#41): the assignment links' styles,
-    // then for #84c: the planner week plan and review styles, appended
-    '83ad02fe8f2de2eddf1498728f2afc73b4e635d7eaf72518e50ae136ad4a97aa',
+    // re-taken for assignments-live (#41): the assignment links' styles and #123 web, then for #84c (planner web)
+    '8ea7b0032677faebf6fe7085bb1ee840bfa1a23a9a234c3b970fb30f8377c5dd',
   ],
   [
     './layout.tsx',
@@ -695,9 +694,8 @@ test('AC1: under apps/web/app/, tests aside, only the six files of §4 change (n
       './',
       (rel) => !/\.test\.tsx?$/.test(rel) && !changedFiles.includes(rel),
     ),
-    // re-taken for #41 assignments-live + #176 (merge), then for #84c
-    // (planner/ and achievements/ files, the two planner islands)
-    '7d0ddba36a558daca9bac3ba0768b0b79ee884c2e59dd1a3d7056bab2ccfca9e',
+    // re-taken for #41 assignments-live + #176 (merge) and #123 web (committed tree), then for #84c (planner web)
+    'e4f420df24642e32ff02925b836d7889f598728d58569c1953d984e830519db6',
   );
   for (const path of changedFiles)
     assert.ok(existsSync(new URL(path, import.meta.url)), path);

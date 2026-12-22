@@ -569,6 +569,28 @@ test('AC25: every existing key keeps its value (the copy change is additive only
   for (const locale of locales) {
     for (const key of topKeys) delete before[locale][key];
     delete before[locale].friends.scopeNote;
+    // #123 Part B: the challenge copy is new too.
+    const added123 = before[locale] as unknown as Record<string, unknown> & {
+      notices: Record<string, string>;
+      errors: Record<string, string>;
+    };
+    delete added123.challenges;
+    for (const key of [
+      'challengeSent',
+      'challengeAccepted',
+      'challengeDeclined',
+      'challengeCancelled',
+      'challengeLeft',
+    ])
+      delete added123.notices[key];
+    for (const key of [
+      'not_friends',
+      'challenge_exists',
+      'incoming_challenge_exists',
+      'challenge_limit',
+      'challenge_not_found',
+    ])
+      delete added123.errors[key];
   }
   // The canonical (sorted-key) JSON of communityText on abdy/85b (4eaabc5).
   assert.equal(
@@ -597,7 +619,8 @@ test('AC1: the page source keeps its reads, branches, actions and friends wiring
   );
   assert.match(
     page,
-    /Promise\.all\(\[\s*getLeaderboard\(\),\s*status\.data\.joined \? getFriends\(\) : Promise\.resolve\(null\),?\s*\]\)/,
+    // #123 Part B: the challenges read joins the same batch.
+    /Promise\.all\(\[\s*getLeaderboard\(\),\s*status\.data\.joined \? getFriends\(\) : Promise\.resolve\(null\),\s*status\.data\.joined \? getFriendChallenges\(\) : Promise\.resolve\(null\),?\s*\]\)/,
   );
   for (const [key, action] of [
     ['join', 'joinAction'],
@@ -613,6 +636,12 @@ test('AC1: the page source keeps its reads, branches, actions and friends wiring
     ['block', 'blockAction'],
     ['unblock', 'unblockAction'],
     ['report', 'reportAction'],
+    // #123 Part B.
+    ['loadChallenges', 'loadChallengesAction'],
+    ['challenge', 'challengeAction'],
+    ['acceptChallenge', 'acceptChallengeAction'],
+    ['declineChallenge', 'declineChallengeAction'],
+    ['cancelChallenge', 'cancelChallengeAction'],
   ])
     assert.match(page, new RegExp(`\\b${key}: ${action},`), key);
   assert.match(
@@ -637,6 +666,8 @@ test('AC1: signed in, the page reads the status, then the leaderboard and (membe
       { status: member },
       [
         'GET /v1/community',
+        // #123 Part B.
+        'GET /v1/community/challenges',
         'GET /v1/community/friends',
         'GET /v1/community/leaderboard',
       ],
@@ -1263,7 +1294,9 @@ test('AC2: the views keep their props, run/act logic, focus effect and alias fie
   const view = read('./community/community-view.tsx');
   assert.match(
     view,
-    /export function CommunityView\(\{\s*locale,\s*status,\s*rows,\s*actions,\s*friends = null,?\s*\}/,
+    // #123 Part B adds challenges (no default: left out, no Challenges
+    // section, so the #34 renders without it stay as they were).
+    /export function CommunityView\(\{\s*locale,\s*status,\s*rows,\s*actions,\s*friends = null,\s*challenges,?\s*\}/,
   );
   assert.match(
     view,
@@ -1299,7 +1332,8 @@ test('AC2: the views keep their props, run/act logic, focus effect and alias fie
   const card = read('./community/friends-card.tsx');
   assert.match(
     card,
-    /export function FriendsCard\(\{\s*locale,\s*friends,\s*actions,\s*onOutcome,?\s*\}/,
+    // #123 Part B adds challenges.
+    /export function FriendsCard\(\{\s*locale,\s*friends,\s*challenges,\s*actions,\s*onOutcome,?\s*\}/,
   );
   for (const fact of [
     'const act = (',
@@ -1446,11 +1480,12 @@ test('AC26: aliases stay in a classless <bdi dir="ltr">, numbers keep Intl witho
 
 // Digests of files AC 2 and AC 31 keep unedited, as on abdy/85b (4eaabc5).
 const unchanged: Record<string, string> = {
+  // re-taken for #123 (friend challenges web)
   './community/actions.ts':
-    '93770b31763b51cd915a6ff77aa27a306b57719e77679d7573a77799d8e504d2',
-  // re-taken for admin-unpublish, then for #84c (planner web)
+    '3dd379af4386b81c5257ec19d5cb61e03f67050746a2e49ce377732c22224d6d',
+  // re-taken for admin-unpublish and #123 web, then for #84c (planner web)
   './api-client.ts':
-    '2c2018a1d0b0121cd657d4526e2ddc0709bfd72b4e2f5b89f81960cf4d7c6e3f',
+    '470659fa978cec6fe0e021052f4eccc1b3090939533209fd1dcef4b3c4558157',
   './content.ts':
     '8950b6dd696c31c172e303e9fb14814669f2c7b94f7c9483988909ea94f945c0',
   './page-content.tsx':
@@ -1462,20 +1497,25 @@ test('AC31: actions.ts, api-client.ts, content.ts and page-content.tsx are uncha
     assert.equal(sha(read(path)), digest, path);
 });
 
-test('AC31: actions.ts keeps its 13 actions, api-client has no new community function, and no dependency is added', () => {
+test('AC31: actions.ts keeps its 13 actions plus the 5 #123 challenge actions, api-client gains only the 5 challenge functions, and no dependency is added', () => {
   const acts = read('./community/actions.ts');
   assert.deepEqual(
     [...acts.matchAll(/^export async function (\w+)/gm)]
       .map((m) => m[1])
       .sort(),
     [
+      'acceptChallengeAction',
       'acceptRequestAction',
       'aliasAction',
       'blockAction',
+      'cancelChallengeAction',
       'cancelRequestAction',
+      'challengeAction',
+      'declineChallengeAction',
       'declineRequestAction',
       'findMemberAction',
       'joinAction',
+      'loadChallengesAction',
       'loadFriendsAction',
       'removeFriendAction',
       'reportAction',
@@ -1497,17 +1537,22 @@ test('AC31: actions.ts keeps its 13 actions, api-client has no new community fun
       .map((m) => m[1])
       .sort(),
     [
+      'acceptFriendChallenge',
       'answerFriendRequest',
       'blockMember',
+      'cancelFriendChallenge',
       'cancelFriendRequest',
       'changeCommunityAlias',
+      'declineFriendChallenge',
       'findCommunityMember',
       'getCommunity',
+      'getFriendChallenges',
       'getFriends',
       'getLeaderboard',
       'joinCommunity',
       'removeFriend',
       'reportMember',
+      'sendFriendChallenge',
       'sendFriendRequest',
       'unblockMember',
       'withdrawCommunity',
