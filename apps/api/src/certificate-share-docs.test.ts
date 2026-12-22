@@ -205,3 +205,190 @@ test('AC32: the local RLS smoke test covers certificate_public_links', () => {
     'the runner calls the share check',
   );
 });
+
+// #176 round 2 (spec2): Q1 (case 3) is settled as a bounded window with no
+// migration, and Q2 (case 4) makes the view-only pause the documented pause,
+// with the both-function stop kept as a separate, stronger step.
+
+// The reversal part of the share-links section: from the first labelled
+// step to the end of the section.
+function reversal() {
+  const text = section(
+    read('docs/environments.md'),
+    /Certificate share links migration/,
+  );
+  const pause = text.search(/Pause shared pages/);
+  const restore = text.search(/Restore after a pause/);
+  const full = text.search(/Full stop/);
+  assert.ok(pause >= 0, 'a "Pause shared pages" step');
+  assert.ok(restore >= 0, 'a "Restore after a pause" step');
+  assert.ok(full >= 0, 'a "Full stop" step');
+  return { text, pause, restore, full };
+}
+const revokeView = `revoke execute on function ${viewShared} from elzero_api;`;
+const grantView = `grant execute on function ${viewShared} to elzero_api;`;
+const revokeBoth = `revoke execute on function ${setShare}, ${viewShared} from elzero_api;`;
+const grantSet = `grant execute on function ${setShare} to elzero_api;`;
+
+test('#176 AC5: the reversal has three labelled steps in order: Pause shared pages, Restore after a pause, Full stop', () => {
+  const { pause, restore, full } = reversal();
+  assert.ok(pause < restore, 'pause before restore');
+  assert.ok(restore < full, 'restore before full stop');
+});
+
+test('#176 AC5 AC8: Pause shared pages revokes view_shared only and says what learners see', () => {
+  const { text, pause, restore } = reversal();
+  const part = text.slice(pause, restore);
+  assert.ok(part.includes(revokeView), 'the view_shared-only revoke line');
+  assert.equal(part.includes(setShare), false, 'the pause leaves set_share');
+  assert.match(part, /not available right now/i, 'shared pages: not available');
+  assert.match(part, /\/certificate/, 'the switch on /certificate');
+  assert.match(
+    part,
+    /turn(ing)?[^.]*off[^.]*delet/i,
+    'turning it off deletes the link at once',
+  );
+  assert.match(
+    part,
+    /turned on during the pause[^.]*(dark|not (work|show|public))[^.]*restore/i,
+    'a link turned on during the pause stays dark until the restore',
+  );
+  assert.match(
+    part,
+    /verification by code[^.]*untouched/i,
+    'verification by code is untouched',
+  );
+});
+
+test('#176 AC5 AC8: Restore after a pause grants view_shared back, keeps the db:migrate reason and the checks', () => {
+  const { text, restore, full } = reversal();
+  const part = text.slice(restore, full);
+  assert.ok(part.includes(grantView), 'the view_shared grant line');
+  assert.match(
+    part,
+    /db:migrate[^.]*(skips|will not|won't|does not)/i,
+    'db:migrate will not re-grant',
+  );
+  assert.match(
+    part,
+    /verify:staging[^.]*checks above again/i,
+    'run verify:staging and the checks above again',
+  );
+});
+
+test('#176 AC5 AC8: Full stop keeps the both-function revoke, warns, and restores set_share first', () => {
+  const { text, full } = reversal();
+  const part = text.slice(full);
+  assert.ok(part.includes(revokeBoth), 'the both-function revoke, verbatim');
+  assert.match(
+    text,
+    /full stop[^]*?(block|stop)s?[^.]*turn(ing)?[^.]*off/i,
+    'the warning: the full stop also stops turning a link off',
+  );
+  assert.match(
+    part,
+    /Sharing is not available right now/,
+    'the switch answers "Sharing is not available right now"',
+  );
+  assert.match(
+    part,
+    /both at once[^.]*reopen|reopen[^.]*both at once/i,
+    'restoring both at once would reopen withdrawn links',
+  );
+  const set = part.indexOf(grantSet);
+  assert.ok(set >= 0, 'the lone set_share grant line');
+  const lastView = text.lastIndexOf(grantView) - full;
+  assert.ok(
+    lastView > set,
+    'set_share is granted before the last view_shared grant',
+  );
+  assert.match(
+    part.slice(set, lastView),
+    /gap|wait|while nothing is public|turn[^.]*off/i,
+    'a gap between the two grants so learners can turn links off',
+  );
+});
+
+test('#176 AC5 AC8: the delete, full-removal and schema text stay', () => {
+  const { text } = reversal();
+  assert.ok(text.includes('delete from public.certificate_public_links;'));
+  assert.ok(
+    text.includes(
+      'delete from drizzle.__drizzle_migrations where created_at = 1766534400000',
+    ),
+  );
+  assert.ok(text.includes('drop table public.certificate_public_links'));
+  assert.match(text, /never drop[^.]*certificates_private/i);
+  assert.doesNotMatch(text, /drop schema certificates_private/i);
+});
+
+// The share-link paragraph of docs/architecture.md, found as AC32 finds it.
+function shareParagraph() {
+  const block = read('docs/architecture.md')
+    .split(/\n\s*\n/)
+    .find((b) => b.includes('/certificates/share/') && /36c|#128/.test(b));
+  assert.ok(block, 'a share link paragraph');
+  return block;
+}
+
+test('#176 AC3 AC9: the share-link paragraph names certificate_share_abandoned, the 2000 ms bound and the window', () => {
+  const text = shareParagraph();
+  assert.ok(text.includes('certificate_share_abandoned'));
+  assert.match(
+    text,
+    /(connection|caller)[^.]*(closed|gone|gave up)/i,
+    'no write once the caller has gone',
+  );
+  assert.match(
+    text,
+    /\b2000\b|\b2 s\b/,
+    'statement and lock timeout of 2000 ms',
+  );
+  assert.match(
+    text,
+    /lock[^.]*timeout|timeout[^.]*lock/i,
+    'a lock timeout too',
+  );
+  assert.match(text, /\b3000\b|\b3 s\b/, 'below the web timeout');
+  assert.match(text, /503 service_unavailable/, 'a cancelled call answers 503');
+  assert.match(text, /another device|other device/i, 'the bounded window');
+});
+
+test('#176 AC4: the log categories sentence adds certificate_share_abandoned and no timeout category', () => {
+  const text = shareParagraph();
+  const sentence = text
+    .split(/(?<=\.)\s+/)
+    .find(
+      (s) =>
+        /\blog\b|\blogs\b/.test(s) && s.includes('certificate_share_failed'),
+    );
+  assert.ok(sentence, 'the sentence on log categories');
+  for (const name of [
+    'certificate_share_failed',
+    'certificate_share_code_conflict',
+    'certificate_share_view_failed',
+    'certificate_share_abandoned',
+  ])
+    assert.ok(sentence.includes(name), name);
+  assert.doesNotMatch(text, /certificate_share_timeout/, 'no new category');
+});
+
+test('#176 AC6 AC9: the paragraph says the pause never stops turning a link off, and the full stop does', () => {
+  const text = shareParagraph();
+  assert.match(
+    text,
+    /pause[^.]*never[^.]*turn(ing)?[^.]*off/i,
+    'the documented pause never stops turning a link off',
+  );
+  assert.match(
+    text,
+    /public reads only|only[^.]*public reads/i,
+    'the pause stops public reads only',
+  );
+  assert.match(
+    text,
+    /full stop[^.]*(block|stop)s?[^.]*both/i,
+    'the full stop blocks both',
+  );
+  assert.match(text, /set_share[^.]*first/i, 'restored set_share first');
+});
