@@ -227,11 +227,11 @@ async function snapshot(exclude: string[]) {
 test('AC6: a lesson replay with a key aged 23 hours returns the same body and keeps the key as it is', async () => {
   const user = await newUser();
   const key = randomUUID();
-  const first = await complete(user, items['base.lesson-one'], key);
+  const first = await complete(user, 'base.lesson-one', key);
   assert.equal(first.outcome, 'ok');
   await age(lessonKeys, user, key, '23 hours');
   const before = await keyRows(lessonKeys, user);
-  assert.deepEqual(await complete(user, items['base.lesson-one'], key), first);
+  assert.deepEqual(await complete(user, 'base.lesson-one', key), first);
   assert.deepEqual(
     await keyRows(lessonKeys, user),
     before,
@@ -257,12 +257,9 @@ test('AC7: an assignment replay with a key aged 23 hours returns the same submis
 test('AC8: an unexpired key reused for another lesson, assignment or URL is still a conflict that writes nothing', async () => {
   const user = await newUser();
   const key = randomUUID();
-  assert.equal(
-    (await complete(user, items['base.lesson-one'], key)).outcome,
-    'ok',
-  );
+  assert.equal((await complete(user, 'base.lesson-one', key)).outcome, 'ok');
   await age(lessonKeys, user, key, '23 hours');
-  assert.deepEqual(await complete(user, items['base.lesson-two'], key), {
+  assert.deepEqual(await complete(user, 'base.lesson-two', key), {
     outcome: 'key_conflict',
   });
   assert.equal(await count('public.lesson_progress', user), 1);
@@ -283,14 +280,14 @@ test('AC8: an unexpired key reused for another lesson, assignment or URL is stil
 test('AC9/AC12: a lesson replay with a stored key aged 25 hours is a new request: same body, one row, a fresh key', async () => {
   const user = await newUser();
   const key = randomUUID();
-  const first = await complete(user, items['base.lesson-one'], key);
+  const first = await complete(user, 'base.lesson-one', key);
   assert.equal(first.outcome, 'ok');
   await age(lessonKeys, user, key, '25 hours');
   assert.ok(
     ((await keyRow(lessonKeys, user, key))?.age ?? 0) > 24 * 3600,
     'expired row stored',
   );
-  const replay = await complete(user, items['base.lesson-one'], key);
+  const replay = await complete(user, 'base.lesson-one', key);
   assert.deepEqual(replay, first, 'same body, same completedAt');
   assert.equal(await count('public.lesson_progress', user), 1);
   const row = await keyRow(lessonKeys, user, key);
@@ -324,15 +321,12 @@ test('AC10/AC12: an assignment replay with a stored key aged 25 hours records a 
 test('AC11/AC12: an expired key may be used for another lesson, assignment or URL', async () => {
   const user = await newUser();
   const key = randomUUID();
-  assert.equal(
-    (await complete(user, items['base.lesson-one'], key)).outcome,
-    'ok',
-  );
+  assert.equal((await complete(user, 'base.lesson-one', key)).outcome, 'ok');
   await age(lessonKeys, user, key, '25 hours');
-  const other = await complete(user, items['base.lesson-two'], key);
+  const other = await complete(user, 'base.lesson-two', key);
   assert.equal(other.outcome, 'ok', 'no key_conflict');
   assert.ok(other.outcome === 'ok');
-  assert.equal(other.record.lessonId, items['base.lesson-two']);
+  assert.equal(other.record.lessonKey, 'base.lesson-two');
   assert.equal(await count('public.lesson_progress', user), 2);
   assert.equal(
     (await keyRow(lessonKeys, user, key))?.content_item_id,
@@ -362,7 +356,7 @@ async function atCap(table: Table) {
   const oldest = 'oldest-key-0000';
   const first =
     table === lessonKeys
-      ? await complete(user, items['base.lesson-one'], oldest)
+      ? await complete(user, 'base.lesson-one', oldest)
       : await submit(user, 'base.task', url, oldest);
   assert.equal(first.outcome, 'ok');
   await seedKeys(table, user, 'seed-key', 99);
@@ -374,7 +368,7 @@ async function atCap(table: Table) {
 test('AC13/AC15: lessons: a new key at the cap evicts the oldest; a replay of the evicted key is a new request with the same body', async () => {
   const { user, oldest, first } = await atCap(lessonKeys);
   assert.equal(
-    (await complete(user, items['base.lesson-one'], 'newest-key-0000')).outcome,
+    (await complete(user, 'base.lesson-one', 'newest-key-0000')).outcome,
     'ok',
   );
   assert.equal(await count(lessonKeys, user), 100, 'still 100 keys');
@@ -384,7 +378,7 @@ test('AC13/AC15: lessons: a new key at the cap evicts the oldest; a replay of th
     'the new key and the newest 99 seeded; the oldest is gone',
   );
   assert.deepEqual(
-    await complete(user, items['base.lesson-one'], oldest),
+    await complete(user, 'base.lesson-one', oldest),
     first,
     'the evicted key returns the same body',
   );
@@ -418,7 +412,7 @@ test('AC14: a replay of the oldest of 100 keys returns the stored result and kee
     const before = await keysOf(table, user);
     const replay =
       table === lessonKeys
-        ? await complete(user, items['base.lesson-one'], oldest)
+        ? await complete(user, 'base.lesson-one', oldest)
         : await submit(user, 'base.task', url, oldest);
     assert.deepEqual(replay, first, `${table}: the stored result`);
     assert.equal(await count(table, user), 100, `${table}: 100 keys`);
@@ -430,10 +424,7 @@ test('AC16: after 105 sequential writes with distinct keys a learner holds 100 k
   const user = await newUser();
   const keys = seeded('run-key', 1, 105);
   for (const key of keys) {
-    assert.equal(
-      (await complete(user, items['base.lesson-one'], key)).outcome,
-      'ok',
-    );
+    assert.equal((await complete(user, 'base.lesson-one', key)).outcome, 'ok');
     submissionId(await submit(user, 'base.task', url, key));
   }
   for (const table of [lessonKeys, assignmentKeys] as const) {
@@ -456,7 +447,7 @@ test("AC17: the learner's next write that reaches the insert removes their expir
     await seedKeys(table, user, 'recent-key', 2, "interval '1 hour'");
     const result =
       table === lessonKeys
-        ? await complete(user, items['base.lesson-one'], 'new-key-0001')
+        ? await complete(user, 'base.lesson-one', 'new-key-0001')
         : await submit(user, 'base.task', url, 'new-key-0001');
     assert.equal(result.outcome, 'ok');
     assert.deepEqual(
@@ -490,9 +481,9 @@ test('AC18: invalid, not_found and stage-refused requests delete no key and stor
   );
   for (const [lesson, outcome] of [
     [randomUUID(), 'not_found'],
-    [items['base.task'], 'not_found'],
-    [items['second.lesson'], 'locked'],
-    [items['absent.lesson'], 'unknown'],
+    ['base.task', 'not_found'],
+    ['second.lesson', 'locked'],
+    ['base.missing', 'not_found'],
   ])
     assert.deepEqual(
       await complete(user, lesson, 'refused-key-0001'),
@@ -544,14 +535,14 @@ test('AC19: pruning changes no table but the key table of the request', async ()
   // Lessons: a completion that exists already writes no progress row.
   const user = await newUser();
   assert.equal(
-    (await complete(user, items['base.lesson-one'], 'first-key-0000')).outcome,
+    (await complete(user, 'base.lesson-one', 'first-key-0000')).outcome,
     'ok',
   );
   await seedKeys(lessonKeys, user, 'old-key', 3, "interval '25 hours'");
   await seedKeys(lessonKeys, user, 'cap-key', 100);
   let before = await snapshot([lessonKeys]);
   assert.equal(
-    (await complete(user, items['base.lesson-one'], 'prune-key-0001')).outcome,
+    (await complete(user, 'base.lesson-one', 'prune-key-0001')).outcome,
     'ok',
   );
   assert.deepEqual(await snapshot([lessonKeys]), before, 'lessons');
@@ -604,10 +595,7 @@ test("AC20: one learner's writes never delete or change another learner's keys",
   const bLessons = await keyRows(lessonKeys, b);
   const bAssignments = await keyRows(assignmentKeys, b);
   for (const key of seeded('a-write', 1, 3)) {
-    assert.equal(
-      (await complete(a, items['base.lesson-one'], key)).outcome,
-      'ok',
-    );
+    assert.equal((await complete(a, 'base.lesson-one', key)).outcome, 'ok');
     submissionId(await submit(a, 'base.task', url, key));
   }
   for (const table of [lessonKeys, assignmentKeys] as const) {
@@ -632,16 +620,13 @@ test("AC21: a key string expiring for one learner does not change another learne
   const b = await newUser();
   const key = randomUUID();
   // Lessons.
-  const theirs = await complete(b, items['base.lesson-two'], key);
+  const theirs = await complete(b, 'base.lesson-two', key);
   assert.equal(theirs.outcome, 'ok');
-  assert.equal(
-    (await complete(a, items['base.lesson-one'], key)).outcome,
-    'ok',
-  );
+  assert.equal((await complete(a, 'base.lesson-one', key)).outcome, 'ok');
   const bLessonRow = await keyRows(lessonKeys, b);
   await age(lessonKeys, a, key, '25 hours');
   assert.equal(
-    (await complete(a, items['base.lesson-one'], randomUUID())).outcome,
+    (await complete(a, 'base.lesson-one', randomUUID())).outcome,
     'ok',
   );
   assert.equal(
@@ -649,7 +634,7 @@ test("AC21: a key string expiring for one learner does not change another learne
     undefined,
     "A's expired key is removed",
   );
-  assert.deepEqual(await complete(b, items['base.lesson-two'], key), theirs);
+  assert.deepEqual(await complete(b, 'base.lesson-two', key), theirs);
   assert.deepEqual(await keyRows(lessonKeys, b), bLessonRow);
 
   // Assignments.

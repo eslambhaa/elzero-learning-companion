@@ -3,50 +3,67 @@ import type { Database } from './index.js';
 import { evaluateStageAccess } from './stage-access.js';
 
 export type LessonCompletion = {
-  lessonId: string;
+  lessonKey: string;
   evidenceSource: 'self_report';
   verificationStatus: 'unverified';
   completedAt: Date;
 };
 export type LessonProgressResult =
-  | { outcome: 'ok'; record: LessonCompletion; stageAccess: 'available' }
-  | { outcome: 'not_found' | 'locked' | 'unknown' | 'key_conflict' };
+  | {
+      outcome: 'ok';
+      record: LessonCompletion;
+      stageAccess: 'available' | 'unknown';
+    }
+  | { outcome: 'not_found' | 'locked' | 'key_conflict' };
 
 type Recorded =
   | { outcome: 'not_found' | 'key_conflict' }
   | {
       outcome: 'ok';
-      lessonId: string;
       evidenceSource: string;
       verificationStatus: string;
       completedAt: string;
     };
 
+type Lesson = { id: string; versionId: string; stageId: string };
+
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 const key = /^[A-Za-z0-9_-]{8,128}$/;
+// Same format as contentKeySchema in @elzero/shared.
+const itemKeyFormat = /^[a-z0-9]+([._-][a-z0-9]+)*$/;
 
 export function createLessonProgressStore(db: Database) {
   return {
-    // The server must supply the verified learner identity. The stage gate
-    // runs as that learner; only the recorder runs as the API role.
+    // The server must supply the verified learner identity. The lesson is
+    // resolved by its key as the API role; the stage gate runs as that
+    // learner; only the recorder runs as the API role. Only a locked stage is
+    // refused: a stage with no reviewed rule (unknown) is recorded, as the
+    // lesson read, notes and code drafts allow it. The item id stays here.
     async complete(
       userId: string,
-      lessonId: string,
+      lessonKey: string,
       idempotencyKey: string,
     ): Promise<LessonProgressResult> {
       if (typeof userId !== 'string' || !uuid.test(userId))
         throw new Error('Invalid learner id.');
       if (typeof idempotencyKey !== 'string' || !key.test(idempotencyKey))
         throw new Error('Invalid idempotency key.');
-      if (typeof lessonId !== 'string' || !uuid.test(lessonId))
+      if (
+        typeof lessonKey !== 'string' ||
+        lessonKey.length > 100 ||
+        !itemKeyFormat.test(lessonKey)
+      )
         return { outcome: 'not_found' };
       return db.transaction(async (tx) => {
-        const [lesson] = await tx
-          .select({
-            versionId: sql<string>`version_id`,
-            stageId: sql<string>`stage_id`,
-          })
-          .from(sql`lesson_progress_private.resolve_lesson(${lessonId}::uuid)`);
+        const [resolved] = await tx
+          .select({ result: sql<Lesson | null>`result` })
+          .from(
+            sql`(select jsonb_build_object('id', g.r -> 'lesson' ->> 'id',
+              'versionId', g.r ->> 'versionId', 'stageId', g.r ->> 'stageId') result
+              from (select lesson_read.get_lesson(${lessonKey}) r) g
+              where g.r is not null) found`,
+          );
+        const lesson = resolved?.result;
         if (!lesson) return { outcome: 'not_found' };
 
         const claims = JSON.stringify({ sub: userId, role: 'authenticated' });
@@ -60,13 +77,13 @@ export function createLessonProgressStore(db: Database) {
           lesson.versionId,
           lesson.stageId,
         );
-        if (access !== 'available') return { outcome: access };
+        if (access === 'locked') return { outcome: 'locked' };
         await tx.execute(sql`reset role`);
 
         const [row] = await tx
           .select({ result: sql<Recorded>`result` })
           .from(
-            sql`lesson_progress_private.record_completion(${userId}::uuid, ${lessonId}::uuid, ${idempotencyKey}) as result`,
+            sql`lesson_progress_private.record_completion(${userId}::uuid, ${lesson.id}::uuid, ${idempotencyKey}) as result`,
           );
         const recorded = row?.result;
         if (!recorded) throw new Error('Lesson progress was not recorded.');
@@ -78,9 +95,9 @@ export function createLessonProgressStore(db: Database) {
           throw new Error('Unexpected lesson progress record.');
         return {
           outcome: 'ok',
-          stageAccess: 'available',
+          stageAccess: access,
           record: {
-            lessonId: recorded.lessonId,
+            lessonKey,
             evidenceSource: 'self_report',
             verificationStatus: 'unverified',
             completedAt: new Date(recorded.completedAt),

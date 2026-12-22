@@ -239,6 +239,13 @@
       "when": 1766534400000,
       "tag": "0033_certificate_public_links",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1766620800000,
+      "tag": "0034_lesson_read_ids",
+      "breakpoints": true
     }
   ]
 }

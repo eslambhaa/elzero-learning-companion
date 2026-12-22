@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { contentKeySchema } from './content-registry.js';
+import { lessonSelfReportSchema } from './lesson.js';
 export const healthResponseSchema = z.object({ status: z.literal('ok') });
 export type HealthResponse = z.infer<typeof healthResponseSchema>;
 export const problemDetailsSchema = z.object({
@@ -79,9 +81,10 @@ export const preferencesPatchSchema = z
   .strict()
   .refine((patch) => Object.keys(patch).length > 0, 'Empty patch');
 export type PreferencesPatch = z.infer<typeof preferencesPatchSchema>;
-// Self-reported lesson completion. The server labels every record as a
-// self-report that nobody verified; a response claiming otherwise is invalid.
-export const lessonIdSchema = z.string().uuid();
+// Self-reported lesson completion, written by lesson key. The server labels
+// every record as a self-report that nobody verified; a response claiming
+// otherwise is invalid. Only a locked stage is refused, so the stage is
+// available or not yet reviewed (unknown).
 export const idempotencyKeySchema = z
   .string()
   .min(8)
@@ -93,16 +96,9 @@ export const lessonProgressPutSchema = z
 export type LessonProgressPut = z.infer<typeof lessonProgressPutSchema>;
 export const lessonProgressResponseSchema = z
   .object({
-    lessonId: lessonIdSchema,
-    progress: z
-      .object({
-        status: z.literal('completed'),
-        evidenceSource: z.literal('self_report'),
-        verificationStatus: z.literal('unverified'),
-        completedAt: z.string().datetime(),
-      })
-      .strict(),
-    stageAccess: z.object({ state: z.literal('available') }).strict(),
+    lessonKey: contentKeySchema,
+    progress: lessonSelfReportSchema,
+    stageAccess: z.object({ state: z.enum(['available', 'unknown']) }).strict(),
   })
   .strict();
 export type LessonProgressResponse = z.infer<

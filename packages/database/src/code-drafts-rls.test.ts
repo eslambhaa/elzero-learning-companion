@@ -161,20 +161,23 @@ async function attempt(role: string, statement: string, params: unknown[]) {
 
 // --- AC1: journal, file, table ----------------------------------------------
 
-test('AC1: journal has 0032_code_drafts once, idx 32, right after 0031_idempotency_key_retention, followed only by 0033_certificate_public_links', () => {
+test('AC1: journal has 0032_code_drafts once, idx 32, right after 0031_idempotency_key_retention, followed only by 0033_certificate_public_links and 0034_lesson_read_ids', () => {
   const entries = journal();
   const mine = entries.filter((e) => e.tag === tag);
   assert.equal(mine.length, 1, 'one 0032_code_drafts entry');
   const entry = mine[0];
   assert.ok(existsSync(migrationPath), 'SQL file');
   assert.equal(entry.idx, 32, 'idx 32');
-  // Only 0033_certificate_public_links (#128) may follow 0032.
+  // Only 0033_certificate_public_links (#128) and 0034_lesson_read_ids (#81b)
+  // may follow 0032.
+  const following: Record<number, string> = {
+    33: '0033_certificate_public_links',
+    34: '0034_lesson_read_ids',
+  };
   const later = entries.filter((e) => e.idx > entry.idx);
   assert.ok(
-    later.every(
-      (e) => e.idx === 33 && e.tag === '0033_certificate_public_links',
-    ),
-    'only 0033_certificate_public_links comes after 0032',
+    later.every((e) => following[e.idx] === e.tag),
+    'only 0033_certificate_public_links and 0034_lesson_read_ids come after 0032',
   );
   assert.equal(
     entries.find((e) => e.idx === 31)?.tag,
