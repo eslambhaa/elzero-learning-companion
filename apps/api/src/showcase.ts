@@ -28,6 +28,10 @@ const errors = {
     'A moderator removed this project from the showcase.',
   ],
   showcase_hidden: [409, 'A moderator hid this project.'],
+  showcase_on_hold: [
+    409,
+    'A moderator hid this project. It can be shared again once a moderator restores it.',
+  ],
   rate_limited: [429, 'Please try again later.'],
   internal_error: [500, 'Something went wrong.'],
   service_unavailable: [503, 'The showcase is not available.'],
@@ -49,6 +53,7 @@ const storeCodes: Record<string, Code> = {
   showcase_entry_not_found: 'showcase_entry_not_found',
   showcase_removed: 'showcase_removed',
   showcase_hidden: 'showcase_hidden',
+  showcase_on_hold: 'showcase_on_hold',
   unavailable: 'service_unavailable',
 };
 function codeOf(error: unknown): Code | null {
@@ -196,6 +201,8 @@ export function registerShowcase(
   );
 
   // Always 204, so it never confirms that another learner's entry exists.
+  // A suspended learner, or one who left the community, can still unpublish
+  // (owner Q3: at any time); a moderator's hold on the project stays.
   v1.delete(
     '/community/showcase/:id',
     guarded(async (userId, request, reply, store) => {

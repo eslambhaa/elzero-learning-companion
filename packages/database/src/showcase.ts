@@ -13,6 +13,7 @@ export type ShowcaseFailure =
   | 'showcase_not_eligible'
   | 'showcase_removed'
   | 'showcase_hidden'
+  | 'showcase_on_hold'
   | 'showcase_entry_not_found'
   | 'unavailable';
 export type ModerationFailure =
@@ -41,6 +42,7 @@ const showcaseFailures: ShowcaseFailure[] = [
   'showcase_not_eligible',
   'showcase_removed',
   'showcase_hidden',
+  'showcase_on_hold',
   'showcase_entry_not_found',
 ];
 const moderationFailures: ModerationFailure[] = [

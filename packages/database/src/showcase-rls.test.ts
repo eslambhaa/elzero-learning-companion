@@ -10,9 +10,9 @@ import { createTestDatabase } from './testing.js';
 import { migrationsFolder } from './migrations.js';
 
 // #124 Part A (spec .abdy/jobs/124/spec.md A1-A11 and A28, with the reversal
-// after A11). Migration 0039_project_showcase adds four private tables in
-// community_private (showcase_entries, showcase_removals, suspensions and the
-// append-only moderation_actions), widens public.reports to showcase entries,
+// after A11). Migration 0039_project_showcase adds six private tables in
+// community_private (showcase_entries, showcase_removals, showcase_holds,
+// showcase_report_items, suspensions and the append-only moderation_actions), widens public.reports to showcase entries,
 // replaces is_member and leaderboard_for (suspension filter) and adds the
 // learner and moderator functions.
 //
@@ -43,6 +43,8 @@ const roles = ['anon', 'authenticated', 'service_role', 'elzero_api'] as const;
 const tables = [
   'community_private.showcase_entries',
   'community_private.showcase_removals',
+  'community_private.showcase_holds',
+  'community_private.showcase_report_items',
   'community_private.suspensions',
   'community_private.moderation_actions',
 ];
@@ -415,7 +417,7 @@ test('#124 A6 A10: is_member and leaderboard_for keep their signature, owner, AC
   }
 });
 
-test('#124 A1-A4 A28: the four tables are private: forced RLS, an owner policy, no privilege for any client role or elzero_api', async () => {
+test('#124 A1-A4 A28: the six tables are private: forced RLS, an owner policy, no privilege for any client role or elzero_api', async () => {
   for (const table of tables) {
     const { rows } = await q(
       'select relrowsecurity rls, relforcerowsecurity forced, relacl::text acl from pg_class where oid = to_regclass($1)',
@@ -547,6 +549,54 @@ test('#124 A2 A3: showcase_removals and suspensions have their keys and cascades
       ['community_private.showcase_removals', 'user_id', 'c'],
       ['community_private.suspensions', 'suspended_by', 'n'],
       ['community_private.suspensions', 'user_id', 'c'],
+    ],
+  );
+});
+
+test('#124 A2 D6: showcase_holds keeps one hold per learner and item with a unique entry id; showcase_report_items cascades from its report', async () => {
+  const pk = async (table: string) =>
+    (
+      await q(
+        `select array_agg(a.attname::text order by k.ord) cols
+           from pg_constraint con
+           cross join unnest(con.conkey) with ordinality k(attnum, ord)
+           join pg_attribute a on a.attrelid = con.conrelid and a.attnum = k.attnum
+          where con.conrelid = to_regclass($1) and con.contype = 'p'`,
+        [table],
+      )
+    ).rows[0]?.cols;
+  assert.deepEqual(await pk('community_private.showcase_holds'), [
+    'user_id',
+    'content_item_id',
+  ]);
+  assert.deepEqual(await pk('community_private.showcase_report_items'), [
+    'report_id',
+  ]);
+  const defs = (
+    await q(
+      `select pg_get_constraintdef(oid) def from pg_constraint
+        where conrelid = 'community_private.showcase_holds'::regclass`,
+    )
+  ).rows.map((r) => String(r.def));
+  assert.ok(
+    defs.some((d) => /^UNIQUE \(entry_id\)$/.test(d)),
+    'entry id unique',
+  );
+  const fks = await q(
+    `select conrelid::regclass::text t, a.attname::text col,
+            confrelid::regclass::text ref, confdeltype del
+       from pg_constraint con
+       join pg_attribute a on a.attrelid = con.conrelid and a.attnum = con.conkey[1]
+      where con.contype = 'f' and conrelid = any(array[
+        'community_private.showcase_holds'::regclass,
+        'community_private.showcase_report_items'::regclass])
+      order by 1, 2`,
+  );
+  assert.deepEqual(
+    fks.rows.map((r) => [r.t, r.col, r.ref, r.del]),
+    [
+      ['community_private.showcase_holds', 'user_id', 'auth.users', 'c'],
+      ['community_private.showcase_report_items', 'report_id', 'reports', 'c'],
     ],
   );
 });
@@ -804,6 +854,55 @@ test('#124 A9: writes hold the moderator grant for share before locking the repo
     assert.ok(hold >= 0, `${signature} holds the grant`);
     assert.ok(lock < 0 || hold < lock, `${signature}: grant before row locks`);
   }
+  // Hide and remove take the learner's advisory lock after the report and
+  // before the entry; publish takes it before reading the entry, so the two
+  // never interleave.
+  const moderateBody = await def(
+    'community_private.moderate(uuid, uuid, text, text)',
+  );
+  const reportLock = moderateBody.search(
+    /from public\.reports r[^;]*for update/i,
+  );
+  const advisory = moderateBody.search(/pg_advisory_xact_lock/);
+  const entryLock = moderateBody.search(
+    /from community_private\.showcase_entries e[^;]*for update/i,
+  );
+  assert.ok(reportLock >= 0 && advisory > reportLock, 'report, then learner');
+  assert.ok(entryLock > advisory, 'learner, then entry');
+  const publishBody = await def(
+    'community_private.showcase_publish(uuid, uuid)',
+  );
+  const publishLock = publishBody.search(/pg_advisory_xact_lock/);
+  assert.ok(publishLock >= 0, 'publish takes the learner lock');
+  assert.ok(
+    publishLock < publishBody.search(/showcase_removals/) &&
+      publishLock < publishBody.search(/showcase_holds/) &&
+      publishLock <
+        publishBody.search(/from community_private\.showcase_entries/),
+    'publish locks the learner before its checks',
+  );
+  assert.equal(
+    moderateBody.match(/'community_private\.showcase:'/g)?.length,
+    1,
+  );
+  assert.ok(publishBody.includes("'community_private.showcase:'"), 'same key');
+  const restoreBody = await def(
+    'community_private.restore_entry(uuid, uuid, text)',
+  );
+  assert.ok(
+    restoreBody.search(/showcase_entries e[^;]*for update/i) <
+      restoreBody.search(/showcase_holds/),
+    'restore: entry, then hold',
+  );
+  const unpublishBody = await def(
+    'community_private.showcase_unpublish(uuid, uuid)',
+  );
+  assert.doesNotMatch(
+    unpublishBody,
+    /is_member/,
+    'unpublish needs no membership',
+  );
+  assert.doesNotMatch(unpublishBody, /showcase_holds/, 'unpublish keeps holds');
   for (const signature of [
     'community_private.moderation_queue(uuid, integer, integer)',
     'community_private.moderation_holds(uuid)',
@@ -927,7 +1026,7 @@ test('#124 reversal: full removal gives back the catalog before 0039 and keeps m
         'hold_moderator(uuid)',
         'passed_project(uuid, uuid)',
       ].map((s) => `drop function community_private.${s};`),
-      'drop table community_private.moderation_actions, community_private.suspensions, community_private.showcase_removals, community_private.showcase_entries;',
+      'drop table community_private.moderation_actions, community_private.suspensions, community_private.showcase_report_items, community_private.showcase_holds, community_private.showcase_removals, community_private.showcase_entries;',
       "delete from public.reports where target_kind = 'showcase_entry';",
       'drop index public.reports_open_showcase;',
       ...changed.map(

@@ -336,6 +336,7 @@ test('#124 A14 A30 D9: store errors map to their statuses; not joined is communi
     ['showcase_entry_not_found', 404, 'showcase_entry_not_found'],
     ['showcase_removed', 409, 'showcase_removed'],
     ['showcase_hidden', 409, 'showcase_hidden'],
+    ['showcase_on_hold', 409, 'showcase_on_hold'],
     ['community_invalid', 400, 'invalid_request'],
     ['unavailable', 503, 'service_unavailable'],
   ];
@@ -548,7 +549,7 @@ test('#124 A18: index.ts creates the store and app.ts registers both modules aft
 
 // --- A30: isolation against the fixture database -----------------------------------
 
-test('#124 A30: with the real store, a member sees another member entry, cannot delete it, and a non-member is community_not_joined', async () => {
+test('#124 A30: with the real store, a member sees another member entry, cannot delete it, a non-member is community_not_joined, and a suspended owner can still unpublish', async () => {
   const database = await createTestDatabase();
   try {
     const index = (await import(dbPath)) as Record<
@@ -642,6 +643,24 @@ test('#124 A30: with the real store, a member sees another member entry, cannot 
     const response = await call(harness, outsider, 'GET', SHOWCASE);
     assert.equal(response.statusCode, 403);
     assert.equal(code(response), 'community_not_joined');
+    // A suspended learner can still unpublish their own entry (owner Q3).
+    await q('insert into community_private.suspensions (user_id) values ($1)', [
+      userA,
+    ]);
+    const listed = await call(harness, userA, 'GET', SHOWCASE);
+    assert.equal(code(listed), 'community_suspended', 'reads stay closed');
+    const removed = await call(
+      harness,
+      userA,
+      'DELETE',
+      `${SHOWCASE}/${entry}`,
+    );
+    assert.equal(removed.statusCode, 204, 'a suspended learner unpublishes');
+    const left = await q(
+      'select count(*)::int n from community_private.showcase_entries where id = $1',
+      [entry],
+    );
+    assert.equal(left.rows[0].n, 0, 'the entry is gone');
   } finally {
     await database.close();
   }

@@ -943,7 +943,190 @@ test('#124 A9 A29: restore_entry brings a hidden entry back and logs entry.resto
   );
 });
 
-test('#124 A1-A4 A29: deleting an account cascades its entries, removals and suspensions, and the log rows stay', async () => {
+const holdRows = async (user: string) =>
+  (
+    await q(
+      'select content_item_id::text item, entry_id::text entry from community_private.showcase_holds where user_id = $1',
+      [user],
+    )
+  ).rows;
+const restore = (actor: string, entry: string, reason = 'Checked again') =>
+  api('select community_private.restore_entry($1, $2, $3)', [
+    actor,
+    entry,
+    reason,
+  ]);
+
+test('#124 A8 A9 A29 D2 D6: a hide holds the project; unpublishing the hidden entry keeps the hold, republishing is showcase_on_hold until a restore', async () => {
+  const mod = await moderatorUser();
+  const h = await reportedEntry();
+  const submission = String(
+    (
+      await q(
+        'select submission_id::text s from community_private.showcase_entries where id = $1',
+        [h.entry],
+      )
+    ).rows[0].s,
+  );
+  assert.deepEqual(await holdRows(h.owner.id), [], 'no hold before a hide');
+  await moderate(mod.id, h.report, 'hide');
+  assert.deepEqual(await holdRows(h.owner.id), [
+    { item: content.items['project.portfolio'], entry: h.entry },
+  ]);
+  await assert.rejects(publish(h.owner.id, submission), /showcase_hidden/);
+  await unpublish(h.owner.id, h.entry);
+  assert.equal(await entryRow(h.entry), undefined, 'the learner unpublished');
+  assert.equal((await holdRows(h.owner.id)).length, 1, 'the hold stays');
+  await assert.rejects(
+    publish(h.owner.id, submission),
+    /showcase_on_hold/,
+    'the same submission',
+  );
+  await assert.rejects(
+    publish(h.owner.id, await passed(h.owner.id)),
+    /showcase_on_hold/,
+    'another passed submission of the same project',
+  );
+  const other = await publish(
+    h.owner.id,
+    await passed(h.owner.id, 'project.landing'),
+  );
+  assert.equal(
+    (await entryRow(other))?.state,
+    'visible',
+    'another project is not held',
+  );
+  const listed = (await holds(mod.id)).filter((r) => r.entry_id === h.entry);
+  assert.deepEqual(
+    listed.map((r) => [r.kind, r.alias, r.title_en]),
+    [['entry', h.owner.alias, 'project.portfolio']],
+    'the hold is listed once, with the gone entry id',
+  );
+  for (const row of await holds(mod.id)) assert.equal('user_id' in row, false);
+  await assert.rejects(
+    restore(h.owner.id, h.entry),
+    /moderation_forbidden/,
+    'the learner cannot clear it',
+  );
+  await restore(mod.id, h.entry, 'Hidden by mistake');
+  assert.deepEqual(await holdRows(h.owner.id), [], 'restore clears the hold');
+  assert.equal(await entryRow(h.entry), undefined, 'no entry comes back');
+  assert.equal(
+    (await holds(mod.id)).some((r) => r.entry_id === h.entry),
+    false,
+  );
+  await assert.rejects(
+    restore(mod.id, h.entry),
+    /moderation_not_found/,
+    'twice',
+  );
+  assert.deepEqual(
+    (await logRows(h.owner.id)).map((r) => [r.action, r.e]),
+    [
+      ['entry.hide', h.entry],
+      ['entry.restore', h.entry],
+    ],
+  );
+  const again = await publish(h.owner.id, submission);
+  assert.equal((await entryRow(again))?.state, 'visible', 'shared again');
+});
+
+test('#124 A9 A29 D6: restoring a hidden entry that still exists also clears its hold', async () => {
+  const mod = await moderatorUser();
+  const h = await reportedEntry();
+  await moderate(mod.id, h.report, 'hide');
+  await restore(mod.id, h.entry);
+  assert.equal((await entryRow(h.entry))?.state, 'visible');
+  assert.deepEqual(await holdRows(h.owner.id), []);
+  const replaced = await publish(h.owner.id, await passed(h.owner.id));
+  assert.equal(replaced, h.entry, 'publishing replaces as before');
+});
+
+test('#124 A9 A29 D6: remove still bars the project after the learner unpublished the reported entry, or republished it', async () => {
+  const mod = await moderatorUser();
+  // Unpublished before the moderator acts.
+  const gone = await reportedEntry();
+  await unpublish(gone.owner.id, gone.entry);
+  await assert.rejects(
+    moderate(mod.id, gone.report, 'hide'),
+    /moderation_not_applicable/,
+    'hide needs the entry',
+  );
+  assert.equal(
+    await moderate(mod.id, gone.report, 'remove', 'Copied project'),
+    'actioned',
+  );
+  const removals = async (user: string) =>
+    (
+      await q(
+        'select content_item_id::text item from community_private.showcase_removals where user_id = $1',
+        [user],
+      )
+    ).rows.map((r) => r.item);
+  assert.deepEqual(await removals(gone.owner.id), [
+    content.items['project.portfolio'],
+  ]);
+  await assert.rejects(
+    publish(gone.owner.id, await passed(gone.owner.id)),
+    /showcase_removed/,
+  );
+  assert.deepEqual(
+    (await logRows(gone.owner.id)).map((r) => [r.action, r.e]),
+    [['entry.remove', gone.entry]],
+  );
+  // Unpublished and shared again under a new entry id before the remove.
+  const back = await reportedEntry();
+  await unpublish(back.owner.id, back.entry);
+  const fresh = await publish(back.owner.id, await passed(back.owner.id));
+  assert.notEqual(fresh, back.entry);
+  await moderate(mod.id, back.report, 'remove', 'Copied project');
+  assert.equal(await entryRow(fresh), undefined, 'the new entry goes too');
+  assert.deepEqual(await removals(back.owner.id), [
+    content.items['project.portfolio'],
+  ]);
+  // A hidden, then unpublished entry: remove clears the hold.
+  const held = await reportedEntry();
+  const second = await member();
+  await report(second.id, held.entry, 'inappropriate');
+  await moderate(mod.id, held.report, 'hide');
+  await unpublish(held.owner.id, held.entry);
+  const open = (await reportsAbout(held.entry)).find((r) => r.state === 'open');
+  assert.ok(open, 'the second report is still open');
+  assert.equal(
+    (await queue(mod.id)).find((r) => r.report_id === open.id)?.entry_state,
+    'gone',
+  );
+  await moderate(mod.id, String(open.id), 'remove', 'Copied project');
+  assert.deepEqual(await holdRows(held.owner.id), [], 'the hold is replaced');
+  assert.equal(
+    (await holds(mod.id)).some((r) => r.entry_id === held.entry),
+    false,
+  );
+  await assert.rejects(
+    publish(held.owner.id, await passed(held.owner.id)),
+    /showcase_removed/,
+  );
+});
+
+test('#124 A8 A29 D4: a suspended learner, or one who left the community, can still unpublish their own entry', async () => {
+  const mod = await moderatorUser();
+  const s = await reportedEntry();
+  await moderate(mod.id, s.report, 'suspend', 'Repeated abuse');
+  await assert.rejects(mine(s.owner.id), /community_not_joined/);
+  await unpublish(s.owner.id, s.entry);
+  assert.equal(await entryRow(s.entry), undefined, 'suspended: deleted');
+  const left = await member();
+  const entry = await publish(left.id, await passed(left.id));
+  await withdraw(left.id);
+  await unpublish(left.id, entry);
+  assert.equal(await entryRow(entry), undefined, 'withdrawn: deleted');
+  const owner = await member();
+  const foreign = await publish(owner.id, await passed(owner.id));
+  await unpublish(s.owner.id, foreign);
+  assert.ok(await entryRow(foreign), "another learner's entry stays");
+});
+
+test('#124 A1-A4 A29: deleting an account cascades its entries, removals, holds and suspensions, and the log rows stay', async () => {
   const mod = await moderatorUser();
   const h = await reportedEntry();
   await moderate(mod.id, h.report, 'suspend', 'Repeated abuse');
@@ -952,11 +1135,16 @@ test('#124 A1-A4 A29: deleting an account cascades its entries, removals and sus
     'insert into community_private.showcase_removals (user_id, content_item_id) values ($1, $2)',
     [h.owner.id, content.items['project.landing']],
   );
+  await q(
+    'insert into community_private.showcase_holds (user_id, content_item_id, entry_id) values ($1, $2, $3)',
+    [h.owner.id, content.items['project.portfolio'], randomUUID()],
+  );
   assert.ok(second);
   await q('delete from auth.users where id = $1', [h.owner.id]);
   for (const table of [
     'community_private.showcase_entries',
     'community_private.showcase_removals',
+    'community_private.showcase_holds',
     'community_private.suspensions',
   ]) {
     const { rows } = await q(

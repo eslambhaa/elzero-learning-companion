@@ -4,17 +4,22 @@
 -- project_submission review, or of an appeal of one). An entry shows the
 -- project's own registry title, the learner's alias and that submission's
 -- GitHub link, only to active community members with no block either way.
--- The learner can unpublish at any time, in any state. Moderators (the
--- 'moderator' row of admin_private.role_grants; admin alone is not enough)
--- work a queue of open reports with four manual actions: dismiss, hide the
--- entry (restorable), remove the entry (the learner cannot share that
--- project again) and suspend the member from the whole community (liftable).
+-- The learner can unpublish at any time, in any state, also while suspended
+-- or after leaving the community. Moderators (the 'moderator' row of
+-- admin_private.role_grants; admin alone is not enough) work a queue of open
+-- reports with four manual actions: dismiss, hide the entry (restorable),
+-- remove the entry (the learner cannot share that project again) and suspend
+-- the member from the whole community (liftable). A hide puts a hold on the
+-- learner and project: unpublishing the hidden entry keeps the hold, and the
+-- learner cannot share that project again (showcase_on_hold) until a
+-- moderator restores it. Remove acts on the learner and project the report
+-- was about, so it still applies once the entry was unpublished.
 -- Nothing happens automatically, and no function returns the reporter or any
 -- user id. Every action needs a reason (admin_private.valid_reason) and
 -- writes one row of the append-only community_private.moderation_actions.
--- Adds four private tables in community_private (showcase_entries,
--- showcase_removals, suspensions, moderation_actions) with forced RLS and no
--- client privilege. The one change to an existing table: public.reports takes
+-- Adds six private tables in community_private (showcase_entries,
+-- showcase_removals, showcase_holds, showcase_report_items, suspensions,
+-- moderation_actions) with forced RLS and no client privilege. The one change to an existing table: public.reports takes
 -- target_kind 'showcase_entry' (with target_ref set) besides 'member' (with
 -- no target_ref), and one open showcase report per reporter and entry.
 -- Two helpers are replaced with create or replace, keeping signature, owner
@@ -22,8 +27,11 @@
 -- also leave out suspended members, so a suspension applies everywhere the
 -- community checks membership. With no suspension they return what 0023 did.
 -- Lock order: the moderator grant (for share, hold_moderator), then the
--- report (for update), then the entry or the suspension row. A learner's
--- publish is serialized by an advisory transaction lock on the learner.
+-- report (for update), then, for hide and remove, the advisory transaction
+-- lock on the reported learner, then the entry, then the hold; or the
+-- suspension row. A learner's publish takes the same advisory lock first, so
+-- a publish and a hide or remove of that learner run one after the other.
+-- Unpublish locks only the entry, and restore the entry, then the hold.
 -- The 11 new API functions are revoked by name from every client role and
 -- granted to elzero_api only; the three helpers are granted to nobody.
 -- Drizzle runs this file in one transaction, so a failure changes nothing.
@@ -33,7 +41,7 @@
 -- suspension at once: delete from community_private.suspensions;
 -- Full reversal needs a separate reviewed migration: restore the 0023 bodies
 -- of is_member and leaderboard_for (create or replace), drop the 14 new
--- functions and the four tables, delete from public.reports where
+-- functions and the six tables, delete from public.reports where
 -- target_kind = 'showcase_entry', drop index public.reports_open_showcase,
 -- restore the two 0023 report checks, then
 --   delete from drizzle.__drizzle_migrations where created_at = 1767052800000;
@@ -59,6 +67,25 @@ create table community_private.showcase_removals (
   content_item_id uuid not null,
   removed_at timestamptz not null default now(),
   primary key (user_id, content_item_id)
+);
+--> statement-breakpoint
+-- A hold a moderator's hide puts on a learner and project item. It stays
+-- when the learner unpublishes the hidden entry, so the learner cannot share
+-- that project again until a moderator restores it (restore deletes it).
+-- entry_id is the hidden entry, also once it is gone; no foreign key.
+create table community_private.showcase_holds (
+  user_id uuid not null references auth.users (id) on delete cascade,
+  content_item_id uuid not null,
+  entry_id uuid not null unique,
+  held_at timestamptz not null default now(),
+  primary key (user_id, content_item_id)
+);
+--> statement-breakpoint
+-- The project item a showcase report was about, so a remove still bars the
+-- learner and project once the entry is gone. Deleted with its report.
+create table community_private.showcase_report_items (
+  report_id uuid primary key references public.reports (id) on delete cascade,
+  content_item_id uuid not null
 );
 --> statement-breakpoint
 -- One row while a member is suspended; lifting deletes it (the history is
@@ -99,6 +126,14 @@ alter table community_private.showcase_removals enable row level security;
 --> statement-breakpoint
 alter table community_private.showcase_removals force row level security;
 --> statement-breakpoint
+alter table community_private.showcase_holds enable row level security;
+--> statement-breakpoint
+alter table community_private.showcase_holds force row level security;
+--> statement-breakpoint
+alter table community_private.showcase_report_items enable row level security;
+--> statement-breakpoint
+alter table community_private.showcase_report_items force row level security;
+--> statement-breakpoint
 alter table community_private.suspensions enable row level security;
 --> statement-breakpoint
 alter table community_private.suspensions force row level security;
@@ -109,6 +144,7 @@ alter table community_private.moderation_actions force row level security;
 --> statement-breakpoint
 -- Clear any automatic grants, including for the role that bypasses RLS.
 revoke all on community_private.showcase_entries, community_private.showcase_removals,
+  community_private.showcase_holds, community_private.showcase_report_items,
   community_private.suspensions, community_private.moderation_actions
   from public, anon, authenticated, service_role, elzero_api;
 --> statement-breakpoint
@@ -121,6 +157,12 @@ create policy showcase_entries_owner on community_private.showcase_entries
   to current_user using (true) with check (true);
 --> statement-breakpoint
 create policy showcase_removals_owner on community_private.showcase_removals
+  to current_user using (true) with check (true);
+--> statement-breakpoint
+create policy showcase_holds_owner on community_private.showcase_holds
+  to current_user using (true) with check (true);
+--> statement-breakpoint
+create policy showcase_report_items_owner on community_private.showcase_report_items
   to current_user using (true) with check (true);
 --> statement-breakpoint
 create policy suspensions_owner on community_private.suspensions
@@ -311,7 +353,8 @@ end
 $$;
 --> statement-breakpoint
 -- Shares a passed project, or replaces the submission of the item's entry.
--- Returns the entry id. Refuses a removed item and a hidden entry.
+-- Returns the entry id. Refuses a removed item, a hidden entry and an item
+-- on hold (its hidden entry was unpublished).
 create function community_private.showcase_publish(actor uuid, submission uuid)
 returns uuid language plpgsql security definer set search_path = '' as $$
 declare
@@ -339,9 +382,13 @@ begin
   end if;
   select e.id, e.state into existing_id, existing_state
     from community_private.showcase_entries e
-    where e.user_id = actor and e.content_item_id = item;
+    where e.user_id = actor and e.content_item_id = item for update;
   if existing_state = 'hidden' then
     raise exception 'showcase_hidden';
+  end if;
+  if exists (select 1 from community_private.showcase_holds h
+      where h.user_id = actor and h.content_item_id = item) then
+    raise exception 'showcase_on_hold';
   end if;
   if existing_id is not null then
     update community_private.showcase_entries e
@@ -356,16 +403,15 @@ begin
 end
 $$;
 --> statement-breakpoint
--- Deletes the actor's own entry in any state. An unknown or foreign id
--- changes nothing and raises nothing, so it never confirms another entry.
+-- Deletes the actor's own entry in any state, also while the actor is
+-- suspended or not a member. An unknown or foreign id changes nothing and
+-- raises nothing, so it never confirms another entry. A hold from a hide
+-- stays (only a moderator's restore deletes it).
 create function community_private.showcase_unpublish(actor uuid, entry uuid)
 returns void language plpgsql security definer set search_path = '' as $$
 begin
   if actor is null or entry is null then
     raise exception 'community_invalid';
-  end if;
-  if not community_private.is_member(actor) then
-    raise exception 'community_not_joined';
   end if;
   delete from community_private.showcase_entries e
     where e.id = entry and e.user_id = actor;
@@ -381,7 +427,9 @@ create function community_private.report_showcase_entry(
 returns void language plpgsql security definer set search_path = '' as $$
 declare
   owner_id uuid;
+  owner_item uuid;
   snapshot text;
+  stored uuid;
 begin
   if actor is null or entry is null
     or report_showcase_entry.reason is null
@@ -395,7 +443,7 @@ begin
   if not community_private.is_member(actor) then
     raise exception 'community_not_joined';
   end if;
-  select e.user_id, a.alias into owner_id, snapshot
+  select e.user_id, e.content_item_id, a.alias into owner_id, owner_item, snapshot
     from community_private.showcase_entries e
     join public.public_aliases a on a.user_id = e.user_id
     where e.id = entry and e.state = 'visible' and e.user_id <> actor
@@ -408,7 +456,12 @@ begin
       target_kind, target_ref, reason, details)
     values (actor, owner_id, snapshot, 'showcase_entry', entry,
       report_showcase_entry.reason, report_showcase_entry.details)
-    on conflict do nothing;
+    on conflict do nothing
+    returning id into stored;
+  if stored is not null then
+    insert into community_private.showcase_report_items (report_id, content_item_id)
+      values (stored, owner_item);
+  end if;
 end
 $$;
 --> statement-breakpoint
@@ -453,7 +506,11 @@ $$;
 --> statement-breakpoint
 -- One moderator action on one open report: dismiss, hide, remove or suspend.
 -- Resolves only that report and writes one log row. Returns the new report
--- state. A moderator never acts on a report about themselves.
+-- state. A moderator never acts on a report about themselves. Hide needs the
+-- entry and puts a hold on its learner and project. Remove acts on the
+-- learner and project the report was about, also once the entry is gone:
+-- it deletes that learner's entry of that project (if any) and its hold, and
+-- bars the pair.
 create function community_private.moderate(actor uuid, report uuid, action text, reason text)
 returns text language plpgsql security definer set search_path = '' as $$
 declare
@@ -477,18 +534,33 @@ begin
     if target.target_kind <> 'showcase_entry' then
       raise exception 'moderation_not_applicable';
     end if;
-    select e.user_id, e.content_item_id into entry_owner, entry_item
-      from community_private.showcase_entries e
+    entry_owner := target.reported_user_id;
+    select ri.content_item_id into entry_item
+      from community_private.showcase_report_items ri where ri.report_id = target.id;
+    if entry_item is null then raise exception 'moderation_not_applicable'; end if;
+    -- The learner's publish takes the same lock, so it cannot slip in
+    -- between this check and the write.
+    perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(
+      'community_private.showcase:' || entry_owner::text, 0));
+    perform 1 from community_private.showcase_entries e
       where e.id = target.target_ref for update;
-    if not found then raise exception 'moderation_not_applicable'; end if;
+    if not found and moderate.action = 'hide' then
+      raise exception 'moderation_not_applicable';
+    end if;
   end if;
   if moderate.action = 'hide' then
     update community_private.showcase_entries e
       set state = 'hidden', hidden_at = coalesce(e.hidden_at, now())
       where e.id = target.target_ref;
+    insert into community_private.showcase_holds (user_id, content_item_id, entry_id)
+      values (entry_owner, entry_item, target.target_ref)
+      on conflict (user_id, content_item_id) do nothing;
     logged := 'entry.hide';
   elsif moderate.action = 'remove' then
-    delete from community_private.showcase_entries e where e.id = target.target_ref;
+    delete from community_private.showcase_entries e
+      where e.user_id = entry_owner and e.content_item_id = entry_item;
+    delete from community_private.showcase_holds h
+      where h.user_id = entry_owner and h.content_item_id = entry_item;
     insert into community_private.showcase_removals (user_id, content_item_id)
       values (entry_owner, entry_item) on conflict do nothing;
     logged := 'entry.remove';
@@ -512,7 +584,8 @@ begin
 end
 $$;
 --> statement-breakpoint
--- Hidden entries and suspended members, newest first, with no user id.
+-- Hidden entries, holds whose hidden entry the learner unpublished, and
+-- suspended members, newest first, with no user id.
 create function community_private.moderation_holds(actor uuid)
 returns table (kind text, entry_id uuid, alias text, title_ar text, title_en text,
   since timestamptz)
@@ -530,6 +603,13 @@ begin
       join public.content_items i on i.id = e.content_item_id
       where e.state = 'hidden'
       union all
+      select 'entry', h.entry_id, a.alias, i.title_ar, i.title_en, h.held_at
+      from community_private.showcase_holds h
+      join public.public_aliases a on a.user_id = h.user_id
+      join public.content_items i on i.id = h.content_item_id
+      where not exists (select 1 from community_private.showcase_entries e
+        where e.user_id = h.user_id and e.content_item_id = h.content_item_id)
+      union all
       select 'member', null, a.alias, null, null, m.suspended_at
       from community_private.suspensions m
       join public.public_aliases a on a.user_id = m.user_id
@@ -538,23 +618,36 @@ begin
 end
 $$;
 --> statement-breakpoint
--- Makes a hidden entry visible again and logs entry.restore.
+-- Makes a hidden entry visible again and deletes its hold, or, when the
+-- learner unpublished the hidden entry, deletes the hold left for it (the
+-- learner may then share that project again). Logs entry.restore.
 create function community_private.restore_entry(actor uuid, entry uuid, reason text)
 returns void language plpgsql security definer set search_path = '' as $$
 declare
   entry_owner uuid;
+  entry_item uuid;
 begin
   if actor is null or entry is null
     or not coalesce(admin_private.valid_reason(restore_entry.reason), false) then
     raise exception 'moderation_invalid';
   end if;
   perform community_private.hold_moderator(actor);
-  select e.user_id into entry_owner from community_private.showcase_entries e
+  select e.user_id, e.content_item_id into entry_owner, entry_item
+    from community_private.showcase_entries e
     where e.id = entry and e.state = 'hidden' for update;
-  if entry_owner is null then raise exception 'moderation_not_found'; end if;
-  if entry_owner = actor then raise exception 'moderation_self'; end if;
-  update community_private.showcase_entries e
-    set state = 'visible', hidden_at = null where e.id = entry;
+  if entry_owner is not null then
+    if entry_owner = actor then raise exception 'moderation_self'; end if;
+    update community_private.showcase_entries e
+      set state = 'visible', hidden_at = null where e.id = entry;
+    delete from community_private.showcase_holds h
+      where h.user_id = entry_owner and h.content_item_id = entry_item;
+  else
+    select h.user_id into entry_owner from community_private.showcase_holds h
+      where h.entry_id = entry for update;
+    if entry_owner is null then raise exception 'moderation_not_found'; end if;
+    if entry_owner = actor then raise exception 'moderation_self'; end if;
+    delete from community_private.showcase_holds h where h.entry_id = entry;
+  end if;
   insert into community_private.moderation_actions
       (moderator_id, action, entry_id, target_user_id, reason)
     values (actor, 'entry.restore', entry, entry_owner, restore_entry.reason);

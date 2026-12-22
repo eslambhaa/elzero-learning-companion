@@ -232,6 +232,15 @@ test('#124 A13: the learner methods return the contract shapes and map raised er
       (r) => r.entryId === entry,
     ),
     false,
+  ); // A hold left by a hide maps to showcase_on_hold.
+  await q(
+    'insert into community_private.showcase_holds (user_id, content_item_id, entry_id) select $1, content_item_id, $2 from public.assignment_submissions where id = $3',
+    [owner.id, entry, submission],
+  );
+  await rejectsWith(
+    () => asApi(() => store.showcasePublish(owner.id, submission)),
+    ShowcaseError,
+    'showcase_on_hold',
   );
 });
 

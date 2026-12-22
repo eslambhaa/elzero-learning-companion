@@ -98,6 +98,19 @@ test('#124 A26 A31: the section names what 0039 changes, the deploy window, the 
     assert.ok(text.includes(name), name);
   assert.match(text, /503/);
   assert.match(text, /wait[^.]*(both )?deploys?[^.]*live|live[^.]*then apply/i);
+  assert.match(
+    text,
+    /0035 onward together, in one `db:migrate` run[^.]*number order/,
+    'all pending migrations go in one run, in number order',
+  );
+  assert.match(
+    text,
+    /Never apply 0039 ahead of a lower-numbered migration/,
+    'never 0039 ahead of a lower number',
+  );
+  assert.match(text, /showcase_holds/);
+  assert.match(text, /showcase_report_items/);
+  assert.match(text, /showcase_on_hold/);
   assert.match(text, /relforcerowsecurity/);
   assert.match(text, /prosecdef/);
   assert.match(text, /proconfig/);
@@ -159,8 +172,14 @@ test('#124 A19 A31: README.md names the ten routes and says the reporter is neve
     'community_suspended',
     'moderation_forbidden',
     'showcase_not_eligible',
+    'showcase_on_hold',
   ])
     assert.ok(readme.includes(code), code);
+  assert.match(
+    readme,
+    /DELETE \/v1\/community\/showcase\/:id` answers `204`[^;]*suspended/,
+    'unpublish works while suspended',
+  );
 });
 
 test('#124 A20 A31: docs/architecture.md has the #124 subsection with the tables, rules, actions and the audit-feed note', () => {
