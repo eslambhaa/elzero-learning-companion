@@ -843,7 +843,7 @@ test('AC8 and Q6: streak line, Open planner link and the timer note; no grace wo
     const none = textOf(
       card(await render({ week: ok(weekData({ streak })) }), GOAL),
     );
-    assert.ok(none.includes(habitsText.en.streakSoon), String(streak));
+    assert.ok(none.includes(habitsText.en.streakUnavailable), String(streak));
     assert.doesNotMatch(none, /day streak/);
   }
   const ar = (current: number) =>
@@ -1820,4 +1820,105 @@ test('AC26: a visible focus ring on the hero, no ring removed, and 44px actions 
     ),
     'actions at least 44px tall at 600px',
   );
+});
+
+// --- #187 item 3 (fix187 AC 16): `streak: null` now means "could not be read" --
+// Contract: .abdy/jobs/fix187/spec.md. The key streakSoon is renamed to
+// streakUnavailable; a streak of 0 keeps the existing labels.
+
+const unavailable = {
+  en: "Streak isn't available right now.",
+  ar: 'سلسلة الأيام غير متاحة الآن.',
+} as const;
+
+test('AC16 (fix187): habitsText renames streakSoon to streakUnavailable in both languages', () => {
+  for (const locale of ['en', 'ar'] as const) {
+    const copy = habitsText[locale] as Record<string, unknown>;
+    assert.equal(copy.streakUnavailable, unavailable[locale], locale);
+    assert.ok(!('streakSoon' in copy), `${locale}: streakSoon is gone`);
+  }
+});
+
+test('AC16 (fix187): the goal card says the streak is unavailable for null or absent, and keeps 0-day labels for zero', async () => {
+  const goal = { en: GOAL, ar: 'هدفك اليومي' } as const;
+  for (const locale of ['en', 'ar'] as const) {
+    for (const streak of [null, undefined]) {
+      const text = textOf(
+        card(
+          await render({ locale, week: ok(weekData({ streak })) }),
+          goal[locale],
+        ),
+      );
+      assert.ok(text.includes(unavailable[locale]), `${locale} ${streak}`);
+      assert.doesNotMatch(text, /coming soon|قادمة قريبًا|day streak/);
+    }
+    const zero = textOf(
+      card(
+        await render({
+          locale,
+          week: ok(weekData({ streak: { current: 0, longest: 0 } })),
+        }),
+        goal[locale],
+      ),
+    );
+    assert.ok(
+      zero.includes(locale === 'en' ? '0-day streak' : 'سلسلة 0 يوم'),
+      `${locale}: zero label`,
+    );
+    assert.ok(
+      !zero.includes(unavailable[locale]),
+      `${locale}: zero is a streak`,
+    );
+  }
+});
+
+test('AC16 (fix187): WeeklyCard shows the unavailable hint for null and the number for zero, in both languages', async () => {
+  const Weekly = await component('./habits-blocks', 'WeeklyCard');
+  const label = { en: 'Streak', ar: 'سلسلة الأيام' } as const;
+  for (const locale of ['en', 'ar'] as const) {
+    for (const streak of [null, undefined]) {
+      const html = wrap(
+        createElement(Weekly, {
+          locale,
+          result: ok(weekData({ streak })),
+        } as never),
+      );
+      const text = textOf(html);
+      assert.ok(
+        text.includes(`${label[locale]} ${unavailable[locale]}`),
+        `${locale} ${streak}`,
+      );
+      assert.match(html, /<span class="hint">/);
+      assert.doesNotMatch(text, /coming soon|قادمة قريبًا/);
+    }
+    const zero = textOf(
+      wrap(
+        createElement(Weekly, {
+          locale,
+          result: ok(weekData({ streak: { current: 0, longest: 0 } })),
+        } as never),
+      ),
+    );
+    assert.ok(zero.includes(`${label[locale]} 0`), `${locale}: Streak 0`);
+    assert.ok(!zero.includes(unavailable[locale]));
+  }
+});
+
+test('AC16 (fix187): the two readers use streakUnavailable and nothing reads streakSoon', () => {
+  for (const path of [
+    './habits-blocks.tsx',
+    './dashboard/dashboard-view.tsx',
+    './habits-view.ts',
+    './progress/progress-view.tsx',
+  ]) {
+    const code = readFileSync(new URL(path, import.meta.url), 'utf8');
+    assert.ok(!code.includes('streakSoon'), path);
+  }
+  for (const path of ['./habits-blocks.tsx', './dashboard/dashboard-view.tsx'])
+    assert.ok(
+      readFileSync(new URL(path, import.meta.url), 'utf8').includes(
+        'streakUnavailable',
+      ),
+      path,
+    );
 });

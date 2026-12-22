@@ -109,7 +109,7 @@ export function WeeklyCard({ result, locale }: Props<WeeklySummaryResponse>) {
             {week.streak ? (
               week.streak.current
             ) : (
-              <span className="hint">{t.streakSoon}</span>
+              <span className="hint">{t.streakUnavailable}</span>
             )}
           </dd>
         </div>

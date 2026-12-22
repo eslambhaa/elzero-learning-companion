@@ -316,7 +316,7 @@ function GoalCard({
         {week.ok && (
           <p className="dashboard-streak">
             <FlameIcon />
-            {streak ? streakLabel(locale, streak.current) : h.streakSoon}
+            {streak ? streakLabel(locale, streak.current) : h.streakUnavailable}
           </p>
         )}
         <Link
