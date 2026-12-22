@@ -161,11 +161,12 @@ test('AC1: journal has 0028_notifications once, after every earlier entry and af
     [entry.idx + 9]: '0037_friend_challenges',
     [entry.idx + 10]: '0038_planner_schedule',
     [entry.idx + 11]: '0039_project_showcase',
+    [entry.idx + 12]: '0040_placement_practical',
   };
   const later = entries.filter((e) => e.idx > entry.idx);
   assert.ok(
     later.every((e) => following[e.idx] === e.tag),
-    'only 0029_analytics, 0030_audit_uuid_ids, 0031_idempotency_key_retention, 0032_code_drafts, 0033_certificate_public_links, 0034_lesson_read_ids, 0035_content_removal, 0036_assignment_review, 0037_friend_challenges, 0038_planner_schedule and 0039_project_showcase come after 0028',
+    'only 0029_analytics, 0030_audit_uuid_ids, 0031_idempotency_key_retention, 0032_code_drafts, 0033_certificate_public_links, 0034_lesson_read_ids, 0035_content_removal, 0036_assignment_review, 0037_friend_challenges, 0038_planner_schedule, 0039_project_showcase and 0040_placement_practical come after 0028',
   );
   assert.ok(entry.idx > 26, 'idx after 0026');
   const others = entries.filter((e) => e !== entry && !later.includes(e));
