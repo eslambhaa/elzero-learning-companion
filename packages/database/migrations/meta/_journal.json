@@ -253,6 +253,13 @@
       "when": 1766707200000,
       "tag": "0035_content_removal",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1767052800000,
+      "tag": "0039_project_showcase",
+      "breakpoints": true
     }
   ]
 }

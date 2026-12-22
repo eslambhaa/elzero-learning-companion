@@ -10,6 +10,9 @@ export const MANUAL_REVIEW_WRITES_PER_WINDOW = 30;
 // searches (a guard against alias enumeration).
 export const COMMUNITY_WRITES_PER_WINDOW = 30;
 export const COMMUNITY_SEARCHES_PER_WINDOW = 20;
+// Moderation actions by one moderator (#124); queue and hold reads are not
+// limited. Showcase writes use a separate COMMUNITY_WRITES_PER_WINDOW bucket.
+export const MODERATION_WRITES_PER_WINDOW = 30;
 // Role changes by one admin (#37, 37a); reads are not limited.
 export const ADMIN_ROLE_WRITES_PER_WINDOW = 30;
 // XP reversals and certificate revocations by one admin, one shared limit

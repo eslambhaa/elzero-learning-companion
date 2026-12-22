@@ -20,6 +20,7 @@ import {
   createStudySessionStore,
   createXpStore,
   createCommunityStore,
+  createShowcaseStore,
   createCertificateStore,
   createAdminRoleStore,
   createAdminActionStore,
@@ -59,6 +60,7 @@ const app = createApp({
   challenges: challengeStore,
   rewards: database && createXpStore(database.db),
   community: database && createCommunityStore(database.db),
+  showcase: database && createShowcaseStore(database.db),
   certificates: database && createCertificateStore(database.db),
   adminRoles: database && createAdminRoleStore(database.db),
   adminActions:

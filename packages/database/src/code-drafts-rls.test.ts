@@ -174,6 +174,11 @@ test('AC1: journal has 0032_code_drafts once, idx 32, right after 0031_idempoten
     33: '0033_certificate_public_links',
     34: '0034_lesson_read_ids',
     35: '0035_content_removal', // admin-unpublish
+    // Reserved by open work (#192, #191, #84c) and #124; each may be absent.
+    36: '0036_assignment_review',
+    37: '0037_friend_challenges',
+    38: '0038_planner_schedule',
+    39: '0039_project_showcase',
   };
   const later = entries.filter((e) => e.idx > entry.idx);
   assert.ok(

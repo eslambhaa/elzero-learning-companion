@@ -194,6 +194,7 @@ export * from './habits.js';
 export * from './streak.js';
 export * from './rewards.js';
 export * from './community.js';
+export * from './showcase.js';
 export * from './challenges.js';
 export * from './certificates.js';
 export * from './admin-roles.js';

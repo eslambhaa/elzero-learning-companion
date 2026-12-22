@@ -22,6 +22,7 @@ import {
   COMMUNITY_WRITES_PER_WINDOW,
   createWriteLimit,
 } from './write-limit.js';
+import { isSuspended } from './showcase.js';
 
 const errors = {
   unauthenticated: [401, 'Sign in to continue.'],
@@ -108,12 +109,15 @@ export function registerCommunity(
 
   v1.get(
     '/community',
-    guarded(async (userId, _request, _reply, store) => {
+    guarded(async (userId, request, _reply, store) => {
       const { fullTrackPct, joined, alias } = await store.status(userId);
+      // A moderator's suspension (#124); a failed check counts as none.
+      const suspended = await isSuspended(v1, request, userId);
       return communityStatusSchema.parse({
         joined,
         ...(alias && { alias }),
         ...(eligible(fullTrackPct) && { invitation_eligible: true }),
+        ...(suspended && { suspended: true }),
       });
     }),
   );

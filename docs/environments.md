@@ -826,3 +826,77 @@ In the same transaction, before `commit;`, restore the 0007 checks: `alter table
 If the count is more than `0`, do not roll the API and web back to a build from before admin-unpublish. Keep this release's code: its schemas know both actions. The audit rows are append-only and must not be deleted, and the old database functions accept them, but the old API and web reject them. To switch the feature off, run from the owner connection `revoke execute on function content_admin.withdraw(uuid, uuid), content_admin.discard(uuid, uuid) from elzero_api;`. The withdraw and discard routes then answer 500, and the rest of `/admin` keeps working. Leave the functions, the index and the wider checks in place. If an older build must be deployed anyway, know what breaks: `/admin/audit` answers 500 on every page that holds a removal row (the first page, newest first, right after a withdraw), the detail page of the withdrawn version and of every discarded draft fails, and discarded drafts show up again in the catalog and become publishable again. In that case, after that deploy, run the transaction above without restoring the 0007 checks; the withdrawn version stays `archived` and shows up again in the release history.
 
 Reversing a withdrawal itself is not a migration step: import the content again under a new label and review and publish it (the checked-in inventory is `content/front-end-development.inventory.json`, and the old snapshot stays in `content_admin.imports`).
+
+### Project showcase migration
+
+Migration `0039_project_showcase` (#124, B034c; owner Q3 and Q4 approved 2026-12-08) follows `0035_content_removal`; 0036 to 0038 are reserved by open work (#192, #191, #84c), so it carries journal index 39 and `when` 1767052800000 whichever of those merge first. If main moves, renumber it. It adds the optional project showcase and the moderation queue. A learner may share, per project item, one submission that a human reviewer passed (a finalized pass of its `project_submission` review, or of an appeal of one); only active community members with no block either way see it, and the learner can unpublish it at any time. Moderators work a queue of open reports with four manual actions (dismiss, hide, remove, suspend); nothing happens automatically and the reporter is never returned.
+
+What it adds, all in the unexposed `community_private` schema, each table with forced RLS, an owner policy and every privilege revoked from `public`, `anon`, `authenticated`, `service_role` and `elzero_api`:
+
+- `community_private.showcase_entries`: one row per learner and project item (`unique (user_id, content_item_id)`), the shared `submission_id` (unique, `on delete cascade`), `state` (`visible` or `hidden`, with `hidden_at` set exactly when hidden) and `published_at`.
+- `community_private.showcase_removals`: a learner and project item a moderator removed; that learner cannot share that project again.
+- `community_private.suspensions`: one row per suspended member; lifting deletes it.
+- `community_private.moderation_actions`: the append-only log (one row per action, with the moderator, the action, the report or entry, the target and the reason). A statement trigger runs `admin_private.reject_mutation()` on update, delete and truncate, for every role, the owner included. Its user ids have no foreign key, so the log outlives accounts.
+
+The one change to an existing table is `public.reports`: `target_kind` takes `showcase_entry` besides `member` (check `reports_target_kind_check`), the check `reports_check1` is replaced by `reports_target_ref_check` (`(target_kind = 'member') = (target_ref is null)`), and the unique index `reports_open_showcase` keeps one open showcase report per reporter and entry. Existing member reports are unchanged. Two helpers are replaced with `create or replace`, keeping their signature, owner and grants: `community_private.is_member` and `community_private.leaderboard_for` also leave out suspended members, so a suspension applies everywhere the community checks membership (leaderboard, friends, search, challenges, showcase). With no suspension they return what 0023 returned. It adds 14 `security definer` functions with an empty search path. Only `elzero_api` executes the 11 API functions (`showcase_list`, `showcase_mine`, `showcase_publish`, `showcase_unpublish`, `report_showcase_entry`, `suspended`, `moderation_queue`, `moderate`, `moderation_holds`, `restore_entry`, `lift_suspension`), revoked from every client role by name so the 0023 and 0037 grants stay; the helpers `check_moderator`, `hold_moderator` and `passed_project` are executable by no client role. The migration writes no data row and runs in one transaction, so a failure changes nothing. It is security-sensitive and goes to the owner for review; **it is not applied until the owner's final approval**, and the team never applies it.
+
+Deploy window: merge, wait until both Render (API) and Vercel (web) show the new deploy live, then apply 0039. Until then the showcase and moderation routes answer `503 service_unavailable` and `GET /v1/community` works as before, without `suspended`. Old code works on a 0039 database: the replaced helpers keep their signatures, and with no suspension they return what 0023 returned.
+
+Who moderates: the `moderator` role in `admin_private.role_grants`; being an admin alone is not enough. An admin grants it on `/admin/roles`, or the owner runs `admin_private.operator_set_role` from the owner connection, as documented for the admin roles migration above.
+
+Owner steps:
+
+1. Review the PR: the migration (RLS, grants, the report checks, the two replaced helpers, the 14 functions) and the showcase and moderation routes. Merge only after your yes.
+2. Wait until both deploys show live on Render and Vercel.
+3. In the project folder, get the merged code: `git checkout main && git pull`, then `pnpm install --frozen-lockfile`.
+4. Apply it with the owner connection, as in [deploy](deploy.md) (session pooler, port 5432). Type your own connection string where shown and never paste it into chat or a file in the repo:
+   `MIGRATION_DATABASE_URL='<your owner connection string>' pnpm --filter @elzero/database db:migrate`
+   It prints `Migrations applied.` On `Migrations failed`, nothing changed; send the team the error text without the connection string.
+5. Run `VERIFY_DATABASE_URL='<your owner connection string>' pnpm --filter @elzero/database verify:staging` and the checks below.
+6. Grant `moderator` to the people who will moderate (see above).
+
+Checks:
+
+```sql
+select c.oid::regclass, c.relrowsecurity, c.relforcerowsecurity
+from pg_class c
+where c.oid in ('community_private.showcase_entries'::regclass, 'community_private.showcase_removals'::regclass,
+  'community_private.suspensions'::regclass, 'community_private.moderation_actions'::regclass);
+
+select r.role, t.name,
+  has_table_privilege(r.role, t.name, 'SELECT, INSERT, UPDATE, DELETE') as can_touch
+from (values ('anon'), ('authenticated'), ('service_role'), ('elzero_api')) as r(role)
+cross join (values ('community_private.showcase_entries'), ('community_private.showcase_removals'),
+  ('community_private.suspensions'), ('community_private.moderation_actions')) as t(name);
+
+select p.oid::regprocedure, p.prosecdef, p.proconfig,
+  has_function_privilege('elzero_api', p.oid, 'EXECUTE') as api,
+  has_function_privilege('authenticated', p.oid, 'EXECUTE') as learner
+from pg_proc p
+where p.pronamespace = 'community_private'::regnamespace
+  and p.proname in ('showcase_list', 'showcase_mine', 'showcase_publish', 'showcase_unpublish',
+    'report_showcase_entry', 'suspended', 'moderation_queue', 'moderate', 'moderation_holds',
+    'restore_entry', 'lift_suspension', 'check_moderator', 'hold_moderator', 'passed_project');
+
+select conname, pg_get_constraintdef(oid) from pg_constraint
+where conrelid = 'public.reports'::regclass
+  and conname in ('reports_target_kind_check', 'reports_target_ref_check');
+
+delete from community_private.moderation_actions where false;
+```
+
+The first returns `true` and `true` for the four tables. In the second, `can_touch` is `false` everywhere, `elzero_api` included. In the third, every row has `prosecdef` `true` and `proconfig` `{search_path=""}`, `learner` is `false` everywhere, and `api` is `true` for the 11 API functions and `false` for the three helpers. The fourth shows both report checks with `showcase_entry`. The last fails with `admin_audit_append_only`: the log refuses update and delete even when no row matches. `pnpm --filter @elzero/database test` runs the synthetic fixture checks, which apply 0039 alone on the earlier database under hostile default privileges and compare the catalog and every row.
+
+To reverse it, first pause the feature and keep the data, from the owner connection:
+
+```sql
+revoke execute on function community_private.showcase_list(uuid, integer, integer), community_private.showcase_mine(uuid), community_private.showcase_publish(uuid, uuid), community_private.showcase_unpublish(uuid, uuid), community_private.report_showcase_entry(uuid, uuid, text, text), community_private.suspended(uuid), community_private.moderation_queue(uuid, integer, integer), community_private.moderate(uuid, uuid, text, text), community_private.moderation_holds(uuid), community_private.restore_entry(uuid, uuid, text), community_private.lift_suspension(uuid, text, text) from elzero_api;
+```
+
+The showcase and moderation routes then answer `503`, the rest of the community keeps working, and existing suspensions keep applying through `is_member`. To turn it back on, run the same statement with `grant execute on function ... to elzero_api;` (`db:migrate` skips 0039 once it is recorded). To lift every suspension at once:
+
+```sql
+delete from community_private.suspensions;
+```
+
+Removing the feature for good needs a separate reviewed migration, in one transaction: restore the 0023 bodies of `community_private.is_member` and `community_private.leaderboard_for` (copy each statement from `packages/database/migrations/0023_community_friends.sql` and change `create function` to `create or replace function`); drop the 14 new functions and the four tables; run `delete from public.reports where target_kind = 'showcase_entry';` (this deletes the showcase reports) before restoring the two report checks; `drop index public.reports_open_showcase;`; drop `reports_target_ref_check`, restore `reports_target_kind_check` as `check (target_kind in ('member'))` and add back `reports_check1` as `check (target_kind <> 'member' or target_ref is null)`; and remove the record with `delete from drizzle.__drizzle_migrations where created_at = 1767052800000;` (journal entry 39). Member reports stay.

@@ -392,6 +392,18 @@ export {
   type CommunityStore,
 } from './community.js';
 export {
+  createShowcaseStore,
+  ModerationError,
+  ShowcaseError,
+  type ModerationFailure,
+  type ModerationHoldRow,
+  type ModerationQueueRow,
+  type ShowcaseFailure,
+  type ShowcaseListRow,
+  type ShowcaseMineRow,
+  type ShowcaseStore,
+} from './showcase.js';
+export {
   createChallengeStore,
   type ChallengeAdminReversal,
   type ChallengeAward,

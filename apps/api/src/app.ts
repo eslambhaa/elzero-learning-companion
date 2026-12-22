@@ -29,6 +29,7 @@ import type {
   ChallengeStore,
   XpStore,
   CommunityStore,
+  ShowcaseStore,
   CertificateStore,
   AdminRoleStore,
   AdminActionStore,
@@ -73,8 +74,10 @@ import { registerAnalytics } from './analytics.js';
 import { authenticate, type AuthConfig } from './auth.js';
 import { createComparisonLimit } from './comparison-limit.js';
 import {
+  COMMUNITY_WRITES_PER_WINDOW,
   createWriteLimit,
   DRAFT_WRITES_PER_WINDOW,
+  MODERATION_WRITES_PER_WINDOW,
   PLACEMENT_WRITES_PER_WINDOW,
   PROGRESS_WRITES_PER_WINDOW,
   SUBMISSIONS_PER_WINDOW,
@@ -93,6 +96,8 @@ import { registerStreak } from './streak.js';
 import { registerChallenges } from './challenges.js';
 import { registerRewards } from './rewards.js';
 import { registerCommunity } from './community.js';
+import { registerShowcase } from './showcase.js';
+import { registerModeration } from './moderation.js';
 import {
   certificatePublicPath,
   createCertificateSharing,
@@ -123,6 +128,7 @@ export type AppOptions = {
   challenges?: ChallengeStore | null;
   rewards?: XpStore | null;
   community?: CommunityStore | null;
+  showcase?: ShowcaseStore | null;
   certificates?: CertificateStore | null;
   adminRoles?: AdminRoleStore | null;
   adminActions?: AdminActionStore | null;
@@ -255,6 +261,7 @@ export function createApp({
   challenges = null,
   rewards = null,
   community = null,
+  showcase = null,
   certificates = null,
   adminRoles = null,
   adminActions = null,
@@ -353,6 +360,13 @@ export function createApp({
   const draftLimit = createWriteLimit({
     maxPerWindow: DRAFT_WRITES_PER_WINDOW,
   });
+  // Showcase writes (#124): a bucket of their own, community-sized.
+  const showcaseLimit = createWriteLimit({
+    maxPerWindow: COMMUNITY_WRITES_PER_WINDOW,
+  });
+  const moderationLimit = createWriteLimit({
+    maxPerWindow: MODERATION_WRITES_PER_WINDOW,
+  });
   const admitWrite = (
     limit: ReturnType<typeof createWriteLimit>,
     request: FastifyRequest,
@@ -392,6 +406,8 @@ export function createApp({
       registerChallenges(v1, challenges, preferences);
       registerRewards(v1, rewards);
       registerCommunity(v1, community);
+      registerShowcase(v1, showcase, showcaseLimit);
+      registerModeration(v1, showcase, moderationLimit);
       registerCertificates(
         v1,
         certificates,
