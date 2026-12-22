@@ -2414,7 +2414,17 @@ test('AC34: the profile folder holds the four files; none touches the client, ne
       /\bfetch\(|localStorage|sessionStorage|document\.cookie|Date\.now\(\)|new Date\(\)|console\./,
       name,
     );
-    assert.doesNotMatch(source, /<form\b|<button\b|<input\b|\baction=\{/, name);
+    // #183: the one exemption is the partial banner's retry button in
+    // profile-view.tsx, written exactly like this; any other action= fails.
+    const checked =
+      name === 'profile-view.tsx'
+        ? source.replace('action={<RetryButton locale={locale} />}', '')
+        : source;
+    assert.doesNotMatch(
+      checked,
+      /<form\b|<button\b|<input\b|\baction=\{/,
+      name,
+    );
     assert.doesNotMatch(
       source,
       /from\s*'zod'|\bz\.object\(|Schema\s*=\s*z\./,

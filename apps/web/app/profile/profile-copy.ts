@@ -84,6 +84,9 @@ export const profileText = {
     adminLead:
       'Your account holds the admin role. Each admin page checks it again.',
     adminOpen: 'Open the admin workspace',
+    loadFailedTitle: "Your profile couldn't load",
+    loadFailedBody:
+      'The server answered, but your profile could not be loaded. Try again in a moment.',
   },
   ar: {
     title: 'الملف الشخصي',
@@ -153,6 +156,9 @@ export const profileText = {
     adminTitle: 'مساحة الإدارة',
     adminLead: 'يحمل حسابك دور المسؤول، وتتحقق كل صفحة إدارة منه مرة أخرى.',
     adminOpen: 'افتح مساحة الإدارة',
+    loadFailedTitle: 'تعذّر تحميل ملفك الشخصي',
+    loadFailedBody:
+      'استجاب الخادم، لكن تعذّر تحميل ملفك الشخصي. حاول مرة أخرى بعد قليل.',
   },
 } as const;
 

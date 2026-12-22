@@ -1305,9 +1305,12 @@ test('AC12: ProfileView takes an optional retry and imports RetryButton, Banner 
     /import\s*\{\s*wakingText\s*\}\s*from\s*'\.\.\/waking-copy'/,
   );
   assert.match(view, /wakingText\[locale\]\.partialNotice/);
-  // The banner's markup is checked by the render tests above. Its exact JSX
-  // is not pinned: profile-view.test.ts AC34 forbids `action={` in profile
-  // files (see tests.md).
+  // The banner's JSX, exactly: profile-view.test.ts AC34 exempts this one
+  // `action={…}` literal in profile-view.tsx and nothing else.
+  assert.match(
+    view,
+    /<Banner tone="warning" action=\{<RetryButton locale=\{locale\} \/>\}>/,
+  );
 });
 
 // --- AC 13: the page, end to end ---------------------------------------------------------------
