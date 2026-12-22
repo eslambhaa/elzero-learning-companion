@@ -593,6 +593,28 @@ test('AC25: every existing key keeps its value (the copy change is additive only
       'showcase_on_hold',
     ])
       delete added.errors![key];
+    // #123 Part B: the challenge copy is new too.
+    const added123 = before[locale] as unknown as Record<string, unknown> & {
+      notices: Record<string, string>;
+      errors: Record<string, string>;
+    };
+    delete added123.challenges;
+    for (const key of [
+      'challengeSent',
+      'challengeAccepted',
+      'challengeDeclined',
+      'challengeCancelled',
+      'challengeLeft',
+    ])
+      delete added123.notices[key];
+    for (const key of [
+      'not_friends',
+      'challenge_exists',
+      'incoming_challenge_exists',
+      'challenge_limit',
+      'challenge_not_found',
+    ])
+      delete added123.errors[key];
   }
   // The canonical (sorted-key) JSON of communityText on abdy/85b (4eaabc5).
   assert.equal(
@@ -622,7 +644,8 @@ test('AC1: the page source keeps its reads, branches, actions and friends wiring
   // Re-taken for #124: the showcase and the mine list join the members' reads.
   assert.match(
     page,
-    /Promise\.all\(\[\s*getLeaderboard\(\),\s*status\.data\.joined \? getFriends\(\) : Promise\.resolve\(null\),\s*status\.data\.joined \? getShowcase\(offset\) : Promise\.resolve\(null\),\s*status\.data\.joined \? getMyShowcase\(\) : Promise\.resolve\(null\),?\s*\]\)/,
+    // #123 Part B: the challenges read joins the same batch.
+    /Promise\.all\(\[\s*getLeaderboard\(\),\s*status\.data\.joined \? getFriends\(\) : Promise\.resolve\(null\),\s*status\.data\.joined \? getFriendChallenges\(\) : Promise\.resolve\(null\),\s*status\.data\.joined \? getShowcase\(offset\) : Promise\.resolve\(null\),\s*status\.data\.joined \? getMyShowcase\(\) : Promise\.resolve\(null\),?\s*\]\)/,
   );
   for (const [key, action] of [
     ['join', 'joinAction'],
@@ -642,6 +665,12 @@ test('AC1: the page source keeps its reads, branches, actions and friends wiring
     ['publishShowcase', 'publishShowcaseAction'],
     ['unpublishShowcase', 'unpublishShowcaseAction'],
     ['reportShowcase', 'reportShowcaseAction'],
+    // #123 Part B.
+    ['loadChallenges', 'loadChallengesAction'],
+    ['challenge', 'challengeAction'],
+    ['acceptChallenge', 'acceptChallengeAction'],
+    ['declineChallenge', 'declineChallengeAction'],
+    ['cancelChallenge', 'cancelChallengeAction'],
   ])
     assert.match(page, new RegExp(`\\b${key}: ${action},`), key);
   assert.match(
@@ -667,6 +696,8 @@ test('AC1: signed in, the page reads the status, then the leaderboard and (membe
       // Re-taken for #124: members also read the showcase and the mine list.
       [
         'GET /v1/community',
+        // #123 Part B.
+        'GET /v1/community/challenges',
         'GET /v1/community/friends',
         'GET /v1/community/leaderboard',
         'GET /v1/community/showcase',
@@ -1295,8 +1326,10 @@ test('AC2: the views keep their props, run/act logic, focus effect and alias fie
   const view = read('./community/community-view.tsx');
   assert.match(
     view,
-    // Re-taken for #124: the showcase props follow friends.
-    /export function CommunityView\(\{\s*locale,\s*status,\s*rows,\s*actions,\s*friends = null,\s*showcase,\s*showcaseOffset = 0,\s*myShowcase,?\s*\}/,
+    // #123 Part B adds challenges (no default: left out, no Challenges
+    // section, so the #34 renders without it stay as they were).
+    // Re-taken for #124: the showcase props follow challenges.
+    /export function CommunityView\(\{\s*locale,\s*status,\s*rows,\s*actions,\s*friends = null,\s*challenges,\s*showcase,\s*showcaseOffset = 0,\s*myShowcase,?\s*\}/,
   );
   assert.match(
     view,
@@ -1332,7 +1365,8 @@ test('AC2: the views keep their props, run/act logic, focus effect and alias fie
   const card = read('./community/friends-card.tsx');
   assert.match(
     card,
-    /export function FriendsCard\(\{\s*locale,\s*friends,\s*actions,\s*onOutcome,?\s*\}/,
+    // #123 Part B adds challenges.
+    /export function FriendsCard\(\{\s*locale,\s*friends,\s*challenges,\s*actions,\s*onOutcome,?\s*\}/,
   );
   for (const fact of [
     'const act = (',
@@ -1481,13 +1515,12 @@ test('AC26: aliases stay in a classless <bdi dir="ltr">, numbers keep Intl witho
 
 // Digests of files AC 2 and AC 31 keep unedited, as on abdy/85b (4eaabc5).
 const unchanged: Record<string, string> = {
-  // re-taken for #124
+  // re-taken for #123 (friend challenges web) and #124
   './community/actions.ts':
-    '24f93c6e4333cdb7c84e74a40c0e79e6eff8e6f607134a94dcff0b76c09642e4',
-  // re-taken for admin-unpublish
-  // re-taken for #124
+    '3dd379af4386b81c5257ec19d5cb61e03f67050746a2e49ce377732c22224d6d',
+  // re-taken for admin-unpublish, #123 web and #124
   './api-client.ts':
-    'd2c4b7a421cf2b48dbb61b0ac63203fe9bfd5754848ee58f612057d26d9f8708',
+    '470659fa978cec6fe0e021052f4eccc1b3090939533209fd1dcef4b3c4558157',
   './content.ts':
     '8950b6dd696c31c172e303e9fb14814669f2c7b94f7c9483988909ea94f945c0',
   './page-content.tsx':
@@ -1499,20 +1532,25 @@ test('AC31: actions.ts, api-client.ts, content.ts and page-content.tsx are uncha
     assert.equal(sha(read(path)), digest, path);
 });
 
-test('AC31: actions.ts keeps its 13 actions, api-client has no new community function, and no dependency is added', () => {
+test('AC31: actions.ts keeps its 13 actions plus the 5 #123 challenge actions, api-client gains only the 5 challenge functions, and no dependency is added', () => {
   const acts = read('./community/actions.ts');
   assert.deepEqual(
     [...acts.matchAll(/^export async function (\w+)/gm)]
       .map((m) => m[1])
       .sort(),
     [
+      'acceptChallengeAction',
       'acceptRequestAction',
       'aliasAction',
       'blockAction',
+      'cancelChallengeAction',
       'cancelRequestAction',
+      'challengeAction',
+      'declineChallengeAction',
       'declineRequestAction',
       'findMemberAction',
       'joinAction',
+      'loadChallengesAction',
       'loadFriendsAction',
       // #124
       'publishShowcaseAction',
@@ -1540,12 +1578,16 @@ test('AC31: actions.ts keeps its 13 actions, api-client has no new community fun
       .map((m) => m[1])
       .sort(),
     [
+      'acceptFriendChallenge',
       'answerFriendRequest',
       'blockMember',
+      'cancelFriendChallenge',
       'cancelFriendRequest',
       'changeCommunityAlias',
+      'declineFriendChallenge',
       'findCommunityMember',
       'getCommunity',
+      'getFriendChallenges',
       'getFriends',
       'getLeaderboard',
       // #124
@@ -1559,6 +1601,7 @@ test('AC31: actions.ts keeps its 13 actions, api-client has no new community fun
       'reportMember',
       // #124
       'reportShowcaseEntry',
+      'sendFriendChallenge',
       'sendFriendRequest',
       'unblockMember',
       // #124

@@ -1,6 +1,7 @@
 import { AppIcon, Banner, Card } from '@elzero/ui';
 import {
   getCommunity,
+  getFriendChallenges,
   getFriends,
   getLeaderboard,
   getMyShowcase,
@@ -10,13 +11,18 @@ import { PageContent, pageMetadata } from '../page-content';
 import { getPreferences } from '../server-preferences';
 import { getSignedIn } from '../supabase-server';
 import {
+  acceptChallengeAction,
   acceptRequestAction,
   aliasAction,
   blockAction,
+  cancelChallengeAction,
   cancelRequestAction,
+  challengeAction,
+  declineChallengeAction,
   declineRequestAction,
   findMemberAction,
   joinAction,
+  loadChallengesAction,
   loadFriendsAction,
   publishShowcaseAction,
   removeFriendAction,
@@ -80,6 +86,11 @@ export default async function Community(props: {
       block: blockAction,
       unblock: unblockAction,
       report: reportAction,
+      loadChallenges: loadChallengesAction,
+      challenge: challengeAction,
+      acceptChallenge: acceptChallengeAction,
+      declineChallenge: declineChallengeAction,
+      cancelChallenge: cancelChallengeAction,
       publishShowcase: publishShowcaseAction,
       unpublishShowcase: unpublishShowcaseAction,
       reportShowcase: reportShowcaseAction,
@@ -118,13 +129,15 @@ export default async function Community(props: {
           </a>
         </Card>
       );
-    // Members also get their friends; a failed fetch shows only inside the
-    // Friends card. The leaderboard is filtered for the caller by the API.
-    // The project showcase (#124) is read with them, members only.
+    // Members also get their friends and friend challenges; a failed fetch
+    // shows only inside the Friends card (or its Challenges section). The
+    // leaderboard is filtered for the caller by the API. The project
+    // showcase (#124) is read with them, members only.
     const offset = offsetOf((await props?.searchParams)?.showcase);
-    const [board, friends, showcase, mine] = await Promise.all([
+    const [board, friends, challenges, showcase, mine] = await Promise.all([
       getLeaderboard(),
       status.data.joined ? getFriends() : Promise.resolve(null),
+      status.data.joined ? getFriendChallenges() : Promise.resolve(null),
       status.data.joined ? getShowcase(offset) : Promise.resolve(null),
       status.data.joined ? getMyShowcase() : Promise.resolve(null),
     ]);
@@ -135,6 +148,7 @@ export default async function Community(props: {
         rows={board.ok && board.data ? board.data.rows : null}
         actions={communityActions}
         friends={friends?.ok && friends.data ? friends.data : null}
+        challenges={challenges?.ok && challenges.data ? challenges.data : null}
         showcase={showcase?.ok && showcase.data ? showcase.data : null}
         showcaseOffset={offset}
         myShowcase={mine?.ok && mine.data ? mine.data : null}

@@ -514,9 +514,8 @@ const unchanged: [string, string][] = [
   ],
   [
     './api-client.ts',
-    // re-taken for #124
-    // re-taken for admin-unpublish
-    'd2c4b7a421cf2b48dbb61b0ac63203fe9bfd5754848ee58f612057d26d9f8708',
+    // re-taken for admin-unpublish, #123 web and #124
+    '470659fa978cec6fe0e021052f4eccc1b3090939533209fd1dcef4b3c4558157',
   ],
   [
     './supabase-server.ts',
@@ -540,9 +539,8 @@ const unchanged: [string, string][] = [
   ],
   [
     './styles.css',
-    // re-taken for #124
-    // re-taken for assignments-live (#41): the assignment links' styles
-    'eba8d6b59e3e697ac2bf471a9dcae8390f4bbd0f646b3de261af21299ad4be47',
+    // re-taken for assignments-live (#41): the assignment links' styles, #123 web and #124
+    '8ea7b0032677faebf6fe7085bb1ee840bfa1a23a9a234c3b970fb30f8377c5dd',
   ],
   [
     './layout.tsx',
@@ -694,9 +692,8 @@ test('AC1: under apps/web/app/, tests aside, only the six files of §4 change (n
       './',
       (rel) => !/\.test\.tsx?$/.test(rel) && !changedFiles.includes(rel),
     ),
-    // re-taken for #41 assignments-live + #176 (merge)
-    // re-taken for #124 (the showcase cards and /admin/moderation are new files)
-    '59f2466ac49508d24f4ee23d8c712dc624dbeb20c102221297bc6ef02c1f327a',
+    // re-taken for #41 assignments-live + #176 (merge), #123 web and #124 (committed tree: the showcase cards and /admin/moderation are new files)
+    'e4f420df24642e32ff02925b836d7889f598728d58569c1953d984e830519db6',
   );
   for (const path of changedFiles)
     assert.ok(existsSync(new URL(path, import.meta.url)), path);

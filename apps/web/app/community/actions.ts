@@ -1,23 +1,30 @@
 'use server';
 import {
   aliasSchema,
+  friendChallengeKeys,
   reportReasons,
+  type FriendChallengesResponse,
   type FriendsResponse,
   type MemberSearchResponse,
   type ReportReason,
 } from '@elzero/shared';
 import {
+  acceptFriendChallenge,
   answerFriendRequest,
   blockMember,
+  cancelFriendChallenge,
   cancelFriendRequest,
   changeCommunityAlias,
+  declineFriendChallenge,
   findCommunityMember,
+  getFriendChallenges,
   getFriends,
   joinCommunity,
   publishShowcase,
   removeFriend,
   reportMember,
   reportShowcaseEntry,
+  sendFriendChallenge,
   sendFriendRequest,
   unblockMember,
   unpublishShowcase,
@@ -157,4 +164,41 @@ export async function reportShowcaseAction(
   return errorOf(
     await reportShowcaseEntry(id, reason as ReportReason, noteOf(details)),
   );
+}
+
+// Friend challenges (#123). Only the friend's alias and a known challenge key
+// are sent; a challenge id that is not well formed cannot exist, so it is
+// answered like an unknown one, with no request.
+const challengeIdOf = (value: unknown) =>
+  typeof value === 'string' &&
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)
+    ? value
+    : null;
+// A fresh read of the challenges after an action; null when it fails (the
+// view then reloads the page).
+export async function loadChallengesAction(): Promise<FriendChallengesResponse | null> {
+  const result = await getFriendChallenges();
+  return result.ok && result.data ? result.data : null;
+}
+export async function challengeAction(alias: unknown, key: unknown) {
+  const target = aliasOf(alias);
+  if (!target) return 'member_not_found';
+  if (typeof key !== 'string' || !friendChallengeKeys.includes(key))
+    return 'failed';
+  return errorOf(await sendFriendChallenge(target, key));
+}
+export async function acceptChallengeAction(id: unknown) {
+  const challenge = challengeIdOf(id);
+  if (!challenge) return 'challenge_not_found';
+  return errorOf(await acceptFriendChallenge(challenge));
+}
+export async function declineChallengeAction(id: unknown) {
+  const challenge = challengeIdOf(id);
+  if (!challenge) return 'challenge_not_found';
+  return errorOf(await declineFriendChallenge(challenge));
+}
+export async function cancelChallengeAction(id: unknown) {
+  const challenge = challengeIdOf(id);
+  if (!challenge) return 'challenge_not_found';
+  return errorOf(await cancelFriendChallenge(challenge));
 }

@@ -51,7 +51,10 @@ import {
   type LeaderboardResponse,
   friendRequestCreatedSchema,
   friendsResponseSchema,
+  friendChallengeCreatedSchema,
+  friendChallengesResponseSchema,
   memberSearchResponseSchema,
+  type FriendChallengesResponse,
   type FriendsResponse,
   type MemberSearchResponse,
   type ReportReason,
@@ -1491,6 +1494,11 @@ export type CommunityError =
   | 'incoming_request_exists'
   | 'request_limit'
   | 'request_not_found'
+  | 'not_friends'
+  | 'challenge_exists'
+  | 'incoming_challenge_exists'
+  | 'challenge_limit'
+  | 'challenge_not_found'
   | 'rate_limited'
   | 'community_not_joined'
   | 'community_suspended'
@@ -1513,6 +1521,11 @@ const communityCodes: CommunityError[] = [
   'incoming_request_exists',
   'request_limit',
   'request_not_found',
+  'not_friends',
+  'challenge_exists',
+  'incoming_challenge_exists',
+  'challenge_limit',
+  'challenge_not_found',
   'rate_limited',
   'community_not_joined',
   'community_suspended',
@@ -1635,6 +1648,30 @@ export const reportMember = (
     method: 'POST',
     body: { alias, reason, ...(details && { details }) },
   });
+
+// Friend challenges (#123): one function per route. The client sends only the
+// friend's alias and the challenge key; the API decides the period, version
+// and target. Challenge ids are path-encoded.
+const challengePath = (id: string) =>
+  `/v1/community/challenges/${encodeURIComponent(id)}`;
+export const getFriendChallenges = () =>
+  communityRequest<FriendChallengesResponse>(
+    '/v1/community/challenges',
+    { method: 'GET' },
+    friendChallengesResponseSchema,
+  );
+export const sendFriendChallenge = (alias: string, key: string) =>
+  communityRequest(
+    '/v1/community/challenges',
+    { method: 'POST', body: { alias, key } },
+    friendChallengeCreatedSchema,
+  );
+export const acceptFriendChallenge = (id: string) =>
+  communityRequest(`${challengePath(id)}/accept`, { method: 'POST' });
+export const declineFriendChallenge = (id: string) =>
+  communityRequest(`${challengePath(id)}/decline`, { method: 'POST' });
+export const cancelFriendChallenge = (id: string) =>
+  communityRequest(challengePath(id), { method: 'DELETE' });
 
 // Project showcase (#124): one function per route. The API decides who the
 // learner is and whether the project passed review; the client sends only

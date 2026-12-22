@@ -509,8 +509,15 @@ test('AC2: api-client.ts changes only by wakeProbeTimeoutMs, probeApi and the he
   // admin-unpublish adds removeContentVersion (withdraw or discard).
   assert.ok(decls.has('removeContentVersion'), 'removeContentVersion');
   decls.delete('removeContentVersion');
+  // #123 Part B adds the five friend challenge calls and their path helper;
   // #124 Part B adds the showcase and moderation functions and their types.
   for (const name of [
+    'challengePath',
+    'getFriendChallenges',
+    'sendFriendChallenge',
+    'acceptFriendChallenge',
+    'declineFriendChallenge',
+    'cancelFriendChallenge',
     'showcasePageSize',
     'getShowcase',
     'getMyShowcase',
@@ -537,9 +544,9 @@ test('AC2: api-client.ts changes only by wakeProbeTimeoutMs, probeApi and the he
   assert.equal(entries.length, 141, 'no declaration added or removed');
   assert.equal(
     sha(JSON.stringify(entries)),
-    // re-taken for #124: CommunityError and communityCodes gain the seven
-    // showcase codes.
-    '67378df48d757e517d463d22e0bc9fbc6c4b7ff5dbc36a9039e3d73402916c59',
+    // re-taken for #123 (friend challenges web) and #124: CommunityError and
+    // communityCodes gain the challenge and showcase codes.
+    'aa094c9095d0164ec1d52a0fdeb008181d0219c37ea70200c3f069f8b6852d2a',
     'every other declaration is byte for byte the main one',
   );
   const names = imports(client).filter(
@@ -548,6 +555,10 @@ test('AC2: api-client.ts changes only by wakeProbeTimeoutMs, probeApi and the he
         '@elzero/shared:healthResponseSchema',
         '@elzero/shared:lessonProgressResponseSchema',
         '@elzero/shared:type LessonProgressResponse',
+        // #123 Part B.
+        '@elzero/shared:friendChallengeCreatedSchema',
+        '@elzero/shared:friendChallengesResponseSchema',
+        '@elzero/shared:type FriendChallengesResponse',
         // #124 Part B
         '@elzero/shared:showcaseListResponseSchema',
         '@elzero/shared:showcaseMineResponseSchema',

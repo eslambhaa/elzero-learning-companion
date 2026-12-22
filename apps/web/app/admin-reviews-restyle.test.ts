@@ -1921,10 +1921,9 @@ const unchanged: Record<string, string> = {
   // re-taken for #124
   './admin/admin-nav.tsx':
     '4de034cbe14f08a5633c74756ebe206f821c003b736632383f934bcdf32eb3c4',
-  // re-taken for admin-unpublish
-  // re-taken for #124
+  // re-taken for admin-unpublish, #123 web and #124
   './api-client.ts':
-    'd2c4b7a421cf2b48dbb61b0ac63203fe9bfd5754848ee58f612057d26d9f8708',
+    '470659fa978cec6fe0e021052f4eccc1b3090939533209fd1dcef4b3c4558157',
 };
 const server: Record<string, string> = {
   '../middleware.ts':

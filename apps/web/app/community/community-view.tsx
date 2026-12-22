@@ -5,6 +5,7 @@ import { AppIcon, Banner, Button, Card } from '@elzero/ui';
 import { communityConfig } from '@elzero/shared';
 import type {
   CommunityStatus,
+  FriendChallengesResponse,
   FriendsResponse,
   LeaderboardResponse,
   ShowcaseListResponse,
@@ -41,6 +42,7 @@ export function CommunityView({
   rows,
   actions,
   friends = null,
+  challenges,
   showcase,
   showcaseOffset = 0,
   myShowcase,
@@ -51,6 +53,10 @@ export function CommunityView({
   actions: CommunityActions;
   // GET /v1/community/friends for a member; null when that fetch failed.
   friends?: FriendsResponse | null;
+  // GET /v1/community/challenges for a member; null when that fetch failed.
+  // Left out (undefined), the Challenges section is not shown: the friends
+  // card then renders as it did before #123.
+  challenges?: FriendChallengesResponse | null;
   // The project showcase (#124) and the learner's own projects: null when
   // that read failed; left out when it was not read, and then no card shows.
   showcase?: ShowcaseListResponse | null;
@@ -276,6 +282,7 @@ export function CommunityView({
               <FriendsCard
                 locale={locale}
                 friends={friends}
+                challenges={challenges}
                 actions={actions}
                 onOutcome={friendOutcome}
               />

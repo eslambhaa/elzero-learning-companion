@@ -872,7 +872,7 @@ test('A25: the second step cannot be skipped: Continue and the final button are 
       assert.ok(effectId, 'the effect sentence has an id');
       assert.ok(textOf(effect).includes(t.effects[kind]));
       const final = buttons(second).find(
-        (b) => b.text === t.confirm[kind as never],
+        (b) => b.text === (t.confirm as Record<string, string>)[kind],
       );
       assert.equal(attr(final!.attrs, 'aria-describedby'), effectId);
       assert.equal(/autofocus/i.test(second), false);
