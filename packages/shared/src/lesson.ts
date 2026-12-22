@@ -18,6 +18,9 @@ export const lessonSelfReportSchema = z
 export type LessonSelfReport = z.infer<typeof lessonSelfReportSchema>;
 // Item, stage and version ids are deliberately not part of this response.
 // completion and completed are the caller's own, in the published version.
+// The API always sends both. A body without them (an API from before #81b,
+// during a deploy or an API-only rollback) still parses, as not done, so the
+// lesson opens without done marks instead of failing.
 export const lessonResponseSchema = z
   .object({
     lesson: z
@@ -31,7 +34,7 @@ export const lessonResponseSchema = z
           .url()
           .refine((value) => value.startsWith('https://'), 'URL must use https')
           .nullable(),
-        completion: lessonSelfReportSchema.nullable(),
+        completion: lessonSelfReportSchema.nullable().default(null),
       })
       .strict()
       .refine(hasTitle),
@@ -53,7 +56,7 @@ export const lessonResponseSchema = z
             key: contentKeySchema,
             number: lessonNumberSchema,
             ...titles,
-            completed: z.boolean(),
+            completed: z.boolean().default(false),
           })
           .strict()
           .refine(hasTitle),

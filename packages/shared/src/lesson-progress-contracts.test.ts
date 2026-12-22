@@ -174,9 +174,10 @@ test('#81b AC7: a lesson read carries a self-reported completion or null', () =>
     Object.entries(lesson.lesson).filter(([name]) => name !== 'completion'),
   );
   assert.equal(
-    reads({ ...lesson, lesson: noCompletion }),
-    false,
-    'completion is required (null when not done)',
+    lessonResponseSchema.parse({ ...lesson, lesson: noCompletion }).lesson
+      .completion,
+    null,
+    'a missing completion reads as not done',
   );
   for (const change of [
     { verificationStatus: 'verified' },
@@ -205,7 +206,7 @@ test('#81b AC7: a lesson read carries a self-reported completion or null', () =>
 
 test('#81b AC7: every outline item carries a boolean completed', () => {
   assert.equal(reads(withItem({ completed: true })), true);
-  for (const completed of [undefined, null, 'true', 1, 0])
+  for (const completed of [null, 'true', 1, 0])
     assert.equal(
       reads(withItem({ completed })),
       false,
@@ -217,7 +218,33 @@ test('#81b AC7: every outline item carries a boolean completed', () => {
     titleAr,
     titleEn,
   }));
-  assert.equal(reads({ ...lesson, outline }), false, 'completed is required');
+  assert.deepEqual(
+    lessonResponseSchema
+      .parse({ ...lesson, outline })
+      .outline.map((item) => item.completed),
+    [false, false],
+    'a missing completed reads as not done',
+  );
+});
+
+test('#81b: a lesson body from an API before #81b parses with not-done defaults', () => {
+  const without = (value: object, name: string) =>
+    Object.fromEntries(Object.entries(value).filter(([key]) => key !== name));
+  const oldLesson = without(lesson.lesson, 'completion');
+  const old = {
+    ...lesson,
+    lesson: oldLesson,
+    outline: lesson.outline.map((item) => without(item, 'completed')),
+  };
+  const body = lessonResponseSchema.parse(old);
+  assert.equal(body.lesson.completion, null);
+  assert.deepEqual(
+    body.outline.map((item) => item.completed),
+    [false, false],
+  );
+  assert.equal(body.lesson.key, lessonKey);
+  // Tolerating the absence loosens nothing else: an unknown key still fails.
+  assert.equal(reads({ ...old, lesson: { ...oldLesson, xp: 0 } }), false);
 });
 
 test('#81b AC7: an id, versionId or stageId anywhere in a lesson read fails to parse', () => {
