@@ -615,14 +615,14 @@ test('AC10-11: the action card has Review later, then Previous and Next, then th
       'Review later',
       'Previous',
       'Next',
-      'Watching the video earns 0 XP and does not count as progress; XP and verification come from assignments.',
+      "Watching the video doesn't count as progress and earns 0 XP. Marking the lesson complete is a self-report: it counts in your progress, earns 0 XP, isn't verification and can't be undone for now. XP and verification come from assignments.",
     ],
     [
       'ar',
       'مراجعة لاحقًا',
       'السابق',
       'التالي',
-      'مشاهدة الفيديو لا تمنحك أي نقاط XP ولا تُحتسب كتقدّم؛ النقاط والتحقق يأتيان من التكليفات.',
+      'مشاهدة الفيديو لا تُحتسب كتقدّم ولا تمنح XP. إعلان إكمال الدرس إقرار ذاتي: يُحتسب في تقدّمك، يمنح 0 XP، ولا يُعد تحققًا، ولا يمكن التراجع عنه حاليًا. النقاط والتحقق يأتيان من التكليفات.',
     ],
   ] as const) {
     const card = actions(render(ok(), { locale }));
@@ -633,7 +633,9 @@ test('AC10-11: the action card has Review later, then Previous and Next, then th
       at[0]! >= 0 && at[0]! < at[1]! && at[1]! < at[2]!,
       `${locale} order`,
     );
-    const toggle = card.match(/<button\b([^>]*)>([\s\S]*?)<\/button>/);
+    const toggle = [
+      ...card.matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/g),
+    ].find((match) => hasClass(match[1]!, 'lesson-review-later'));
     assert.ok(toggle);
     assert.match(toggle[1]!, /aria-pressed="false"/);
     assert.equal(textOf(toggle[2]!), review);

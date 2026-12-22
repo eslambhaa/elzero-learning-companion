@@ -740,7 +740,7 @@ const unchanged: [string, string][] = [
   ],
   [
     './api-client.ts',
-    'aee5ea249fe95effdec9b090d1cee71cefa4d0c30827bd9d52868e0ebedfa86a',
+    '02caecdc9c093916956a4b4ae2a20f3b9ce738a88c593302b2a02f05ce088757',
   ],
   [
     './track-cards.tsx',
@@ -748,7 +748,7 @@ const unchanged: [string, string][] = [
   ],
   [
     './styles.css',
-    '9711638010745642b99015c38cf05baecbd0b6c2de42eac395d804faecd47201',
+    '76d04859a6dc7e927c7908ff0bdff98430d526bdb7f3c6d2fa2e534d6d7ed082',
   ],
   [
     './layout.tsx',
@@ -819,7 +819,7 @@ const unchangedTrees: [string, string][] = [
   ],
   [
     './learn/',
-    '55414ca37c5e95ad156467c7ceec450c7fb28318a49441c9504ff3af3bd647f9',
+    '45440d7f46640ced93acbc33335f2425f047153f51e4c4263c4dd44b654907c8',
   ],
   [
     './admin/',

@@ -16,6 +16,8 @@ import {
   lessonNoteConflictDetailsSchema,
   lessonNotePutSchema,
   lessonNoteResponseSchema,
+  lessonProgressResponseSchema,
+  type LessonProgressResponse,
   codeDraftConflictDetailsSchema,
   codeDraftPutSchema,
   codeDraftResponseSchema,
@@ -222,6 +224,62 @@ export async function getLesson(key: string): Promise<LessonResult> {
     return result.success
       ? { ok: true, data: result.data }
       : { ok: false, error: 'failed' };
+  } catch {
+    return { ok: false, error: 'unavailable' };
+  }
+}
+
+export type LessonCompletionError =
+  | 'unauthenticated'
+  | 'invalid'
+  | 'locked'
+  | 'notFound'
+  | 'conflict'
+  | 'rateLimited'
+  | 'unavailable'
+  | 'failed';
+export type LessonCompletionResult =
+  | { ok: true; data: LessonProgressResponse }
+  | { ok: false; error: LessonCompletionError };
+
+// Records the learner's self-reported completion of a lesson, by its key.
+// The same idempotency key replays the stored record; it is never verified
+// and earns no XP. Only a locked stage is refused (403).
+export async function recordLessonCompletion(
+  key: string,
+  idempotencyKey: string,
+): Promise<LessonCompletionResult> {
+  const base = process.env.NEXT_PUBLIC_API_URL;
+  if (!base) return { ok: false, error: 'unavailable' };
+  const token = await sessionToken();
+  if (!token) return { ok: false, error: 'unauthenticated' };
+  try {
+    const response = await fetch(
+      new URL(`/v1/lessons/${encodeURIComponent(key)}/progress`, base),
+      {
+        method: 'PUT',
+        headers: {
+          authorization: `Bearer ${token}`,
+          'content-type': 'application/json',
+          'idempotency-key': idempotencyKey,
+        },
+        body: JSON.stringify({ status: 'completed' }),
+        cache: 'no-store',
+        signal: AbortSignal.timeout(timeoutMs),
+      },
+    );
+    if (response.status === 400) return { ok: false, error: 'invalid' };
+    if (response.status === 401) return { ok: false, error: 'unauthenticated' };
+    if (response.status === 403) return { ok: false, error: 'locked' };
+    if (response.status === 404) return { ok: false, error: 'notFound' };
+    if (response.status === 409) return { ok: false, error: 'conflict' };
+    if (response.status === 429) return { ok: false, error: 'rateLimited' };
+    if (response.status === 503) return { ok: false, error: 'unavailable' };
+    if (!response.ok) return { ok: false, error: 'failed' };
+    const data = lessonProgressResponseSchema.safeParse(
+      await response.json().catch(() => null),
+    ).data;
+    return data ? { ok: true, data } : { ok: false, error: 'failed' };
   } catch {
     return { ok: false, error: 'unavailable' };
   }

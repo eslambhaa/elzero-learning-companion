@@ -8810,3 +8810,62 @@ html[data-reduced-motion='true'] .mascot-launcher .ui-mascot {
     display: none;
   }
 }
+/* Lesson completion, part 81b: the "mark lesson complete" pill at the start
+   of the action row, its saving and done states, the error under the row and
+   the done marks in the outline. A self-report is not verification, so the
+   done tone is the accent container, never success green. Nothing animates. */
+/* Completion and Review later stay together at the inline start; Previous and
+   Next keep the inline end, also on a wrapped line. */
+.lesson-actions-row > .lesson-actions-nav {
+  margin-inline-start: auto;
+}
+.lesson-complete .lesson-icon {
+  flex: none;
+}
+.lesson-complete-xp {
+  white-space: nowrap;
+}
+.lesson-complete[data-status='saving'],
+.lesson-complete[data-status='saving']:hover {
+  border-color: var(--border);
+  background: transparent;
+  color: var(--muted);
+  cursor: progress;
+}
+.lesson-complete[data-status='done'],
+.lesson-complete[data-status='done']:hover {
+  border-color: transparent;
+  background: var(--accent-soft);
+  color: var(--text);
+  cursor: default;
+}
+.lesson-complete[data-status='done'] .lesson-icon {
+  color: var(--accent);
+}
+.lesson-complete-message:empty {
+  display: none;
+}
+.lesson-complete-message p {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin: 0;
+  padding-block: 0.625rem;
+  padding-inline: 0.875rem;
+  border-radius: 12px;
+  background: var(--danger-soft);
+  color: var(--text);
+  font-size: 0.875rem;
+}
+.lesson-complete-message .roadmap-icon {
+  flex: none;
+  margin-block-start: 0.125rem;
+}
+.lesson-complete-message a {
+  color: inherit;
+  font-weight: 600;
+}
+.lesson-outline-row .lesson-icon-done {
+  flex: none;
+  color: var(--accent);
+}

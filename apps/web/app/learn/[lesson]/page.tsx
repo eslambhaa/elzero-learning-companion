@@ -2,7 +2,7 @@ import { getLesson, getLessonNote } from '../../api-client';
 import { lessonGroup } from '../../roadmap/stage-catalog';
 import { getPreferences } from '../../server-preferences';
 import { getSignedInUserId } from '../../supabase-server';
-import { reloadNote, saveNote } from './actions';
+import { markLessonComplete, reloadNote, saveNote } from './actions';
 import { LessonView } from './lesson-view';
 
 export default async function Lesson({
@@ -37,7 +37,11 @@ export default async function Lesson({
       result={result}
       note={note}
       scope={scope}
-      actions={{ save: saveNote, reload: reloadNote }}
+      actions={{
+        save: saveNote,
+        reload: reloadNote,
+        complete: markLessonComplete,
+      }}
       group={group}
     />
   );

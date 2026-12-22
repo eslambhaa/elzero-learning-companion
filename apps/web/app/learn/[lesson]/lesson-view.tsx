@@ -43,8 +43,22 @@ const text = {
     next: 'Next',
     watch: 'Watch on YouTube',
     source: 'Open the lesson on elzero.org',
-    xp: 'Watching the video earns 0 XP and does not count as progress; XP and verification come from assignments.',
+    xp: "Watching the video doesn't count as progress and earns 0 XP. Marking the lesson complete is a self-report: it counts in your progress, earns 0 XP, isn't verification and can't be undone for now. XP and verification come from assignments.",
     reviewLater: 'Review later',
+    markComplete: 'Mark lesson complete',
+    recording: 'Recording…',
+    markedComplete: 'Marked complete (self-reported)',
+    completeAnnounce: 'Marked complete (self-reported)',
+    markedSuffix: '(marked complete)',
+    completeErrors: {
+      unauthenticated:
+        'Your session ended. Sign in and try again. Nothing was recorded.',
+      locked: 'Complete the earlier stages first. Nothing was recorded.',
+      notFound: 'This lesson was not found. Nothing was recorded.',
+      rateLimited: 'Too many requests right now. Try again shortly.',
+      conflict: "It couldn't be recorded. Try again.",
+      failed: "Completion couldn't be recorded right now. Try again.",
+    },
     unavailableTitle: 'Video unavailable here',
     unavailableFault: 'The video cannot be shown on this page right now.',
     unavailableNone: 'This lesson has no video to show on this page.',
@@ -85,8 +99,21 @@ const text = {
     next: 'التالي',
     watch: 'شاهد على YouTube',
     source: 'افتح الدرس على elzero.org',
-    xp: 'مشاهدة الفيديو لا تمنحك أي نقاط XP ولا تُحتسب كتقدّم؛ النقاط والتحقق يأتيان من التكليفات.',
+    xp: 'مشاهدة الفيديو لا تُحتسب كتقدّم ولا تمنح XP. إعلان إكمال الدرس إقرار ذاتي: يُحتسب في تقدّمك، يمنح 0 XP، ولا يُعد تحققًا، ولا يمكن التراجع عنه حاليًا. النقاط والتحقق يأتيان من التكليفات.',
     reviewLater: 'مراجعة لاحقًا',
+    markComplete: 'إعلان إكمال الدرس',
+    recording: 'جارٍ التسجيل…',
+    markedComplete: 'مُعلن كمكتمل (إقرار ذاتي)',
+    completeAnnounce: 'تم تسجيل الإكمال (إقرار ذاتي)',
+    markedSuffix: '(مُعلن كمكتمل)',
+    completeErrors: {
+      unauthenticated: 'انتهت جلستك. سجّل الدخول ثم حاول مرة أخرى. لم يُسجَّل شيء.',
+      locked: 'أكمل المراحل السابقة أولًا. لم يُسجَّل شيء.',
+      notFound: 'لم يُعثر على هذا الدرس. لم يُسجَّل شيء.',
+      rateLimited: 'طلبات كثيرة الآن. حاول بعد قليل.',
+      conflict: 'تعذّر التسجيل. حاول مرة أخرى.',
+      failed: 'تعذّر تسجيل الإكمال الآن. حاول مرة أخرى.',
+    },
     unavailableTitle: 'الفيديو غير متاح هنا',
     unavailableFault: 'تعذّر عرض الفيديو في هذه الصفحة الآن.',
     unavailableNone: 'لا يوجد فيديو لهذا الدرس لعرضه في هذه الصفحة.',
@@ -108,6 +135,9 @@ const text = {
   },
 };
 type Text = (typeof text)['en'];
+
+/** The notes actions, plus the completion action that page.tsx passes. */
+type LessonActions = NoteActions & { complete?: CompleteAction };
 
 const playerApi = 'https://www.youtube.com/iframe_api';
 const readyTimeoutMs = 10000;
@@ -259,6 +289,188 @@ function Icon({
     </svg>
   );
 }
+
+/** A check in a circle: outlined before the lesson is marked, filled after. */
+function CheckIcon({ filled }: { filled?: boolean }) {
+  return (
+    <svg
+      className={`lesson-icon lesson-icon-check${filled ? ' lesson-icon-done' : ''}`}
+      aria-hidden="true"
+      focusable="false"
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill={filled ? 'currentColor' : 'none'}
+      stroke={filled ? 'none' : 'currentColor'}
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      {filled ? (
+        <path
+          fillRule="evenodd"
+          d="M12 3a9 9 0 1 1 0 18a9 9 0 1 1 0-18zM7.3 12.6l1.4-1.4 1.9 1.9 4.7-4.7 1.4 1.4-6.1 6.1z"
+        />
+      ) : (
+        <path d="M12 3a9 9 0 1 1 0 18a9 9 0 1 1 0-18zM8.5 12.3l2.2 2.2 4.8-4.8" />
+      )}
+    </svg>
+  );
+}
+
+// --- Mark lesson complete (#81b) ---------------------------------------------
+
+/** What the completion action answers; the server action sends no user id. */
+export type CompletionOutcome =
+  { ok: true; completedAt: string } | { ok: false; error: string };
+export type CompleteAction = (
+  lessonKey: unknown,
+  attempt: unknown,
+) => Promise<CompletionOutcome>;
+export type CompletionState = {
+  status: 'idle' | 'saving' | 'done';
+  /** The last try's error, shown under the action row until the next try. */
+  error: string | null;
+  /** True only right after this page recorded the lesson. */
+  announce: boolean;
+};
+
+const initialCompletion = (done: boolean): CompletionState => ({
+  status: done ? 'done' : 'idle',
+  error: null,
+  announce: false,
+});
+
+/**
+ * The press logic of the completion button, kept outside React. A press while
+ * saving or done does nothing, so a double click records once. One page mount
+ * keeps one idempotency key for every retry, so a write that timed out but
+ * landed is not stored twice; only a conflict makes a new key. Nothing is
+ * shown as done until the server answers.
+ */
+export function createCompletion({
+  lessonKey,
+  done,
+  complete,
+  onChange,
+}: {
+  lessonKey: string;
+  done: boolean;
+  complete: CompleteAction;
+  onChange?: (state: CompletionState) => void;
+}) {
+  let attempt = crypto.randomUUID();
+  let state = initialCompletion(done);
+  const set = (next: CompletionState) => {
+    state = next;
+    onChange?.(next);
+  };
+  return {
+    get: () => state,
+    async press() {
+      if (state.status !== 'idle') return;
+      set({ status: 'saving', error: null, announce: false });
+      let outcome: CompletionOutcome;
+      try {
+        outcome = await complete(lessonKey, attempt);
+      } catch {
+        outcome = { ok: false, error: 'failed' };
+      }
+      if (outcome.ok) {
+        set({ status: 'done', error: null, announce: true });
+        return;
+      }
+      if (outcome.error === 'conflict') attempt = crypto.randomUUID();
+      set({ status: 'idle', error: outcome.error, announce: false });
+    },
+  };
+}
+
+/**
+ * The one completion button, in every state, and its hidden announcement.
+ * It is never `disabled`, so focus stays on it while it saves and once done.
+ */
+export function CompletionButton({
+  locale,
+  state,
+  onPress,
+  describedBy,
+}: {
+  locale: Locale;
+  state: CompletionState;
+  onPress: () => void;
+  describedBy?: string;
+}) {
+  const t = text[locale];
+  const { status } = state;
+  return (
+    <>
+      <button
+        className="lesson-button lesson-complete"
+        type="button"
+        data-status={status}
+        aria-busy={status === 'saving' || undefined}
+        aria-disabled={status === 'idle' ? undefined : true}
+        aria-describedby={describedBy}
+        onClick={onPress}
+      >
+        <CheckIcon filled={status === 'done'} />
+        {status === 'done' ? (
+          t.markedComplete
+        ) : status === 'saving' ? (
+          t.recording
+        ) : (
+          <span>
+            {t.markComplete}{' '}
+            <span className="lesson-complete-xp">
+              (<bdi dir="ltr">0 XP</bdi>)
+            </span>
+          </span>
+        )}
+      </button>
+      <span className="visually-hidden" role="status">
+        {state.announce ? t.completeAnnounce : ''}
+      </span>
+    </>
+  );
+}
+
+/** The error under the action row; empty until a try fails. */
+export function CompletionMessage({
+  locale,
+  state,
+}: {
+  locale: Locale;
+  state: CompletionState;
+}) {
+  const t = text[locale];
+  const { error } = state;
+  const errors: Record<string, string> = t.completeErrors;
+  const message = error ? (errors[error] ?? t.completeErrors.failed) : null;
+  return (
+    <div className="lesson-complete-message" role="status">
+      {message && (
+        <p>
+          <InfoIcon />
+          <span>
+            {message}
+            {error === 'unauthenticated' && (
+              <>
+                {' '}
+                <Link href="/login">{t.signIn}</Link>
+              </>
+            )}
+          </span>
+        </p>
+      )}
+    </div>
+  );
+}
+
+const noCompletion: CompleteAction = async () => ({
+  ok: false,
+  error: 'unavailable',
+});
 
 function ExternalLink({
   href,
@@ -450,12 +662,14 @@ function Outline({
   lesson,
   group,
   courseTitle,
+  completion,
 }: {
   locale: Locale;
   t: Text;
   lesson: LessonResponse;
   group: StageGroup | null;
   courseTitle: string;
+  completion: CompletionState;
 }) {
   const id = React.useId();
   const [open, setOpen] = React.useState(false);
@@ -525,6 +739,11 @@ function Outline({
       >
         {rows.map((item) => {
           const isCurrent = item.key === lesson.lesson.key;
+          // The current row follows the button, so a mark made on this page
+          // shows at once; the others are the server's read.
+          const done = isCurrent
+            ? completion.status === 'done'
+            : Boolean(item.completed);
           return (
             <li key={item.key}>
               <Link
@@ -541,7 +760,10 @@ function Outline({
                     {localizedTitle(item, locale)}
                   </bdi>
                 </span>
-                {isCurrent && <PlayIcon />}
+                {done && (
+                  <span className="visually-hidden">{` ${t.markedSuffix}`}</span>
+                )}
+                {done ? <CheckIcon filled /> : isCurrent && <PlayIcon />}
               </Link>
             </li>
           );
@@ -590,7 +812,7 @@ function LessonWorkspace({
   lesson: LessonResponse;
   note: NoteResult;
   scope: string | null;
-  actions: NoteActions;
+  actions: LessonActions;
   group: StageGroup | null;
 }) {
   const t = text[locale];
@@ -652,6 +874,21 @@ function LessonWorkspace({
     (reason: 'script' | 'timeout' | 'error') => setFailure(reason),
     [],
   );
+  // The completion state starts from the server's read (so a done lesson is
+  // done on first paint) and changes only through the button.
+  const lessonDone = Boolean(lesson.lesson.completion);
+  const [completion, setCompletion] = React.useState(() =>
+    initialCompletion(lessonDone),
+  );
+  const [controller] = React.useState(() =>
+    createCompletion({
+      lessonKey: lesson.lesson.key,
+      done: lessonDone,
+      complete: actions.complete ?? noCompletion,
+      onChange: setCompletion,
+    }),
+  );
+  const infoId = `${React.useId()}-info`;
   const endFocus = () => {
     setFocus(false);
     toggle.current?.focus();
@@ -706,6 +943,7 @@ function LessonWorkspace({
           lesson={lesson}
           group={group}
           courseTitle={courseTitle}
+          completion={completion}
         />
         <div className="lesson-main">
           <div className="lesson-player">
@@ -782,6 +1020,12 @@ function LessonWorkspace({
           </div>
           <div className="lesson-actions" role="group" aria-label={t.actions}>
             <div className="lesson-actions-row">
+              <CompletionButton
+                locale={locale}
+                state={completion}
+                onPress={() => void controller.press()}
+                describedBy={infoId}
+              />
               <button
                 className="lesson-button lesson-review-later"
                 type="button"
@@ -806,7 +1050,8 @@ function LessonWorkspace({
                 />
               </div>
             </div>
-            <p className="lesson-xp">
+            <CompletionMessage locale={locale} state={completion} />
+            <p className="lesson-xp" id={infoId}>
               <InfoIcon />
               <span>{t.xp}</span>
             </p>
@@ -830,7 +1075,7 @@ export function LessonView({
   result: LessonResult;
   note: NoteResult;
   scope: string | null;
-  actions: NoteActions;
+  actions: LessonActions;
   group: StageGroup | null;
 }) {
   const t = text[locale];
