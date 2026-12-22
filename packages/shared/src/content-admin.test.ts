@@ -141,3 +141,69 @@ test('invalid, inconsistent and unsupported fields fail validation', () => {
     item.sources.push(item.sources[0]);
   });
 });
+
+// admin-unpublish A16 (spec .abdy/jobs/admin-unpublish/spec.md): the event
+// action gains withdraw and discard, and the removal routes take a strict
+// empty body. Read through the module namespace, so a missing export fails
+// only its own test.
+const contentAdmin = (await import('./content-admin.js')) as Record<
+  string,
+  unknown
+>;
+type Schema = { safeParse(value: unknown): { success: boolean } };
+const schemaNamed = (name: string) => {
+  const value = contentAdmin[name] as Schema | undefined;
+  assert.ok(value && typeof value.safeParse === 'function', `${name} schema`);
+  return value;
+};
+const event = {
+  action: 'withdraw',
+  actor: '6f1c2a4e-8b0d-4c3e-9a1f-2b3c4d5e6f70',
+  at: '2026-12-22T10:15:30.123+00:00',
+  baselineId: '0b1c2d3e-4f50-4617-8899-aabbccddeeff',
+  baselineRevision: '1d2c3b4a-5f6e-4d7c-8b9a-0a1b2c3d4e5f',
+};
+
+test('admin-unpublish A16: contentAdminEventSchema accepts withdraw and discard beside the existing actions', () => {
+  const schema = schemaNamed('contentAdminEventSchema');
+  for (const action of ['import', 'review', 'publish', 'withdraw', 'discard'])
+    assert.equal(schema.safeParse({ ...event, action }).success, true, action);
+  assert.equal(
+    schema.safeParse({
+      ...event,
+      action: 'discard',
+      baselineId: null,
+      baselineRevision: null,
+    }).success,
+    true,
+    'a discard on a track with no publication',
+  );
+  for (const action of ['delete', 'unpublish', 'archive', 'Withdraw', ''])
+    assert.equal(schema.safeParse({ ...event, action }).success, false, action);
+  assert.equal(
+    schema.safeParse({ ...event, reason: 'test' }).success,
+    false,
+    'still strict',
+  );
+});
+
+test('admin-unpublish A16: contentAdminRemovalSchema is a strict empty object', () => {
+  const schema = schemaNamed('contentAdminRemovalSchema');
+  assert.equal(schema.safeParse({}).success, true);
+  for (const body of [
+    { baselineId: null, baselineRevision: null },
+    { reason: 'test upload' },
+    { confirmed: 'yes' },
+    { id: '0b1c2d3e-4f50-4617-8899-aabbccddeeff' },
+    null,
+    [],
+    '',
+    'withdraw',
+    undefined,
+  ])
+    assert.equal(
+      schema.safeParse(body).success,
+      false,
+      JSON.stringify(body) ?? 'undefined',
+    );
+});

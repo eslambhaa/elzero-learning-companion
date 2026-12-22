@@ -878,3 +878,27 @@ test('AC8: real store: the bootstrap admin grants editor through the API, the ed
     await database.close();
   }
 });
+
+// admin-unpublish A14 (spec .abdy/jobs/admin-unpublish/spec.md): the audit
+// feed carries content withdrawals and discards from the content log
+// (source 2) as content.withdraw and content.discard.
+test('admin-unpublish A14: GET /admin/audit passes content.withdraw and content.discard events through', async () => {
+  const a = randomUUID();
+  const versionId = randomUUID();
+  const events = ['content.withdraw', 'content.discard'].map((action, n) => ({
+    ...sampleEvent(n + 1, a),
+    id: `2-${auditUuid(n + 1)}`,
+    action,
+    targetUserId: null,
+    role: null,
+    contentVersionId: versionId,
+    reason: null,
+  }));
+  const { app } = stubApp({
+    roles: adminMap(a),
+    auditFeed: async () => ({ events, nextCursor: null }),
+  });
+  const response = await call(app, 'GET', '/admin/audit', a);
+  assert.equal(response.statusCode, 200, response.body);
+  assert.deepEqual(response.json(), { events, nextCursor: null });
+});

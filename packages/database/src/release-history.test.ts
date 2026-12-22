@@ -280,3 +280,174 @@ test('upgrade from 0007 preserves populated registry and learner progress', asyn
     await rm(folder, { recursive: true });
   }
 });
+
+// admin-unpublish A12 (spec .abdy/jobs/admin-unpublish/spec.md, D2): a version
+// withdrawn without a replacement (content_admin.withdraw, migration 0035,
+// placeholder number) leaves the learner release history. A version archived
+// because a replacement was published stays listed and comparable.
+test('admin-unpublish A12: a withdrawn version leaves the release history; a version archived by a later publish stays', async () => {
+  const d = await createTestDatabase();
+  try {
+    const actor = d.userA;
+    await d.client.query(
+      "select content_admin.set_grant($1, 'editor', true), content_admin.set_grant($1, 'publisher', true)",
+      [actor],
+    );
+    const call = async <T>(text: string, params: unknown[] = []) => {
+      await d.client.exec('set role elzero_api');
+      try {
+        const { rows } = await d.client.query<{ result: T }>(
+          `select ${text} as result`,
+          params,
+        );
+        return rows[0]!.result;
+      } finally {
+        await d.client.exec('reset role');
+      }
+    };
+    const source = {
+      url: 'https://elzero.org/roadmap',
+      sourceName: 'Reference',
+      retrievedOn: '2026-12-01',
+      attributionNote: null,
+    };
+    const snapshot = (label: string) => ({
+      label,
+      rights: { status: 'unknown', attribution: null, note: null },
+      inventory: {
+        schemaVersion: 1,
+        trackKey: 'front-end',
+        roadmap: source,
+        snapshot: {
+          snapshotOn: '2026-12-01',
+          courseCount: 1,
+          lessonCount: 1,
+          assignmentCount: 0,
+        },
+        courses: [
+          {
+            courseKey: 'html',
+            position: 1,
+            sourceLabel: 'main',
+            titleEn: `HTML ${label}`,
+            lessonCount: 1,
+            assignmentCount: 0,
+            sources: [source],
+            assignmentGroups: [],
+            items: [
+              {
+                itemKey: 'html.intro',
+                kind: 'lesson',
+                position: 1,
+                titleAr: null,
+                titleEn: 'Introduction',
+                sources: [source],
+              },
+            ],
+          },
+        ],
+      },
+      prerequisites: {
+        schemaVersion: 1,
+        trackKey: 'front-end',
+        courses: [{ courseKey: 'html', position: 1, sourceLabel: 'main' }],
+        edges: [],
+      },
+    });
+    type Outcome = { outcome: string; data?: Record<string, unknown> };
+    const publish = async (label: string) => {
+      const created = await call<Outcome>(
+        'content_admin.import_snapshot($1, $2)',
+        [actor, JSON.stringify(snapshot(label))],
+      );
+      const id = String(created.data?.id);
+      const detail = await call<Outcome>('content_admin.detail($1, $2)', [
+        actor,
+        id,
+      ]);
+      const baseline =
+        (detail.data?.baseline as { id: string } | null)?.id ?? null;
+      const revision = detail.data?.baselineRevision ?? null;
+      for (const decision of ['review', 'publish'])
+        assert.equal(
+          (
+            await call<Outcome>(
+              'content_admin.transition($1, $2, $3, $4, $5)',
+              [actor, id, baseline, revision, decision],
+            )
+          ).outcome,
+          'ok',
+          `${decision} ${label}`,
+        );
+      return id;
+    };
+    type List = {
+      current: { id: string } | null;
+      prior: { id: string }[];
+      nextCursor: string | null;
+    };
+    const list = (before: string | null) =>
+      call<List>('release_history.list_releases($1)', [before]);
+    const compare = (prior: string, current: string | null) =>
+      call<{ state: string }>('release_history.compare_releases($1, $2)', [
+        prior,
+        current,
+      ]);
+
+    const alpha = await publish('alpha');
+    const beta = await publish('beta');
+    const gamma = await publish('gamma');
+    // Before the withdraw, beta is comparable with gamma (not vacuous).
+    assert.equal((await compare(beta, gamma)).state, 'ok');
+    assert.deepEqual(
+      (await list(null)).prior.map((r) => r.id),
+      [beta, alpha],
+    );
+
+    const withdrawn = await call<Outcome>('content_admin.withdraw($1, $2)', [
+      actor,
+      gamma,
+    ]);
+    assert.equal(withdrawn.outcome, 'ok', JSON.stringify(withdrawn));
+    const none = await list(null);
+    assert.equal(none.current, null, 'no current release');
+    assert.deepEqual(
+      none.prior.map((r) => r.id),
+      [beta, alpha],
+      'the withdrawn version is not listed',
+    );
+    assert.doesNotMatch(JSON.stringify(none), /gamma/);
+    await assert.rejects(list(gamma), /invalid cursor/);
+    assert.deepEqual(await compare(gamma, null), { state: 'missing' });
+
+    // A new publication: beta and alpha stay comparable, gamma stays hidden.
+    const delta = await publish('delta');
+    const after = await list(null);
+    assert.equal(after.current?.id, delta);
+    assert.deepEqual(
+      after.prior.map((r) => r.id),
+      [beta, alpha],
+      'archived by a replacement: still listed',
+    );
+    assert.deepEqual(
+      (await list(beta)).prior.map((r) => r.id),
+      [alpha],
+      'a cursor on a replaced version still pages',
+    );
+    assert.equal((await compare(beta, delta)).state, 'ok');
+    assert.equal((await compare(alpha, delta)).state, 'ok');
+    assert.deepEqual(await compare(gamma, delta), { state: 'missing' });
+    await assert.rejects(list(gamma), /invalid cursor/);
+    const store = createReleaseHistoryStore(d.db);
+    await d.client.exec('set role elzero_api');
+    try {
+      assert.deepEqual(await store.compare(gamma, delta), {
+        state: 'missing',
+      });
+    } finally {
+      await d.client.exec('reset role');
+    }
+  } finally {
+    await d.close();
+  }
+});

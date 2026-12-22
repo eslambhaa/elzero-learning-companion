@@ -200,7 +200,7 @@ const messageOf = (error: unknown) =>
 
 // --- AC1: journal, file, table ----------------------------------------------
 
-test('AC1: journal has 0033_certificate_public_links once, idx 33, when 1766534400000, right after 0032_code_drafts, followed only by 0034_lesson_read_ids', () => {
+test('AC1: journal has 0033_certificate_public_links once, idx 33, when 1766534400000, right after 0032_code_drafts, followed only by 0034_lesson_read_ids and 0035_content_removal', () => {
   const entries = journal();
   const mine = entries.filter((e) => e.tag === tag);
   assert.equal(mine.length, 1, 'one 0033_certificate_public_links entry');
@@ -208,11 +208,16 @@ test('AC1: journal has 0033_certificate_public_links once, idx 33, when 17665344
   assert.ok(existsSync(migrationPath), 'SQL file');
   assert.equal(entry.idx, 33, 'idx 33');
   assert.equal(entry.when, when, 'when');
-  // Only 0034_lesson_read_ids (#81b) may follow 0033.
+  // Only 0034_lesson_read_ids (#81b) and 0035_content_removal
+  // (admin-unpublish) may follow 0033.
+  const following: Record<number, string> = {
+    34: '0034_lesson_read_ids',
+    35: '0035_content_removal',
+  };
   const later = entries.filter((e) => e.idx > entry.idx);
   assert.ok(
-    later.every((e) => e.idx === 34 && e.tag === '0034_lesson_read_ids'),
-    'only 0034_lesson_read_ids comes after 0033',
+    later.every((e) => following[e.idx] === e.tag),
+    'only 0034_lesson_read_ids and 0035_content_removal come after 0033',
   );
   assert.equal(
     entries.find((e) => e.idx === 32)?.tag,

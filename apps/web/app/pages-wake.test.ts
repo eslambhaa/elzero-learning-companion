@@ -514,7 +514,8 @@ const unchanged: [string, string][] = [
   ],
   [
     './api-client.ts',
-    '02caecdc9c093916956a4b4ae2a20f3b9ce738a88c593302b2a02f05ce088757',
+    // re-taken for admin-unpublish
+    'fc82bf0b0b608bb861b1098c99315dfcaeaeab348c39a5adb1e4037499d0e77d',
   ],
   [
     './supabase-server.ts',
@@ -690,7 +691,8 @@ test('AC1: under apps/web/app/, tests aside, only the six files of §4 change (n
       './',
       (rel) => !/\.test\.tsx?$/.test(rel) && !changedFiles.includes(rel),
     ),
-    '399aa536814453fd6da73b7261ef9ffe55847b787eb45ad3e624c05e5687beb4',
+    // re-taken for admin-unpublish
+    'fe554618cd91c9fd9429cbd7a7a0e481e64e3f90fcfab8c11794d2c14c25562e',
   );
   for (const path of changedFiles)
     assert.ok(existsSync(new URL(path, import.meta.url)), path);
@@ -2021,11 +2023,13 @@ test('AC20: supabase/, .github/, apps/api/ and packages/ are unchanged (build ou
     ],
     [
       '../../api/',
-      '782d77dcc5b05b00439dfd4bf541b03678d36559806a8b6293de5965ad8dbea9',
+      // re-taken for admin-unpublish
+      '9dd8c19b0b40141153533fbf9899bd4cef36e35516ac8df2ecff8c4e72542f70',
     ],
     [
       '../../../packages/',
-      '4910a410623712e9127d167b31fa4c72ca2595a8cb88a7210df49aa521c118e5',
+      // re-taken for admin-unpublish
+      'c7effe278263556315197fa3cc1f5c2390d5ca62b7427400e8fb1d1541861040',
     ],
   ] as const)
     assert.equal(treeDigest(path), digest, `${path} is unchanged`);

@@ -10,6 +10,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import {
   importContentDraft,
+  removeContentVersion,
   transitionContentDraft,
   type AdminError,
 } from '../api-client';
@@ -99,5 +100,26 @@ export async function changeDraft(
   );
   if (!result.ok) return result.error;
   revalidatePath('/admin');
+  return 'saved';
+}
+
+// Withdraw a publication (publisher) or discard a never-published draft
+// (editor). Both need the ticked confirmation. A discarded draft leaves the
+// list, so the page goes back to /admin.
+export async function removeContent(
+  action: 'withdraw' | 'discard',
+  id: string,
+  _previous: AdminActionState,
+  form: FormData,
+): Promise<AdminActionState> {
+  const target = contentAdminTargetSchema.safeParse({ id });
+  if (!target.success || (action !== 'withdraw' && action !== 'discard')) {
+    return 'invalid';
+  }
+  if (form.get('confirmed') !== 'yes') return 'invalid';
+  const result = await removeContentVersion(target.data.id, action);
+  if (!result.ok) return result.error;
+  revalidatePath('/admin');
+  if (action === 'discard') redirect('/admin');
   return 'saved';
 }
