@@ -204,15 +204,14 @@ test('AC1: journal has 0029_analytics once, right after 0028_notifications, foll
     33: '0033_certificate_public_links',
     34: '0034_lesson_read_ids',
     35: '0035_content_removal', // admin-unpublish
-    36: '0036_assignment_review', // may be absent; a present one must match
-    37: '0037_friend_challenges', // may be absent; a present one must match
-    38: '0038_planner_schedule', // may be absent; a present one must match
-    39: '0039_project_showcase', // may be absent; a present one must match
+    36: '0036_assignment_review',
+    37: '0037_friend_challenges',
+    38: '0038_planner_schedule',
   };
   const later = entries.filter((e) => e.idx > entry.idx);
   assert.ok(
     later.every((e) => following[e.idx] === e.tag),
-    'only 0030_audit_uuid_ids, 0031_idempotency_key_retention, 0032_code_drafts, 0033_certificate_public_links, 0034_lesson_read_ids and 0035_content_removal come after 0029',
+    'only 0030_audit_uuid_ids, 0031_idempotency_key_retention, 0032_code_drafts, 0033_certificate_public_links, 0034_lesson_read_ids, 0035_content_removal, 0036_assignment_review, 0037_friend_challenges and 0038_planner_schedule come after 0029',
   );
   const prior = entries.find((e) => e.idx === 28);
   assert.equal(prior?.tag, '0028_notifications', 'stacked on 0028');

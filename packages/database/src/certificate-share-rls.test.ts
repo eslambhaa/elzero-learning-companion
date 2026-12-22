@@ -208,20 +208,19 @@ test('AC1: journal has 0033_certificate_public_links once, idx 33, when 17665344
   assert.ok(existsSync(migrationPath), 'SQL file');
   assert.equal(entry.idx, 33, 'idx 33');
   assert.equal(entry.when, when, 'when');
-  // Only 0034_lesson_read_ids (#81b) and 0035_content_removal
-  // (admin-unpublish) may follow 0033.
+  // Only 0034_lesson_read_ids (#81b), 0035_content_removal
+  // (admin-unpublish), 0036_assignment_review (#41) and 0037_friend_challenges (#123) may follow 0033.
   const following: Record<number, string> = {
     34: '0034_lesson_read_ids',
-    35: '0035_content_removal',
-    36: '0036_assignment_review', // may be absent; a present one must match
-    37: '0037_friend_challenges', // may be absent; a present one must match
-    38: '0038_planner_schedule', // may be absent; a present one must match
-    39: '0039_project_showcase', // may be absent; a present one must match
+    35: '0035_content_removal', // admin-unpublish
+    36: '0036_assignment_review',
+    37: '0037_friend_challenges',
+    38: '0038_planner_schedule',
   };
   const later = entries.filter((e) => e.idx > entry.idx);
   assert.ok(
     later.every((e) => following[e.idx] === e.tag),
-    'only 0034_lesson_read_ids and 0035_content_removal come after 0033',
+    'only 0034_lesson_read_ids, 0035_content_removal, 0036_assignment_review, 0037_friend_challenges and 0038_planner_schedule come after 0033',
   );
   assert.equal(
     entries.find((e) => e.idx === 32)?.tag,

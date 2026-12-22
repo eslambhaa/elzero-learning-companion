@@ -35,14 +35,26 @@ const formatters = (locale: Locale) => ({
 export function AssignmentName({
   locale,
   assignment,
+  withKey = false,
 }: {
   locale: Locale;
   assignment: QueueAssignment;
+  /** Follows the title with the key, so rows with the same title differ. */
+  withKey?: boolean;
 }) {
   const title =
     locale === 'ar'
       ? (assignment.titleAr ?? assignment.titleEn)
       : (assignment.titleEn ?? assignment.titleAr);
+  if (title && withKey)
+    return (
+      <>
+        <bdi dir="auto">{title}</bdi>{' '}
+        <bdi dir="ltr" className="mono">
+          {assignment.key}
+        </bdi>
+      </>
+    );
   if (title) return <bdi dir="auto">{title}</bdi>;
   return (
     <bdi dir="ltr" className="mono">
@@ -173,7 +185,11 @@ export function ReviewQueueView({
     return (
       <tr key={check.jobId}>
         <td data-label={q.assignmentColumn} id={nameId}>
-          <AssignmentName locale={locale} assignment={check.assignment} />
+          <AssignmentName
+            locale={locale}
+            assignment={check.assignment}
+            withKey
+          />
         </td>
         <td data-label={q.attemptsColumn}>
           {numbers.format(check.attemptCount)}
@@ -250,6 +266,7 @@ export function ReviewQueueView({
                         <AssignmentName
                           locale={locale}
                           assignment={review.assignment}
+                          withKey
                         />
                       </td>
                       <td data-label={q.typeColumn}>

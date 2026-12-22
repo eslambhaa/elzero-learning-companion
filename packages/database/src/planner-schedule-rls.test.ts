@@ -38,14 +38,13 @@ const q = (text: string, params: unknown[] = [], d: Db = database) =>
 const tag = '0038_planner_schedule';
 const idx = 38;
 const when = 1766966400000;
-// The shared allowed-followers map of the spec: an entry may be absent, but
-// a present one must match.
+// The entries around 0038 on the integration branch: each must match, and
+// nothing follows 0038 yet.
 const allowed: Record<number, string> = {
   35: '0035_content_removal',
   36: '0036_assignment_review',
   37: '0037_friend_challenges',
   38: '0038_planner_schedule',
-  39: '0039_project_showcase',
 };
 const roles = ['anon', 'authenticated', 'service_role', 'elzero_api'] as const;
 const fiveRoles = ['public', ...roles] as const;
@@ -367,7 +366,7 @@ test(`#84c A6 A33: journal has ${tag} once, idx ${idx}, when ${when}, last, with
   const later = entries.filter((e) => e.idx > idx);
   assert.ok(
     later.every((e) => allowed[e.idx] === e.tag),
-    'only 0039_project_showcase may follow 0038',
+    'no entry follows 0038',
   );
   for (const e of entries)
     if (allowed[e.idx] !== undefined)

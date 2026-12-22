@@ -390,6 +390,7 @@ export {
   createCommunityStore,
   type CommunityFailure,
   type CommunityStore,
+  type FriendChallengeRow,
 } from './community.js';
 export {
   createChallengeStore,

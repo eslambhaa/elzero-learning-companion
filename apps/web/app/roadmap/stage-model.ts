@@ -24,6 +24,14 @@ export type StageGroup = {
   lessonKey: string | null;
   /** The group's assignments page on Elzero Web School. */
   assignmentsUrl: string | null;
+  /** The group's assignments by position, linked on our site (#41). */
+  assignments: StageAssignment[];
+};
+/** An assignment's key and stored titles; no task text. */
+export type StageAssignment = {
+  key: string;
+  titleEn: string | null;
+  titleAr: string | null;
 };
 export type StageDetail = StageSummary & {
   sourceUrl: string | null;

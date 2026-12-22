@@ -35,6 +35,7 @@ const text = {
     position: (k: number, n: number) => `Lesson ${k} of ${n}`,
     assignments: 'Assignments',
     opensElzero: '(opens Elzero Web School)',
+    onElzero: 'on Elzero Web School',
     lessonGroups: (course: React.ReactNode) => <>{course} lesson groups</>,
     focus: 'Focus mode',
     exitFocus: 'Exit focus mode',
@@ -97,6 +98,7 @@ const text = {
     position: (k: number, n: number) => `الدرس ${k} من ${n}`,
     assignments: 'تكليفات الدروس',
     opensElzero: '(يفتح موقع أكاديمية الزيرو)',
+    onElzero: 'على موقع أكاديمية الزيرو',
     lessonGroups: (course: React.ReactNode) => <>مجموعات دروس {course}</>,
     focus: 'وضع التركيز',
     exitFocus: 'إنهاء وضع التركيز',
@@ -809,8 +811,7 @@ function Outline({
       <span className="visually-hidden">{t.position(place, rows.length)}</span>
     </span>
   );
-  const assignments =
-    group && group.assignmentsUrl && group.assignmentCount > 0 ? group : null;
+  const assignments = group && group.assignments.length > 0 ? group : null;
 
   return (
     <nav className="lesson-outline" aria-labelledby={`${id}-title`}>
@@ -871,11 +872,9 @@ function Outline({
       </ol>
       <div className="lesson-outline-links">
         {assignments && (
-          <a
+          <Link
             className="lesson-outline-assignments"
-            href={assignments.assignmentsUrl!}
-            target="_blank"
-            rel="noopener noreferrer"
+            href={`/assignments/${encodeURIComponent(assignments.assignments[0]!.key)}`}
           >
             <Icon name="code" />
             <span>
@@ -885,6 +884,16 @@ function Outline({
               </bdi>{' '}
               {`(${countLabel(locale, 'assignment', assignments.assignmentCount)})`}
             </span>
+          </Link>
+        )}
+        {assignments && assignments.assignmentsUrl && (
+          <a
+            className="lesson-outline-elzero"
+            href={assignments.assignmentsUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {t.onElzero}
             <span className="visually-hidden"> {t.opensElzero}</span>
             <ExternalIcon />
           </a>
