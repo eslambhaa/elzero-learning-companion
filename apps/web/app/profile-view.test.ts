@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import Module, { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import * as React from 'react';
@@ -2318,14 +2319,52 @@ test('AC30: every pill link is at least 44px tall at 920px and below', () => {
 
 // --- AC 34: boundaries ---------------------------------------------------------------------
 
+/**
+ * The files git tracks under a folder, relative to it, in the order a sorted
+ * walk visits them (folder by folder), or null outside a git checkout.
+ * Untracked local files (a .env, .DS_Store) never count.
+ */
+function trackedFiles(root: string): string[] | null {
+  let out: string;
+  try {
+    out = execFileSync('git', ['ls-files', '-z', '--', '.'], {
+      cwd: root,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
+  } catch {
+    return null;
+  }
+  const order = (a: string, b: string) => {
+    const x = a.split('/');
+    const y = b.split('/');
+    for (let i = 0; i < Math.min(x.length, y.length); i++)
+      if (x[i] !== y[i]) return x[i]! < y[i]! ? -1 : 1;
+    return x.length - y.length;
+  };
+  return out
+    .split('\0')
+    .filter(Boolean)
+    .filter((rel) => {
+      const full = `${root}/${rel}`;
+      return existsSync(full) && statSync(full).isFile();
+    })
+    .sort(order);
+}
+/** The tracked files directly in a folder, by name and bytes. */
 const dirDigest = (path: string) => {
-  const dir = new URL(path, import.meta.url);
+  const root = fileURLToPath(new URL(path, import.meta.url)).replace(/\/$/, '');
   const hash = createHash('sha256');
-  for (const name of readdirSync(dir).sort()) {
-    const file = new URL(name, dir);
-    if (!statSync(file).isFile()) continue;
+  const names =
+    trackedFiles(root)?.filter((rel) => !rel.includes('/')) ??
+    readdirSync(root)
+      .sort()
+      .filter(
+        (name) => name !== '.DS_Store' && statSync(`${root}/${name}`).isFile(),
+      );
+  for (const name of names) {
     hash.update(`${name}\n`);
-    hash.update(readFileSync(file));
+    hash.update(readFileSync(`${root}/${name}`));
   }
   return hash.digest('hex');
 };

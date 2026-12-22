@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import Module, { createRequire } from 'node:module';
@@ -794,21 +795,60 @@ test('AC17: no inline style in the new or changed files', () => {
     assert.doesNotMatch(read(path), /\bstyle=/, path);
 });
 
-/** Every file under a folder, sorted by relative path, names and bytes. */
+/**
+ * The files git tracks under a folder, relative to it, in the order a sorted
+ * walk visits them (folder by folder), or null outside a git checkout.
+ * Untracked local files (a .env, .DS_Store) never count.
+ */
+function trackedFiles(root: string): string[] | null {
+  let out: string;
+  try {
+    out = execFileSync('git', ['ls-files', '-z', '--', '.'], {
+      cwd: root,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
+  } catch {
+    return null;
+  }
+  const order = (a: string, b: string) => {
+    const x = a.split('/');
+    const y = b.split('/');
+    for (let i = 0; i < Math.min(x.length, y.length); i++)
+      if (x[i] !== y[i]) return x[i]! < y[i]! ? -1 : 1;
+    return x.length - y.length;
+  };
+  return out
+    .split('\0')
+    .filter(Boolean)
+    .filter((rel) => {
+      const full = `${root}/${rel}`;
+      return existsSync(full) && statSync(full).isFile();
+    })
+    .sort(order);
+}
+/** Every tracked file under a folder, sorted by relative path, names and bytes. */
 function treeDigest(path: string): string {
-  const root = fileURLToPath(new URL(path, import.meta.url));
+  const root = fileURLToPath(new URL(path, import.meta.url)).replace(/\/$/, '');
   const hash = createHash('sha256');
+  const add = (rel: string) => {
+    hash.update(`${rel}\n`);
+    hash.update(readFileSync(`${root}/${rel}`));
+  };
+  const tracked = trackedFiles(root);
+  if (tracked) {
+    for (const rel of tracked) add(rel);
+    return hash.digest('hex');
+  }
   const walk = (dir: string, rel: string) => {
     for (const name of readdirSync(dir).sort()) {
+      if (name === '.DS_Store') continue;
       const full = `${dir}/${name}`;
       if (statSync(full).isDirectory()) walk(full, `${rel}${name}/`);
-      else {
-        hash.update(`${rel}${name}\n`);
-        hash.update(readFileSync(full));
-      }
+      else add(`${rel}${name}`);
     }
   };
-  walk(root.replace(/\/$/, ''), '');
+  walk(root, '');
   return hash.digest('hex');
 }
 // Whole trees on main (86f4f93). profile-view.test.ts AC34 covers

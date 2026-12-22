@@ -1,7 +1,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
 import Module, { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import * as React from 'react';
@@ -578,22 +588,69 @@ const skipped = (name: string) =>
   name === '.turbo' ||
   name === '.next' ||
   name.endsWith('.tsbuildinfo');
-/** Every file under a folder (build output aside), by relative path and bytes. */
+// Local files the documented setup creates and .gitignore keeps out of the
+// repo (docs/environments.md): only used when git can't list the tree.
+const localOnly = (name: string) =>
+  name === 'coverage' ||
+  name === '.DS_Store' ||
+  name === 'signing_keys.json' ||
+  name.endsWith('.pem') ||
+  (/^\.env(\..*)?$/.test(name) && !/^\.env(\..*)?\.example$/.test(name));
+/**
+ * The files git tracks under a folder, relative to it, in the order a sorted
+ * walk visits them (folder by folder), or null outside a git checkout.
+ * Untracked files, such as a local .env or signing key, never count.
+ */
+function trackedFiles(root: string): string[] | null {
+  let out: string;
+  try {
+    out = execFileSync('git', ['ls-files', '-z', '--', '.'], {
+      cwd: root,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
+  } catch {
+    return null;
+  }
+  const order = (a: string, b: string) => {
+    const x = a.split('/');
+    const y = b.split('/');
+    for (let i = 0; i < Math.min(x.length, y.length); i++)
+      if (x[i] !== y[i]) return x[i]! < y[i]! ? -1 : 1;
+    return x.length - y.length;
+  };
+  return out
+    .split('\0')
+    .filter(Boolean)
+    .filter((rel) => {
+      const full = `${root}/${rel}`;
+      return existsSync(full) && statSync(full).isFile();
+    })
+    .sort(order);
+}
+/** Every tracked file under a folder (build output aside), by relative path and bytes. */
 function treeDigest(
   path: string,
   keep: (rel: string) => boolean = () => true,
 ): string {
   const root = fileURLToPath(new URL(path, import.meta.url)).replace(/\/$/, '');
   const hash = createHash('sha256');
+  const add = (rel: string) => {
+    hash.update(`${rel}\n`);
+    hash.update(readFileSync(`${root}/${rel}`));
+  };
+  const tracked = trackedFiles(root);
+  if (tracked) {
+    for (const rel of tracked)
+      if (!rel.split('/').some(skipped) && keep(rel)) add(rel);
+    return hash.digest('hex');
+  }
   const walk = (dir: string, rel: string) => {
     for (const name of readdirSync(dir).sort()) {
-      if (skipped(name)) continue;
+      if (skipped(name) || localOnly(name)) continue;
       const full = `${dir}/${name}`;
       if (statSync(full).isDirectory()) walk(full, `${rel}${name}/`);
-      else if (keep(`${rel}${name}`)) {
-        hash.update(`${rel}${name}\n`);
-        hash.update(readFileSync(full));
-      }
+      else if (keep(`${rel}${name}`)) add(`${rel}${name}`);
     }
   };
   walk(root, '');
@@ -1973,3 +2030,39 @@ test('AC20: supabase/, .github/, apps/api/ and packages/ are unchanged (build ou
   ] as const)
     assert.equal(treeDigest(path), digest, `${path} is unchanged`);
 });
+
+const hasGit = (() => {
+  try {
+    execFileSync('git', ['--version'], { stdio: 'ignore' });
+    return true;
+  } catch {
+    return false;
+  }
+})();
+test(
+  'AC20: an untracked local file (.env.local, signing_keys.json) in a hashed folder leaves its digest alone',
+  { skip: !hasGit },
+  () => {
+    const dir = mkdtempSync(`${tmpdir()}/tree-digest-`);
+    try {
+      const git = (...args: string[]) =>
+        execFileSync('git', args, { cwd: dir, stdio: 'ignore' });
+      git('init', '-q');
+      writeFileSync(`${dir}/index.ts`, 'export {};\n');
+      git('add', 'index.ts');
+      const before = treeDigest(`${dir}/`);
+      writeFileSync(`${dir}/.env.local`, 'SECRET=local\n');
+      writeFileSync(`${dir}/signing_keys.json`, '[]\n');
+      writeFileSync(`${dir}/scratch.ts`, 'export {};\n');
+      assert.equal(
+        treeDigest(`${dir}/`),
+        before,
+        'untracked files are skipped',
+      );
+      writeFileSync(`${dir}/index.ts`, 'export const changed = 1;\n');
+      assert.notEqual(treeDigest(`${dir}/`), before, 'a tracked edit counts');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  },
+);
