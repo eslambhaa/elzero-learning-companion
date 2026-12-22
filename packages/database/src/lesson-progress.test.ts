@@ -1,8 +1,14 @@
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { eq } from 'drizzle-orm';
-import { createLessonProgressStore, createStageAccessStore } from './index.js';
+import {
+  createLessonProgressStore,
+  createProgressStore,
+  createStageAccessStore,
+} from './index.js';
+import { migrationsFolder } from './migrations.js';
 import {
   contentItems,
   contentVersions,
@@ -17,7 +23,6 @@ type Fixture = Awaited<ReturnType<typeof createTestDatabase>>;
 type Item = [stageKey: string, itemKey: string, kind: 'lesson' | 'assignment'];
 let database: Fixture;
 let current: Awaited<ReturnType<typeof seedVersion>>;
-let draft: typeof current;
 let archived: typeof current;
 let other: typeof current;
 
@@ -100,13 +105,23 @@ before(async () => {
     .insert(tracks)
     .values([{ key: 'front-end' }, { key: 'other' }])
     .returning();
-  archived = await seedVersion(frontEnd.id, 'old', items);
+  // Each non-published version also has a lesson key of its own (#81b).
+  archived = await seedVersion(frontEnd.id, 'old', [
+    ...items,
+    ['base', 'archived-only', 'lesson'],
+  ]);
   await setStatus(archived.version, 'published');
   await setStatus(archived.version, 'archived');
   current = await seedVersion(frontEnd.id, 'current', items);
   await setStatus(current.version, 'published');
-  draft = await seedVersion(frontEnd.id, 'next', items);
-  other = await seedVersion(otherTrack.id, 'other', items);
+  await seedVersion(frontEnd.id, 'next', [
+    ...items,
+    ['base', 'draft-only', 'lesson'],
+  ]);
+  other = await seedVersion(otherTrack.id, 'other', [
+    ...items,
+    ['base', 'other-only', 'lesson'],
+  ]);
   await setStatus(other.version, 'published');
 });
 after(async () => database.close());
@@ -121,14 +136,52 @@ async function asApi<T>(fn: () => Promise<T>) {
   }
 }
 
+// #81b AC5: the store takes the lesson key, not the item id.
 const complete = (
   userId: string,
-  lessonId: string,
+  lessonKey: string,
   key: string = randomUUID(),
 ) =>
   asApi(() =>
-    createLessonProgressStore(database.db).complete(userId, lessonId, key),
+    createLessonProgressStore(database.db).complete(userId, lessonKey, key),
   );
+// The ok result as #81b shapes it (stageAccess may be 'unknown').
+type Done = {
+  outcome: 'ok';
+  stageAccess: string;
+  record: {
+    evidenceSource: string;
+    verificationStatus: string;
+    completedAt: unknown;
+  };
+};
+const done = (result: Awaited<ReturnType<typeof complete>>) => {
+  assert.equal(result.outcome, 'ok', JSON.stringify(result));
+  return result as unknown as Done;
+};
+const newUser = async () => {
+  const user = randomUUID();
+  await database.client.query('insert into auth.users (id) values ($1)', [
+    user,
+  ]);
+  return user;
+};
+async function rowsOf(userId: string) {
+  const { rows } = await database.client.query<{
+    version: string;
+    item: string;
+    stage: string;
+    source: string;
+    status: string;
+  }>(
+    `select content_version_id version, content_item_id item,
+        stage_version_id stage, evidence_source source,
+        verification_status status
+       from public.lesson_progress where user_id = $1 order by completed_at`,
+    [userId],
+  );
+  return rows;
+}
 
 async function count(table: string, userId?: string) {
   const { rows } = await database.client.query<{ n: number }>(
@@ -250,48 +303,48 @@ test('evidence source and verification status accept only self-reported, unverif
   );
 });
 
-test('the store records a lesson in an available stage once', async () => {
+test('#81b AC5: the store records a lesson by key in an available stage once', async () => {
   const key = randomUUID();
-  const first = await complete(
-    database.userA,
-    current.items['lesson-one'],
-    key,
-  );
-  assert.equal(first.outcome, 'ok');
-  assert.ok(first.outcome === 'ok');
-  assert.deepEqual(
-    { ...first.record, completedAt: null },
-    {
-      lessonId: current.items['lesson-one'],
-      evidenceSource: 'self_report',
-      verificationStatus: 'unverified',
-      completedAt: null,
-    },
-  );
+  const first = done(await complete(database.userA, 'lesson-one', key));
   assert.equal(first.stageAccess, 'available');
+  assert.equal(first.record.evidenceSource, 'self_report');
+  assert.equal(first.record.verificationStatus, 'unverified');
+  assert.ok(first.record.completedAt instanceof Date);
   assert.deepEqual(
-    await complete(database.userA, current.items['lesson-one'], key),
+    await complete(database.userA, 'lesson-one', key),
     first,
+    'idempotent replay',
   );
   assert.deepEqual(
-    await complete(database.userA, current.items['lesson-one']),
+    await complete(database.userA, 'lesson-one'),
     first,
+    'a new key for a done lesson returns the same record',
   );
-  assert.equal(await count('public.lesson_progress', database.userA), 1);
+  assert.deepEqual(await rowsOf(database.userA), [
+    {
+      version: current.version,
+      item: current.items['lesson-one'],
+      stage: current.stages.base,
+      source: 'self_report',
+      status: 'unverified',
+    },
+  ]);
   assert.equal(
     await count('lesson_progress_private.idempotency_keys', database.userA),
     2,
   );
 });
 
-test('concurrent completions leave exactly one row', async () => {
+test('#81b AC5: concurrent completions by key leave exactly one row', async () => {
   const lesson = current.items['lesson-two'];
   const key = randomUUID();
   const same = await Promise.all(
-    Array.from({ length: 5 }, () => complete(database.userB, lesson, key)),
+    Array.from({ length: 5 }, () =>
+      complete(database.userB, 'lesson-two', key),
+    ),
   );
   const different = await Promise.all(
-    Array.from({ length: 5 }, () => complete(database.userB, lesson)),
+    Array.from({ length: 5 }, () => complete(database.userB, 'lesson-two')),
   );
   for (const result of [...same, ...different]) {
     assert.deepEqual(result, same[0]);
@@ -304,21 +357,23 @@ test('concurrent completions leave exactly one row', async () => {
   assert.equal(rows.length, 1);
 });
 
-test('refused and unknown lessons store nothing', async () => {
-  const user = randomUUID();
-  await database.client.query('insert into auth.users (id) values ($1)', [
-    user,
-  ]);
+test('#81b AC5/AC6: not-found and locked lessons store nothing', async () => {
+  const user = await newUser();
   const key = 'refused-key';
   for (const [lesson, outcome] of [
-    [current.items.task, 'not_found'],
-    [draft.items['lesson-one'], 'not_found'],
-    [archived.items['lesson-one'], 'not_found'],
-    [other.items['lesson-one'], 'not_found'],
+    ['task', 'not_found'],
+    ['draft-only', 'not_found'],
+    ['archived-only', 'not_found'],
+    ['other-only', 'not_found'],
+    ['nope', 'not_found'],
+    // The old UUID form is not a lesson key.
+    [current.items['lesson-one'], 'not_found'],
     [randomUUID(), 'not_found'],
-    ['not-a-uuid', 'not_found'],
-    [current.items['lesson-three'], 'locked'],
-    [current.items['lesson-four'], 'unknown'],
+    ['Not A Key', 'not_found'],
+    ['../lesson-one', 'not_found'],
+    ['', 'not_found'],
+    ['a'.repeat(101), 'not_found'],
+    ['lesson-three', 'locked'],
   ]) {
     assert.deepEqual(await complete(user, lesson, key), { outcome }, lesson);
   }
@@ -328,29 +383,48 @@ test('refused and unknown lessons store nothing', async () => {
     0,
   );
   // A refused key stays free for a later request.
-  assert.equal(
-    (await complete(user, current.items['lesson-one'], key)).outcome,
-    'ok',
-  );
+  assert.equal((await complete(user, 'lesson-one', key)).outcome, 'ok');
 });
 
-test('a key reused for another lesson is a conflict that writes nothing', async () => {
-  const user = randomUUID();
-  await database.client.query('insert into auth.users (id) values ($1)', [
-    user,
-  ]);
+test('#81b AC6: a lesson in a stage with no reviewed rule (unknown) is recorded', async () => {
+  const user = await newUser();
   const key = randomUUID();
-  assert.equal(
-    (await complete(user, current.items['lesson-one'], key)).outcome,
-    'ok',
-  );
-  assert.deepEqual(await complete(user, current.items['lesson-two'], key), {
+  const result = done(await complete(user, 'lesson-four', key));
+  assert.equal(result.stageAccess, 'unknown');
+  assert.equal(result.record.evidenceSource, 'self_report');
+  assert.equal(result.record.verificationStatus, 'unverified');
+  assert.deepEqual(await rowsOf(user), [
+    {
+      version: current.version,
+      item: current.items['lesson-four'],
+      stage: current.stages.absent,
+      source: 'self_report',
+      status: 'unverified',
+    },
+  ]);
+  assert.deepEqual(await complete(user, 'lesson-four', key), result);
+  assert.equal(await count('public.lesson_progress', user), 1);
+});
+
+test('#81b AC5: a key reused for another lesson is a conflict that writes nothing', async () => {
+  const user = await newUser();
+  const key = randomUUID();
+  assert.equal((await complete(user, 'lesson-one', key)).outcome, 'ok');
+  assert.deepEqual(await complete(user, 'lesson-two', key), {
     outcome: 'key_conflict',
   });
   assert.equal(await count('public.lesson_progress', user), 1);
   assert.equal(
     await count('lesson_progress_private.idempotency_keys', user),
     1,
+  );
+});
+
+test('#81b AC5: an invalid learner id or idempotency key throws before any read', async () => {
+  await assert.rejects(complete('not-a-uuid', 'lesson-one'), /learner id/);
+  await assert.rejects(
+    complete(database.userA, 'lesson-one', 'short'),
+    /idempotency key/,
   );
 });
 
@@ -376,15 +450,18 @@ test('learners read only their own completions under RLS', async () => {
   }
 });
 
-test('completing every lesson in a stage awards no stage progress or access', async () => {
-  const user = randomUUID();
-  await database.client.query('insert into auth.users (id) values ($1)', [
-    user,
-  ]);
-  for (const key of ['lesson-one', 'lesson-two']) {
-    assert.equal((await complete(user, current.items[key])).outcome, 'ok');
+test('#81b AC10: completing lessons, every lesson of a stage included, awards no stage progress, access, XP or streak', async () => {
+  const user = await newUser();
+  for (const key of ['lesson-one', 'lesson-two', 'lesson-four']) {
+    assert.equal((await complete(user, key)).outcome, 'ok', key);
   }
   assert.equal(await count('public.stage_progress'), 0);
+  for (const table of [
+    'public.stage_progress',
+    'public.xp_ledger',
+    'public.streak_days',
+  ])
+    assert.equal(await count(table, user), 0, table);
   assert.equal(
     await asApi(() =>
       createStageAccessStore(database.db).get(
@@ -395,7 +472,61 @@ test('completing every lesson in a stage awards no stage progress or access', as
     ),
     'locked',
   );
-  assert.deepEqual(await complete(user, current.items['lesson-three']), {
+  assert.deepEqual(await complete(user, 'lesson-three'), {
     outcome: 'locked',
   });
+});
+
+test('#81b AC10: the Part A code paths never reference XP, streak or stage progress', () => {
+  const code = (path: string | URL) =>
+    readFileSync(path, 'utf8')
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/\/\/.*$/gm, '')
+      .replace(/--.*$/gm, '');
+  for (const path of [
+    new URL('./lesson-read.ts', import.meta.url),
+    new URL('./lesson-progress.ts', import.meta.url),
+    `${migrationsFolder}/0034_lesson_read_ids.sql`,
+  ]) {
+    const text = code(path);
+    for (const name of [
+      /xp_private/,
+      /streak_private/,
+      /recordVerifiedActivity/,
+      /stage_progress/,
+      /stageProgress/,
+      /xp_ledger/,
+      /streak_days/,
+      /['"]\.\/(xp|streak)(\.js)?['"]/,
+    ])
+      assert.doesNotMatch(text, name, `${String(path)}: ${name}`);
+  }
+});
+
+test('#81b AC11: the progress read counts one self-reported lesson after a completion', async () => {
+  const user = await newUser();
+  const progress = () =>
+    asApi(() => createProgressStore(database.db).get(user));
+  const before = await progress();
+  assert.equal(before.evidence.bySource.selfReport, 0);
+  assert.equal(before.completion.full.lessons.completed, 0);
+
+  assert.equal((await complete(user, 'lesson-one')).outcome, 'ok');
+  const after = await progress();
+  assert.equal(after.evidence.bySource.selfReport, 1);
+  assert.equal(after.evidence.byVerification.verified, 0);
+  assert.equal(after.evidence.byVerification.unverified, 1);
+  assert.equal(after.completion.full.lessons.completed, 1);
+  assert.equal(
+    after.completion.full.lessons.required,
+    before.completion.full.lessons.required,
+  );
+
+  // A lesson in an unknown stage counts too; a replay adds nothing.
+  assert.equal((await complete(user, 'lesson-four')).outcome, 'ok');
+  assert.equal((await complete(user, 'lesson-one')).outcome, 'ok');
+  const twice = await progress();
+  assert.equal(twice.evidence.bySource.selfReport, 2);
+  assert.equal(twice.evidence.byVerification.verified, 0);
+  assert.equal(twice.completion.full.lessons.completed, 2);
 });

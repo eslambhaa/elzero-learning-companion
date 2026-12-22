@@ -100,7 +100,7 @@ erDiagram
 | GET | `/v1/tracks/:trackId` | Roadmap and active version | Optional visitor |
 | GET | `/v1/stages/:id` | Stage preview/full details | Optional visitor |
 | GET | `/v1/lessons/:id` | Video/source/task metadata | Access-aware |
-| PUT | `/v1/lessons/:id/progress` | Self-reported completion | User + unlocked |
+| PUT | `/v1/lessons/:id/progress` | Self-reported completion, by lesson key | User + not locked |
 | PUT | `/v1/lessons/:id/notes` | Version-aware draft save | User + owner |
 | POST | `/v1/submissions` | Submit repo / task evidence | User + allowed |
 | GET | `/v1/submissions/:id` | Status and feedback | Owner / reviewer |

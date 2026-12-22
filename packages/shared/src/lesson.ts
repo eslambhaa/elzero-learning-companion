@@ -5,7 +5,22 @@ const titles = { titleAr: contentTitleSchema, titleEn: contentTitleSchema };
 const hasTitle = (value: { titleAr: string | null; titleEn: string | null }) =>
   value.titleAr !== null || value.titleEn !== null;
 const lessonNumberSchema = z.number().int().positive();
+// The learner's own completion of a lesson: always a self-report that nobody
+// verified. The lesson read and the completion write share it.
+export const lessonSelfReportSchema = z
+  .object({
+    status: z.literal('completed'),
+    evidenceSource: z.literal('self_report'),
+    verificationStatus: z.literal('unverified'),
+    completedAt: z.string().datetime(),
+  })
+  .strict();
+export type LessonSelfReport = z.infer<typeof lessonSelfReportSchema>;
 // Item, stage and version ids are deliberately not part of this response.
+// completion and completed are the caller's own, in the published version.
+// The API always sends both. A body without them (an API from before #81b,
+// during a deploy or an API-only rollback) still parses, as not done, so the
+// lesson opens without done marks instead of failing.
 export const lessonResponseSchema = z
   .object({
     lesson: z
@@ -19,6 +34,7 @@ export const lessonResponseSchema = z
           .url()
           .refine((value) => value.startsWith('https://'), 'URL must use https')
           .nullable(),
+        completion: lessonSelfReportSchema.nullable().default(null),
       })
       .strict()
       .refine(hasTitle),
@@ -40,6 +56,7 @@ export const lessonResponseSchema = z
             key: contentKeySchema,
             number: lessonNumberSchema,
             ...titles,
+            completed: z.boolean().default(false),
           })
           .strict()
           .refine(hasTitle),

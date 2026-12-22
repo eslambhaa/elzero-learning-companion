@@ -725,3 +725,41 @@ delete from public.certificate_public_links;
 ```
 
 Removing the feature for good needs a separate reviewed migration (`drop function certificates_private.set_share(uuid, boolean, text), certificates_private.view_shared(text); drop table public.certificate_public_links; drop function public.certificate_public_links_guard();`), together with `delete from drizzle.__drizzle_migrations where created_at = 1766534400000;` to remove the 0033 record (journal entry 33). Never drop the `certificates_private` schema: the 36a and 37c functions live there.
+
+### Lesson read ids migration
+
+Migration `0034_lesson_read_ids` (#81b) must follow `0033_certificate_public_links`; if main moves, renumber it. It replaces one function, `lesson_read.get_lesson(text)`, with `create or replace`: the body is the 0010 body plus the content item id of the lesson (`lesson.id`) and of every outline entry (`outline[].id`). The signature, `stable security definer`, `search_path = ''`, the conflicting-publication check and the elzero.org source filter stay the same, and `create or replace` keeps the owner and the ACL, so only `elzero_api` executes it. No table, index, policy, grant or other function changes, and nothing is backfilled. The API uses the ids on the server only, to read the learner's own completions and to record a completion by lesson key (`PUT /v1/lessons/:id/progress` now takes the key); they are never sent to the browser. The migration runs in one transaction, so a failure changes nothing. It goes to the owner for review before merge; the team never applies it.
+
+Rollout order: merge first, wait until both Render (API) and Vercel (web) show the new deploy live, and only then apply 0034. Never apply 0034 while the API from before #81b is still serving: its strict parser rejects the ids that 0034 adds, so it answers `500` for every lesson read. Render and Vercel deploy the merge by themselves, so the new API runs on the 0010 function for a while: it still opens lessons (none shows as done) and `PUT /v1/lessons/:id/progress` answers `500` until 0034 is applied; no page calls it yet. Apply 0034 soon after both deploys are live, at a quiet time. The API always sends `completion` and `completed`, and the new web treats a lesson body without them as not done, so a new web with the old API still opens lessons, just without done marks. The other way round cannot be fixed in code: the web on main parses the lesson response strictly and rejects the new fields, so while the new API is live and Vercel has not finished, lesson pages may show the lesson load error; it clears once Vercel's deploy is live. If you ever deploy by hand, deploy the API and the web one right after the other, check both are live, and only then apply 0034.
+
+Owner steps:
+
+1. Review the PR: the migration and the `GET /v1/lessons/:id` and `PUT /v1/lessons/:id/progress` routes. Merge only after your yes.
+2. Wait until both deploys show live: the new commit on Render (API) and on Vercel (web). Then as a test learner open one lesson page and see it load (no lesson shows as done yet). Do not go on while either deploy is still running.
+3. In the project folder, get the merged code: `git checkout main && git pull`, then `pnpm install --frozen-lockfile`.
+4. Before you apply it, record the function's current ACL from the owner connection, and keep the `proacl` value it returns to compare with the second check below:
+   `select p.proacl from pg_proc p where p.oid = 'lesson_read.get_lesson(text)'::regprocedure;`
+5. Apply it with the owner connection, as in [deploy](deploy.md) (session pooler, port 5432). Type your own connection string where shown and never paste it into chat or a file in the repo:
+   `MIGRATION_DATABASE_URL='<your owner connection string>' pnpm --filter @elzero/database db:migrate`
+   It prints `Migrations applied.` On `Migrations failed`, nothing changed; send the team the error text without the connection string.
+6. Run `VERIFY_DATABASE_URL='<your owner connection string>' pnpm --filter @elzero/database verify:staging` and the checks below, then as a test learner open one lesson page again and see it load.
+
+Checks:
+
+```sql
+select r.role,
+  has_function_privilege(r.role, 'lesson_read.get_lesson(text)', 'EXECUTE') as can_read
+from (values ('anon'), ('authenticated'), ('service_role'), ('elzero_api')) as r(role);
+
+select p.prosecdef, p.provolatile, p.proconfig, p.proacl
+from pg_proc p where p.oid = 'lesson_read.get_lesson(text)'::regprocedure;
+
+set role elzero_api;
+select lesson_read.get_lesson('<a published lesson key>') -> 'lesson' ->> 'id' as lesson_id,
+  jsonb_array_length(lesson_read.get_lesson('<a published lesson key>') -> 'outline') as outline;
+reset role;
+```
+
+In the first, `can_read` is `true` only for `elzero_api`. The second returns `true`, `s`, `{search_path=""}` and the same `proacl` you recorded in step 3. The sample call returns the lesson's id and the length of its outline; every outline entry has an `id`. `pnpm --filter @elzero/database test` runs the synthetic fixture checks, which apply 0034 alone on a 0033 database and compare every answer with the one before.
+
+To reverse it, re-apply the 0010 function body from the owner connection: copy the `create function lesson_read.get_lesson(lesson_key text) ... $$;` statement from `packages/database/migrations/0010_lesson_read.sql`, change `create function` to `create or replace function`, and run it. The owner and grants stay. Do this before you deploy an API from before #81b, because that API answers `500` for a lesson that carries ids. With the 0010 body, the #81b API still opens lessons (none shows as done) and its completion write answers `500`. Then roll the web and the API back together, both to commits from before #81b: the web from before #81b parses the lesson response strictly, so while it is live with the #81b API every lesson page shows the lesson load error (a #81b web with an older API still opens lessons, without done marks). Check that both deploys finished, then open one lesson. Then remove the record with `delete from drizzle.__drizzle_migrations where created_at = 1766620800000;` (journal entry 34). Recorded completions stay.

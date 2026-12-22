@@ -41,9 +41,9 @@ import {
   codeDraftConflictDetailsSchema,
   codeDraftPutSchema,
   codeDraftResponseSchema,
+  contentKeySchema,
   healthResponseSchema,
   idempotencyKeySchema,
-  lessonIdSchema,
   lessonNotePutSchema,
   lessonNoteResponseSchema,
   lessonProgressPutSchema,
@@ -705,8 +705,9 @@ export function createApp({
               )
             : progressFailed(request, reply),
         handler: async (request, reply) => {
+          // The lesson key, as on every other lesson route.
           const params = request.params as { id?: unknown };
-          const id = lessonIdSchema.safeParse(params.id);
+          const id = contentKeySchema.safeParse(params.id);
           const key = idempotencyKeySchema.safeParse(
             request.headers['idempotency-key'],
           );
@@ -759,14 +760,6 @@ export function createApp({
                   'stage_locked',
                   'Complete the earlier stages first.',
                 );
-              case 'unknown':
-                return problem(
-                  request,
-                  reply,
-                  403,
-                  'stage_access_unknown',
-                  'This stage cannot be recorded yet.',
-                );
               case 'key_conflict':
                 return problem(
                   request,
@@ -778,7 +771,7 @@ export function createApp({
             }
             const { record } = result;
             return lessonProgressResponseSchema.parse({
-              lessonId: record.lessonId,
+              lessonKey: id.data,
               progress: {
                 status: 'completed',
                 evidenceSource: record.evidenceSource,
@@ -835,7 +828,20 @@ export function createApp({
           const current = numbered[position];
           if (!current) throw new Error('Lesson is missing from its outline.');
           return lessonResponseSchema.parse({
-            lesson: { ...lesson, number: current.number },
+            lesson: {
+              ...lesson,
+              number: current.number,
+              completion: lesson.completion
+                ? {
+                    status: 'completed',
+                    evidenceSource: 'self_report',
+                    verificationStatus: 'unverified',
+                    completedAt: new Date(
+                      lesson.completion.completedAt,
+                    ).toISOString(),
+                  }
+                : null,
+            },
             course,
             video: lessonVideo(course.key, current.number),
             outline: numbered,
