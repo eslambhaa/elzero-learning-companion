@@ -747,3 +747,171 @@ test('round 5: before 0033 exists, find still reads the certificate while get fa
     await early.close();
   }
 });
+
+// --- #176 AC10, AC15: setShare is bounded by local timeouts; no schema change ---
+// Spec: .abdy/jobs/176/spec.md (case 3). setShare runs set_share inside a
+// transaction that first sets `set local statement_timeout` and `set local
+// lock_timeout` to a named constant below the web timeout (3000 ms); a
+// cancelled call (SQLSTATE 57014 or 55P03) rolls back and is
+// CertificateError 'timeout'. The fixtures below are test-only triggers on
+// certificate_public_links, written as the owner and dropped after: one
+// records the timeouts in force while set_share writes, one raises the
+// SQLSTATE a timeout raises. set_share and view_shared are not changed.
+
+const webTimeoutMs = 3000;
+/** A Postgres duration setting ('0', '2s', '1500ms', '1min') in ms. */
+function settingMs(value: unknown): number {
+  const m = /^(\d+)\s*(ms|s|min)?$/.exec(String(value).trim());
+  assert.ok(m, `a duration: ${String(value)}`);
+  const n = Number(m[1]);
+  return m[2] === 'min' ? n * 60_000 : m[2] === 's' ? n * 1000 : n;
+}
+const show = async (name: string) =>
+  (await q(`select current_setting('${name}') as value`)).rows[0]!.value;
+/** Runs `fn` with a trigger on certificate_public_links, then drops it. */
+async function withLinkTrigger<T>(body: string, fn: () => Promise<T>) {
+  await q(`create table if not exists public.share_timeout_probe (
+      op text, statement_timeout text, lock_timeout text)`);
+  await q('truncate public.share_timeout_probe');
+  await q(`create or replace function public.share_timeout_fixture()
+      returns trigger language plpgsql security definer set search_path = ''
+      as $$ begin ${body} return null; end $$`);
+  await q(`create trigger share_timeout_fixture
+      after insert or delete on public.certificate_public_links
+      for each row execute function public.share_timeout_fixture()`);
+  try {
+    return await fn();
+  } finally {
+    await q(
+      'drop trigger share_timeout_fixture on public.certificate_public_links',
+    );
+    await q('drop function public.share_timeout_fixture()');
+  }
+}
+
+test('#176 AC10: setShare sets local statement and lock timeouts below the web timeout while set_share writes, and they do not leak', async () => {
+  const row = await learner('Learner Echo');
+  const code = 'a1b2c3d4e5f6g7h8j9k0mnpq';
+  const before = {
+    statement: await show('statement_timeout'),
+    lock: await show('lock_timeout'),
+  };
+  const probes = await withLinkTrigger(
+    `insert into public.share_timeout_probe values (tg_op,
+       current_setting('statement_timeout'), current_setting('lock_timeout'));`,
+    async () => {
+      await api(() => store().setShare(row.user, true, code));
+      await api(() => store().setShare(row.user, false, code));
+      return (await q('select * from public.share_timeout_probe')).rows;
+    },
+  );
+  assert.deepEqual(
+    probes.map((p) => p.op),
+    ['INSERT', 'DELETE'],
+    'both writes seen',
+  );
+  for (const probe of probes) {
+    for (const name of ['statement_timeout', 'lock_timeout'] as const) {
+      const ms = settingMs(probe[name]);
+      assert.ok(ms > 0, `${String(probe.op)}: ${name} is set`);
+      assert.ok(
+        ms < webTimeoutMs,
+        `${String(probe.op)}: ${name} below the web timeout`,
+      );
+    }
+  }
+  // `set local` inside the transaction: nothing stays on the connection.
+  assert.equal(await show('statement_timeout'), before.statement);
+  assert.equal(await show('lock_timeout'), before.lock);
+});
+
+for (const [sqlstate, name] of [
+  ['57014', 'query_canceled'],
+  ['55P03', 'lock_not_available'],
+] as const)
+  test(`#176 AC10: a set_share cancelled with SQLSTATE ${sqlstate} rolls back and is CertificateError 'timeout'`, async () => {
+    const row = await learner('Learner Foxtrot');
+    const kept = 'b2c3d4e5f6g7h8j9k0mnpqr1';
+    const fresh = 'c3d4e5f6g7h8j9k0mnpqr1s2';
+    await withLinkTrigger(
+      `raise exception 'cancelled by the fixture' using errcode = '${name}';`,
+      async () => {
+        // Enabling: the inserted row is rolled back.
+        const on = await api(() =>
+          store().setShare(row.user, true, fresh),
+        ).catch((e: unknown) => e as Error);
+        assert.ok(on instanceof Error, 'enable rejects');
+        assert.equal((on as Error & { code?: string }).code, 'timeout');
+        assert.ok(
+          on instanceof databasePackage.CertificateError,
+          'a CertificateError',
+        );
+        assert.equal(on.message.includes(row.user), false, 'no user id');
+        assert.equal(on.message.includes(fresh), false, 'no code');
+        assert.deepEqual(await links(row.user), [], 'nothing inserted');
+      },
+    );
+    // Disabling: the deleted row is rolled back.
+    await sqlSet(row.user, true, kept);
+    await withLinkTrigger(
+      `raise exception 'cancelled by the fixture' using errcode = '${name}';`,
+      async () => {
+        await assert.rejects(
+          api(() => store().setShare(row.user, false, kept)),
+          { code: 'timeout' },
+        );
+        assert.equal(
+          (await links(row.user))[0]?.share_code,
+          kept,
+          'the link is still there',
+        );
+      },
+    );
+    // The connection is usable afterwards, with no timeout left on it.
+    await api(() => store().setShare(row.user, false, kept));
+    assert.deepEqual(await links(row.user), []);
+    assert.equal(settingMs(await show('statement_timeout')), 0);
+    assert.equal(settingMs(await show('lock_timeout')), 0);
+  });
+
+test('#176 AC10: other failures keep their kinds inside the transaction', async () => {
+  const none = await newUser();
+  await assert.rejects(
+    api(() => store().setShare(none, true, 'd4e5f6g7h8j9k0mnpqr1s2t3')),
+    { code: 'not_found' },
+  );
+  const revoked = await learner();
+  await revoke(revoked.user);
+  await assert.rejects(
+    api(() => store().setShare(revoked.user, true, 'd4e5f6g7h8j9k0mnpqr1s2t3')),
+    { code: 'revoked' },
+  );
+});
+
+// sha256 of migration 0033 as on main db0af52 (applied; never edited).
+const migration0033Sha256 =
+  '9d63e1d5c571fc383e61d0445ce485b03bb94de49c9ad30b59d8e2de36454cae';
+
+test('#176 AC15: no migration changes set_share, view_shared, their grants or the links table; 0033 is unchanged', async () => {
+  const { createHash } = await import('node:crypto');
+  const { readdirSync } = await import('node:fs');
+  const folder = migrationsFolder;
+  const file0033 = readFileSync(
+    `${folder}/0033_certificate_public_links.sql`,
+    'utf8',
+  );
+  assert.equal(
+    createHash('sha256').update(file0033).digest('hex'),
+    migration0033Sha256,
+    '0033 is not edited',
+  );
+  const later = readdirSync(folder).filter(
+    (name) => /^\d{4}_.*\.sql$/.test(name) && Number(name.slice(0, 4)) > 33,
+  );
+  for (const name of later)
+    assert.doesNotMatch(
+      readFileSync(`${folder}/${name}`, 'utf8'),
+      /set_share|view_shared|certificate_public_links|certificates_private/i,
+      `${name} leaves sharing alone`,
+    );
+});

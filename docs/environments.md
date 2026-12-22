@@ -706,19 +706,43 @@ where p.oid in ('certificates_private.set_share(uuid, boolean, text)'::regproced
 
 The first returns `true` and `true` (RLS enabled and forced). In the second, `can_write` and `can_read_id` are `false` for every role, `can_read` is `true` only for `authenticated`, and `can_set`, `can_view`, `can_issue` and `can_verify` are `true` only for `elzero_api` (so the 0024 grants on `issue` and `verify` survived). The last returns `true` and `{search_path=""}` for both functions. `pnpm --filter @elzero/database test` and `pnpm --filter @elzero/api test` run the synthetic fixture checks, and `pnpm test:local-rls` on a local stack after `pnpm local:migrate` shows that a learner cannot write `certificate_public_links` through PostgREST and reads only their own row, that `anon` reads nothing, and that an enable racing an admin revocation ends consistent.
 
-To reverse it, first stop new links and every shared page while keeping the data. From the owner connection:
+To reverse it, take one of the three steps below from the owner connection. Each keeps the data.
+
+**Pause shared pages** (the normal step). It stops every public read and nothing else:
+
+```sql
+revoke execute on function certificates_private.view_shared(text) from elzero_api;
+```
+
+The shared-view route then answers `503 service_unavailable`, so shared pages show that the check is not available right now. The switch on `/certificate` keeps working: turning a link off deletes it at once, so a learner can always withdraw a link during the pause. A link turned on during the pause stays dark until the restore below, because no shared page can be read. Verification by code is untouched.
+
+**Restore after a pause**. Grant the read again from the owner connection, because `db:migrate` skips 0033 once it is recorded and will not grant it again:
+
+```sql
+grant execute on function certificates_private.view_shared(text) to elzero_api;
+```
+
+Then run the `verify:staging` command and the checks above again.
+
+**Full stop** (stronger, only when `set_share` itself must stop). It stops new links, withdrawals and every shared page:
 
 ```sql
 revoke execute on function certificates_private.set_share(uuid, boolean, text), certificates_private.view_shared(text) from elzero_api;
 ```
 
-The share routes then answer `503 service_unavailable`, so the switch on `/certificate` fails with "Sharing is not available right now" and shared pages show that the check is not available right now; verification by code is untouched. To turn sharing back on later, grant it again from the owner connection, because `db:migrate` skips 0033 once it is recorded and will not grant it again:
+Warning: the full stop also blocks learners from turning a link off. Both share routes answer `503 service_unavailable`, so the switch on `/certificate` fails with "Sharing is not available right now" and shared pages show that the check is not available right now; verification by code is untouched. Do not grant both functions back at once: restoring both at once would reopen links that learners tried to withdraw during the stop. Restore in two steps. First grant the switch again:
 
 ```sql
-grant execute on function certificates_private.set_share(uuid, boolean, text), certificates_private.view_shared(text) to elzero_api;
+grant execute on function certificates_private.set_share(uuid, boolean, text) to elzero_api;
 ```
 
-Then run the `verify:staging` command and the checks above again. To turn every link off at once (learners can turn sharing on again and get new links):
+Leave a gap, so learners can turn links off while nothing is public yet. Then grant the shared pages again with the line from the restore step, and run the `verify:staging` command and the checks above again:
+
+```sql
+grant execute on function certificates_private.view_shared(text) to elzero_api;
+```
+
+To turn every link off at once (learners can turn sharing on again and get new links):
 
 ```sql
 delete from public.certificate_public_links;

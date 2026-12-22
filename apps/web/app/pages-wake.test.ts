@@ -692,8 +692,8 @@ test('AC1: under apps/web/app/, tests aside, only the six files of §4 change (n
       './',
       (rel) => !/\.test\.tsx?$/.test(rel) && !changedFiles.includes(rel),
     ),
-    // re-taken for admin-unpublish and assignments-live (#41, secret-scan-safe fixtures)
-    '3efbc96bf9d09060f8021f11250daf31e00c51d5c94b1b0f4a60c64ad96b7084',
+    // re-taken for #41 assignments-live + #176 (merge)
+    '85af55c2a583599e10e3b044276ebfe542059c7bf1d4cf2f7f96ac5f87e57241',
   );
   for (const path of changedFiles)
     assert.ok(existsSync(new URL(path, import.meta.url)), path);
@@ -2035,13 +2035,13 @@ test('AC20: supabase/, .github/, apps/api/ and packages/ are unchanged (build ou
     ],
     [
       '../../api/',
-      // re-taken for admin-unpublish and assignments-live (#41, secret-scan-safe fixtures)
-      '94bb1afb87fb7793f0e695e8ff4fd181c32d69b57bb057c614eee4ed45e3dd77',
+      // re-taken for #41 assignments-live + #176 (merge)
+      '926977740f90ceb1d5d7b6c723cbd706cf55e35ae04c2aab0450529066726daa',
     ],
     [
       '../../../packages/',
-      // re-taken for admin-unpublish and assignments-live (#41, secret-scan-safe fixtures)
-      '38b8143727ce8b4b144a25fdd7cb07060b84b9c7c907b65eebc289f9e83532b4',
+      // re-taken for #41 assignments-live + #176 (merge)
+      '1c7132ed8976086f6e82ee7a0ca326e29784377cc3a8abb78517ed1f5b3bb25b',
     ],
   ] as const)
     assert.equal(treeDigest(path), digest, `${path} is unchanged`);
