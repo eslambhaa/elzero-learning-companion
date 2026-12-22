@@ -2291,7 +2291,7 @@ const unchanged: Record<string, string> = {
   './admin/copy.ts':
     'e72eadbddfa718a00780f75add6d2c6071dd07f4a37622fe78a8ff3f0a1c7925',
   './admin/reviews-copy.ts':
-    'c0523cb906974dcfd09f06e693ce0c78f51edc689bbf5a171e9d5704c3af30ca',
+    'bae7ff5ac69031e77fb1e88ed542208b580ad3315008005ed8d4c808ecd707a9',
   // re-taken for admin-unpublish
   './api-client.ts':
     'fc82bf0b0b608bb861b1098c99315dfcaeaeab348c39a5adb1e4037499d0e77d',
@@ -2312,8 +2312,9 @@ const server: Record<string, string> = {
     '491a5fd3073d38cfcd31455cdc7513bcfa801cf7a4925b1079029a85b906dd9c',
   '../../../packages/database/src/xp.ts':
     '8c34cea2d81d0a3e05ddc66f4c55c8efb51eaed730170325976006d51d5d2ec6',
+  // #176: setShare runs set_share in a transaction with local timeouts.
   '../../../packages/database/src/certificates.ts':
-    '3e708d465227f36e16a0d5f320e973e09eaaf210fd5a6c0f6e54ad300e5c4529',
+    '2b2552301b676e13d27d573bd97cc3f123436a110046f1080c16417cfbee8d59',
   '../../../packages/shared/src/admin-actions.ts':
     'e73f6ab02878077285b02c4c76f1a9ab8de81f31fb5a9f3d4b6f9e65e9a93539',
 };

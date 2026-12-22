@@ -1148,7 +1148,7 @@ export function createApp({
         }
       });
       // A submitted, unverified GitHub link for the verified token's user,
-      // recorded only when the server finds the assignment's stage available.
+      // recorded unless the server finds the assignment's stage locked.
       const submissionFailed = (
         request: FastifyRequest,
         reply: FastifyReply,
@@ -1234,14 +1234,6 @@ export function createApp({
                   403,
                   'stage_locked',
                   'Complete the earlier stages first.',
-                );
-              case 'unknown':
-                return problem(
-                  request,
-                  reply,
-                  403,
-                  'stage_access_unknown',
-                  'This stage cannot accept submissions yet.',
                 );
               case 'key_conflict':
                 return problem(
