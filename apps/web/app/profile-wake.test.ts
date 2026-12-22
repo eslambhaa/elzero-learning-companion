@@ -742,8 +742,8 @@ const unchanged: [string, string][] = [
   ],
   [
     './api-client.ts',
-    // re-taken for admin-unpublish
-    'fc82bf0b0b608bb861b1098c99315dfcaeaeab348c39a5adb1e4037499d0e77d',
+    // re-taken for admin-unpublish and #123 web
+    '470659fa978cec6fe0e021052f4eccc1b3090939533209fd1dcef4b3c4558157',
   ],
   [
     './track-cards.tsx',
@@ -751,7 +751,8 @@ const unchanged: [string, string][] = [
   ],
   [
     './styles.css',
-    '8e11875b01f4abec62ea441e703bab2862db2be99497a011fab67169a9a55441',
+    // re-taken for #123 (friend challenges web)
+    '8ea7b0032677faebf6fe7085bb1ee840bfa1a23a9a234c3b970fb30f8377c5dd',
   ],
   [
     './layout.tsx',

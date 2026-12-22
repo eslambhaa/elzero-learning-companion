@@ -90,6 +90,39 @@ export const communityText = {
       submit: 'Send report',
       scopeNote: 'The community has no study groups or lesson comments.',
     },
+    // Friend challenges (#123): a side-by-side view of the same #28
+    // challenge with a friend. No winner wording and no extra XP.
+    challenges: {
+      title: 'Challenges',
+      empty: 'No challenges yet. Challenge a friend from your friends list.',
+      loadError: 'Your challenges could not be loaded.',
+      challenge: 'Challenge',
+      dialogTitle: 'Challenge',
+      pickLegend: 'Choose a challenge',
+      verifiedOnly:
+        'Only verified passes count, for both of you, over the same period. No extra XP is given: you see your progress side by side.',
+      send: 'Send challenge',
+      sentTo: 'Sent to',
+      from: 'From',
+      you: 'You',
+      states: { pending: 'Invitation', active: 'Active', finished: 'Finished' },
+      completed: 'Completed',
+      accept: 'Accept',
+      decline: 'Decline',
+      cancel: 'Cancel',
+      leave: 'Leave',
+      leaveTitle: 'Leave this challenge?',
+      leaveBody:
+        'The challenge ends for both of you. You can challenge this friend again later.',
+      progressOf: 'Verified progress of {who}: {progress} of {target}',
+      lastDay: 'Last day:',
+      weeklyTitle: "This week's challenge",
+      weeklyDescription:
+        'Get {target} verified passes this week. Browser checks and lessons you mark complete do not count.',
+      monthlyTitle: 'Verified passes this month',
+      monthlyDescription:
+        'Get {target} verified passes this month. Browser checks and lessons you mark complete do not count.',
+    },
     notices: {
       joined: 'You joined the community.',
       left: 'You left the community and are hidden from the leaderboard.',
@@ -103,6 +136,12 @@ export const communityText = {
       unblocked: 'Member unblocked.',
       reported:
         'Report sent. Moderators will review it. The member is not told who reported them.',
+      challengeSent: 'Challenge sent.',
+      challengeAccepted:
+        "Challenge accepted. You now see each other's verified progress.",
+      challengeDeclined: 'Challenge declined.',
+      challengeCancelled: 'Challenge cancelled.',
+      challengeLeft: 'You left the challenge.',
     },
     errors: {
       invalid_alias: 'Choose another pseudonym that follows the rules.',
@@ -124,6 +163,13 @@ export const communityText = {
       request_not_found: 'This request is no longer available.',
       rate_limited:
         'Too many actions in a short time. Wait a minute and try again.',
+      not_friends: 'You can challenge friends only.',
+      challenge_exists: 'You already have this challenge with this friend.',
+      incoming_challenge_exists:
+        'This friend already challenged you. Accept it under Challenges.',
+      challenge_limit:
+        'You have too many open challenges. Wait for answers or end some first.',
+      challenge_not_found: 'This challenge is no longer available.',
     } as Record<string, string>,
   },
   ar: {
@@ -214,6 +260,37 @@ export const communityText = {
       submit: 'إرسال البلاغ',
       scopeNote: 'لا يضم المجتمع مجموعات دراسة أو تعليقات على الدروس.',
     },
+    challenges: {
+      title: 'التحديات',
+      empty: 'لا توجد تحديات بعد. تحدَّ صديقًا من قائمة أصدقائك.',
+      loadError: 'تعذّر تحميل تحدياتك.',
+      challenge: 'تحدٍّ',
+      dialogTitle: 'تحدٍّ مع',
+      pickLegend: 'اختر تحديًا',
+      verifiedOnly:
+        'تُحتسب النجاحات الموثّقة فقط، لكما أنتما الاثنين وفي الفترة نفسها. لا تُمنح نقاط خبرة إضافية: ترى تقدمكما جنبًا إلى جنب.',
+      send: 'إرسال التحدي',
+      sentTo: 'مُرسل إلى',
+      from: 'من',
+      you: 'أنت',
+      states: { pending: 'دعوة', active: 'جارٍ', finished: 'انتهى' },
+      completed: 'مكتمل',
+      accept: 'قبول',
+      decline: 'رفض',
+      cancel: 'إلغاء',
+      leave: 'مغادرة',
+      leaveTitle: 'هل تريد مغادرة هذا التحدي؟',
+      leaveBody:
+        'ينتهي التحدي لكما معًا، ويمكنك تحدّي هذا الصديق مرة أخرى لاحقًا.',
+      progressOf: 'التقدم الموثّق لـ {who}: {progress} من {target}',
+      lastDay: 'آخر يوم:',
+      weeklyTitle: 'تحدٍّ هذا الأسبوع',
+      weeklyDescription:
+        'حقّق {target} من النجاحات الموثّقة هذا الأسبوع. فحوص المتصفح والدروس التي تعلّمها مكتملة لا تُحتسب.',
+      monthlyTitle: 'النجاحات الموثّقة هذا الشهر',
+      monthlyDescription:
+        'حقّق {target} من النجاحات الموثّقة هذا الشهر. فحوص المتصفح والدروس التي تعلّمها مكتملة لا تُحتسب.',
+    },
     notices: {
       joined: 'انضممت إلى المجتمع.',
       left: 'غادرت المجتمع، وأصبحت مخفيًا من لوحة الصدارة.',
@@ -227,6 +304,11 @@ export const communityText = {
       unblocked: 'تم إلغاء حظر العضو.',
       reported:
         'تم إرسال البلاغ وسيراجعه المشرفون. لا يُخبَر العضو بمن أبلغ عنه.',
+      challengeSent: 'تم إرسال التحدي.',
+      challengeAccepted: 'تم قبول التحدي. يرى كلٌّ منكما الآن تقدم الآخر الموثّق.',
+      challengeDeclined: 'تم رفض التحدي.',
+      challengeCancelled: 'تم إلغاء التحدي.',
+      challengeLeft: 'غادرت التحدي.',
     },
     errors: {
       invalid_alias: 'اختر اسمًا مستعارًا آخر يتبع القواعد.',
@@ -245,6 +327,13 @@ export const communityText = {
       request_limit: 'لديك 50 طلبًا معلّقًا. انتظر الردود أو ألغِ بعضها أولًا.',
       request_not_found: 'هذا الطلب لم يعد متاحًا.',
       rate_limited: 'إجراءات كثيرة في وقت قصير. انتظر دقيقة ثم حاول مرة أخرى.',
+      not_friends: 'يمكنك تحدّي أصدقائك فقط.',
+      challenge_exists: 'لديك هذا التحدي مع هذا الصديق بالفعل.',
+      incoming_challenge_exists:
+        'تحدّاك هذا الصديق بالفعل. اقبل التحدي من قسم التحديات.',
+      challenge_limit:
+        'لديك تحديات مفتوحة كثيرة. انتظر الردود أو أنهِ بعضها أولًا.',
+      challenge_not_found: 'هذا التحدي لم يعد متاحًا.',
     } as Record<string, string>,
   },
 } as const;

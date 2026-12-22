@@ -1294,8 +1294,9 @@ test('AC2: the views keep their props, run/act logic, focus effect and alias fie
   const view = read('./community/community-view.tsx');
   assert.match(
     view,
-    // #123 Part B adds challenges = null.
-    /export function CommunityView\(\{\s*locale,\s*status,\s*rows,\s*actions,\s*friends = null,\s*challenges = null,?\s*\}/,
+    // #123 Part B adds challenges (no default: left out, no Challenges
+    // section, so the #34 renders without it stay as they were).
+    /export function CommunityView\(\{\s*locale,\s*status,\s*rows,\s*actions,\s*friends = null,\s*challenges,?\s*\}/,
   );
   assert.match(
     view,
@@ -1479,11 +1480,12 @@ test('AC26: aliases stay in a classless <bdi dir="ltr">, numbers keep Intl witho
 
 // Digests of files AC 2 and AC 31 keep unedited, as on abdy/85b (4eaabc5).
 const unchanged: Record<string, string> = {
+  // re-taken for #123 (friend challenges web)
   './community/actions.ts':
-    '93770b31763b51cd915a6ff77aa27a306b57719e77679d7573a77799d8e504d2',
-  // re-taken for admin-unpublish
+    '3dd379af4386b81c5257ec19d5cb61e03f67050746a2e49ce377732c22224d6d',
+  // re-taken for admin-unpublish and #123 web
   './api-client.ts':
-    'fc82bf0b0b608bb861b1098c99315dfcaeaeab348c39a5adb1e4037499d0e77d',
+    '470659fa978cec6fe0e021052f4eccc1b3090939533209fd1dcef4b3c4558157',
   './content.ts':
     '8950b6dd696c31c172e303e9fb14814669f2c7b94f7c9483988909ea94f945c0',
   './page-content.tsx':

@@ -33,7 +33,9 @@ import {
 //   cancelChallengeAction(id); the view's action keys are loadChallenges,
 //   challenge, acceptChallenge, declineChallenge and cancelChallenge.
 // - CommunityView and FriendsCard take `challenges`: the GET
-//   /v1/community/challenges body, or null when that read failed.
+//   /v1/community/challenges body, or null when that read failed; left out
+//   (undefined), no Challenges section shows, so the #34 renders that pass no
+//   challenges stay as they were.
 // - community/challenges-section.tsx exports ChallengesSection({ locale,
 //   challenges, busy, onAction }) (onAction(kind, row), kind accept, decline,
 //   cancel or leave), ChallengePicker({ locale, alias, busy, onSubmit,

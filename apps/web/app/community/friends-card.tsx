@@ -8,11 +8,18 @@ import {
 } from 'react';
 import { AppIcon, Banner, Button, Card, ModalDialog } from '@elzero/ui';
 import type {
+  FriendChallengesResponse,
   FriendsResponse,
   MemberSearchResponse,
   ReportReason,
 } from '@elzero/shared';
 import type { Locale } from '../preferences';
+import {
+  ChallengePicker,
+  ChallengesSection,
+  type ChallengeActionKind,
+  type FriendChallenge,
+} from './challenges-section';
 import { communityText } from './community-text';
 
 // Friends, blocks and reports (#34, 34a). Every action goes through a server
@@ -34,6 +41,12 @@ export type FriendsActions = {
     reason: unknown,
     details: unknown,
   ) => Promise<string | null>;
+  // Friend challenges (#123).
+  loadChallenges: () => Promise<FriendChallengesResponse | null>;
+  challenge: (alias: unknown, key: unknown) => Promise<string | null>;
+  acceptChallenge: (id: unknown) => Promise<string | null>;
+  declineChallenge: (id: unknown) => Promise<string | null>;
+  cancelChallenge: (id: unknown) => Promise<string | null>;
 };
 export type FriendNotice =
   | 'requestSent'
@@ -43,7 +56,12 @@ export type FriendNotice =
   | 'removed'
   | 'blocked'
   | 'unblocked'
-  | 'reported';
+  | 'reported'
+  | 'challengeSent'
+  | 'challengeAccepted'
+  | 'challengeDeclined'
+  | 'challengeCancelled'
+  | 'challengeLeft';
 // error: a communityText.errors key; notice: null clears the messages;
 // refresh: reload the whole page (the leaderboard too).
 export type FriendOutcome = (
@@ -64,9 +82,15 @@ const detailsMax = 500;
 const announceBelow = 20;
 
 // What a successful action changes: the whole page (a block hides members
-// from the leaderboard), only the friends lists, or nothing on screen.
-type Scope = 'page' | 'friends' | 'none';
-type Dialog = { kind: 'block' | 'remove' | 'report'; alias: string };
+// from the leaderboard), only the friends lists, only the challenges, or
+// nothing on screen.
+type Scope = 'page' | 'friends' | 'challenges' | 'none';
+// A leave dialog carries the challenge it ends (#123).
+type Dialog = {
+  kind: 'block' | 'remove' | 'report' | 'challenge' | 'leave';
+  alias: string;
+  challenge?: FriendChallenge;
+};
 
 // The search result's relation as the fresh lists show it.
 const relationIn = (
@@ -95,16 +119,21 @@ export const searchedAlias = (
 export function FriendsCard({
   locale,
   friends,
+  challenges,
   actions,
   onOutcome,
 }: {
   locale: Locale;
   friends: FriendsResponse | null;
+  // GET /v1/community/challenges; null when that read failed, undefined when
+  // it was not made (no Challenges section).
+  challenges?: FriendChallengesResponse | null;
   actions: FriendsActions;
   onOutcome: FriendOutcome;
 }) {
   const text = communityText[locale];
   const t = text.friends;
+  const c = text.challenges;
   const id = useId();
   const [busy, start] = useTransition();
   // The lists from the page, replaced by a fresh read after a request,
@@ -114,6 +143,13 @@ export function FriendsCard({
   if (friends !== given) {
     setGiven(friends);
     setLists(friends);
+  }
+  // The same for the challenges (#123).
+  const [challengeList, setChallengeList] = useState(challenges);
+  const [givenChallenges, setGivenChallenges] = useState(challenges);
+  if (challenges !== givenChallenges) {
+    setGivenChallenges(challenges);
+    setChallengeList(challenges);
   }
   const [query, setQuery] = useState('');
   const [searched, setSearched] = useState<string | null>(null);
@@ -167,6 +203,9 @@ export function FriendsCard({
       }
       const fresh = scope === 'friends' ? await actions.loadFriends() : null;
       if (fresh) setLists(fresh);
+      const freshChallenges =
+        scope === 'challenges' ? await actions.loadChallenges() : null;
+      if (freshChallenges) setChallengeList(freshChallenges);
       if (alias === searched) {
         // Blocked or unblocked: search again to see them, if visible.
         if (done === 'blocked' || done === 'unblocked') clearSearch();
@@ -184,7 +223,9 @@ export function FriendsCard({
       onOutcome(
         null,
         done,
-        scope === 'page' || (scope === 'friends' && !fresh),
+        scope === 'page' ||
+          (scope === 'friends' && !fresh) ||
+          (scope === 'challenges' && !freshChallenges),
       );
     });
   };
@@ -205,6 +246,33 @@ export function FriendsCard({
       setDialog(null);
       onOutcome(null, 'reported', false);
     });
+  };
+  // Accept, decline and cancel act at once; leaving asks first (#123).
+  const actOnChallenge = (kind: ChallengeActionKind, row: FriendChallenge) => {
+    const challengeId = row.challenge_id;
+    if (kind === 'leave')
+      setDialog({ kind: 'leave', alias: row.alias, challenge: row });
+    else if (kind === 'accept')
+      act(
+        () => actions.acceptChallenge(challengeId),
+        'challengeAccepted',
+        'challenges',
+        row.alias,
+      );
+    else if (kind === 'decline')
+      act(
+        () => actions.declineChallenge(challengeId),
+        'challengeDeclined',
+        'challenges',
+        row.alias,
+      );
+    else
+      act(
+        () => actions.cancelChallenge(challengeId),
+        'challengeCancelled',
+        'challenges',
+        row.alias,
+      );
   };
   const left = detailsMax - details.length;
   // Dialog titles hold the alias, isolated so it reads LTR in Arabic.
@@ -373,6 +441,14 @@ export function FriendsCard({
           </>
         )}
       </section>
+      {challengeList !== undefined && (
+        <ChallengesSection
+          locale={locale}
+          challenges={challengeList}
+          busy={busy}
+          onAction={actOnChallenge}
+        />
+      )}
       <section className="friends-section" aria-labelledby={`${id}-friends`}>
         <h3 id={`${id}-friends`}>{t.friendsTitle}</h3>
         {lists.friends.length === 0 ? (
@@ -384,6 +460,12 @@ export function FriendsCard({
                 friend.alias,
                 friend.full_track_pct,
                 <>
+                  {button(
+                    c.challenge,
+                    friend.alias,
+                    () => setDialog({ kind: 'challenge', alias: friend.alias }),
+                    'tonal',
+                  )}
                   {button(t.remove, friend.alias, () =>
                     setDialog({ kind: 'remove', alias: friend.alias }),
                   )}
@@ -458,7 +540,11 @@ export function FriendsCard({
           ? t.blockTitle
           : dialog.kind === 'remove'
             ? t.removeTitle
-            : t.reportTitle,
+            : dialog.kind === 'challenge'
+              ? c.dialogTitle
+              : dialog.kind === 'leave'
+                ? c.leaveTitle
+                : t.reportTitle,
         dialog.alias,
       );
   const dialogBody = (open: Dialog) => {
@@ -480,6 +566,38 @@ export function FriendsCard({
         setDialog(null);
         act(() => actions.removeFriend(alias), 'removed', 'page', alias);
       });
+    // Friend challenges (#123): the picker sends the alias and key only.
+    if (open.kind === 'challenge')
+      return (
+        <ChallengePicker
+          locale={locale}
+          alias={alias}
+          busy={busy}
+          onCancel={closeDialog}
+          onSubmit={(key) => {
+            setDialog(null);
+            act(
+              () => actions.challenge(alias, key),
+              'challengeSent',
+              'challenges',
+              alias,
+            );
+          }}
+        />
+      );
+    if (open.kind === 'leave') {
+      const challengeId = open.challenge?.challenge_id;
+      return confirm(c.leaveBody, c.leave, () => {
+        setDialog(null);
+        if (challengeId)
+          act(
+            () => actions.cancelChallenge(challengeId),
+            'challengeLeft',
+            'challenges',
+            alias,
+          );
+      });
+    }
     return (
       <form
         className="friends-report"
