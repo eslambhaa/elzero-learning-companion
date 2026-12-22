@@ -2372,8 +2372,9 @@ const dirDigest = (path: string) => {
 const unchangedFiles: [string, string][] = [
   [
     './api-client.ts',
+    // re-taken for #124
     // re-taken for admin-unpublish
-    'fc82bf0b0b608bb861b1098c99315dfcaeaeab348c39a5adb1e4037499d0e77d',
+    'd2c4b7a421cf2b48dbb61b0ac63203fe9bfd5754848ee58f612057d26d9f8708',
   ],
   [
     './content.ts',
@@ -2417,7 +2418,8 @@ const unchangedDirs: [string, string][] = [
   ],
   [
     './community/',
-    '9016867868b22f2e65e59c8a13dcf5e9932966b1973338d00a884097c968a3db',
+    // re-taken for #124 (project showcase)
+    'dc63260859772e6f2275cf5bf70dc25d1adedefd3b674ee267a8377d49304cee',
   ],
   [
     // #176: the certificate share race cases changed this folder.

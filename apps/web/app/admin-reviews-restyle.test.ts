@@ -1918,11 +1918,13 @@ const unchanged: Record<string, string> = {
   // re-taken for admin-unpublish
   './admin/copy.ts':
     'e72eadbddfa718a00780f75add6d2c6071dd07f4a37622fe78a8ff3f0a1c7925',
+  // re-taken for #124
   './admin/admin-nav.tsx':
-    '67f55726e6414ecf3e50af1656a66be11ebffd761fb9eac2486e6d5a4731208d',
+    '4de034cbe14f08a5633c74756ebe206f821c003b736632383f934bcdf32eb3c4',
   // re-taken for admin-unpublish
+  // re-taken for #124
   './api-client.ts':
-    'fc82bf0b0b608bb861b1098c99315dfcaeaeab348c39a5adb1e4037499d0e77d',
+    'd2c4b7a421cf2b48dbb61b0ac63203fe9bfd5754848ee58f612057d26d9f8708',
 };
 const server: Record<string, string> = {
   '../middleware.ts':

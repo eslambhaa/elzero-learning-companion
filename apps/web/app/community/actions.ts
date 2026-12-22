@@ -14,10 +14,13 @@ import {
   findCommunityMember,
   getFriends,
   joinCommunity,
+  publishShowcase,
   removeFriend,
   reportMember,
+  reportShowcaseEntry,
   sendFriendRequest,
   unblockMember,
+  unpublishShowcase,
   withdrawCommunity,
 } from '../api-client';
 
@@ -106,9 +109,14 @@ export async function reportAction(
   const target = aliasOf(alias);
   if (!target) return 'member_not_found';
   if (!reportReasons.includes(reason as ReportReason)) return 'failed';
-  // Pasted text often holds tabs and invisible characters, which the API
-  // refuses: a tab becomes a space, and other control characters (except
-  // line breaks) and format characters (bidi, zero-width) are dropped.
+  return errorOf(
+    await reportMember(target, reason as ReportReason, noteOf(details)),
+  );
+}
+// Pasted text often holds tabs and invisible characters, which the API
+// refuses: a tab becomes a space, and other control characters (except line
+// breaks) and format characters (bidi, zero-width) are dropped.
+function noteOf(details: unknown) {
   const note =
     typeof details === 'string'
       ? details
@@ -116,7 +124,37 @@ export async function reportAction(
           .replace(/(?![\n\r])[\p{Cc}\p{Cf}]/gu, '')
           .trim()
       : '';
+  return note || undefined;
+}
+
+// Project showcase (#124). The API checks that the submission is the
+// learner's own passed project, and any hold or removal by a moderator; a
+// malformed id cannot name anything, so it is answered without a request.
+const uuidOf = (value: unknown) =>
+  typeof value === 'string' &&
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)
+    ? value.toLowerCase()
+    : null;
+export async function publishShowcaseAction(submissionId: unknown) {
+  const id = uuidOf(submissionId);
+  if (!id) return 'showcase_not_eligible';
+  return errorOf(await publishShowcase(id));
+}
+// Works in any state, also while suspended (owner Q3).
+export async function unpublishShowcaseAction(entryId: unknown) {
+  const id = uuidOf(entryId);
+  if (!id) return 'showcase_entry_not_found';
+  return errorOf(await unpublishShowcase(id));
+}
+export async function reportShowcaseAction(
+  entryId: unknown,
+  reason: unknown,
+  details: unknown,
+) {
+  const id = uuidOf(entryId);
+  if (!id) return 'showcase_entry_not_found';
+  if (!reportReasons.includes(reason as ReportReason)) return 'failed';
   return errorOf(
-    await reportMember(target, reason as ReportReason, note || undefined),
+    await reportShowcaseEntry(id, reason as ReportReason, noteOf(details)),
   );
 }

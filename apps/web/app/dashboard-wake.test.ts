@@ -509,12 +509,37 @@ test('AC2: api-client.ts changes only by wakeProbeTimeoutMs, probeApi and the he
   // admin-unpublish adds removeContentVersion (withdraw or discard).
   assert.ok(decls.has('removeContentVersion'), 'removeContentVersion');
   decls.delete('removeContentVersion');
+  // #124 Part B adds the showcase and moderation functions and their types.
+  for (const name of [
+    'showcasePageSize',
+    'getShowcase',
+    'getMyShowcase',
+    'publishShowcase',
+    'unpublishShowcase',
+    'reportShowcaseEntry',
+    'ModerationError',
+    'ModerationResult',
+    'moderationCodes',
+    'moderationRequest',
+    'withModerationId',
+    'moderationPageSize',
+    'getModerationQueue',
+    'moderateReport',
+    'getModerationHolds',
+    'restoreEntry',
+    'liftSuspension',
+  ]) {
+    assert.ok(decls.has(name), `${name} is declared`);
+    decls.delete(name);
+  }
   const entries = [...decls].sort(([a], [b]) => a.localeCompare(b));
   // Every other declaration as on main (db0af52): 141 of them.
   assert.equal(entries.length, 141, 'no declaration added or removed');
   assert.equal(
     sha(JSON.stringify(entries)),
-    '67912bab7ec1a7656c162c2c268910abad1d9c135e1c2e0912db7818836d7df8',
+    // re-taken for #124: CommunityError and communityCodes gain the seven
+    // showcase codes.
+    '67378df48d757e517d463d22e0bc9fbc6c4b7ff5dbc36a9039e3d73402916c59',
     'every other declaration is byte for byte the main one',
   );
   const names = imports(client).filter(
@@ -523,6 +548,18 @@ test('AC2: api-client.ts changes only by wakeProbeTimeoutMs, probeApi and the he
         '@elzero/shared:healthResponseSchema',
         '@elzero/shared:lessonProgressResponseSchema',
         '@elzero/shared:type LessonProgressResponse',
+        // #124 Part B
+        '@elzero/shared:showcaseListResponseSchema',
+        '@elzero/shared:showcaseMineResponseSchema',
+        '@elzero/shared:showcasePublishResponseSchema',
+        '@elzero/shared:type ShowcaseListResponse',
+        '@elzero/shared:type ShowcaseMineResponse',
+        '@elzero/shared:moderationActionResponseSchema',
+        '@elzero/shared:moderationHoldsResponseSchema',
+        '@elzero/shared:moderationQueueResponseSchema',
+        '@elzero/shared:type ModerationAction',
+        '@elzero/shared:type ModerationHoldsResponse',
+        '@elzero/shared:type ModerationQueueResponse',
       ].includes(pair),
   );
   assert.equal(

@@ -1950,14 +1950,16 @@ const unchanged: Record<string, string> = {
     '8031560ec9ad7b7854d07b7ccd9fac0b45eab5981cdcbc2e976494ce38e2c843',
   './admin/actions-refusal.tsx':
     'beb0f4140bd9537fe209816488fef77859ac9988fce7ae288b39c19cb67ab06a',
+  // re-taken for #124
   './admin/admin-nav.tsx':
-    '67f55726e6414ecf3e50af1656a66be11ebffd761fb9eac2486e6d5a4731208d',
+    '4de034cbe14f08a5633c74756ebe206f821c003b736632383f934bcdf32eb3c4',
   // re-taken for admin-unpublish
   './admin/copy.ts':
     'e72eadbddfa718a00780f75add6d2c6071dd07f4a37622fe78a8ff3f0a1c7925',
   // re-taken for admin-unpublish
+  // re-taken for #124
   './api-client.ts':
-    'fc82bf0b0b608bb861b1098c99315dfcaeaeab348c39a5adb1e4037499d0e77d',
+    'd2c4b7a421cf2b48dbb61b0ac63203fe9bfd5754848ee58f612057d26d9f8708',
   './supabase-server.ts':
     '674fba0ae24ebfb1f0b8b1bbc3638d68bb5d3f97339497564117330804ec4cc2',
   './server-preferences.ts':

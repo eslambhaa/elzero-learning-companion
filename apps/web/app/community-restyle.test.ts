@@ -569,6 +569,30 @@ test('AC25: every existing key keeps its value (the copy change is additive only
   for (const locale of locales) {
     for (const key of topKeys) delete before[locale][key];
     delete before[locale].friends.scopeNote;
+    // Re-taken for #124: the showcase keys are additive too; the hash below
+    // is unchanged.
+    const added = before[locale] as unknown as Record<
+      string,
+      Record<string, string>
+    >;
+    for (const key of ['showcase', 'myShowcase', 'suspended'])
+      delete added[key];
+    for (const key of [
+      'showcasePublished',
+      'showcaseUnpublished',
+      'showcaseReported',
+    ])
+      delete added.notices![key];
+    for (const key of [
+      'community_not_joined',
+      'community_suspended',
+      'showcase_not_eligible',
+      'showcase_entry_not_found',
+      'showcase_removed',
+      'showcase_hidden',
+      'showcase_on_hold',
+    ])
+      delete added.errors![key];
   }
   // The canonical (sorted-key) JSON of communityText on abdy/85b (4eaabc5).
   assert.equal(
@@ -1335,7 +1359,9 @@ test('AC28: one h1, an h2 per card, no skipped heading level, every icon hidden,
     assert.doesNotMatch(html, /\btabindex="[1-9]/i, `${locale} ${name}`);
   }
   const h2s = (html: string) => headings(html).filter((l) => l === 2).length;
-  assert.equal(h2s((await renderPage('en', { status: member })).result), 4);
+  // Re-taken for #124: a member page adds the showcase and the
+  // your-projects cards.
+  assert.equal(h2s((await renderPage('en', { status: member })).result), 6);
   assert.equal(h2s((await renderPage('en', { status: invited })).result), 2);
   assert.equal(
     h2s((await renderPage('en', { status: lockedStatus })).result),
@@ -1455,11 +1481,13 @@ test('AC26: aliases stay in a classless <bdi dir="ltr">, numbers keep Intl witho
 
 // Digests of files AC 2 and AC 31 keep unedited, as on abdy/85b (4eaabc5).
 const unchanged: Record<string, string> = {
+  // re-taken for #124
   './community/actions.ts':
-    '93770b31763b51cd915a6ff77aa27a306b57719e77679d7573a77799d8e504d2',
+    '24f93c6e4333cdb7c84e74a40c0e79e6eff8e6f607134a94dcff0b76c09642e4',
   // re-taken for admin-unpublish
+  // re-taken for #124
   './api-client.ts':
-    'fc82bf0b0b608bb861b1098c99315dfcaeaeab348c39a5adb1e4037499d0e77d',
+    'd2c4b7a421cf2b48dbb61b0ac63203fe9bfd5754848ee58f612057d26d9f8708',
   './content.ts':
     '8950b6dd696c31c172e303e9fb14814669f2c7b94f7c9483988909ea94f945c0',
   './page-content.tsx':
