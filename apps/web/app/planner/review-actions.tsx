@@ -6,12 +6,63 @@ import { reviewScheduleConfig } from '@elzero/shared';
 import type { StudyError } from '../api-client';
 import type { Locale } from '../preferences';
 import { saveReviewAction } from './actions';
-import { addCalendarDays, plannerText, reviewNoticeText } from './planner-copy';
+import {
+  addCalendarDays,
+  plannerText,
+  reviewNoticeText,
+  reviewOutcome,
+} from './planner-copy';
 
 // One spaced-review item's actions (#84c A26): mark it reviewed (one step on)
 // or pick a new date from the API's today to today + 90. Each posts the step
 // the item was read at, so a change made on another device answers 409 and
 // the page shows the latest. Buttons are disabled while a request runs.
+//
+// A 404 means the lesson has left the review list, so the refresh removes
+// its item and this island with it. That notice is therefore shown by
+// ReviewNotices, a status region at the card level that keeps it across the
+// refresh (until the next review action).
+
+type GoneNotice = { title: string } | null;
+const ReviewNoticeContext = React.createContext<
+  ((notice: GoneNotice) => void) | null
+>(null);
+
+/** The 404 notice, naming the lesson, since its item is no longer shown. */
+export function GoneNoticeLine({
+  locale,
+  title,
+}: {
+  locale: Locale;
+  title: string;
+}) {
+  return (
+    <p className="hint">
+      <bdi>{title}</bdi>
+      {': '}
+      {reviewNoticeText(locale, 'notFound')}
+    </p>
+  );
+}
+
+/** The review card's status region for notices that outlive their item. */
+export function ReviewNotices({
+  locale,
+  children,
+}: {
+  locale: Locale;
+  children: React.ReactNode;
+}) {
+  const [gone, setGone] = React.useState<GoneNotice>(null);
+  return (
+    <ReviewNoticeContext.Provider value={setGone}>
+      {children}
+      <div className="planner-review-status" role="status">
+        {gone && <GoneNoticeLine locale={locale} title={gone.title} />}
+      </div>
+    </ReviewNoticeContext.Provider>
+  );
+}
 
 export function ReviewActions({
   locale,
@@ -32,6 +83,8 @@ export function ReviewActions({
 }) {
   const t = plannerText[locale];
   const router = useRouter();
+  const setGone = React.useContext(ReviewNoticeContext);
+  const toggleRef = React.useRef<HTMLButtonElement>(null);
   const latest = addCalendarDays(today, reviewScheduleConfig.rescheduleMaxDays);
   const start = dueOn < today ? today : dueOn > latest ? latest : dueOn;
   const [open, setOpen] = React.useState(false);
@@ -47,13 +100,20 @@ export function ReviewActions({
       | { action: 'reschedule'; step: number; dueOn: string },
   ) =>
     startTransition(async () => {
+      setGone?.(null);
       const result = await saveReviewAction(lessonKey, action);
-      setNotice(result.error);
-      if (result.error === null) {
-        setOpen(false);
-        router.refresh();
-      } else if (result.error === 'conflict' || result.error === 'notFound')
-        router.refresh();
+      const outcome = reviewOutcome(result.error, action.action);
+      // The item leaves the list on a 404, so the card shows that notice
+      // (the item keeps it only outside a ReviewNotices region).
+      const toCard = outcome.cardGone && setGone !== null;
+      if (toCard) setGone({ title });
+      setNotice(toCard ? null : result.error);
+      if (outcome.closePanel) setOpen(false);
+      // The date panel closes under its Save button: focus goes back to the
+      // toggle, as the week form does.
+      if (outcome.focusToggle) toggleRef.current?.focus();
+      // 'conflict' and 'notFound' refresh to show the latest list.
+      if (outcome.refresh) router.refresh();
     });
 
   const hiddenTitle = (
@@ -74,6 +134,7 @@ export function ReviewActions({
           {hiddenTitle}
         </button>
         <button
+          ref={toggleRef}
           type="button"
           className="ui-button ui-button-text"
           disabled={pending}

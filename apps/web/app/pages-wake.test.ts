@@ -542,7 +542,7 @@ const unchanged: [string, string][] = [
     './styles.css',
     // re-taken for assignments-live (#41): the assignment links' styles,
     // then for #84c: the planner week plan and review styles, appended
-    '6f35bd08bf08776a73e69f4b23a04f1da116fc932e0901d71b30bde69da9e984',
+    '83ad02fe8f2de2eddf1498728f2afc73b4e635d7eaf72518e50ae136ad4a97aa',
   ],
   [
     './layout.tsx',
@@ -697,7 +697,7 @@ test('AC1: under apps/web/app/, tests aside, only the six files of §4 change (n
     ),
     // re-taken for #41 assignments-live + #176 (merge), then for #84c
     // (planner/ and achievements/ files, the two planner islands)
-    'c5ca1cb018a6e3a357249b0ff5a4ae43058518b8a3b1ffe7b26c3605fc954733',
+    '7d0ddba36a558daca9bac3ba0768b0b79ee884c2e59dd1a3d7056bab2ccfca9e',
   );
   for (const path of changedFiles)
     assert.ok(existsSync(new URL(path, import.meta.url)), path);

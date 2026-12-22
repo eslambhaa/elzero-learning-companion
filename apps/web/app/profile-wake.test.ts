@@ -752,7 +752,7 @@ const unchanged: [string, string][] = [
   [
     './styles.css',
     // re-taken for #84c: the planner week plan and review styles, appended
-    '6f35bd08bf08776a73e69f4b23a04f1da116fc932e0901d71b30bde69da9e984',
+    '83ad02fe8f2de2eddf1498728f2afc73b4e635d7eaf72518e50ae136ad4a97aa',
   ],
   [
     './layout.tsx',
@@ -861,7 +861,7 @@ const unchangedTrees: [string, string][] = [
   [
     './planner/',
     // re-taken for #84c (planner web: week plan and spaced review)
-    '19d56ce15ca108c742eb9a88ffc5e73259aed0dc4a3dac67d69aef29b9aa4b04',
+    'df07f1dcdccfd5da4ddc300c1d3015bf030d41eee22b100f12bdf91e76a697b8',
   ],
   [
     './learn/',

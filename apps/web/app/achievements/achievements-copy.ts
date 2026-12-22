@@ -316,11 +316,15 @@ export function stageBadgeName(
 
 // --- #84c: milestone and streak badges -------------------------------------
 
-/** A percentage with the locale's digits, the sign written by hand. */
+/**
+ * A percentage with the locale's digits and sign, written by hand: the
+ * Arabic percent sign (U+066A) in Arabic, as the notifications and the
+ * Intl percent formats elsewhere in the app write it.
+ */
 const percentText = (locale: Locale, n: number) =>
-  bdi(`${formatNumber(locale, n)}%`);
+  bdi(`${formatNumber(locale, n)}${locale === 'ar' ? '\u066a' : '%'}`);
 
-/** "10% of Full Track" / "١٠% من المسار الكامل". */
+/** "10% of Full Track" / "١٠٪ من المسار الكامل". */
 export function milestoneName(locale: Locale, threshold: number): ReactNode {
   const t = achievementsText[locale];
   return createElement(

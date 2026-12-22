@@ -2410,7 +2410,7 @@ const unchangedDirs: [string, string][] = [
   [
     './achievements/',
     // re-taken for #84c (the milestone and 7-day badge tiles)
-    '7cfc9351e1b15765906a0ea7772c2c9da5f8045301d459bafe6ea86df1066e25',
+    '836889bfc445f8221816bcdd4bdf2ae8129a93d445b4aadddeb4c67ff2003c90',
   ],
   [
     './settings/',

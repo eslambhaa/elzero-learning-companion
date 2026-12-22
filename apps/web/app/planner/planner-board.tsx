@@ -49,7 +49,7 @@ import {
   weekdayText,
   weeksText,
 } from './planner-copy';
-import { ReviewActions } from './review-actions';
+import { ReviewActions, ReviewNotices } from './review-actions';
 import { WeekPlanForm } from './week-plan-form';
 
 // The planner page (#84b, Figma Planner frames). A server module: the page
@@ -323,38 +323,40 @@ function ReviewCard({
           </StatusBadge>
         )}
       </CardHead>
-      {!review.ok ? (
-        <CardFailed result={review} locale={locale} />
-      ) : items.length === 0 ? (
-        <p className="hint">{habitsText[locale].reviewEmpty}</p>
-      ) : (
-        <>
-          <ul className="planner-review-list">
-            {items.map((item, index) => (
-              <ReviewItem
-                key={item.lessonKey}
-                locale={locale}
-                item={item}
-                today={review.data.today}
-                index={index}
-              />
-            ))}
-          </ul>
-          <p className="hint">{stepsText(locale)}</p>
-          {items.length === habitsConfig.reviewQueueLimit && (
-            <p className="hint">
-              {t.limitBefore}
-              <bdi>{formatNumber(locale, items.length)}</bdi>
-              {t.limitAfter}
-            </p>
-          )}
-          {timeZoneFailed ? (
-            <p className="hint">{t.utcUnread}</p>
-          ) : (
-            !savedZone(timeZone) && <p className="hint">{t.utc}</p>
-          )}
-        </>
-      )}
+      <ReviewNotices locale={locale}>
+        {!review.ok ? (
+          <CardFailed result={review} locale={locale} />
+        ) : items.length === 0 ? (
+          <p className="hint">{habitsText[locale].reviewEmpty}</p>
+        ) : (
+          <>
+            <ul className="planner-review-list">
+              {items.map((item, index) => (
+                <ReviewItem
+                  key={item.lessonKey}
+                  locale={locale}
+                  item={item}
+                  today={review.data.today}
+                  index={index}
+                />
+              ))}
+            </ul>
+            <p className="hint">{stepsText(locale)}</p>
+            {items.length === habitsConfig.reviewQueueLimit && (
+              <p className="hint">
+                {t.limitBefore}
+                <bdi>{formatNumber(locale, items.length)}</bdi>
+                {t.limitAfter}
+              </p>
+            )}
+            {timeZoneFailed ? (
+              <p className="hint">{t.utcUnread}</p>
+            ) : (
+              !savedZone(timeZone) && <p className="hint">{t.utc}</p>
+            )}
+          </>
+        )}
+      </ReviewNotices>
     </Card>
   );
 }

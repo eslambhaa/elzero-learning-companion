@@ -8968,9 +8968,13 @@ html[data-reduced-motion='true'] .mascot-launcher .ui-mascot {
   }
 }
 /* Planner week plan and spaced review, part 84c of issue 84: the week's days
-   as tiles in API order (4 columns from 720px, 2 from 400px, 1 below), today
-   on the accent surface; the edit form's fields; each review item's due
-   label and actions. Appended at the end like the other later parts. */
+   as tiles in API order (4 columns from 720px of the card's width, 2 from
+   400px, 1 below, so the tiles stay wide in the two-column desktop layout),
+   today on the accent surface; the edit form's fields; each review item's
+   due label and actions. Appended at the end like the other later parts. */
+.planner-week-plan {
+  container-type: inline-size;
+}
 .planner-days {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -8979,12 +8983,12 @@ html[data-reduced-motion='true'] .mascot-launcher .ui-mascot {
   padding: 0;
   list-style: none;
 }
-@media (min-width: 400px) {
+@container (min-width: 400px) {
   .planner-days {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-@media (min-width: 720px) {
+@container (min-width: 720px) {
   .planner-days {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
@@ -9003,6 +9007,10 @@ html[data-reduced-motion='true'] .mascot-launcher .ui-mascot {
 .planner-day-today {
   border-color: var(--accent);
   background: var(--accent-soft);
+}
+/* --muted on --accent-soft is below 4.5:1 in the dark theme. */
+.planner-day-today p {
+  color: var(--text);
 }
 .planner-day-head {
   display: flex;
@@ -9102,6 +9110,11 @@ html[data-reduced-motion='true'] .mascot-launcher .ui-mascot {
   flex: 1 1 100%;
   gap: 0.5rem;
   min-inline-size: 0;
+}
+/* The review card's status region stays mounted so a later notice is read
+   out; while empty it is out of the card's grid, so it adds no gap. */
+.planner-review-status:empty {
+  position: absolute;
 }
 .planner-review-date {
   display: flex;

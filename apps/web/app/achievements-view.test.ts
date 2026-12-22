@@ -522,10 +522,10 @@ const milestoneNames = {
     '7-day streak',
   ],
   ar: [
-    '١٠% من المسار الكامل',
-    '٢٥% من المسار الكامل',
-    '٥٠% من المسار الكامل',
-    '١٠٠% من المسار الكامل',
+    '١٠٪ من المسار الكامل',
+    '٢٥٪ من المسار الكامل',
+    '٥٠٪ من المسار الكامل',
+    '١٠٠٪ من المسار الكامل',
     'سلسلة ٧ أيام',
   ],
 } as const;
@@ -2075,7 +2075,7 @@ const milestoneText = {
   },
   ar: {
     description: (n: string) =>
-      `تُسجَّل أول مرة يبلغ فيها تقدمك في المسار الكامل ${n}%. يشمل التقدم الدروس التي تعلّمها بنفسك.`,
+      `تُسجَّل أول مرة يبلغ فيها تقدمك في المسار الكامل ${n}٪. يشمل التقدم الدروس التي تعلّمها بنفسك.`,
     streak: 'سبعة أيام متتالية بنشاط تحقّق منه الخادم.',
     failed: 'تعذّر تحميل شارات الإنجاز.',
   },
@@ -2094,7 +2094,12 @@ test('A27: the five tiles follow the fixed kinds, with honest descriptions, the 
     const digits =
       locale === 'en' ? ['10', '25', '50', '100'] : ['١٠', '٢٥', '٥٠', '١٠٠'];
     list.slice(0, 4).forEach((tile, i) => {
-      assert.match(tile.h3, new RegExp(`<bdi\\b[^>]*>${digits[i]}%?</bdi>`));
+      // The Arabic percent sign (U+066A) in Arabic, as elsewhere in the app.
+      const sign = locale === 'en' ? '%' : '\u066a';
+      assert.match(
+        tile.h3,
+        new RegExp(`<bdi\\b[^>]*>${digits[i]}${sign}</bdi>`),
+      );
       assert.ok(
         tile.text.includes(milestoneText[locale].description(digits[i]!)),
         `${locale} ${digits[i]} description`,

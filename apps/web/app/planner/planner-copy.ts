@@ -525,12 +525,32 @@ export function addCalendarDays(date: string, n: number): string {
   return new Date(utcDay(date) + n * 86_400_000).toISOString().slice(0, 10);
 }
 
-/** The week plan form's seven values in week order (empty means 0). */
+/** Minutes rounded to the form's step and kept within 0 to the day maximum. */
+function toMinuteStep(n: number): number {
+  const { minuteStep, maxDayMinutes } = weekPlanConfig;
+  return Math.min(
+    maxDayMinutes,
+    Math.max(0, Math.round(n / minuteStep) * minuteStep),
+  );
+}
+
+/**
+ * The week plan form's seven values in week order (empty means 0). Saved
+ * week minutes are already valid and stay as they are; a prefill from the
+ * daily goal (any whole number from 5 to 480) is rounded to the form's
+ * 5-minute step, so Save works without an edit.
+ */
 export function weekPlanValues(week: WeekResponse): string[] {
   const minutes = week.plan === 'week_plan' ? week.minutes : null;
   return week.days.map((day) => {
-    const value = minutes ? minutes[day.weekday - 1] : day.plannedMinutes;
-    return value === null || value === undefined ? '' : String(value);
+    if (minutes) {
+      const value = minutes[day.weekday - 1];
+      return value === null || value === undefined ? '' : String(value);
+    }
+    const planned = day.plannedMinutes;
+    return planned === null || planned === undefined
+      ? ''
+      : String(toMinuteStep(planned));
   });
 }
 
@@ -564,6 +584,30 @@ export function writeErrorText(locale: Locale, error: string): string {
   if (error === 'rateLimited') return t.writeRateLimited;
   if (error === 'unavailable') return t.writeUnavailable;
   return t.writeFailed;
+}
+
+/**
+ * What a review action's result does on the page (A26). Success closes the
+ * date panel (focus back on its toggle after a new date) and refreshes. A
+ * 409 refreshes and keeps the notice on the item, which stays. A 404
+ * refreshes too, but the item leaves the list, so its notice goes to the
+ * card's status region. Any other error keeps the item and its Banner.
+ */
+export function reviewOutcome(
+  error: string | null,
+  action: 'reviewed' | 'reschedule',
+): {
+  cardGone: boolean;
+  refresh: boolean;
+  closePanel: boolean;
+  focusToggle: boolean;
+} {
+  return {
+    cardGone: error === 'notFound',
+    refresh: error === null || error === 'conflict' || error === 'notFound',
+    closePanel: error === null,
+    focusToggle: error === null && action === 'reschedule',
+  };
 }
 
 /** A review action's notice: changed elsewhere, gone, or the write error. */

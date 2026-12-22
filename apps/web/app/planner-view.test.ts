@@ -2525,11 +2525,22 @@ test('AC28: the planner sources hold no bidi or hidden mark, no zone literal, no
 
 // --- AC 25, 26: stylesheet ------------------------------------------------------------
 
-type Rule = { media: string | null; selectors: string[]; decls: string[][] };
+// A rule inside @container keeps its query apart from the viewport's, so
+// a viewport width never matches it (see containerValue).
+type Rule = {
+  media: string | null;
+  container: string | null;
+  selectors: string[];
+  decls: string[][];
+};
 function parseCss(source: string): Rule[] {
   const css = source.replace(/\/\*[\s\S]*?\*\//g, '');
   const rules: Rule[] = [];
-  const walk = (text: string, media: string | null) => {
+  const walk = (
+    text: string,
+    media: string | null,
+    container: string | null = null,
+  ) => {
     let i = 0;
     while (i < text.length) {
       const open = text.indexOf('{', i);
@@ -2545,10 +2556,14 @@ function parseCss(source: string): Rule[] {
       const body = text.slice(open + 1, j - 1);
       if (prelude.startsWith('@media')) {
         const query = prelude.slice(6).trim();
-        walk(body, media ? `${media} and ${query}` : query);
+        walk(body, media ? `${media} and ${query}` : query, container);
+      } else if (prelude.startsWith('@container')) {
+        const query = prelude.slice(10).trim();
+        walk(body, media, container ? `${container} and ${query}` : query);
       } else if (!prelude.startsWith('@')) {
         rules.push({
           media,
+          container,
           selectors: prelude
             .split(',')
             .map((selector) =>
@@ -2595,20 +2610,39 @@ const applies = (media: string | null, width: number) => {
 };
 const stylesheet = read('./styles.css');
 const rules = parseCss(stylesheet);
-/** The value of `prop` from the last rule whose selector matches `match`. */
-function valueWhere(match: RegExp, prop: string, width: number) {
+/**
+ * The value of `prop` from the last rule whose selector matches `match`, at
+ * a viewport `width` and, for rules inside @container, a container width
+ * (without one, no container rule applies).
+ */
+function valueWhere(
+  match: RegExp,
+  prop: string,
+  width: number,
+  containerWidth?: number,
+) {
   let found: string | undefined;
   for (const rule of rules)
-    if (rule.selectors.some((s) => match.test(s)) && applies(rule.media, width))
+    if (
+      rule.selectors.some((s) => match.test(s)) &&
+      applies(rule.media, width) &&
+      (rule.container === null ||
+        (containerWidth !== undefined &&
+          applies(rule.container, containerWidth)))
+    )
       for (const [name, val] of rule.decls) if (name === prop) found = val;
   return found;
 }
+const exact = (selector: string) =>
+  new RegExp(`^${selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`);
 const value = (selector: string, prop: string, width: number) =>
-  valueWhere(
-    new RegExp(`^${selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`),
-    prop,
-    width,
-  );
+  valueWhere(exact(selector), prop, width);
+/** As value, inside a container `containerWidth` wide (any viewport). */
+const containerValue = (
+  selector: string,
+  prop: string,
+  containerWidth: number,
+) => valueWhere(exact(selector), prop, 1440, containerWidth);
 const plannerRules = rules.filter((rule) =>
   rule.selectors.some((selector) => /\.planner-/.test(selector)),
 );
@@ -3390,6 +3424,34 @@ test('A24: the form helpers: values in week order, back to ISO order, and per-fi
   );
   assert.deepEqual(weekPlanValues(dailyGoalWeek()), Array(7).fill('45'));
   assert.deepEqual(weekPlanValues(noPlanWeek()), Array(7).fill(''));
+  // A daily goal off the 5-minute step (any whole number from 5 to 480) is
+  // rounded to the nearest step within 0..480, so Save works untouched.
+  const goalWeek = (goal: number) =>
+    weekPlanData({
+      plan: 'daily_goal',
+      minutes: null,
+      days: dailyGoalWeek().days.map((day) => ({
+        ...day,
+        plannedMinutes: goal,
+      })),
+    });
+  const goal42 = weekPlanValues(goalWeek(42));
+  assert.deepEqual(goal42, Array(7).fill('40'));
+  assert.deepEqual(weekPlanErrors(goal42), Array(7).fill(null));
+  assert.deepEqual(weekPlanValues(goalWeek(43)), Array(7).fill('45'));
+  assert.deepEqual(weekPlanValues(goalWeek(477)), Array(7).fill('475'));
+  assert.deepEqual(weekPlanValues(goalWeek(479)), Array(7).fill('480'));
+  for (let goal = 5; goal <= 480; goal++)
+    assert.deepEqual(
+      weekPlanErrors(weekPlanValues(goalWeek(goal))),
+      Array(7).fill(null),
+      `a ${goal}-minute goal prefills valid values`,
+    );
+  // Saved week minutes are kept exactly.
+  assert.deepEqual(
+    weekPlanValues(weekPlanData({ minutes: [480, 0, 5, 0, 0, 0, 0] })),
+    ['0', '480', '0', '5', '0', '0', '0'],
+  );
   // Week order Sunday..Saturday back to ISO Monday..Sunday; empty is 0.
   assert.deepEqual(
     isoMinutes(weekPlanData(), ['10', '20', '30', '', '50', '60', '70']),
@@ -3513,6 +3575,119 @@ test('A26: the review island posts the item step, disables while pending, refres
   }
 });
 
+test('A26: what each review result does; a 404 notice goes to the card, since the item leaves the list', async () => {
+  const reviewOutcome = await helper('reviewOutcome');
+  for (const action of ['reviewed', 'reschedule'] as const) {
+    assert.deepEqual(reviewOutcome(null, action), {
+      cardGone: false,
+      refresh: true,
+      closePanel: true,
+      focusToggle: action === 'reschedule',
+    });
+    assert.deepEqual(reviewOutcome('notFound', action), {
+      cardGone: true,
+      refresh: true,
+      closePanel: false,
+      focusToggle: false,
+    });
+    assert.deepEqual(reviewOutcome('conflict', action), {
+      cardGone: false,
+      refresh: true,
+      closePanel: false,
+      focusToggle: false,
+    });
+    for (const error of ['failed', 'rateLimited', 'unavailable'])
+      assert.deepEqual(reviewOutcome(error, action), {
+        cardGone: false,
+        refresh: false,
+        closePanel: false,
+        focusToggle: false,
+      });
+  }
+  // The island follows the outcome: the card's setter takes the 404 notice
+  // (with the lesson's title) and the item keeps none of its own.
+  const island = read('./planner/review-actions.tsx');
+  assert.match(island, /reviewOutcome\(result\.error, action\.action\)/);
+  assert.match(island, /if \(toCard\) setGone\(\{ title \}\);/);
+  assert.match(island, /setNotice\(toCard \? null : result\.error\);/);
+  assert.match(island, /if \(outcome\.refresh\) router\.refresh\(\);/);
+  assert.match(island, /setGone\?\.\(null\);[\s\S]*saveReviewAction\(/);
+});
+
+test('A26: the card keeps one status region after its list, in every state, and shows the 404 notice there with the title', async () => {
+  const mod = await load(`${DIR}review-actions`);
+  const GoneNoticeLine = mod.GoneNoticeLine as React.FC<
+    Record<string, unknown>
+  >;
+  assert.equal(typeof GoneNoticeLine, 'function');
+  for (const locale of ['en', 'ar'] as const) {
+    const states = [
+      ok(reviewData()),
+      ok(reviewData([reviewItem(lessonOne, 'Arrays and loops', '2026-12-13')])),
+      ok(reviewData([])),
+      failed('failed'),
+    ];
+    for (const review of states) {
+      const box = reviewBox(await renderBoard({ locale, review }));
+      const regions = allByClass(box, 'planner-review-status');
+      assert.equal(regions.length, 1, `${locale}: one card-level region`);
+      const region = regions[0]!;
+      assert.match(
+        region,
+        /^<div class="planner-review-status" role="status">/,
+      );
+      // Empty until a 404, so nothing is read out on load.
+      assert.equal(flat(region), '');
+      // Outside every item, so a refresh that removes the item keeps it.
+      for (const item of allByClass(box, 'planner-review-item'))
+        assert.ok(!hasClass(item, 'planner-review-status'));
+      if (review.ok && review.data.items.length > 0)
+        assert.ok(
+          box.indexOf('planner-review-status') >
+            box.indexOf('planner-review-list'),
+          'after the list',
+        );
+    }
+    const line = wrap(
+      createElement(GoneNoticeLine, { locale, title: 'Arrays and loops' }),
+    );
+    assert.equal(
+      line,
+      `<p class="hint"><bdi>Arrays and loops</bdi>: ${w[locale].gone}</p>`,
+    );
+  }
+  // The board wraps the whole card body, list, empty and failed alike.
+  const board = read('./planner/planner-board.tsx');
+  assert.match(
+    board,
+    /<ReviewNotices locale=\{locale\}>\s*\{!review\.ok \? \(/,
+  );
+  // While empty the region is out of the card's grid (no extra gap) but
+  // stays mounted, so the notice is announced when it appears.
+  assert.equal(
+    value('.planner-review-status:empty', 'position', 320),
+    'absolute',
+  );
+  assert.equal(value('.planner-review-status', 'display', 320), undefined);
+});
+
+test('A26: after a new date is saved, focus goes back to the "Change date" toggle', () => {
+  const island = read('./planner/review-actions.tsx');
+  const toggle = island.match(
+    /<button\s+ref=\{toggleRef\}[\s\S]*?aria-controls=\{panelId\}/,
+  );
+  assert.ok(toggle, 'the toggle carries the ref');
+  assert.match(
+    island,
+    /if \(outcome\.focusToggle\) toggleRef\.current\?\.focus\(\);/,
+  );
+  // Focus moves before the refresh, while the toggle is still on screen.
+  assert.ok(
+    island.indexOf('toggleRef.current?.focus()') <
+      island.indexOf('if (outcome.refresh) router.refresh();'),
+  );
+});
+
 test('A25: the weekly key is gone from both languages of the copy', () => {
   const copy = read('./planner/planner-copy.ts');
   assert.doesNotMatch(copy, /^\s*weekly:/m);
@@ -3551,24 +3726,37 @@ test('A24 and A26: the write errors keep the timer texts; the review notices nam
     assert.ok(view.includes(text), 'the same texts as the timer');
 });
 
-test('A22 and A28: the days grid is 4 columns from 720px, 2 from 400px and 1 below; the tiles wrap and today uses the accent surface', () => {
+test('A22 and A28: the days grid is 4 columns from 720px of the card, 2 from 400px and 1 below; the tiles wrap and today uses the accent surface', () => {
+  // The card is the container, so the tiles follow the card's width, not the
+  // viewport's: in the two-column desktop layout the card is narrower.
+  assert.equal(
+    value('.planner-week-plan', 'container-type', 320),
+    'inline-size',
+  );
   for (const width of [720, 1099, 1440])
     assert.equal(
-      squash(value('.planner-days', 'grid-template-columns', width)),
+      squash(containerValue('.planner-days', 'grid-template-columns', width)),
       'repeat(4,minmax(0,1fr))',
-      `${width}px`,
+      `${width}px card`,
     );
   for (const width of [400, 719])
     assert.equal(
-      squash(value('.planner-days', 'grid-template-columns', width)),
+      squash(containerValue('.planner-days', 'grid-template-columns', width)),
       'repeat(2,minmax(0,1fr))',
-      `${width}px`,
+      `${width}px card`,
     );
   for (const width of [320, 399])
     assert.equal(
+      squash(containerValue('.planner-days', 'grid-template-columns', width)),
+      'minmax(0,1fr)',
+      `${width}px card`,
+    );
+  // No viewport query sets the columns any more.
+  for (const width of [320, 720, 1440])
+    assert.equal(
       squash(value('.planner-days', 'grid-template-columns', width)),
       'minmax(0,1fr)',
-      `${width}px`,
+      `${width}px viewport alone`,
     );
   assert.equal(value('.planner-days', 'display', 320), 'grid');
   assert.equal(value('.planner-days', 'list-style', 320), 'none');
@@ -3606,4 +3794,49 @@ test('A22 and A28: the days grid is 4 columns from 720px, 2 from 400px and 1 bel
     ),
     'the 3px focus ring on the fields',
   );
+});
+
+// WCAG relative luminance and contrast of two #rrggbb colours.
+const luminance = (hex: string) => {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+};
+const contrastOf = (a: string, b: string) => {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi! + 0.05) / (lo! + 0.05);
+};
+
+test("A28: the text on today's tile is at least 4.5:1 on the accent surface in both themes", () => {
+  const themes = {
+    light: ':root',
+    dark: "html[data-theme='dark']",
+  } as const;
+  const token = (theme: keyof typeof themes, ref: string | undefined) => {
+    const name = /^var\((--[\w-]+)\)$/.exec(ref ?? '')?.[1];
+    assert.ok(name, `a token, not ${ref}`);
+    const hex = value(themes[theme], name, 1440);
+    assert.match(hex ?? '', /^#[0-9a-f]{6}$/i, `${theme} ${name}`);
+    return hex!;
+  };
+  const background = value('.planner-day-today', 'background', 1440);
+  const text = value('.planner-day-today p', 'color', 1440);
+  assert.equal(text, 'var(--text)', 'an existing on-surface token');
+  for (const theme of ['light', 'dark'] as const) {
+    const ratio = contrastOf(token(theme, text), token(theme, background));
+    assert.ok(ratio >= 4.5, `${theme}: ${ratio.toFixed(2)}:1`);
+  }
+  // The name and minutes keep their own colour; the rest was --muted, which
+  // is below 4.5:1 on --accent-soft in the dark theme.
+  assert.ok(
+    contrastOf(token('dark', 'var(--muted)'), token('dark', background)) < 4.5,
+    'the reason for the rule',
+  );
+  for (const selector of [
+    '.planner-day .planner-day-name',
+    '.planner-day .planner-day-minutes',
+  ])
+    assert.equal(value(selector, 'color', 1440), 'var(--text)', selector);
 });
