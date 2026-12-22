@@ -1,16 +1,26 @@
 import { AppIcon, Banner, Card } from '@elzero/ui';
-import { getCommunity, getFriends, getLeaderboard } from '../api-client';
+import {
+  getCommunity,
+  getFriendChallenges,
+  getFriends,
+  getLeaderboard,
+} from '../api-client';
 import { PageContent, pageMetadata } from '../page-content';
 import { getPreferences } from '../server-preferences';
 import { getSignedIn } from '../supabase-server';
 import {
+  acceptChallengeAction,
   acceptRequestAction,
   aliasAction,
   blockAction,
+  cancelChallengeAction,
   cancelRequestAction,
+  challengeAction,
+  declineChallengeAction,
   declineRequestAction,
   findMemberAction,
   joinAction,
+  loadChallengesAction,
   loadFriendsAction,
   removeFriendAction,
   reportAction,
@@ -66,11 +76,13 @@ export default async function Community() {
           </a>
         </Card>
       );
-    // Members also get their friends; a failed fetch shows only inside the
-    // Friends card. The leaderboard is filtered for the caller by the API.
-    const [board, friends] = await Promise.all([
+    // Members also get their friends and friend challenges; a failed fetch
+    // shows only inside the Friends card (or its Challenges section). The
+    // leaderboard is filtered for the caller by the API.
+    const [board, friends, challenges] = await Promise.all([
       getLeaderboard(),
       status.data.joined ? getFriends() : Promise.resolve(null),
+      status.data.joined ? getFriendChallenges() : Promise.resolve(null),
     ]);
     return (
       <CommunityView
@@ -91,8 +103,14 @@ export default async function Community() {
           block: blockAction,
           unblock: unblockAction,
           report: reportAction,
+          loadChallenges: loadChallengesAction,
+          challenge: challengeAction,
+          acceptChallenge: acceptChallengeAction,
+          declineChallenge: declineChallengeAction,
+          cancelChallenge: cancelChallengeAction,
         }}
         friends={friends?.ok && friends.data ? friends.data : null}
+        challenges={challenges?.ok && challenges.data ? challenges.data : null}
       />
     );
   };
