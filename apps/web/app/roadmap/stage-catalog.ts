@@ -1,5 +1,6 @@
 import inventory from '../../../../content/front-end-development.inventory.json';
 import type {
+  StageAssignment,
   StageClassification,
   StageDetail,
   StageGroup,
@@ -23,20 +24,54 @@ function classify(label: string): StageClassification {
   return label === 'main' || label === 'extra' ? label : 'unknown';
 }
 
+/** Where an assignment sits, for its page and the review detail (#41). */
+export type AssignmentEntry = {
+  courseKey: string;
+  groupKey: string;
+  sourceUrl: string | null;
+  siblings: StageAssignment[];
+};
+
 const details = new Map<string, StageDetail>();
+const assignmentEntries = new Map<string, AssignmentEntry>();
 for (const course of inventory.courses) {
   // Lessons by position: a group's first lesson is the Nth lesson, whatever
   // its key looks like (reactjs.lesson-07 sits at position 11).
   const lessons = course.items
     .filter((item) => item.kind === 'lesson')
     .sort((a, b) => a.position - b.position);
-  const listed = new Map<string, number>();
-  for (const item of course.items)
-    if ('assignmentGroupKey' in item && item.assignmentGroupKey)
-      listed.set(
+  // Each group's assignments by position: key and stored titles only.
+  const listed = new Map<string, StageAssignment[]>();
+  const grouped = course.items
+    .filter(
+      (item) =>
+        item.kind === 'assignment' &&
+        'assignmentGroupKey' in item &&
         item.assignmentGroupKey,
-        (listed.get(item.assignmentGroupKey) ?? 0) + 1,
-      );
+    )
+    .sort((a, b) => a.position - b.position);
+  for (const item of grouped) {
+    const groupKey = (item as { assignmentGroupKey: string })
+      .assignmentGroupKey;
+    const list = listed.get(groupKey) ?? [];
+    list.push({
+      key: item.itemKey,
+      titleEn: item.titleEn ?? null,
+      titleAr: item.titleAr ?? null,
+    });
+    listed.set(groupKey, list);
+  }
+  for (const item of grouped) {
+    const groupKey = (item as { assignmentGroupKey: string })
+      .assignmentGroupKey;
+    const sources = 'sources' in item ? item.sources : undefined;
+    assignmentEntries.set(item.itemKey, {
+      courseKey: course.courseKey,
+      groupKey,
+      sourceUrl: sources?.[0]?.url ?? null,
+      siblings: listed.get(groupKey)!,
+    });
+  }
   const lessonKey = (rank: number) => lessons[rank - 1]?.itemKey ?? null;
   const uncovered = (first: number, last: number): StageGroup => ({
     key: `${course.courseKey}.lessons-${pad(first)}-${pad(last)}`,
@@ -48,6 +83,7 @@ for (const course of inventory.courses) {
     assignmentCount: 0,
     lessonKey: lessonKey(first),
     assignmentsUrl: null,
+    assignments: [],
   });
 
   const groups: StageGroup[] = [];
@@ -65,9 +101,10 @@ for (const course of inventory.courses) {
       titleEn: group.titleEn ?? null,
       titleAr: group.titleAr ?? null,
       lessonCount: group.lastLesson - group.firstLesson + 1,
-      assignmentCount: listed.get(group.groupKey) ?? 0,
+      assignmentCount: listed.get(group.groupKey)?.length ?? 0,
       lessonKey: lessonKey(group.firstLesson),
       assignmentsUrl: group.sources[0]?.url ?? null,
+      assignments: listed.get(group.groupKey) ?? [],
     });
     covered = Math.max(covered, group.lastLesson);
   }
@@ -128,4 +165,14 @@ export function lessonGroup(
       (entry) => entry.firstLesson <= number && number <= entry.lastLesson,
     );
   return group ? structuredClone(group) : null;
+}
+
+/**
+ * An assignment's course, group, elzero.org page and the other assignments of
+ * its group (#41), or null for any other key. Returns a copy.
+ */
+export function assignmentEntry(key: string): AssignmentEntry | null {
+  const entry =
+    typeof key === 'string' ? assignmentEntries.get(key) : undefined;
+  return entry ? structuredClone(entry) : null;
 }

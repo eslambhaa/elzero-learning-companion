@@ -246,6 +246,13 @@
       "when": 1766620800000,
       "tag": "0034_lesson_read_ids",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1766793600000,
+      "tag": "0036_assignment_review",
+      "breakpoints": true
     }
   ]
 }

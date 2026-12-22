@@ -283,22 +283,27 @@ test('a key aged 23 hours replays the submission; one aged 25 hours records a ne
   assert.equal((await read(user, firstId)).statusCode, 200);
 });
 
-test('403 for locked and unknown stages, storing nothing', async () => {
+test('403 for a locked stage, storing nothing; an unknown stage records (201)', async () => {
   const user = await newUser();
   const key = randomUUID();
-  for (const [assignmentKey, code] of [
-    ['locked.assignment-01', 'stage_locked'],
-    ['absent.assignment-01', 'stage_access_unknown'],
-  ]) {
-    const body = expectProblem(
-      await post(user, { key, body: { assignmentKey, githubUrl: url } }),
-      403,
-      code,
-    );
-    assert.equal(body.details, undefined);
-  }
+  const body = expectProblem(
+    await post(user, {
+      key,
+      body: { assignmentKey: 'locked.assignment-01', githubUrl: url },
+    }),
+    403,
+    'stage_locked',
+  );
+  assert.equal(body.details, undefined);
   assert.equal(await count('public.assignment_submissions', user), 0);
   assert.equal(await count('assignment_private.idempotency_keys', user), 0);
+  // #41: an unknown stage is accepted, as for lessons.
+  const accepted = await post(user, {
+    key: randomUUID(),
+    body: { assignmentKey: 'absent.assignment-01', githubUrl: url },
+  });
+  assert.equal(accepted.statusCode, 201);
+  assert.equal(await count('public.assignment_submissions', user), 1);
 });
 
 test('404 assignment_not_found for lessons and unknown assignments', async () => {

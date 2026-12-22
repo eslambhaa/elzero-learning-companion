@@ -750,7 +750,7 @@ const pieces: Piece[] = [
     path: reviewPageSrc,
     from: '{me.ok && (',
     to: /\n {4}<\/div>\n {2}\);\n\}\n?$/,
-    digest: '8fe6f31e71d3a485ce57039e02f05917c6f54961d6b618a3a3b4b0fb824179df',
+    digest: '05c98517c273a940212f95ba9d0e42c04ac658db42e7ecf56669fb7ba53543b7',
   },
   {
     what: 'queue view: exported action types',
@@ -764,7 +764,7 @@ const pieces: Piece[] = [
     path: queueView,
     from: '// The assignment title in the UI language',
     to: '// /admin/reviews (#37, 37b)',
-    digest: 'd9683566d03757dd1e1924d08f59f1152fefc84a95e6b6b082d67f05d4e02259',
+    digest: '9f4d342cab07513ad66afcdb755d3ad50302fae67aa793c1b2234502b462bb4e',
   },
   {
     what: 'queue view: props, state, refs, focus effect, failed-queue alert and run()',
@@ -779,7 +779,7 @@ const pieces: Piece[] = [
     from: 'const reviewAction = ',
     to: '\n  return (\n',
     normal: (text) => text.replaceAll('variant="filled"', 'variant="tonal"'),
-    digest: 'fe9a17180656e6b54c3d0333683a18a8052b58e6b1e0588b7404bec18d9f4a2d',
+    digest: '4be8676dde7c7ef8df411a6c58b140a48cc4ca8f9f31b2d9170ce860613c693c',
   },
   {
     what: 'queue view: the result line',
@@ -795,7 +795,7 @@ const pieces: Piece[] = [
     from: '{queue.reviews.length === 0 ? (',
     to: '{queue.reviewsMore && <p className="hint">{q.more}</p>}',
     inclusive: true,
-    digest: '3869f48a90b86fc154c7a76ade0c69d4c5028eae41abf34be9ba65a0be5101f2',
+    digest: '48cd96ad919b7396865bb92d0d5f0937d36561e02768a745fa37356c359350bc',
   },
   {
     what: 'queue view: the checks table, empty text and "first 100" note',
@@ -817,7 +817,7 @@ const pieces: Piece[] = [
     path: reviewView,
     from: 'export function ReviewWorkView({',
     to: 'const times = new Intl.DateTimeFormat(',
-    digest: 'b2426fbe740336903cb4857ca0bb97259a83066fa5aab2b584d744d25c2158d1',
+    digest: '175c759f4937ced37bd1aad55bdf6d5fa062b809716244b272869e565f7281e4',
   },
   {
     what: 'review view: the time element',
@@ -838,7 +838,7 @@ const pieces: Piece[] = [
     path: reviewView,
     from: '<dl className="admin-facts admin-review-facts">',
     to: /\n {4}<\//,
-    digest: '41929ffd40e290b818ff062058566f968adc8a85596381adeff996e7b96e515a',
+    digest: 'f7d0719dc329fd0433a857bb24d200eacb239bb25f51933ab2fa4ceb9b1f164c',
   },
   {
     what: 'review view: the status line and the error alert',
@@ -1914,7 +1914,7 @@ const unchanged: Record<string, string> = {
   './admin/reviews/refusal.tsx':
     '277befdd65dbfe70cd4df1e035abc26f73bfa9cfd6264c3f11e76f6e20bc7fe8',
   './admin/reviews-copy.ts':
-    'c0523cb906974dcfd09f06e693ce0c78f51edc689bbf5a171e9d5704c3af30ca',
+    'bae7ff5ac69031e77fb1e88ed542208b580ad3315008005ed8d4c808ecd707a9',
   './admin/copy.ts':
     '466d57aa7ef6832afde3bf09530652feb36015427c012af663376a9a8af020ab',
   './admin/admin-nav.tsx':
@@ -1932,7 +1932,7 @@ const server: Record<string, string> = {
   '../../api/src/admin-roles.ts':
     'b2e1193b5b51665fe0ab20321dc81ea9e5176d8e4b93eae0ba0daa0d6fc51d11',
   '../../../packages/database/src/manual-review.ts':
-    '75afc36601f5eda225cfbbbebf547e7be6368dccdf275041142ec63c61bb4ccd',
+    '0634df9c1dd5acbac163a8c881aa4c0145e10b9bdc011174ff040643d995619e',
   '../../../packages/database/src/review-queue.ts':
     '2187e27acd1e92fcf96ab23eeb2631a81e29c147b818b3cef102ab45573cba11',
   // Re-taken for #115 (uuid audit ids): the feed call casts the cursor id
@@ -1943,7 +1943,7 @@ const server: Record<string, string> = {
   '../../../packages/shared/src/review-queue.ts':
     'e09ee7253a6ef326a5b66d48c332ff0b3169855f5f9b77564aca164604f4df80',
   '../../../packages/shared/src/manual-review.ts':
-    'af601bd775d5f049cc3cd91411e83d4573a772deed00c062885e6f842718458c',
+    '1392d03d208b7611d11c1974c670b974fbf47084361cad738785e6fe5d4a5dc2',
   // Re-taken for #115 (uuid audit ids): event and cursor ids are uuids.
   '../../../packages/shared/src/admin-roles.ts':
     'c8fe79982d8124cb104ed66879a65b08695d7027703a852689138991b778998e',
@@ -1978,6 +1978,8 @@ test('AC5/AC32: the changed sources log nothing, fetch nothing, use no storage o
     [queueView]: ['../../api-client', '../../preferences', '../reviews-copy'],
     [reviewPageSrc]: [
       '../../../api-client',
+      // #41: the task link's URL from the server-only catalog.
+      '../../../roadmap/stage-catalog',
       '../../../server-preferences',
       '../../admin-nav',
       '../../reviews-copy',

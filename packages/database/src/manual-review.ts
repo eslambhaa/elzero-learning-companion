@@ -118,7 +118,8 @@ export const reviewer = (row: Stored): ManualReviewReviewerView => ({
 
 // A finalized pass is a human-verified result, so it earns XP in the same
 // transaction (B027): a project review earns project_accepted, a failed-check
-// review assignment_pass, and an appeal the kind of the review it appeals.
+// or assignment-submission review assignment_pass, and an appeal the kind of
+// the review it appeals.
 // The source is the assignment key, so a resubmission or a passed appeal of
 // the same assignment earns nothing more.
 async function awardPass(tx: UserTransaction, row: Stored) {

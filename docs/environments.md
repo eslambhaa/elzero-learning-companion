@@ -763,3 +763,57 @@ reset role;
 In the first, `can_read` is `true` only for `elzero_api`. The second returns `true`, `s`, `{search_path=""}` and the same `proacl` you recorded in step 3. The sample call returns the lesson's id and the length of its outline; every outline entry has an `id`. `pnpm --filter @elzero/database test` runs the synthetic fixture checks, which apply 0034 alone on a 0033 database and compare every answer with the one before.
 
 To reverse it, re-apply the 0010 function body from the owner connection: copy the `create function lesson_read.get_lesson(lesson_key text) ... $$;` statement from `packages/database/migrations/0010_lesson_read.sql`, change `create function` to `create or replace function`, and run it. The owner and grants stay. Do this before you deploy an API from before #81b, because that API answers `500` for a lesson that carries ids. With the 0010 body, the #81b API still opens lessons (none shows as done) and its completion write answers `500`. Then roll the web and the API back together, both to commits from before #81b: the web from before #81b parses the lesson response strictly, so while it is live with the #81b API every lesson page shows the lesson load error (a #81b web with an older API still opens lessons, without done marks). Check that both deploys finished, then open one lesson. Then remove the record with `delete from drizzle.__drizzle_migrations where created_at = 1766620800000;` (journal entry 34). Recorded completions stay.
+
+### Assignment submission review migration
+
+Migration `0036_assignment_review` (assignments-live, #41) follows `0034_lesson_read_ids` on today's main, and `0035_content_removal` once that lands; if main moves, renumber it. It puts every assignment submission in front of a human reviewer under an honest reason. It does three things and nothing else: it widens the check constraint `manual_reviews_reason_check` on `public.manual_reviews` so `reason` also accepts `assignment_submission`; it replaces `manual_review_private.open_review(uuid, text)` with `create or replace`, the 0017 body with `assignment_submission` added to the accepted reasons; and it replaces `manual_review_private.review_queue(uuid, integer)` with `create or replace`, the 0026 body with one predicate changed so a stuck check of a submission that already has an `assignment_submission` review is not listed again. `create or replace` keeps the owner, the ACL, `security definer` and `search_path = ''` of both functions, so only `elzero_api` executes them. No table, column, index, policy or grant changes, existing reviews are untouched, and nothing is backfilled: only submissions made after the new API is live open a review. The migration runs in one transaction, so a failure changes nothing. It goes to the owner for review before merge; the team never applies it.
+
+Rollout order: apply 0036 before the new API serves submissions, because the new API opens an `assignment_submission` review in the same transaction as each submission and, without 0036, `open_review` refuses that reason and `POST /v1/submissions` answers `500` (nothing is stored). Today every real stage is `unknown`, so the old API refuses every real submission anyway; the old API keeps working with 0036 applied. So merge, apply 0036 right away at a quiet time, then check the deploys.
+
+Owner steps:
+
+1. Review the PR: the migration and the change to `POST /v1/submissions`. Merge only after your yes.
+2. In the project folder, get the merged code: `git checkout main && git pull`, then `pnpm install --frozen-lockfile`.
+3. Apply it with the owner connection, as in [deploy](deploy.md) (session pooler, port 5432). Type your own connection string where shown and never paste it into chat or a file in the repo:
+   `MIGRATION_DATABASE_URL='<your owner connection string>' pnpm --filter @elzero/database db:migrate`
+   It prints `Migrations applied.` On `Migrations failed`, nothing changed; send the team the error text without the connection string.
+4. Run `VERIFY_DATABASE_URL='<your owner connection string>' pnpm --filter @elzero/database verify:staging` and the checks below.
+5. After the deploys are live, as a test learner submit a GitHub link on one assignment, then as a reviewer open `/admin/reviews` and see an "Assignment submission" row with its key. Reviews need an approved rubric version and a reviewer role (admin actions).
+
+Checks:
+
+```sql
+select pg_get_constraintdef(c.oid)
+from pg_constraint c
+where c.conrelid = 'public.manual_reviews'::regclass and c.conname = 'manual_reviews_reason_check';
+
+select r.role, f.fn, has_function_privilege(r.role, f.fn, 'EXECUTE') as can_execute
+from (values ('anon'), ('authenticated'), ('service_role'), ('elzero_api')) as r(role)
+cross join (values
+  ('manual_review_private.open_review(uuid, text)'),
+  ('manual_review_private.review_queue(uuid, integer)')
+) as f(fn)
+order by 1, 2;
+```
+
+The first returns the four reasons `project_submission`, `check_failed`, `appeal` and `assignment_submission`. In the second, `can_execute` is `true` only for `elzero_api`. `pnpm --filter @elzero/database test` runs the synthetic fixture checks, which apply 0036 alone on a database at the entry before it and compare the catalog, every constraint and every row with the ones before.
+
+To reverse it, first deploy the API from before this change, so no new `assignment_submission` review is opened. Then run this script from the owner connection, with the two old function bodies pasted where its comments say: copy each `create function ... $$;` statement from the named file and change `create function` to `create or replace function`. The owner and grants stay.
+
+```sql
+begin;
+do $$
+begin
+  if exists (select 1 from public.manual_reviews where reason = 'assignment_submission') then
+    raise exception 'assignment_submission reviews exist; the old reason check cannot come back';
+  end if;
+end
+$$;
+alter table public.manual_reviews drop constraint manual_reviews_reason_check, add constraint manual_reviews_reason_check check (reason in ('project_submission', 'check_failed', 'appeal'));
+-- here: the manual_review_private.open_review function of 0017_manual_review.sql, as create or replace function
+-- here: the manual_review_private.review_queue function of 0026_review_queue.sql, as create or replace function
+delete from drizzle.__drizzle_migrations where created_at = 1766793600000;
+commit;
+```
+
+When any `assignment_submission` review exists, the script stops at its first step and changes nothing (run `rollback;` to end the transaction): the old constraint cannot come back while such rows exist, and the script never deletes or changes a review or its audit. In that case leave 0036 in place (the old API works with it) and ask the team; those reviews are learners' work and are kept.

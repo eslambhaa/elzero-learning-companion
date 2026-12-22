@@ -39,7 +39,7 @@ export type AssignmentReadResult =
   | { outcome: 'not_found' | 'locked' };
 export type SubmissionResult =
   | { outcome: 'ok'; submission: AssignmentSubmission }
-  | { outcome: 'not_found' | 'locked' | 'unknown' | 'key_conflict' };
+  | { outcome: 'not_found' | 'locked' | 'key_conflict' };
 export type SubmissionReadResult =
   | { outcome: 'ok'; submission: AssignmentSubmission }
   | { outcome: 'not_found' };
@@ -120,6 +120,9 @@ async function resolveAssignment(
 }
 
 // Checks the stage, records the link, then resolves the assignment again.
+// The link is refused only when the stage is locked, as lessons (#81b): an
+// unknown stage records it too. Every new submission opens one human review
+// (assignment_submission) in the same transaction.
 // When record_submission locks the published version FOR SHARE, that version
 // stays published until commit, so a matching second lookup means the row was
 // stored against the version whose stage was checked. A release that commits
@@ -143,7 +146,7 @@ async function recordChecked(
     checked.versionId,
     checked.stageId,
   );
-  if (access !== 'available') return { outcome: access };
+  if (access === 'locked') return { outcome: 'locked' };
 
   const [row] = await tx
     .select({ result: sql<Recorded>`result` })
@@ -160,6 +163,12 @@ async function recordChecked(
     throw new VersionChanged();
   // Only after the second lookup: a not_found here may be the race above.
   if (recorded.outcome !== 'ok') return { outcome: recorded.outcome };
+  // One human review per submission, as the API role. A replay finds the
+  // review it opened (on conflict in open_review). A failure here throws and
+  // rolls the submission back.
+  await tx.execute(
+    sql`select manual_review_private.open_review(${recorded.submission.id}::uuid, 'assignment_submission')`,
+  );
   return { outcome: 'ok', submission: submission(recorded.submission) };
 }
 
@@ -201,7 +210,9 @@ export function createAssignmentStore(db: Database) {
         };
       });
     },
-    // Records a submitted, unverified link only when the stage is available.
+    // Records a submitted, unverified link. It is
+    // refused only when the stage is locked, as lessons (#81b), and awards no
+    // XP, streak or stage outcome.
     async submit(
       userId: string,
       input: { assignmentKey: string; githubUrl: string },
