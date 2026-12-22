@@ -47,7 +47,8 @@ const text = {
     reviewLater: 'Review later',
     markComplete: 'Mark lesson complete',
     recording: 'Recording…',
-    markedComplete: 'Marked complete (self-reported)',
+    markedComplete: 'Marked complete',
+    selfReported: '(self-reported)',
     completeAnnounce: 'Marked complete (self-reported)',
     markedSuffix: '(marked complete)',
     completeErrors: {
@@ -103,7 +104,8 @@ const text = {
     reviewLater: 'مراجعة لاحقًا',
     markComplete: 'إعلان إكمال الدرس',
     recording: 'جارٍ التسجيل…',
-    markedComplete: 'مُعلن كمكتمل (إقرار ذاتي)',
+    markedComplete: 'مُعلن كمكتمل',
+    selfReported: '(إقرار ذاتي)',
     completeAnnounce: 'تم تسجيل الإكمال (إقرار ذاتي)',
     markedSuffix: '(مُعلن كمكتمل)',
     completeErrors: {
@@ -333,6 +335,11 @@ export type CompletionState = {
   error: string | null;
   /** True only right after this page recorded the lesson. */
   announce: boolean;
+  /**
+   * While saving, the button's width when it was pressed, so the shorter
+   * "Recording…" label moves nothing under the pointer.
+   */
+  holdWidth?: number;
 };
 
 const initialCompletion = (done: boolean): CompletionState => ({
@@ -342,11 +349,25 @@ const initialCompletion = (done: boolean): CompletionState => ({
 });
 
 /**
+ * A new idempotency key. `crypto.randomUUID` exists only on secure origins;
+ * elsewhere (a dev server opened by LAN address) 16 random bytes in hex.
+ */
+function newAttemptKey() {
+  if (typeof globalThis.crypto?.randomUUID === 'function')
+    return globalThis.crypto.randomUUID();
+  const bytes = globalThis.crypto.getRandomValues(new Uint8Array(16));
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join(
+    '',
+  );
+}
+
+/**
  * The press logic of the completion button, kept outside React. A press while
  * saving or done does nothing, so a double click records once. One page mount
  * keeps one idempotency key for every retry, so a write that timed out but
- * landed is not stored twice; only a conflict makes a new key. Nothing is
- * shown as done until the server answers.
+ * landed is not stored twice; only a conflict makes a new key. The key is made
+ * on the first press, never during render: `crypto.randomUUID` exists only on
+ * secure origins. Nothing is shown as done until the server answers.
  */
 export function createCompletion({
   lessonKey,
@@ -359,7 +380,7 @@ export function createCompletion({
   complete: CompleteAction;
   onChange?: (state: CompletionState) => void;
 }) {
-  let attempt = crypto.randomUUID();
+  let attempt: string | null = null;
   let state = initialCompletion(done);
   const set = (next: CompletionState) => {
     state = next;
@@ -367,11 +388,18 @@ export function createCompletion({
   };
   return {
     get: () => state,
-    async press() {
+    /** `width`: the button's width when pressed, held while saving. */
+    async press(width?: number) {
       if (state.status !== 'idle') return;
-      set({ status: 'saving', error: null, announce: false });
+      set({
+        status: 'saving',
+        error: null,
+        announce: false,
+        ...(width && width > 0 ? { holdWidth: width } : {}),
+      });
       let outcome: CompletionOutcome;
       try {
+        attempt ??= newAttemptKey();
         outcome = await complete(lessonKey, attempt);
       } catch {
         outcome = { ok: false, error: 'failed' };
@@ -380,7 +408,8 @@ export function createCompletion({
         set({ status: 'done', error: null, announce: true });
         return;
       }
-      if (outcome.error === 'conflict') attempt = crypto.randomUUID();
+      // The next press makes a new key.
+      if (outcome.error === 'conflict') attempt = null;
       set({ status: 'idle', error: outcome.error, announce: false });
     },
   };
@@ -398,11 +427,16 @@ export function CompletionButton({
 }: {
   locale: Locale;
   state: CompletionState;
-  onPress: () => void;
+  /** Called with the button's width, so saving can keep it. */
+  onPress: (width?: number) => void;
   describedBy?: string;
 }) {
   const t = text[locale];
   const { status } = state;
+  const hold =
+    status === 'saving' && state.holdWidth
+      ? { minInlineSize: `${Math.ceil(state.holdWidth)}px` }
+      : undefined;
   return (
     <>
       <button
@@ -412,11 +446,17 @@ export function CompletionButton({
         aria-busy={status === 'saving' || undefined}
         aria-disabled={status === 'idle' ? undefined : true}
         aria-describedby={describedBy}
-        onClick={onPress}
+        style={hold}
+        onClick={(event) =>
+          onPress(event.currentTarget.getBoundingClientRect().width)
+        }
       >
         <CheckIcon filled={status === 'done'} />
         {status === 'done' ? (
-          t.markedComplete
+          <span>
+            {t.markedComplete}{' '}
+            <span className="lesson-complete-note">{t.selfReported}</span>
+          </span>
         ) : status === 'saving' ? (
           t.recording
         ) : (
@@ -1023,7 +1063,7 @@ function LessonWorkspace({
               <CompletionButton
                 locale={locale}
                 state={completion}
-                onPress={() => void controller.press()}
+                onPress={(width) => void controller.press(width)}
                 describedBy={infoId}
               />
               <button

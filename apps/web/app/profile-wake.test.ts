@@ -748,7 +748,7 @@ const unchanged: [string, string][] = [
   ],
   [
     './styles.css',
-    '76d04859a6dc7e927c7908ff0bdff98430d526bdb7f3c6d2fa2e534d6d7ed082',
+    '2d828f3839a1b18e87d0646dd39f23ed2a4ad1a0575a7b5bfafc665857116f44',
   ],
   [
     './layout.tsx',
@@ -819,7 +819,7 @@ const unchangedTrees: [string, string][] = [
   ],
   [
     './learn/',
-    '45440d7f46640ced93acbc33335f2425f047153f51e4c4263c4dd44b654907c8',
+    '4b31504ab7b94fd75ac59b2adc8de6c0330cbbc909a09bd2df75f62fc5efb971',
   ],
   [
     './admin/',

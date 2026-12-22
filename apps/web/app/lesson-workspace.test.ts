@@ -625,6 +625,33 @@ test('AC18: the error message uses the danger container tone', () => {
   assert.ok(tones.includes('var(--danger-soft)'), tones.join(', '));
 });
 
+test('AC18 (round 2): the error status region is never display: none, and empty it cancels the card gap', () => {
+  const message = rules.filter((rule) =>
+    rule.selectors.some((selector) =>
+      /\.lesson-complete-message(?![\w-])/.test(selector),
+    ),
+  );
+  assert.ok(message.length > 0, '.lesson-complete-message rules');
+  for (const rule of message)
+    for (const [prop, val] of rule.decls) {
+      const where = `${rule.selectors.join(', ')} { ${prop}: ${val} }`;
+      if (prop === 'display') assert.notEqual(val, 'none', where);
+      if (prop === 'visibility') assert.notEqual(val, 'hidden', where);
+      if (prop === 'content-visibility') assert.notEqual(val, 'hidden', where);
+    }
+  // Out of the layout only by a negative margin equal to the card's gap, as
+  // the other status regions do.
+  for (const width of [1440, 920, 320]) {
+    const gap = value('.lesson-actions', 'gap', width);
+    assert.ok(gap, `${width}px: .lesson-actions gap`);
+    assert.equal(
+      value('.lesson-complete-message:empty', 'margin-block-start', width),
+      `-${gap}`,
+      `${width}px`,
+    );
+  }
+});
+
 test('AC17: no spinner: completion rules never animate', () => {
   assert.ok(completeRules.length > 0, 'completion rules found');
   for (const rule of completeRules)

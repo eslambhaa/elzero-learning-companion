@@ -1367,6 +1367,118 @@ test('AC18: after a conflict the next try uses a new idempotency key, which then
     assert.ok(idempotencyKeySchema.safeParse(key).success);
 });
 
+// Round 2 (#81b Part B review): no key during render, a held width while
+// saving, and the done label's parenthesis kept whole.
+
+test('D6 (round 2): no idempotency key is made while rendering, and the page renders without crypto.randomUUID', async () => {
+  const { create } = await parts();
+  const crypto = globalThis.crypto;
+  let made = 0;
+  const stubUuid = (value: unknown) =>
+    Object.defineProperty(crypto, 'randomUUID', {
+      value,
+      configurable: true,
+      writable: true,
+    });
+  try {
+    // Counted: neither building the controller nor rendering asks for a key.
+    stubUuid(() => {
+      made += 1;
+      return '00000000-0000-4000-8000-000000000000';
+    });
+    const stub = scripted([success]);
+    create({ lessonKey: LESSON, done: false, complete: stub.complete });
+    for (const locale of ['en', 'ar'] as const)
+      for (const data of [tracked(), tracked({ done: true })])
+        renderB(ok(data), { locale, complete: stub.complete });
+    assert.equal(made, 0, 'no key before the first press');
+    // Missing, as on a plain http:// origin: rendering still works, and a
+    // press still sends a valid key, kept for the retry.
+    stubUuid(undefined);
+    for (const locale of ['en', 'ar'] as const) {
+      const html = renderB(ok(tracked()), { locale });
+      assert.equal(textOf(onlyButton(html).inner), copyB[locale].idle);
+    }
+    const retry = scripted([failure('unavailable'), success]);
+    const controller = create({
+      lessonKey: LESSON,
+      done: false,
+      complete: retry.complete,
+    });
+    await controller.press();
+    await controller.press();
+    assert.equal(retry.calls.length, 2);
+    const [first, second] = retry.calls.map(([, attempt]) => attempt);
+    assert.ok(idempotencyKeySchema.safeParse(first).success, String(first));
+    assert.equal(second, first, 'one key across retries');
+  } finally {
+    delete (crypto as { randomUUID?: unknown }).randomUUID;
+  }
+  assert.equal(typeof globalThis.crypto.randomUUID, 'function', 'restored');
+});
+
+test('AC17 (round 2): while saving the button keeps the width it had when pressed', async () => {
+  const { create } = await parts();
+  for (const locale of ['en', 'ar'] as const) {
+    const answer = deferred<CompleteOutcome>();
+    const controller = create({
+      lessonKey: LESSON,
+      done: false,
+      complete: () => answer.promise,
+    }) as unknown as Controller & { press(width?: number): Promise<void> };
+    const idle = await show(controller, locale);
+    assert.doesNotMatch(idle.only.attrs, /min-inline-size/, 'idle: no hold');
+    const pressed = controller.press(212.4);
+    const saving = await show(controller, locale);
+    assert.match(saving.only.attrs, /style="min-inline-size:213px"/);
+    // The accessible name is still only the saving label.
+    assert.equal(textOf(saving.only.inner), copyB[locale].saving);
+    answer.resolve(failure('failed'));
+    await pressed;
+    const back = await show(controller, locale);
+    assert.doesNotMatch(back.only.attrs, /min-inline-size/, 'released');
+    assertIdle(back, locale);
+  }
+  // The workspace passes the button's width to the controller on click.
+  const code = readFileSync(
+    new URL('./learn/[lesson]/lesson-view.tsx', import.meta.url),
+    'utf8',
+  );
+  assert.match(
+    code,
+    /onPress\(event\.currentTarget\.getBoundingClientRect\(\)\.width\)/,
+  );
+  assert.match(
+    code,
+    /onPress=\{\(width\) => void controller\.press\(width\)\}/,
+  );
+});
+
+test('AC25 (round 2): the done label keeps its parenthesis on one line in both languages', async () => {
+  const css = readFileSync(new URL('./styles.css', import.meta.url), 'utf8');
+  for (const locale of ['en', 'ar'] as const) {
+    const only = onlyButton(
+      renderB(ok(tracked({ done: true, completed: [2] })), { locale }),
+    );
+    assert.equal(textOf(only.inner), copyB[locale].done);
+    const note = copyB[locale].done.slice(copyB[locale].done.indexOf('('));
+    const kept = only.inner.match(/<(\w+)\b([^>]*)>(\([^<]*\))<\/\1>/);
+    assert.ok(kept, `${locale}: the parenthesis in one element`);
+    assert.equal(kept[3], note);
+    const name = kept[2]!.match(/class="([^"\s]+)/)?.[1];
+    assert.ok(name, `${locale}: the parenthesis element has a class`);
+    const nowrap = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].some(
+      ([, selector, body]) =>
+        selector!
+          .split(',')
+          .some((one) =>
+            new RegExp(`\\.${name}(?![\\w-])[^\\s>+~]*\\s*$`).test(one.trim()),
+          ) && /white-space:\s*nowrap/.test(body!),
+    );
+    assert.ok(nowrap, `.${name} keeps white-space: nowrap`);
+  }
+});
+
 const errorCopy = {
   en: {
     unauthenticated:

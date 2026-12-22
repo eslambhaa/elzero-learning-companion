@@ -8822,7 +8822,9 @@ html[data-reduced-motion='true'] .mascot-launcher .ui-mascot {
 .lesson-complete .lesson-icon {
   flex: none;
 }
-.lesson-complete-xp {
+/* "(0 XP)" and "(self-reported)" never break inside their parentheses. */
+.lesson-complete-xp,
+.lesson-complete-note {
   white-space: nowrap;
 }
 .lesson-complete[data-status='saving'],
@@ -8842,8 +8844,10 @@ html[data-reduced-motion='true'] .mascot-launcher .ui-mascot {
 .lesson-complete[data-status='done'] .lesson-icon {
   color: var(--accent);
 }
+/* Empty, the status region stays in the accessibility tree, so its first
+   message is announced; it cancels the .lesson-actions gap instead. */
 .lesson-complete-message:empty {
-  display: none;
+  margin-block-start: -0.75rem;
 }
 .lesson-complete-message p {
   display: flex;
