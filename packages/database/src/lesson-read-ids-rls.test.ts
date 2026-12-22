@@ -290,17 +290,18 @@ test('AC1: journal has 0034_lesson_read_ids once, idx 34, right after 0033_certi
   const entry = mine[0];
   assert.ok(existsSync(migrationPath), 'SQL file');
   assert.equal(entry.idx, 34, 'idx 34');
-  // Only 0035_content_removal (admin-unpublish), 0036_assignment_review (#41), 0037_friend_challenges (#123) and 0038_planner_schedule (#84c) may follow.
+  // Only 0035_content_removal (admin-unpublish), 0036_assignment_review (#41), 0037_friend_challenges (#123), 0038_planner_schedule (#84c) and 0039_project_showcase (#124) may follow.
   const following: Record<number, string> = {
     35: '0035_content_removal', // admin-unpublish
     36: '0036_assignment_review',
     37: '0037_friend_challenges',
     38: '0038_planner_schedule',
+    39: '0039_project_showcase',
   };
   const later = entries.filter((e) => e.idx > entry.idx);
   assert.ok(
     later.every((e) => following[e.idx] === e.tag),
-    'only 0035_content_removal, 0036_assignment_review, 0037_friend_challenges and 0038_planner_schedule come after 0034',
+    'only 0035_content_removal, 0036_assignment_review, 0037_friend_challenges, 0038_planner_schedule and 0039_project_showcase come after 0034',
   );
   assert.equal(
     entries.find((e) => e.idx === 33)?.tag,

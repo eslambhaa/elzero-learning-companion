@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { timeZoneSchema } from './index.js';
+import { timeZoneSchema } from './time-zone.js';
 
 // Daily streak rules (B030). Streak days are attributed by the server only;
 // the database function streak_private.record_activity (migration 0020) runs
