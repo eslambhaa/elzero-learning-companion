@@ -388,7 +388,7 @@ after(() => database.close());
 
 // --- AC6: journal and file -----------------------------------------------------
 
-test('AC6: journal has 0036_assignment_review once, idx 36, when 1766793600000, stacked on the entry before it, followed only by 0037_friend_challenges and 0038_planner_schedule', () => {
+test('AC6: journal has 0036_assignment_review once, idx 36, when 1766793600000, stacked on the entry before it, followed only by 0037_friend_challenges, 0038_planner_schedule and 0039_project_showcase', () => {
   const entries = journal();
   const mine = entries.filter((e) => e.tag === tag);
   assert.equal(mine.length, 1, 'one 0036_assignment_review entry');
@@ -396,15 +396,16 @@ test('AC6: journal has 0036_assignment_review once, idx 36, when 1766793600000, 
   assert.ok(existsSync(migrationPath), 'SQL file');
   assert.equal(entry.idx, idx, 'idx 36');
   assert.equal(entry.when, when, 'when');
-  // Only 0037_friend_challenges (#123) and 0038_planner_schedule (#84c) may follow 0036.
+  // Only 0037_friend_challenges (#123), 0038_planner_schedule (#84c) and 0039_project_showcase (#124) may follow 0036.
   const following: Record<number, string> = {
     37: '0037_friend_challenges',
     38: '0038_planner_schedule',
+    39: '0039_project_showcase',
   };
   const later = entries.filter((e) => e.idx > entry.idx);
   assert.ok(
     later.every((e) => following[e.idx] === e.tag && e.when > entry.when),
-    'only 0037_friend_challenges and 0038_planner_schedule come after 0036, and later',
+    'only 0037_friend_challenges, 0038_planner_schedule and 0039_project_showcase come after 0036, and later',
   );
   const others = entries.filter((e) => e !== entry && !later.includes(e));
   assert.ok(
