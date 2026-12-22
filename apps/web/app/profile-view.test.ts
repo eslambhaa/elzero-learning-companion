@@ -647,8 +647,10 @@ const fiveReads = [
   'getCertificate',
   'getSavedPreferences',
 ];
+// #181: the admin roles read joins the five, for the profile's admin link.
+const pageReads = [...fiveReads, 'getAdminMe'];
 
-test('AC1: the page source checks sign-in first, then makes the five reads in one Promise.all', () => {
+test('AC1: the page source checks sign-in first, then makes the five reads and the admin roles read in one Promise.all', () => {
   const page = readOr('./profile/page.tsx');
   assert.ok(page, 'profile/page.tsx exists');
   assert.doesNotMatch(page, /['"]use client['"]/);
@@ -670,8 +672,8 @@ test('AC1: the page source checks sign-in first, then makes the five reads in on
   assert.ok(reads, 'one Promise.all holds the reads');
   assert.ok(reads.index! > out, 'the reads come after the sign-in check');
   const calls = [...reads[1]!.matchAll(/(\w+)\(\s*\)/g)].map((m) => m[1]!);
-  assert.deepEqual([...calls].sort(), [...fiveReads].sort(), 'exactly five');
-  for (const name of fiveReads)
+  assert.deepEqual([...calls].sort(), [...pageReads].sort(), 'exactly six');
+  for (const name of pageReads)
     assert.equal(page.split(`${name}(`).length - 1, 1, `${name}( once`);
   assert.match(page, /<ProfileView\b/);
   for (const prop of [
@@ -695,7 +697,7 @@ test('AC1: the page source checks sign-in first, then makes the five reads in on
     .filter((s) => s && !s.startsWith('type '));
   assert.ok(imported.length > 0, 'imports the reads from ../api-client');
   for (const name of imported)
-    assert.ok(fiveReads.includes(name), `no other api-client value: ${name}`);
+    assert.ok(pageReads.includes(name), `no other api-client value: ${name}`);
 });
 
 test('AC1: generateMetadata names the page from profileText in both languages', async () => {
@@ -735,7 +737,7 @@ test('AC1 and AC21: signed out, the page renders the signed-out block and makes 
   }
 });
 
-test('AC1: signed in, the page makes exactly the five GET reads and renders the four cards', async () => {
+test('AC1: signed in, the page makes exactly the five GET reads and the admin roles read, and renders the four cards', async () => {
   const mod = await load(`${DIR}page`);
   const Page = mod.default as () => Promise<ReactElement>;
   resetCookies('en');
@@ -745,6 +747,7 @@ test('AC1: signed in, the page makes exactly the five GET reads and renders the 
   assert.deepEqual(
     calls.map((c) => `${c.method} ${new URL(c.url).pathname}`).sort(),
     [
+      'GET /v1/admin/me',
       'GET /v1/certificates/me',
       'GET /v1/community',
       'GET /v1/me/preferences',
@@ -2446,7 +2449,7 @@ test('AC34: the profile folder holds the four files; none touches the client, ne
       );
   }
   const viewSource = read('./profile/profile-view.tsx');
-  for (const call of fiveReads)
+  for (const call of pageReads)
     assert.ok(!viewSource.includes(`${call}(`), `the view never calls ${call}`);
 });
 

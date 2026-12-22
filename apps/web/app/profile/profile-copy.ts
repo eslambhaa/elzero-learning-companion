@@ -1,5 +1,6 @@
 import { createElement, Fragment, type ReactNode } from 'react';
-import type { RewardsResponse } from '@elzero/shared';
+import type { AdminMeResponse, RewardsResponse } from '@elzero/shared';
+import type { AdminRoleResult } from '../api-client';
 
 // Copy and pure helpers for the private profile page (85d of #85). Nothing
 // here reads the clock, the network or the device. There is no profile name:
@@ -79,6 +80,10 @@ export const profileText = {
     signIn: 'Sign in',
     sessionEnded: 'Your session has ended.',
     signInAgain: 'Sign in again',
+    adminTitle: 'Admin workspace',
+    adminLead:
+      'Your account holds the admin role. Each admin page checks it again.',
+    adminOpen: 'Open the admin workspace',
   },
   ar: {
     title: 'الملف الشخصي',
@@ -145,11 +150,30 @@ export const profileText = {
     signIn: 'تسجيل الدخول',
     sessionEnded: 'انتهت جلستك.',
     signInAgain: 'سجّل الدخول مرة أخرى',
+    adminTitle: 'مساحة الإدارة',
+    adminLead: 'يحمل حسابك دور المسؤول، وتتحقق كل صفحة إدارة منه مرة أخرى.',
+    adminOpen: 'افتح مساحة الإدارة',
   },
 } as const;
 
 /** Where the signed-out block and an ended session sign in, coming back. */
 export const signInHref = `/login?next=${encodeURIComponent('/profile')}`;
+
+/**
+ * Where the profile's admin link goes, from the server's answer to
+ * GET /v1/admin/me (#181). Only an admin gets a link: the first admin tab the
+ * account opens, as the admin nav orders them. Content (/admin) needs an
+ * editor or publisher grant too, so an admin without one goes to Roles. Any
+ * failure, or no admin role, gives no link; every admin page and the API
+ * check the role again.
+ */
+export function adminWorkspaceHref(
+  me: AdminRoleResult<AdminMeResponse> | undefined,
+): '/admin' | '/admin/roles' | null {
+  if (!me?.ok || !me.data.roles.admin) return null;
+  const { editor, publisher } = me.data.roles;
+  return editor || publisher ? '/admin' : '/admin/roles';
+}
 
 type LedgerRow = RewardsResponse['ledger'][number];
 

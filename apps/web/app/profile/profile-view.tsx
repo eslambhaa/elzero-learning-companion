@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { AppIcon, Card, StatusBadge } from '@elzero/ui';
 import type {
+  AdminMeResponse,
   CertificateMeResponse,
   CommunityStatus,
   ProgressResponse,
@@ -12,8 +13,14 @@ import {
   ledgerEventText,
 } from '../achievements/achievements-copy';
 import { publishedDateText } from '../settings/settings-copy';
+import type { AdminRoleResult } from '../api-client';
 import type { Locale } from '../preferences';
-import { profileText, signInHref, verifiedResults } from './profile-copy';
+import {
+  adminWorkspaceHref,
+  profileText,
+  signInHref,
+  verifiedResults,
+} from './profile-copy';
 
 // The private profile page (85d of #85, Figma Profile frames). A server
 // module: the page settles the five reads and this view only renders them.
@@ -87,7 +94,7 @@ function CardHead({
   title,
 }: {
   id: string;
-  icon: 'roadmap' | 'check' | 'lock';
+  icon: 'roadmap' | 'check' | 'lock' | 'tune';
   title: string;
 }) {
   return (
@@ -397,6 +404,24 @@ function VisibilityCard({
   );
 }
 
+/**
+ * The way to the admin workspace (#181), only for an admin account. The page
+ * passes the server's GET /v1/admin/me answer; the link hides nothing the API
+ * would allow, and each admin page refuses on its own.
+ */
+function AdminCard({ locale, href }: { locale: Locale; href: string }) {
+  const t = profileText[locale];
+  return (
+    <Card className="profile-card" aria-labelledby="profile-admin-title">
+      <CardHead id="profile-admin-title" icon="tune" title={t.adminTitle} />
+      <p className="profile-muted">{t.adminLead}</p>
+      <Link className="profile-action" href={href}>
+        {t.adminOpen}
+      </Link>
+    </Card>
+  );
+}
+
 /** The signed-in page: the header, then the main and side columns. */
 export function ProfileView({
   locale,
@@ -405,6 +430,7 @@ export function ProfileView({
   community,
   certificate,
   timeZone,
+  admin,
 }: {
   locale: Locale;
   rewards: Result<RewardsResponse>;
@@ -412,7 +438,9 @@ export function ProfileView({
   community: Result<CommunityStatus | null>;
   certificate: Result<CertificateMeResponse>;
   timeZone: string | null;
+  admin?: AdminRoleResult<AdminMeResponse>;
 }) {
+  const adminHref = adminWorkspaceHref(admin);
   return (
     <section className="page-content profile-page">
       <ProfileHeader locale={locale} />
@@ -430,6 +458,7 @@ export function ProfileView({
           />
         </div>
         <div className="profile-side">
+          {adminHref && <AdminCard locale={locale} href={adminHref} />}
           <EvidenceCard
             locale={locale}
             rewards={rewards}

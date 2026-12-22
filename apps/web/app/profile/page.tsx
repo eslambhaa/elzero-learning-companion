@@ -1,4 +1,5 @@
 import {
+  getAdminMe,
   getCertificate,
   getCommunity,
   getProgress,
@@ -18,22 +19,24 @@ export async function generateMetadata() {
 }
 
 // The private profile page (85d of #85). Signed out, nothing is read. Signed
-// in, the five existing authenticated reads run together and each card
-// handles its own result. The token decides the learner; no id is sent and
-// nothing is written.
+// in, the five existing authenticated reads and the admin roles read (#181)
+// run together and each card handles its own result. The token decides the
+// learner; no id is sent and nothing is written.
 export default async function Profile() {
   const [{ locale }, signedIn] = await Promise.all([
     getPreferences(),
     getSignedIn(),
   ]);
   if (!signedIn) return <ProfileSignedOut locale={locale} />;
-  const [rewards, progress, community, certificate, saved] = await Promise.all([
-    getRewards(),
-    getProgress(),
-    getCommunity(),
-    getCertificate(),
-    getSavedPreferences(),
-  ]);
+  const [rewards, progress, community, certificate, saved, admin] =
+    await Promise.all([
+      getRewards(),
+      getProgress(),
+      getCommunity(),
+      getCertificate(),
+      getSavedPreferences(),
+      getAdminMe(),
+    ]);
   return (
     <ProfileView
       locale={locale}
@@ -42,6 +45,7 @@ export default async function Profile() {
       community={community}
       certificate={certificate}
       timeZone={saved.ok ? saved.data.timeZone : null}
+      admin={admin}
     />
   );
 }
