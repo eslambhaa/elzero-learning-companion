@@ -678,8 +678,9 @@ test('AC10: at the course edges Previous or Next is a disabled span', () => {
 //   markLessonComplete server action). The older helpers above pass only save
 //   and reload, so the view must accept actions without `complete`.
 // - lesson-view.tsx also exports:
-//   createCompletion({ lessonKey, done, complete, onChange? }) → { press(),
-//     get() }: the click logic, kept out of React so it runs without a DOM.
+//   createCompletion({ lessonKey, done, complete, onChange?, account? }) →
+//     { press(), get(), sync() }: the click logic, kept out of React so it
+//     runs without a DOM (account and sync: #187, see the fix187 section).
 //     press() calls complete(lessonKey, attempt) at most once at a time;
 //     get() is the current state, which the tests only pass back to the two
 //     components below; onChange(state) runs on every change.
@@ -1050,12 +1051,17 @@ test('AC21: no template leftovers, glyph icons or emoji in either language, and 
 
 type Mod = Record<string, unknown>;
 type Component = (props: Record<string, unknown>) => ReactNode;
-type Controller = { press(): Promise<void>; get(): unknown };
+type Controller = {
+  press(): Promise<void>;
+  get(): unknown;
+  sync?(input: { done: boolean; account?: string | null }): void;
+};
 type CreateCompletion = (options: {
   lessonKey: string;
   done: boolean;
   complete: CompleteAction;
   onChange?: (state: unknown) => void;
+  account?: string | null;
 }) => Controller;
 // The new exports are read lazily, so each test fails alone until they exist.
 async function viewExport<T>(name: string): Promise<T> {
@@ -1490,6 +1496,8 @@ const errorCopy = {
     unavailable: "Completion couldn't be recorded right now. Try again.",
     failed: "Completion couldn't be recorded right now. Try again.",
     invalid: "Completion couldn't be recorded right now. Try again.",
+    accountChanged:
+      'This page was opened under a different account. Reload it and try again. Nothing was recorded.',
   },
   ar: {
     unauthenticated: 'انتهت جلستك. سجّل الدخول ثم حاول مرة أخرى. لم يُسجَّل شيء.',
@@ -1500,6 +1508,8 @@ const errorCopy = {
     unavailable: 'تعذّر تسجيل الإكمال الآن. حاول مرة أخرى.',
     failed: 'تعذّر تسجيل الإكمال الآن. حاول مرة أخرى.',
     invalid: 'تعذّر تسجيل الإكمال الآن. حاول مرة أخرى.',
+    accountChanged:
+      'فُتحت هذه الصفحة بحساب مختلف. أعد تحميلها ثم حاول مرة أخرى. لم يُسجَّل شيء.',
   },
 } as const;
 const signIn = { en: 'Sign in', ar: 'تسجيل الدخول' } as const;
@@ -1747,4 +1757,611 @@ test('AC14 and AC24: rendering the workspace never calls the completion action',
     ])
       renderB(ok(data), { locale, complete: stub.complete });
   assert.equal(stub.calls.length, 0);
+});
+
+// --- #187 (fix187): refresh sync and the account check ------------------------
+// Contract: .abdy/jobs/fix187/spec.md.
+// - createCompletion({ lessonKey, done, complete, onChange?, account? })
+//   returns { get, press, sync }. press() calls complete(lessonKey, attempt,
+//   account) with the controller's current account (null by default).
+// - sync({ done, account? }) applies a refreshed server read: it never calls
+//   complete, never makes a key and never announces. With the same account it
+//   only moves idle -> done; a sync while saving is kept (the last one) and
+//   applied after the press settles; another account resets the state to the
+//   read, drops the stored key and is used by later presses.
+// - LessonWorkspace calls controller.sync({ done: lessonDone, account }) in a
+//   React.useEffect keyed on [controller, lessonDone, account].
+// - completeErrors.accountChanged in both locales; no link.
+
+type Sync187 = { done: boolean; account?: string | null };
+type Controller187 = Controller & { sync(input: Sync187): void };
+type Complete187 = (
+  lessonKey: unknown,
+  attempt: unknown,
+  account?: unknown,
+) => Promise<CompleteOutcome>;
+type Create187 = (options: {
+  lessonKey: string;
+  done: boolean;
+  complete: Complete187;
+  onChange?: (state: unknown) => void;
+  account?: string | null;
+}) => Controller187;
+type State187 = {
+  status: string;
+  error: string | null;
+  announce: boolean;
+  holdWidth?: number;
+};
+const create187 = async () => {
+  const create = await viewExport<Create187>('createCompletion');
+  return (options: Parameters<Create187>[0]) => {
+    const controller = create(options);
+    assert.equal(typeof controller.sync, 'function', 'the controller syncs');
+    return controller;
+  };
+};
+/** A complete() stub that answers from a list and records all three args. */
+const scripted3 = (answers: (CompleteOutcome | Error)[]) => {
+  const calls: unknown[][] = [];
+  const complete: Complete187 = async (...args) => {
+    calls.push(args);
+    const answer = answers[Math.min(calls.length, answers.length) - 1]!;
+    if (answer instanceof Error) throw answer;
+    return answer;
+  };
+  return { calls, complete };
+};
+/** A complete() whose answers are settled by the test, one per call. */
+const held = () => {
+  const calls: unknown[][] = [];
+  const pending: ReturnType<typeof deferred<CompleteOutcome>>[] = [];
+  const complete: Complete187 = (...args) => {
+    calls.push(args);
+    const answer = deferred<CompleteOutcome>();
+    pending.push(answer);
+    return answer.promise;
+  };
+  return { calls, pending, complete };
+};
+const stateOf = (controller: Controller187) => controller.get() as State187;
+const doneQuiet = { status: 'done', error: null, announce: false };
+const MARK_A = 'a'.repeat(64);
+const MARK_B = 'b'.repeat(64);
+const changedCopy = {
+  en: 'This page was opened under a different account. Reload it and try again. Nothing was recorded.',
+  ar: 'فُتحت هذه الصفحة بحساب مختلف. أعد تحميلها ثم حاول مرة أخرى. لم يُسجَّل شيء.',
+} as const;
+
+// Item 1: refresh sync (AC 1-6)
+
+test('AC1 (fix187): createCompletion returns get, press and sync; a sync never calls the action, makes no key and never announces', async () => {
+  const create = await create187();
+  const crypto = globalThis.crypto;
+  const realUuid = crypto.randomUUID;
+  let made = 0;
+  Object.defineProperty(crypto, 'randomUUID', {
+    value: () => {
+      made += 1;
+      return realUuid.call(crypto);
+    },
+    configurable: true,
+  });
+  try {
+    const stub = scripted3([success]);
+    const changes: State187[] = [];
+    const controller = create({
+      lessonKey: LESSON,
+      done: false,
+      complete: stub.complete,
+      onChange: (state) => changes.push(state as State187),
+    });
+    controller.sync({ done: false });
+    controller.sync({ done: true });
+    controller.sync({ done: true, account: null });
+    controller.sync({ done: false, account: MARK_A });
+    controller.sync({ done: true, account: MARK_B });
+    assert.equal(stub.calls.length, 0, 'no action call');
+    assert.equal(made, 0, 'no idempotency key made');
+    assert.ok(
+      changes.every((state) => state.announce === false),
+      'nothing announced',
+    );
+    assert.equal(stateOf(controller).announce, false);
+  } finally {
+    Object.defineProperty(crypto, 'randomUUID', {
+      value: realUuid,
+      configurable: true,
+    });
+  }
+  // The old options (no account) still work as before.
+  const plain = scripted3([success]);
+  const old = create({
+    lessonKey: LESSON,
+    done: false,
+    complete: plain.complete,
+  });
+  await old.press();
+  assert.equal(plain.calls.length, 1);
+  assert.equal(stateOf(old).status, 'done');
+});
+
+test('AC2 (fix187): idle plus sync({ done: true }) becomes done without an announcement; onChange runs once and a later press calls nothing', async () => {
+  const create = await create187();
+  for (const locale of ['en', 'ar'] as const) {
+    const stub = scripted3([success]);
+    const changes: State187[] = [];
+    const controller = create({
+      lessonKey: LESSON,
+      done: false,
+      complete: stub.complete,
+      onChange: (state) => changes.push(state as State187),
+    });
+    controller.sync({ done: true });
+    assert.deepEqual(stateOf(controller), doneQuiet, locale);
+    assert.equal(changes.length, 1, 'onChange once');
+    assert.deepEqual(changes[0], doneQuiet);
+    await controller.press();
+    assert.equal(stub.calls.length, 0, 'no call once synced done');
+    const shown = await show(controller, locale);
+    assert.equal(textOf(shown.only.inner), copyB[locale].done);
+    assert.match(shown.only.attrs, /data-status="done"/);
+    const announce = statusRegions(shown.button);
+    assert.equal(announce.length, 1);
+    assert.equal(announce[0]!.text, '', 'the announcement stays empty');
+    assert.equal(textOf(shown.message), '');
+  }
+});
+
+test('AC2 (fix187): a shown error is cleared when a sync says the lesson is done', async () => {
+  const create = await create187();
+  const stub = scripted3([failure('locked')]);
+  const controller = create({
+    lessonKey: LESSON,
+    done: false,
+    complete: stub.complete,
+  });
+  await controller.press();
+  assert.equal(stateOf(controller).error, 'locked');
+  controller.sync({ done: true });
+  assert.deepEqual(stateOf(controller), doneQuiet);
+  const shown = await show(controller);
+  assert.equal(textOf(shown.message), '', 'no message once done');
+  assert.equal(statusRegions(shown.button)[0]!.text, '');
+});
+
+test('AC3 (fix187): a sync that changes nothing calls no onChange; with the same account done never goes back to idle and an error is kept', async () => {
+  const create = await create187();
+  // The same values as at mount.
+  for (const [done, account] of [
+    [false, undefined],
+    [true, undefined],
+    [false, MARK_A],
+    [true, MARK_A],
+  ] as const) {
+    const changes: unknown[] = [];
+    const controller = create({
+      lessonKey: LESSON,
+      done,
+      complete: scripted3([success]).complete,
+      onChange: (state) => changes.push(state),
+      ...(account ? { account } : {}),
+    });
+    const before = { ...stateOf(controller) };
+    controller.sync(account ? { done, account } : { done });
+    assert.equal(changes.length, 0, `mount values ${done} ${account ?? ''}`);
+    assert.deepEqual(stateOf(controller), before);
+  }
+  // done: true while already done.
+  {
+    const changes: unknown[] = [];
+    const controller = create({
+      lessonKey: LESSON,
+      done: false,
+      complete: scripted3([success]).complete,
+      onChange: (state) => changes.push(state),
+    });
+    controller.sync({ done: true });
+    controller.sync({ done: true });
+    assert.equal(changes.length, 1, 'only the first sync changed anything');
+  }
+  // done: false while done (a stale read): the state stays, announce too.
+  {
+    const changes: State187[] = [];
+    const controller = create({
+      lessonKey: LESSON,
+      done: false,
+      complete: scripted3([success]).complete,
+      onChange: (state) => changes.push(state as State187),
+      account: MARK_A,
+    });
+    await controller.press();
+    const pressed = { ...stateOf(controller) };
+    assert.equal(pressed.status, 'done');
+    assert.equal(pressed.announce, true);
+    const count = changes.length;
+    controller.sync({ done: false, account: MARK_A });
+    assert.deepEqual(stateOf(controller), pressed, 'still done');
+    assert.equal(changes.length, count, 'no onChange');
+  }
+  {
+    const controller = create({
+      lessonKey: LESSON,
+      done: true,
+      complete: scripted3([success]).complete,
+    });
+    controller.sync({ done: false });
+    assert.deepEqual(stateOf(controller), doneQuiet);
+  }
+  // done: false while idle keeps the shown error.
+  {
+    const changes: unknown[] = [];
+    const controller = create({
+      lessonKey: LESSON,
+      done: false,
+      complete: scripted3([failure('rateLimited')]).complete,
+      onChange: (state) => changes.push(state),
+    });
+    await controller.press();
+    const failed = { ...stateOf(controller) };
+    assert.equal(failed.error, 'rateLimited');
+    const count = changes.length;
+    controller.sync({ done: false });
+    assert.deepEqual(stateOf(controller), failed, 'the error is kept');
+    assert.equal(changes.length, count);
+    assert.equal(
+      textOf((await show(controller)).message),
+      errorCopy.en.rateLimited,
+    );
+  }
+});
+
+test('AC4 (fix187): a sync while saving changes nothing at once; after a success a kept done sync leaves the announcement', async () => {
+  const create = await create187();
+  const action = held();
+  const changes: State187[] = [];
+  const controller = create({
+    lessonKey: LESSON,
+    done: false,
+    complete: action.complete,
+    onChange: (state) => changes.push(state as State187),
+  });
+  const press = controller.press();
+  assert.equal(stateOf(controller).status, 'saving');
+  const count = changes.length;
+  controller.sync({ done: true });
+  controller.sync({ done: false });
+  controller.sync({ done: true });
+  assert.equal(stateOf(controller).status, 'saving', 'still saving');
+  assert.equal(changes.length, count, 'no onChange while saving');
+  action.pending[0]!.resolve(success);
+  await press;
+  assert.deepEqual(
+    { ...stateOf(controller), holdWidth: undefined },
+    { status: 'done', error: null, announce: true, holdWidth: undefined },
+    'this tab recorded it, so it is still announced',
+  );
+  assert.equal(action.calls.length, 1);
+  const shown = await show(controller);
+  assert.equal(statusRegions(shown.button)[0]!.text, copyB.en.announce);
+});
+
+test('AC4 (fix187): after a failed press the last kept sync is applied by the same-account rules', async () => {
+  const create = await create187();
+  // Kept done: true -> done, quiet, error cleared.
+  {
+    const action = held();
+    const controller = create({
+      lessonKey: LESSON,
+      done: false,
+      complete: action.complete,
+    });
+    const press = controller.press();
+    controller.sync({ done: false });
+    controller.sync({ done: true });
+    action.pending[0]!.resolve(failure('unavailable'));
+    await press;
+    assert.deepEqual(stateOf(controller), doneQuiet);
+    await controller.press();
+    assert.equal(action.calls.length, 1, 'no call once done');
+  }
+  // The last kept sync wins: done: false -> idle with the press's error.
+  {
+    const action = held();
+    const controller = create({
+      lessonKey: LESSON,
+      done: false,
+      complete: action.complete,
+    });
+    const press = controller.press();
+    controller.sync({ done: true });
+    controller.sync({ done: false });
+    action.pending[0]!.resolve(failure('locked'));
+    await press;
+    assert.deepEqual(stateOf(controller), {
+      status: 'idle',
+      error: 'locked',
+      announce: false,
+    });
+  }
+  // An action that throws settles as the generic error first.
+  {
+    const action = held();
+    const controller = create({
+      lessonKey: LESSON,
+      done: false,
+      complete: action.complete,
+    });
+    const press = controller.press();
+    controller.sync({ done: false });
+    action.pending[0]!.reject(new Error('server action failed'));
+    await press;
+    assert.deepEqual(stateOf(controller), {
+      status: 'idle',
+      error: 'failed',
+      announce: false,
+    });
+  }
+});
+
+test('AC5 (fix187): another account resets the state to the read, drops the key and is passed to later presses', async () => {
+  const create = await create187();
+  // Idle with an error: the read of the new account replaces it.
+  for (const done of [false, true]) {
+    const stub = scripted3([failure('unavailable'), failure('failed')]);
+    const changes: State187[] = [];
+    const controller = create({
+      lessonKey: LESSON,
+      done: false,
+      complete: stub.complete,
+      onChange: (state) => changes.push(state as State187),
+      account: MARK_A,
+    });
+    await controller.press();
+    controller.sync({ done, account: MARK_B });
+    assert.deepEqual(
+      stateOf(controller),
+      { status: done ? 'done' : 'idle', error: null, announce: false },
+      String(done),
+    );
+    assert.ok(changes.every((state) => state.announce === false));
+    if (done) {
+      await controller.press();
+      assert.equal(stub.calls.length, 1, 'done: no call');
+      continue;
+    }
+    await controller.press();
+    assert.equal(stub.calls.length, 2);
+    assert.notEqual(stub.calls[1]![1], stub.calls[0]![1], 'a new key');
+    assert.ok(idempotencyKeySchema.safeParse(stub.calls[1]![1]).success);
+    assert.equal(stub.calls[1]![2], MARK_B, 'the new account');
+  }
+  // Done under A, then the tab is signed in as B, whose read says not done.
+  {
+    const stub = scripted3([success, success]);
+    const controller = create({
+      lessonKey: LESSON,
+      done: false,
+      complete: stub.complete,
+      account: MARK_A,
+    });
+    await controller.press();
+    assert.equal(stateOf(controller).announce, true);
+    controller.sync({ done: false, account: MARK_B });
+    assert.deepEqual(stateOf(controller), {
+      status: 'idle',
+      error: null,
+      announce: false,
+    });
+    await controller.press();
+    assert.equal(stub.calls.length, 2);
+    assert.notEqual(stub.calls[1]![1], stub.calls[0]![1], 'a new key');
+    assert.deepEqual(
+      stub.calls.map((call) => call[2]),
+      [MARK_A, MARK_B],
+    );
+  }
+  // Signed out (null) counts as another account too.
+  {
+    const stub = scripted3([failure('failed'), failure('failed')]);
+    const controller = create({
+      lessonKey: LESSON,
+      done: false,
+      complete: stub.complete,
+      account: MARK_A,
+    });
+    await controller.press();
+    controller.sync({ done: false, account: null });
+    await controller.press();
+    assert.equal(stub.calls[1]![2], null);
+    assert.notEqual(stub.calls[1]![1], stub.calls[0]![1]);
+  }
+  // A same-account sync keeps the key (no write happened).
+  {
+    const stub = scripted3([failure('unavailable'), failure('unavailable')]);
+    const controller = create({
+      lessonKey: LESSON,
+      done: false,
+      complete: stub.complete,
+      account: MARK_A,
+    });
+    await controller.press();
+    controller.sync({ done: false, account: MARK_A });
+    await controller.press();
+    assert.equal(stub.calls[1]![1], stub.calls[0]![1], 'the same key');
+    assert.equal(stub.calls[1]![2], MARK_A);
+  }
+});
+
+test('AC5 (fix187): an account change while saving is applied after the press and replaces its state, so nothing is announced', async () => {
+  const create = await create187();
+  for (const [outcome, done] of [
+    [success, false],
+    [success, true],
+    [failure('locked'), false],
+  ] as const) {
+    const action = held();
+    const changes: State187[] = [];
+    const controller = create({
+      lessonKey: LESSON,
+      done: false,
+      complete: action.complete,
+      onChange: (state) => changes.push(state as State187),
+      account: MARK_A,
+    });
+    const press = controller.press();
+    controller.sync({ done, account: MARK_B });
+    assert.equal(stateOf(controller).status, 'saving', 'held while saving');
+    action.pending[0]!.resolve(outcome);
+    await press;
+    assert.deepEqual(
+      stateOf(controller),
+      { status: done ? 'done' : 'idle', error: null, announce: false },
+      `${outcome.ok} ${done}`,
+    );
+    const shown = await show(controller);
+    assert.equal(statusRegions(shown.button)[0]!.text, '', 'not announced');
+    assert.equal(textOf(shown.message), '');
+    if (!done) {
+      const next = controller.press();
+      assert.equal(action.calls.length, 2);
+      assert.equal(action.calls[1]![2], MARK_B, 'the new account');
+      assert.notEqual(action.calls[1]![1], action.calls[0]![1], 'a new key');
+      action.pending[1]!.resolve(failure('failed'));
+      await next;
+    }
+  }
+});
+
+test('AC6 (fix187): the workspace passes account to createCompletion and syncs from an effect keyed on [controller, lessonDone, account]', () => {
+  const code = readFileSync(
+    new URL('./learn/[lesson]/lesson-view.tsx', import.meta.url),
+    'utf8',
+  );
+  const workspace = code.slice(
+    code.indexOf('function LessonWorkspace('),
+    code.indexOf('export function LessonView('),
+  );
+  assert.match(
+    workspace.slice(0, workspace.indexOf('}) {')),
+    /\baccount\?:\s*string\s*\|\s*null/,
+    'LessonWorkspace takes account',
+  );
+  const create = workspace.match(/createCompletion\(\{[\s\S]*?\}\)/)?.[0] ?? '';
+  assert.match(create, /\baccount\b/, 'createCompletion gets account');
+  const effects = [
+    ...workspace.matchAll(
+      /React\.useEffect\(\s*\(\)\s*=>\s*\{?([\s\S]*?)\},?\s*\[([^\]]*)\]\s*\)/g,
+    ),
+  ];
+  const sync = effects.find(([, body]) => /\.sync\(/.test(body!));
+  assert.ok(sync, 'a React.useEffect calls controller.sync');
+  assert.match(
+    sync[1]!,
+    /\bcontroller\.sync\(\s*\{\s*done:\s*lessonDone,\s*account\s*\}\s*\)/,
+  );
+  assert.deepEqual(
+    sync[2]!
+      .split(',')
+      .map((name) => name.trim())
+      .filter(Boolean)
+      .sort(),
+    ['account', 'controller', 'lessonDone'],
+  );
+  assert.doesNotMatch(sync[1]!, /\bpress\(|\bcomplete\(/);
+  // sync is a plain method of the controller.
+  const controller = code.slice(
+    code.indexOf('export function createCompletion'),
+    code.indexOf('export function CompletionButton'),
+  );
+  assert.match(controller, /\bsync\s*\(/);
+  assert.match(controller, /\baccount\?:\s*string\s*\|\s*null/);
+});
+
+test('AC6 and AC14 (fix187): rendering with an account still never calls the action, and the done read renders done', () => {
+  const stub = scripted3([success]);
+  for (const locale of ['en', 'ar'] as const)
+    for (const [data, done] of [
+      [tracked(), false],
+      [tracked({ done: true }), true],
+    ] as const) {
+      const props = {
+        locale,
+        result: ok(data),
+        note: savedNote(false),
+        scope: 'user-a',
+        account: MARK_A,
+        actions: {
+          save: async () => ({ status: 'failed' as const }),
+          reload: async () => ({ status: 'failed' as const }),
+          complete: stub.complete,
+        },
+        group: group(),
+      } as Props;
+      const html = clean(
+        renderToStaticMarkup(createElement(LessonView, props)),
+      );
+      const button = onlyButton(html);
+      assert.match(
+        button.attrs,
+        done ? /data-status="done"/ : /data-status="idle"/,
+      );
+    }
+  assert.equal(stub.calls.length, 0);
+});
+
+// Item 2: the account the controller sends (AC 9, 11)
+
+test('AC9 and AC12 (fix187): the controller passes its account as the third argument, null by default', async () => {
+  const create = await create187();
+  const withMark = scripted3([failure('failed'), success]);
+  const marked = create({
+    lessonKey: LESSON,
+    done: false,
+    complete: withMark.complete,
+    account: MARK_A,
+  });
+  await marked.press();
+  await marked.press();
+  assert.equal(withMark.calls.length, 2);
+  for (const call of withMark.calls) {
+    assert.equal(call.length, 3, 'three arguments');
+    assert.equal(call[0], LESSON);
+    assert.equal(call[2], MARK_A);
+  }
+  const plain = scripted3([success]);
+  await create({
+    lessonKey: LESSON,
+    done: false,
+    complete: plain.complete,
+  }).press();
+  assert.equal(plain.calls[0]![2], null, 'no account given: null');
+});
+
+test('AC11 and AC12 (fix187): accountChanged shows its message with the info icon and no link, in both languages; the button returns to idle', async () => {
+  const create = await create187();
+  for (const locale of ['en', 'ar'] as const) {
+    const stub = scripted3([failure('accountChanged'), failure('unavailable')]);
+    const controller = create({
+      lessonKey: LESSON,
+      done: false,
+      complete: stub.complete,
+      account: MARK_A,
+    });
+    await controller.press();
+    const shown = await show(controller, locale);
+    assertIdle(shown, locale);
+    const region = statusRegions(shown.message);
+    assert.equal(region.length, 1);
+    assert.ok(hasClass(region[0]!.attrs, 'lesson-complete-message'));
+    assert.equal(region[0]!.text, changedCopy[locale], locale);
+    assert.equal(links(region[0]!.inner).length, 0, 'no link');
+    assert.match(region[0]!.inner, /<svg\b[^>]*aria-hidden="true"/);
+    assert.doesNotMatch(region[0]!.inner, glyphs);
+    assert.equal(statusRegions(shown.button)[0]!.text, '', 'not announced');
+    // No write happened, so the next try keeps the key.
+    await controller.press();
+    assert.equal(stub.calls.length, 2);
+    assert.equal(stub.calls[1]![1], stub.calls[0]![1], 'the same key');
+  }
 });

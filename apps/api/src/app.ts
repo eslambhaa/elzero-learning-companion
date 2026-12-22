@@ -387,7 +387,7 @@ export function createApp({
       registerManualReviews(v1, manualReviews);
       registerReviewQueue(v1, gradingQueue);
       registerNotifications(v1, notifications);
-      registerHabits(v1, habits, preferences);
+      registerHabits(v1, habits, preferences, streak);
       registerStreak(v1, streak, preferences);
       registerChallenges(v1, challenges, preferences);
       registerRewards(v1, rewards);

@@ -59,6 +59,8 @@ const text = {
       rateLimited: 'Too many requests right now. Try again shortly.',
       conflict: "It couldn't be recorded. Try again.",
       failed: "Completion couldn't be recorded right now. Try again.",
+      accountChanged:
+        'This page was opened under a different account. Reload it and try again. Nothing was recorded.',
     },
     unavailableTitle: 'Video unavailable here',
     unavailableFault: 'The video cannot be shown on this page right now.',
@@ -115,6 +117,8 @@ const text = {
       rateLimited: 'طلبات كثيرة الآن. حاول بعد قليل.',
       conflict: 'تعذّر التسجيل. حاول مرة أخرى.',
       failed: 'تعذّر تسجيل الإكمال الآن. حاول مرة أخرى.',
+      accountChanged:
+        'فُتحت هذه الصفحة بحساب مختلف. أعد تحميلها ثم حاول مرة أخرى. لم يُسجَّل شيء.',
     },
     unavailableTitle: 'الفيديو غير متاح هنا',
     unavailableFault: 'تعذّر عرض الفيديو في هذه الصفحة الآن.',
@@ -322,12 +326,17 @@ function CheckIcon({ filled }: { filled?: boolean }) {
 
 // --- Mark lesson complete (#81b) ---------------------------------------------
 
-/** What the completion action answers; the server action sends no user id. */
+/**
+ * What the completion action answers; the server action sends no user id.
+ * `account` is the opaque mark of the account the page was rendered for, so
+ * the action can refuse once the browser is signed in as someone else.
+ */
 export type CompletionOutcome =
   { ok: true; completedAt: string } | { ok: false; error: string };
 export type CompleteAction = (
   lessonKey: unknown,
   attempt: unknown,
+  account?: unknown,
 ) => Promise<CompletionOutcome>;
 export type CompletionState = {
   status: 'idle' | 'saving' | 'done';
@@ -368,23 +377,56 @@ function newAttemptKey() {
  * landed is not stored twice; only a conflict makes a new key. The key is made
  * on the first press, never during render: `crypto.randomUUID` exists only on
  * secure origins. Nothing is shown as done until the server answers.
+ *
+ * `sync` applies a refreshed server read (#187): it never records and never
+ * announces. With the same account it only moves idle to done, because a
+ * stale read must not undo a mark this tab just made. Another account resets
+ * the state to its read and drops the key. A sync while saving is kept (the
+ * last one) and applied once the press settles.
  */
 export function createCompletion({
   lessonKey,
   done,
   complete,
   onChange,
+  account: initialAccount = null,
 }: {
   lessonKey: string;
   done: boolean;
   complete: CompleteAction;
   onChange?: (state: CompletionState) => void;
+  account?: string | null;
 }) {
   let attempt: string | null = null;
+  let account: string | null = initialAccount;
   let state = initialCompletion(done);
+  let kept: { done: boolean; account?: string | null } | null = null;
   const set = (next: CompletionState) => {
     state = next;
     onChange?.(next);
+  };
+  /** Sets the state only when it changes, so a no-op sync renders nothing. */
+  const change = (next: CompletionState) => {
+    if (
+      next.status === state.status &&
+      next.error === state.error &&
+      next.announce === state.announce &&
+      next.holdWidth === state.holdWidth
+    )
+      return;
+    set(next);
+  };
+  const apply = (read: { done: boolean; account?: string | null }) => {
+    const next = read.account === undefined ? account : read.account;
+    if (next !== account) {
+      // Another account: its read replaces this tab's state and key.
+      account = next;
+      attempt = null;
+      change(initialCompletion(read.done));
+      return;
+    }
+    if (read.done && state.status === 'idle')
+      change({ status: 'done', error: null, announce: false });
   };
   return {
     get: () => state,
@@ -400,17 +442,27 @@ export function createCompletion({
       let outcome: CompletionOutcome;
       try {
         attempt ??= newAttemptKey();
-        outcome = await complete(lessonKey, attempt);
+        outcome = await complete(lessonKey, attempt, account);
       } catch {
         outcome = { ok: false, error: 'failed' };
       }
-      if (outcome.ok) {
-        set({ status: 'done', error: null, announce: true });
+      if (outcome.ok) set({ status: 'done', error: null, announce: true });
+      else {
+        // The next press makes a new key.
+        if (outcome.error === 'conflict') attempt = null;
+        set({ status: 'idle', error: outcome.error, announce: false });
+      }
+      const pending = kept;
+      kept = null;
+      if (pending) apply(pending);
+    },
+    /** Applies a refreshed server read; see above. */
+    sync(read: { done: boolean; account?: string | null }) {
+      if (state.status === 'saving') {
+        kept = read;
         return;
       }
-      // The next press makes a new key.
-      if (outcome.error === 'conflict') attempt = null;
-      set({ status: 'idle', error: outcome.error, announce: false });
+      apply(read);
     },
   };
 }
@@ -845,6 +897,7 @@ function LessonWorkspace({
   lesson,
   note: initialNote,
   scope,
+  account = null,
   actions,
   group,
 }: {
@@ -852,6 +905,7 @@ function LessonWorkspace({
   lesson: LessonResponse;
   note: NoteResult;
   scope: string | null;
+  account?: string | null;
   actions: LessonActions;
   group: StageGroup | null;
 }) {
@@ -915,7 +969,9 @@ function LessonWorkspace({
     [],
   );
   // The completion state starts from the server's read (so a done lesson is
-  // done on first paint) and changes only through the button.
+  // done on first paint) and changes through the button. A same-lesson
+  // refresh keeps this tree, so the effect below hands each new read (and the
+  // account it was rendered for) to the controller, which never announces it.
   const lessonDone = Boolean(lesson.lesson.completion);
   const [completion, setCompletion] = React.useState(() =>
     initialCompletion(lessonDone),
@@ -926,8 +982,12 @@ function LessonWorkspace({
       done: lessonDone,
       complete: actions.complete ?? noCompletion,
       onChange: setCompletion,
+      account,
     }),
   );
+  React.useEffect(() => {
+    controller.sync({ done: lessonDone, account });
+  }, [controller, lessonDone, account]);
   const infoId = `${React.useId()}-info`;
   const endFocus = () => {
     setFocus(false);
@@ -1108,6 +1168,7 @@ export function LessonView({
   result,
   note,
   scope,
+  account = null,
   actions,
   group,
 }: {
@@ -1115,6 +1176,7 @@ export function LessonView({
   result: LessonResult;
   note: NoteResult;
   scope: string | null;
+  account?: string | null;
   actions: LessonActions;
   group: StageGroup | null;
 }) {
@@ -1126,6 +1188,7 @@ export function LessonView({
         lesson={result.data}
         note={note}
         scope={scope}
+        account={account}
         actions={actions}
         group={group}
       />
