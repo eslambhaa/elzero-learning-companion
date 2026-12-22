@@ -11,9 +11,10 @@ import { createTestDatabase } from './testing.js';
 
 // assignments-live (#41 part) AC1, AC3, AC8, AC9 and the database part of
 // AC21: a submission is recorded on an `unknown` stage (refused only on a
-// `locked` one, as lessons, #81b), and every new submission opens exactly one
+// `locked` one, as lessons, #81b), and a new submission opens one
 // `assignment_submission` review in the same transaction (migration
-// 0036_assignment_review), so it reaches the reviewer queue. A finalized pass
+// 0036_assignment_review), so it reaches the reviewer queue, unless the
+// learner already has an unclaimed one for that assignment (round 2). A finalized pass
 // of that review is the only thing that earns XP and a streak day.
 //
 // Stages of the published version: "base" has a reviewed rule and no
@@ -277,7 +278,7 @@ test('AC8: a replay with the same key returns the same submission and opens no s
   assert.equal((await reviewsOf(learner)).length, 2);
 });
 
-test('AC8 (S2): every new attempt opens its own review; reviews are not deduplicated', async () => {
+test('AC8 (S2, round 2): a resubmission while the review is unclaimed is stored but opens no second review; after a claim the next one opens a new review', async () => {
   const learner = await user();
   const one = await submit(learner, 'absent.task');
   const two = await submit(
@@ -287,9 +288,43 @@ test('AC8 (S2): every new attempt opens its own review; reviews are not deduplic
     'https://github.com/owner/repo/tree/main',
   );
   assert.ok(one.outcome === 'ok' && two.outcome === 'ok');
+  assert.notEqual(one.submission.id, two.submission.id, 'two stored attempts');
   assert.deepEqual(
-    (await reviewsOf(learner)).map((r) => r.submission_id).sort(),
+    (await submissionsOf(learner)).sort(),
     [one.submission.id, two.submission.id].sort(),
+    'both attempts stored',
+  );
+  let open = await reviewsOf(learner);
+  assert.deepEqual(
+    open.map((r) => [r.submission_id, r.reason, r.state]),
+    [[one.submission.id, 'assignment_submission', 'review_needed']],
+    'one review, on the first attempt',
+  );
+  // Another assignment gets its own review.
+  const other = await submit(learner, 'absent.other');
+  assert.equal(other.outcome, 'ok');
+  open = await reviewsOf(learner);
+  assert.equal(open.length, 2);
+  assert.equal(
+    open[1]!.submission_id,
+    other.outcome === 'ok' ? other.submission.id : null,
+  );
+  // Once a reviewer claims the first, the next attempt opens a new review.
+  const actor = await reviewer();
+  const claimed = await asApi(() =>
+    reviews().claim(actor, String(open[0]!.id)),
+  );
+  assert.equal(claimed.outcome, 'ok', 'claim');
+  const three = await submit(learner, 'absent.task');
+  assert.equal(three.outcome, 'ok');
+  open = await reviewsOf(learner);
+  assert.deepEqual(
+    open.map((r) => r.submission_id),
+    [
+      one.submission.id,
+      other.outcome === 'ok' ? other.submission.id : null,
+      three.outcome === 'ok' ? three.submission.id : null,
+    ],
   );
 });
 

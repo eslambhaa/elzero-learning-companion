@@ -173,13 +173,13 @@ test('AC1: journal has 0032_code_drafts once, idx 32, right after 0031_idempoten
   const following: Record<number, string> = {
     33: '0033_certificate_public_links',
     34: '0034_lesson_read_ids',
-    35: '0035_content_removal',
+    35: '0035_content_removal', // admin-unpublish
     36: '0036_assignment_review',
   };
   const later = entries.filter((e) => e.idx > entry.idx);
   assert.ok(
     later.every((e) => following[e.idx] === e.tag),
-    'only 0033_certificate_public_links 0034_lesson_read_ids, 0035_content_removal and 0036_assignment_review come after 0032',
+    'only 0033_certificate_public_links, 0034_lesson_read_ids, 0035_content_removal and 0036_assignment_review come after 0032',
   );
   assert.equal(
     entries.find((e) => e.idx === 31)?.tag,

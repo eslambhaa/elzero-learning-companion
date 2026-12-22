@@ -290,9 +290,9 @@ test('AC1: journal has 0034_lesson_read_ids once, idx 34, right after 0033_certi
   const entry = mine[0];
   assert.ok(existsSync(migrationPath), 'SQL file');
   assert.equal(entry.idx, 34, 'idx 34');
-  // Only 0035_content_removal and 0036_assignment_review (#41) may follow.
+  // Only 0035_content_removal (admin-unpublish) and 0036_assignment_review (#41) may follow.
   const following: Record<number, string> = {
-    35: '0035_content_removal',
+    35: '0035_content_removal', // admin-unpublish
     36: '0036_assignment_review',
   };
   const later = entries.filter((e) => e.idx > entry.idx);

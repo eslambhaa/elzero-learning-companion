@@ -112,7 +112,13 @@ export const adminCopy = {
       project: 'Project',
     },
     audit: 'Audit log',
-    events: { import: 'Imported', review: 'Reviewed', publish: 'Published' },
+    events: {
+      import: 'Imported',
+      review: 'Reviewed',
+      publish: 'Published',
+      withdraw: 'Withdrawn',
+      discard: 'Discarded',
+    },
     review: 'Approve this comparison',
     awaitingReview:
       'An editor must approve this comparison before publication.',
@@ -121,6 +127,14 @@ export const adminCopy = {
       'The baseline changed since the last review. An editor must approve the current comparison.',
     publish: 'Publish reviewed draft',
     confirmPublish: 'I confirm publication of this reviewed draft.',
+    withdraw: 'Withdraw publication',
+    confirmWithdraw:
+      'I understand learners will see no content on this track until another version is published.',
+    withdrawNote:
+      'Nothing is deleted. Learner progress and notes are kept, and this version moves to Archived.',
+    withdrawnNote: 'This version was withdrawn and is hidden from learners.',
+    discard: 'Discard draft',
+    confirmDiscard: 'Remove this draft from the list. It was never published.',
     pending: 'Saving…',
     saved: 'Action recorded.',
     errors: {
@@ -246,7 +260,13 @@ export const adminCopy = {
       project: 'مشروع',
     },
     audit: 'سجل التدقيق',
-    events: { import: 'استيراد', review: 'مراجعة', publish: 'نشر' },
+    events: {
+      import: 'استيراد',
+      review: 'مراجعة',
+      publish: 'نشر',
+      withdraw: 'سحب',
+      discard: 'إلغاء',
+    },
     review: 'اعتماد هذه المقارنة',
     awaitingReview: 'يتعين على محرر اعتماد هذه المقارنة قبل النشر.',
     reviewed: 'تم اعتماد هذه المقارنة.',
@@ -254,6 +274,14 @@ export const adminCopy = {
       'تغيّرت النسخة المرجعية منذ آخر مراجعة. يتعين على محرر اعتماد المقارنة الحالية.',
     publish: 'نشر المسودة المعتمدة',
     confirmPublish: 'أؤكد نشر هذه المسودة المعتمدة.',
+    withdraw: 'سحب النشر',
+    confirmWithdraw:
+      'أفهم أن المتعلمين لن يروا أي محتوى في هذا المسار حتى تُنشر نسخة أخرى.',
+    withdrawNote:
+      'لن يُحذف شيء. يبقى تقدم المتعلمين وملاحظاتهم، وتنتقل هذه النسخة إلى المؤرشفة.',
+    withdrawnNote: 'سُحبت هذه النسخة وأصبحت مخفية عن المتعلمين.',
+    discard: 'إلغاء المسودة',
+    confirmDiscard: 'إزالة هذه المسودة من القائمة. لم تُنشر من قبل.',
     pending: 'جارٍ الحفظ…',
     saved: 'تم تسجيل الإجراء.',
     errors: {

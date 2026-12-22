@@ -17,8 +17,8 @@ import { migrationsFolder } from './migrations.js';
 // - manual_review_private.open_review(uuid, text) also accepts it;
 // - manual_review_private.review_queue(uuid, integer) hides a stuck check of a
 //   submission that already has an assignment_submission review.
-// The database is migrated to the entry before 0036 (0034 on today's base,
-// 0035 once content removal has landed) and seeded; the catalog, every
+// The database is migrated to the entry before 0036 (0035_content_removal) and
+// seeded; the catalog, every
 // constraint, every row and the queue are recorded; hostile default
 // privileges are set; then 0036 is applied alone. The documented down path
 // (docs/environments.md "Assignment submission review migration") is run on
@@ -267,6 +267,18 @@ async function world(d: Db) {
     return { id, key, item };
   }
   type Sub = Awaited<ReturnType<typeof submission>>;
+  // Another submission by the same learner for the same assignment.
+  async function resubmit(owner: string, sub: Sub, url = 'again') {
+    const id = await one(
+      `insert into public.assignment_submissions
+       (user_id, content_version_id, content_item_id, stage_version_id, status,
+        evidence_source, verification_status, github_url)
+       values ($1, $2, $3, $4, 'submitted', 'github_url', 'unverified', $5)
+       returning id`,
+      [owner, version, sub.item, stage, `https://github.com/learner/${url}`],
+    );
+    return { id, key: sub.key, item: sub.item };
+  }
   const job = (owner: string, sub: Sub, state = 'needs_review') =>
     one(
       `insert into public.assignment_check_jobs
@@ -283,7 +295,18 @@ async function world(d: Db) {
   };
   const queue = (actor: string) =>
     call<{ reviews: Row[]; checks: Row[] }>('review_queue', actor, 100);
-  return { q, user, reviewer, submission, job, open, decide, queue, call };
+  return {
+    q,
+    user,
+    reviewer,
+    submission,
+    resubmit,
+    job,
+    open,
+    decide,
+    queue,
+    call,
+  };
 }
 
 let database: Db;
@@ -383,11 +406,10 @@ test('AC6: journal has 0036_assignment_review once, last, idx 36, when 176679360
     others.every((e) => Number(e.tag.slice(0, 4)) < idx),
     'no other entry numbered 0036 or later',
   );
-  assert.ok(
-    ['0034_lesson_read_ids', '0035_content_removal'].includes(
-      others.reduce((a, b) => (b.idx > a.idx ? b : a)).tag,
-    ),
-    'stacked on 0034 (today) or 0035_content_removal (once it lands)',
+  assert.equal(
+    others.reduce((a, b) => (b.idx > a.idx ? b : a)).tag,
+    '0035_content_removal',
+    'stacked on 0035_content_removal',
   );
   assert.ok(
     entry.when > Math.max(...others.map((e) => e.when)),
@@ -527,14 +549,52 @@ test('AC6: only elzero_api can execute open_review and review_queue', async () =
 const strip = (src: string) =>
   src.replace(/--.*$/gm, '').replace(/\s+/g, '').toLowerCase();
 
-test('AC6: the open_review body is the 0017 body with assignment_submission added to the accepted reasons', async () => {
+// Round 2 (review finding 2): open_review also opens no second unclaimed
+// assignment_submission review for the same learner and assignment key.
+const dedupe = strip(`
+  if review_reason = 'assignment_submission' then
+    select i.item_key into assignment_key
+      from public.assignment_submissions s
+      join public.content_items i
+        on i.id = s.content_item_id and i.content_version_id = s.content_version_id
+      where s.id = submission;
+    perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(
+      'manual_review_private.open_review:' || owner_id::text || ':' || assignment_key, 0));
+    select * into saved from public.manual_reviews r
+      where r.submission_id = submission and r.reason = review_reason;
+    if found then return to_jsonb(saved); end if;
+    select r.* into saved from public.manual_reviews r
+      join public.assignment_submissions s on s.id = r.submission_id
+      join public.content_items i
+        on i.id = s.content_item_id and i.content_version_id = s.content_version_id
+      where r.user_id = owner_id and r.reason = 'assignment_submission'
+        and r.state = 'review_needed' and r.reviewer_id is null
+        and i.item_key = assignment_key
+      order by r.created_at, r.id
+      limit 1
+      for update of r;
+    if found then return to_jsonb(saved); end if;
+  end if;`);
+
+test('AC6: the open_review body is the 0017 body with assignment_submission added to the accepted reasons and the one-open-review block', async () => {
   const before = strip(openBefore.src);
   const now = strip((await functionInfo(database, openFn)).src);
   const old = "notin('project_submission','check_failed')";
   const next =
     "notin('project_submission','check_failed','assignment_submission')";
+  const declared = 'owner_iduuid;';
+  const anchor =
+    "ifnotfoundthenraiseexception'review_not_found:submission';endif;";
   assert.equal(before.split(old).length - 1, 1, 'the 0017 reasons');
-  assert.equal(now, before.replace(old, next));
+  assert.equal(before.split(declared).length - 1, 1, 'the 0017 declarations');
+  assert.equal(before.split(anchor).length - 1, 1, 'the 0017 owner lookup');
+  assert.equal(
+    now,
+    before
+      .replace(old, next)
+      .replace(declared, `${declared}assignment_keytext;`)
+      .replace(anchor, `${anchor}${dedupe}`),
+  );
 });
 
 test('AC6: the review_queue body is the 0026 body with one changed predicate', async () => {
@@ -638,6 +698,132 @@ test('AC6: open_review opens an assignment_submission review once; appeal and un
     (await w.call<Row>('open_review', other.id, 'project_submission')).reason,
     'project_submission',
   );
+});
+
+test('AC6 (round 2): a resubmission while the learner has an unclaimed review for the same assignment opens no second review', async () => {
+  const learner = await w.user();
+  const sub = await w.submission(learner);
+  const first = await w.call<Row>(
+    'open_review',
+    sub.id,
+    'assignment_submission',
+  );
+  const audits = async () =>
+    Number(
+      (
+        await query(
+          database,
+          `select count(*)::int n from public.manual_review_audit a
+             join public.manual_reviews r on r.id = a.review_id
+            where r.user_id = $1`,
+          [learner],
+        )
+      ).rows[0].n,
+    );
+  const reviews = async () =>
+    (
+      await query(
+        database,
+        `select id, submission_id from public.manual_reviews
+          where user_id = $1 and reason = 'assignment_submission'
+          order by created_at, id`,
+        [learner],
+      )
+    ).rows;
+  assert.equal(await audits(), 1, 'the created audit row');
+  const again = await w.resubmit(learner, sub);
+  const answer = await w.call<Row>(
+    'open_review',
+    again.id,
+    'assignment_submission',
+  );
+  assert.deepEqual(answer, first, 'the open review is returned');
+  // A replay of the resubmission answers the same way.
+  assert.deepEqual(
+    await w.call<Row>('open_review', again.id, 'assignment_submission'),
+    first,
+  );
+  for (let n = 0; n < 5; n++) {
+    const more = await w.resubmit(learner, sub, `flood-${n}`);
+    await w.call('open_review', more.id, 'assignment_submission');
+  }
+  assert.deepEqual(
+    await reviews(),
+    [{ id: first.id, submission_id: sub.id }],
+    'still one review, on the first submission',
+  );
+  assert.equal(await audits(), 1, 'no audit row for the resubmissions');
+  assert.equal(
+    (await w.queue(actor)).reviews.filter((r) => r.id === first.id).length,
+    1,
+    'listed once',
+  );
+  // The resubmissions are stored.
+  const { rows } = await query(
+    database,
+    `select count(*)::int n from public.assignment_submissions
+      where user_id = $1 and content_item_id = $2`,
+    [learner, sub.item],
+  );
+  assert.equal(rows[0].n, 7, 'every submission stored');
+  // Another learner on the same assignment, and the same learner on another
+  // assignment, each get their own review.
+  const other = await w.user();
+  const theirs = await w.resubmit(other, sub);
+  const theirReview = await w.call<Row>(
+    'open_review',
+    theirs.id,
+    'assignment_submission',
+  );
+  assert.notEqual(theirReview.id, first.id);
+  assert.equal(theirReview.user_id, other);
+  const next = await w.submission(learner);
+  const nextReview = await w.call<Row>(
+    'open_review',
+    next.id,
+    'assignment_submission',
+  );
+  assert.notEqual(nextReview.id, first.id);
+  assert.equal(nextReview.submission_id, next.id);
+});
+
+test('AC6 (round 2): once the review is claimed or finalized, a resubmission opens a new review; other reasons are not deduplicated', async () => {
+  const learner = await w.user();
+  const sub = await w.submission(learner);
+  const first = String(
+    (await w.call<Row>('open_review', sub.id, 'assignment_submission')).id,
+  );
+  await w.call('claim_review', actor, first, 1);
+  const claimed = await w.resubmit(learner, sub, 'after-claim');
+  const second = await w.call<Row>(
+    'open_review',
+    claimed.id,
+    'assignment_submission',
+  );
+  assert.notEqual(second.id, first, 'a claimed review does not absorb it');
+  assert.equal(second.submission_id, claimed.id);
+  assert.equal(second.state, 'review_needed');
+  // The second is unclaimed: the next resubmission joins it.
+  const third = await w.resubmit(learner, sub, 'third');
+  assert.equal(
+    (await w.call<Row>('open_review', third.id, 'assignment_submission')).id,
+    second.id,
+  );
+  await w.decide(actor, String(second.id), good);
+  const fourth = await w.resubmit(learner, sub, 'after-final');
+  const after = await w.call<Row>(
+    'open_review',
+    fourth.id,
+    'assignment_submission',
+  );
+  assert.notEqual(after.id, second.id, 'a finalized review does not absorb it');
+  assert.equal(after.submission_id, fourth.id);
+  // check_failed still opens one review per submission.
+  const failedA = await w.submission(learner);
+  const failedB = await w.resubmit(learner, failedA, 'failed-b');
+  const a = await w.call<Row>('open_review', failedA.id, 'check_failed');
+  const b = await w.call<Row>('open_review', failedB.id, 'check_failed');
+  assert.notEqual(a.id, b.id);
 });
 
 test('AC6: the queue lists an assignment_submission review and hides its stuck check; a check_failed one still hides its check', async () => {
@@ -816,10 +1002,10 @@ test('AC6: docs/environments.md describes the migration after the lesson read id
   const headings = text.split('\n').filter((line) => /^#{1,6} /.test(line));
   const mine = headings.findIndex((line) => heading.test(line));
   const previous = headings.findIndex((line) =>
-    /^### Lesson read ids migration\s*$/.test(line),
+    /^### Content removal migration\s*$/.test(line),
   );
   assert.ok(mine >= 0, 'the section heading');
-  assert.ok(previous >= 0 && mine > previous, 'after the 0034 section');
+  assert.ok(previous >= 0 && mine > previous, 'after the 0035 section');
   const body = section();
   for (const name of [
     tag,

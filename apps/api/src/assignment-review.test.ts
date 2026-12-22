@@ -25,9 +25,11 @@ import { createApp, type AppOptions } from './app.js';
 // assignments-live (#41 part) AC2, AC5 and the API part of AC21:
 // POST /v1/submissions records a link on an `unknown` stage (201) and refuses
 // only a `locked` one (403 stage_locked); the route never emits
-// stage_access_unknown. Every new submission opens one assignment_submission
+// stage_access_unknown. A new submission opens one assignment_submission
 // review (migration 0036), which a reviewer sees in GET /v1/review-queue and
-// the learner through GET /v1/manual-reviews/:id. The docs say so.
+// the learner through GET /v1/manual-reviews/:id, unless the learner already
+// has an unclaimed one for the same assignment (round 2): then the attempt is
+// stored (201) and opens no second review. The docs say so.
 //
 // Stages: "css" is available, "locked" requires "css" and "absent" has no
 // reviewed rule (unknown), as in submissions.test.ts.
@@ -239,6 +241,44 @@ test("AC8: a replay returns 201 with the same submission and the learner's one r
   const parsed = manualReviewLearnerSchema.parse(view.json());
   assert.equal(parsed.reason, 'assignment_submission');
   assert.equal(parsed.state, 'review_needed');
+});
+
+test('AC8 (round 2): resubmissions while the review is unclaimed answer 201 and open no second review; after a claim the next one opens a new review', async () => {
+  const reviewer = await newReviewer();
+  const learner = await newUser();
+  const ids: string[] = [];
+  for (let n = 0; n < 4; n++) {
+    const response = await post(learner, 'absent.assignment-02');
+    assert.equal(response.statusCode, 201, response.body);
+    ids.push(submissionResponseSchema.parse(response.json()).submission.id);
+  }
+  assert.equal(new Set(ids).size, 4, 'four stored attempts');
+  assert.equal(await count('public.assignment_submissions', learner), 4);
+  const [review, ...rest] = await reviewIds(learner);
+  assert.ok(review);
+  assert.deepEqual(rest, [], 'one review for the four attempts');
+  const queue = gradingQueueResponseSchema.parse(
+    (await get(reviewer, '/v1/review-queue')).json(),
+  );
+  assert.equal(
+    queue.reviews.filter((r) => r.id === review).length,
+    1,
+    'listed once',
+  );
+  // Another assignment opens its own review.
+  assert.equal((await post(learner, 'absent.assignment-01')).statusCode, 201);
+  assert.equal((await reviewIds(learner)).length, 2);
+  // Once claimed, the next attempt on the first assignment opens a new one.
+  const claim = await app.inject({
+    method: 'POST',
+    url: `/v1/manual-reviews/${review}/claim`,
+    headers: { authorization: `Bearer ${await sign(reviewer)}` },
+  });
+  assert.equal(claim.statusCode, 200, claim.body);
+  assert.equal((await post(learner, 'absent.assignment-02')).statusCode, 201);
+  const after = await reviewIds(learner);
+  assert.equal(after.length, 3);
+  assert.equal(after[0], review);
 });
 
 test('AC8: an open_review failure answers 500 internal_error and stores no submission', async () => {

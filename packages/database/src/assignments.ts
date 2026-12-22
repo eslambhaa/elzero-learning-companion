@@ -121,8 +121,11 @@ async function resolveAssignment(
 
 // Checks the stage, records the link, then resolves the assignment again.
 // The link is refused only when the stage is locked, as lessons (#81b): an
-// unknown stage records it too. Every new submission opens one human review
-// (assignment_submission) in the same transaction.
+// unknown stage records it too. A new submission opens one human review
+// (assignment_submission) in the same transaction, unless the learner already
+// has an unclaimed one for the same assignment: then it is stored and
+// open_review returns that review, so the queue holds one per learner and
+// assignment until a reviewer claims it.
 // When record_submission locks the published version FOR SHARE, that version
 // stays published until commit, so a matching second lookup means the row was
 // stored against the version whose stage was checked. A release that commits
@@ -163,9 +166,9 @@ async function recordChecked(
     throw new VersionChanged();
   // Only after the second lookup: a not_found here may be the race above.
   if (recorded.outcome !== 'ok') return { outcome: recorded.outcome };
-  // One human review per submission, as the API role. A replay finds the
-  // review it opened (on conflict in open_review). A failure here throws and
-  // rolls the submission back.
+  // One unclaimed human review per learner and assignment, as the API role.
+  // A replay finds the same review. A failure here throws and rolls the
+  // submission back.
   await tx.execute(
     sql`select manual_review_private.open_review(${recorded.submission.id}::uuid, 'assignment_submission')`,
   );

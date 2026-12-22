@@ -783,6 +783,12 @@ export const transitionContentDraft = (
     contentAdminEventSchema.parse,
     payload,
   );
+// admin-unpublish: withdraw a publication or discard a draft. The body is
+// always the empty object the API requires.
+export const removeContentVersion = (
+  id: string,
+  action: 'withdraw' | 'discard',
+) => contentAdminRequest(`/${id}/${action}`, contentAdminEventSchema.parse, {});
 
 // Admin roles and audit trail (#37, 37a). The API decides the caller from
 // the session token and checks every rule again; a failure maps to a fixed

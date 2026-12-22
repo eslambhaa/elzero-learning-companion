@@ -14,7 +14,7 @@ import type { Locale } from '../preferences';
 import { getPreferences } from '../server-preferences';
 import { AdminActionForm } from './action-form';
 import { AdminNav } from './admin-nav';
-import { changeDraft } from './actions';
+import { changeDraft, removeContent } from './actions';
 import { ImportForm } from './import-form';
 import { adminCopy } from './copy';
 
@@ -137,6 +137,9 @@ function Comparison({
   const { draft, baseline, baselineRevision, roles, reviewed } = detail;
   const stale =
     !reviewed && detail.events.some((event) => event.action === 'review');
+  const withdrawn =
+    draft.status === 'archived' &&
+    detail.events.some((event) => event.action === 'withdraw');
   return (
     <div className="admin-comparison">
       <Card
@@ -162,6 +165,7 @@ function Comparison({
         ) : (
           <p>{t.noBaseline}</p>
         )}
+        {withdrawn && <p>{t.withdrawnNote}</p>}
         {baseline?.legacy && <p className="alert">{t.legacy}</p>}
         {detail.incompleteCourses.length > 0 && (
           <p className="alert">
@@ -248,6 +252,40 @@ function Comparison({
                 </label>
               </AdminActionForm>
             )}
+            {roles.editor && (
+              <AdminActionForm
+                key={`discard/${draft.id}`}
+                action={removeContent.bind(null, 'discard', draft.id)}
+                locale={locale}
+                label={t.discard}
+              >
+                <label className="admin-confirm">
+                  <input
+                    type="checkbox"
+                    name="confirmed"
+                    value="yes"
+                    required
+                  />{' '}
+                  {t.confirmDiscard}
+                </label>
+              </AdminActionForm>
+            )}
+          </div>
+        )}
+        {draft.status === 'published' && roles.publisher && (
+          <div className="admin-decisions">
+            <AdminActionForm
+              key={`withdraw/${draft.id}`}
+              action={removeContent.bind(null, 'withdraw', draft.id)}
+              locale={locale}
+              label={t.withdraw}
+            >
+              <p>{t.withdrawNote}</p>
+              <label className="admin-confirm">
+                <input type="checkbox" name="confirmed" value="yes" required />{' '}
+                {t.confirmWithdraw}
+              </label>
+            </AdminActionForm>
           </div>
         )}
       </Card>

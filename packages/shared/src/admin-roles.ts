@@ -91,6 +91,9 @@ export const adminAuditActions = [
   'content.import',
   'content.review',
   'content.publish',
+  // admin-unpublish: a publication withdrawn, a draft discarded (0035).
+  'content.withdraw',
+  'content.discard',
   'review.created',
   'review.claimed',
   'review.scored',
