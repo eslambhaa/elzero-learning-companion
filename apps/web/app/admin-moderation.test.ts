@@ -846,6 +846,80 @@ test('A25: Remove and Suspend take a second step that states the effect before t
   }
 });
 
+test('A25: the second step cannot be skipped: Continue and the final button are distinct nodes, and focus moves to the announced effect sentence (round 2)', async () => {
+  // No DOM library here: the node identity is read from the source keys,
+  // the focus target and its description from the markup.
+  const src = read('./admin/moderation/moderation-view.tsx');
+  for (const key of ['next', 'final', 'cancel', 'back'])
+    assert.equal(
+      (src.match(new RegExp(`key="${key}"`, 'g')) ?? []).length,
+      1,
+      `one button keyed ${key}`,
+    );
+  // The effect step focuses the sentence, never the final button.
+  assert.match(src, /if \(effect\) effectRef\.current\?\.focus\(\)/);
+  assert.equal(/autoFocus/.test(src), false);
+  for (const locale of locales) {
+    const t = await copy(locale);
+    for (const kind of ['remove', 'suspend'] as const) {
+      const second = await confirmPanel(locale, kind, 'effect', {
+        reason: 'Spam link',
+      });
+      const effect = byClass(second, 'moderation-effect');
+      const open = effect.match(/^<p\b([^>]*)>/)![1]!;
+      assert.equal(attr(open, 'tabindex'), '-1');
+      const effectId = attr(open, 'id');
+      assert.ok(effectId, 'the effect sentence has an id');
+      assert.ok(textOf(effect).includes(t.effects[kind]));
+      const final = buttons(second).find(
+        (b) => b.text === t.confirm[kind as never],
+      );
+      assert.equal(attr(final!.attrs, 'aria-describedby'), effectId);
+      assert.equal(/autofocus/i.test(second), false);
+      const first = await confirmPanel(locale, kind, 'reason');
+      for (const b of buttons(first))
+        assert.equal(attr(b.attrs, 'aria-describedby'), undefined);
+    }
+  }
+});
+
+test('A25: Cancel returns focus to the action button that opened the confirm (round 2)', () => {
+  const src = read('./admin/moderation/moderation-view.tsx');
+  assert.match(src, /opener\.current = event\.currentTarget;/);
+  const cancel = src.match(/const cancel = \(\) => \{([\s\S]*?)\n {2}\};/)?.[1];
+  assert.ok(cancel, 'cancel handler');
+  assert.match(cancel, /setOpen\(null\)/);
+  assert.match(cancel, /opener\.current\?\.focus\(\)/);
+});
+
+test('A25: an entry with no title in either language falls back to the word Project in the title and the action labels (round 2)', async () => {
+  const untitledQueue = moderationQueueResponseSchema.parse({
+    items: [
+      {
+        ...queueBody.items[1]!,
+        entry: { ...queueBody.items[1]!.entry!, title: { ar: null, en: null } },
+      },
+    ],
+    hasMore: false,
+  });
+  const untitledHolds = moderationHoldsResponseSchema.parse({
+    entries: [{ ...holdsBody.entries[0]!, title: { ar: null, en: null } }],
+    members: [],
+  });
+  for (const locale of locales) {
+    const word = await c(locale, 'untitled');
+    assert.equal(word, locale === 'ar' ? 'مشروع' : 'Project');
+    const html = await view(locale, untitledQueue, untitledHolds);
+    const [item] = items(html) as [string];
+    assert.equal(textOf(byClass(item, 'moderation-entry-title')), word);
+    for (const b of buttons(item))
+      assert.ok(b.label?.endsWith(`maker_one, ${word}`), b.label);
+    const hold = byClass(html, 'moderation-hold');
+    assert.equal(textOf(byClass(hold, 'moderation-entry-title')), word);
+    assert.ok(buttons(hold)[0]!.label?.endsWith(`hidden_one, ${word}`));
+  }
+});
+
 test('A25: a confirm shows its error as an alert and marks busy; an invalid reason is flagged on the field', async () => {
   const html = await confirmPanel('en', 'dismiss', 'reason', {
     error: 'moderation_self',

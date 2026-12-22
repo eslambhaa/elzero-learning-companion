@@ -149,13 +149,17 @@ export function ShowcaseCard({
     );
   };
 
+  // Paging sits outside the empty branch: a page past the first can be empty
+  // once entries were unpublished or hidden, and still leads back.
   const body = !showcase ? (
     <p className="hint">{t.loadError}</p>
-  ) : showcase.items.length === 0 ? (
-    <p className="hint">{t.empty}</p>
   ) : (
     <>
-      <ul className="showcase-list">{showcase.items.map(item)}</ul>
+      {showcase.items.length > 0 ? (
+        <ul className="showcase-list">{showcase.items.map(item)}</ul>
+      ) : (
+        <p className="hint">{offset > 0 ? t.emptyPage : t.empty}</p>
+      )}
       {(showcase.hasMore || offset > 0) && (
         <p className="showcase-paging">
           {offset > 0 && (

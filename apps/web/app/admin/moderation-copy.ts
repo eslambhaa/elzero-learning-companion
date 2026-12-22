@@ -33,6 +33,7 @@ export const adminModerationCopy = {
       more: 'Next reports',
       first: 'Back to the oldest reports',
     },
+    untitled: 'Project',
     holds: {
       title: 'Hidden projects and suspended members',
       entriesTitle: 'Hidden projects',
@@ -134,6 +135,7 @@ export const adminModerationCopy = {
       more: 'البلاغات التالية',
       first: 'العودة إلى أقدم البلاغات',
     },
+    untitled: 'مشروع',
     holds: {
       title: 'المشاريع المخفية والأعضاء الموقوفون',
       entriesTitle: 'مشاريع مخفية',

@@ -9171,10 +9171,6 @@ html[data-reduced-motion='true'] .mascot-launcher .ui-mascot {
   color: var(--warning);
   font-weight: 600;
 }
-.moderation-danger.ui-button {
-  background: var(--danger);
-  color: var(--surface);
-}
 @media (max-width: 920px) {
   .showcase-actions .ui-button,
   .my-showcase-actions .ui-button,

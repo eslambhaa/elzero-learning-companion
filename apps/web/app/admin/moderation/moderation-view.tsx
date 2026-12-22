@@ -49,10 +49,13 @@ const stale: ModerationError[] = [
   'moderation_not_found',
   'moderation_not_applicable',
 ];
-const titleIn = (locale: Locale, title: Title) => {
+// The title in the page language, else the other one (marked with its
+// language), else a plain word, as the community cards do.
+const titleIn = (locale: Locale, title: Title, fallback: string) => {
   const other = locale === 'ar' ? 'en' : 'ar';
   if (title[locale]) return { text: title[locale]!, lang: undefined };
-  return { text: title[other] ?? '', lang: other };
+  if (title[other]) return { text: title[other]!, lang: other };
+  return { text: fallback, lang: undefined };
 };
 const queueHref = (offset: number) =>
   offset > 0 ? `/admin/moderation?offset=${offset}` : '/admin/moderation';
@@ -89,20 +92,25 @@ export function ModerationConfirm({
   const t = adminModerationCopy[locale];
   const id = useId();
   const input = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => {
-    if (step === 'reason') input.current?.focus();
-  }, [step]);
+  const effectRef = useRef<HTMLParagraphElement>(null);
   const effect = step === 'effect' && twoSteps(kind);
+  // Each step takes focus: the reason field, or the effect sentence, which
+  // is then read. Focus never rests on the final button when it appears, so
+  // a double click or a held Enter on Continue cannot confirm.
+  useEffect(() => {
+    if (effect) effectRef.current?.focus();
+    else if (step === 'reason') input.current?.focus();
+  }, [step, effect]);
+  // Distinct keys: Continue and the final button (and Cancel and Back) are
+  // different nodes, never one node with a new label.
   const final = (
     <Button
+      key="final"
       onClick={onConfirm}
+      aria-describedby={effect ? `${id}-effect` : undefined}
       disabled={busy}
       aria-busy={busy || undefined}
-      className={
-        kind === 'remove' || kind === 'suspend'
-          ? 'moderation-danger'
-          : undefined
-      }
+      className={twoSteps(kind) ? 'admin-danger' : undefined}
     >
       {busy ? t.form.pending : t.confirm[kind]}
     </Button>
@@ -110,7 +118,12 @@ export function ModerationConfirm({
   return (
     <div className="moderation-confirm">
       {effect ? (
-        <p className="moderation-effect">
+        <p
+          className="moderation-effect"
+          id={`${id}-effect`}
+          ref={effectRef}
+          tabIndex={-1}
+        >
           <AppIcon name="warn" />
           {t.effects[kind]}
         </p>
@@ -131,16 +144,22 @@ export function ModerationConfirm({
       )}
       <div className="moderation-confirm-actions">
         {effect ? (
-          <Button variant="text" onClick={onBack} disabled={busy}>
+          <Button key="back" variant="text" onClick={onBack} disabled={busy}>
             {t.form.back}
           </Button>
         ) : (
-          <Button variant="text" onClick={onCancel} disabled={busy}>
+          <Button
+            key="cancel"
+            variant="text"
+            onClick={onCancel}
+            disabled={busy}
+          >
             {t.form.cancel}
           </Button>
         )}
         {!effect && twoSteps(kind) ? (
           <Button
+            key="next"
             variant="tonal"
             onClick={onNext}
             disabled={busy}
@@ -184,6 +203,8 @@ export function ModerationView({
     text: string;
   } | null>(null);
   const messageRef = useRef<HTMLDivElement>(null);
+  // The action button that opened the confirm; Cancel returns focus to it.
+  const opener = useRef<HTMLButtonElement | null>(null);
   useEffect(() => {
     if (message) messageRef.current?.focus();
   }, [message]);
@@ -207,7 +228,11 @@ export function ModerationView({
     setError(null);
   };
   const cancel = () => {
-    if (!busy) setOpen(null);
+    if (busy) return;
+    setOpen(null);
+    // The opener stays mounted beside the confirm, so focus goes back to it
+    // rather than to the page.
+    opener.current?.focus();
   };
   const checked = () => {
     const parsed = adminReasonSchema.safeParse(reason);
@@ -283,7 +308,10 @@ export function ModerationView({
       disabled={busy}
       aria-expanded={open?.target === target && open.kind === kind}
       aria-label={`${t.actions[kind]}: ${subject}`}
-      onClick={() => begin({ kind, target, subject })}
+      onClick={(event) => {
+        opener.current = event.currentTarget;
+        begin({ kind, target, subject });
+      }}
     >
       {t.actions[kind]}
     </Button>
@@ -302,7 +330,7 @@ export function ModerationView({
 
   const report = (item: Item) => {
     const entry = item.entry;
-    const title = entry ? titleIn(locale, entry.title) : null;
+    const title = entry ? titleIn(locale, entry.title, t.untitled) : null;
     const subject = title
       ? `${item.reportedAlias}, ${title.text}`
       : item.reportedAlias;
@@ -433,7 +461,7 @@ export function ModerationView({
             ) : (
               <ul className="moderation-list">
                 {holds.entries.map((entry) => {
-                  const title = titleIn(locale, entry.title);
+                  const title = titleIn(locale, entry.title, t.untitled);
                   return (
                     <li className="moderation-hold" key={entry.id}>
                       <p className="moderation-entry-title">

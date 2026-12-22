@@ -959,6 +959,26 @@ test('A22: the empty state and a failed read are muted lines inside the card, wi
   }
 });
 
+test('A22: an empty page past the first says nothing more is on it and links back to the newest (round 2)', async () => {
+  for (const locale of locales) {
+    const t = await copy(locale);
+    const html = await renderShowcase(locale, { items: [], hasMore: false }, 20);
+    assert.equal(countClass(html, 'showcase-list'), 0);
+    assert.match(
+      html,
+      new RegExp(`<p class="hint">${escapeRe(str(t.showcase.emptyPage))}</p>`),
+    );
+    assert.equal(textOf(html).includes(spec[locale].empty), false);
+    const back = links(html).filter((l) => l.text === str(t.showcase.newest));
+    assert.equal(back.length, 1);
+    assert.equal(back[0]!.href, '/community#showcase');
+    assert.equal(
+      links(html).filter((l) => l.text === spec[locale].more).length,
+      0,
+    );
+  }
+});
+
 test('A22: the report dialog reuses the member report form (five reasons, optional details, the note) and thanks the reporter', async () => {
   const src = read('./community/showcase-card.tsx');
   assert.match(src, /ModalDialog/);
