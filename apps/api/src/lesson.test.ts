@@ -237,3 +237,189 @@ test('no video for command-line and reactjs lessons', async () => {
     assert.equal(lessonResponseSchema.parse(response.json()).video, null);
   }
 });
+
+// --- #81b AC8: the learner's completion in the lesson read ---------------------
+
+async function getAs(sub: string, key: string, target = app) {
+  const jwt = await new SignJWT({ role: 'authenticated' })
+    .setProtectedHeader({ alg: 'ES256', kid })
+    .setSubject(sub)
+    .setIssuer(issuer)
+    .setAudience('authenticated')
+    .setIssuedAt()
+    .setExpirationTime('5m')
+    .sign(privateKey);
+  return target.inject({
+    method: 'GET',
+    url: `/v1/lessons/${key}`,
+    headers: { authorization: `Bearer ${jwt}` },
+  });
+}
+// Runs as the fixture owner, then returns to the API role.
+async function asOwner<T>(fn: () => Promise<T>) {
+  await database.client.exec('set session authorization postgres');
+  try {
+    return await fn();
+  } finally {
+    await database.client.exec('set session authorization elzero_api');
+  }
+}
+const privateIds = () =>
+  asOwner(async () => {
+    const { rows } = await database.client.query<{ id: string }>(
+      `select id from public.content_items
+       union all select id from public.stage_versions
+       union all select id from public.content_versions`,
+    );
+    return rows.map((row) => row.id);
+  });
+const aDone = '2026-12-01T10:00:00.000Z';
+let marked = false;
+// Learner A marked html.lesson-02 complete, as record_completion stores it.
+async function markLessonTwo() {
+  if (marked) return;
+  marked = true;
+  await asOwner(() =>
+    database.client.query(
+      `insert into public.lesson_progress
+         select $1, i.content_version_id, i.id, i.stage_version_id,
+           'self_report', 'unverified', $2
+         from public.content_items i where i.item_key = 'html.lesson-02'`,
+      [database.userA, aDone],
+    ),
+  );
+}
+type Marked = {
+  lesson: { completion: unknown };
+  outline: { key: string; completed: unknown }[];
+};
+const markedBody = (response: Awaited<ReturnType<typeof get>>) => {
+  assert.equal(response.statusCode, 200, response.body);
+  return lessonResponseSchema.parse(response.json()) as unknown as Marked;
+};
+
+test('#81b AC8: a completed lesson carries its self-reported completion and a mixed outline', async () => {
+  await markLessonTwo();
+  const body = markedBody(await get('html.lesson-02'));
+  assert.deepEqual(body.lesson.completion, {
+    status: 'completed',
+    evidenceSource: 'self_report',
+    verificationStatus: 'unverified',
+    completedAt: aDone,
+  });
+  assert.deepEqual(
+    body.outline.map((item) => [item.key, item.completed]),
+    [
+      ['html.lesson-01', false],
+      ['html.lesson-02', true],
+      ['html.lesson-03', false],
+    ],
+  );
+});
+
+test('#81b AC8: a lesson not done has a null completion, and its outline still shows the done lesson', async () => {
+  await markLessonTwo();
+  const body = markedBody(await get('html.lesson-01'));
+  assert.equal(body.lesson.completion, null);
+  assert.deepEqual(
+    body.outline.map((item) => item.completed),
+    [false, true, false],
+  );
+  const other = markedBody(await get('command-line.lesson-01'));
+  assert.equal(other.lesson.completion, null);
+  assert.deepEqual(
+    other.outline.map((item) => item.completed),
+    [false],
+  );
+});
+
+test("#81b AC8: another learner sees none of A's completion", async () => {
+  await markLessonTwo();
+  const body = markedBody(await getAs(database.userB, 'html.lesson-02'));
+  assert.equal(body.lesson.completion, null);
+  assert.deepEqual(
+    body.outline.map((item) => item.completed),
+    [false, false, false],
+  );
+});
+
+test('#81b AC8: the response carries no item, stage or version id', async () => {
+  await markLessonTwo();
+  const response = await get('html.lesson-02');
+  assert.equal(response.statusCode, 200, response.body);
+  for (const name of ['"id"', 'versionId', 'stageId', 'lessonId'])
+    assert.ok(!response.body.includes(name), name);
+  for (const id of await privateIds())
+    assert.ok(!response.body.includes(id), id);
+});
+
+test('#81b AC8: an id leaked by the store makes the route answer 500, not pass it through', async () => {
+  const leaked = 'b2c1a0f9-0e8d-4c7b-9a6f-5e4d3c2b1a09';
+  const read = (lessonExtra: object, itemExtra: object) =>
+    ({
+      get: async () => ({
+        outcome: 'ok',
+        lesson: {
+          lesson: {
+            key: 'html.lesson-02',
+            titleAr: null,
+            titleEn: 'Two',
+            sourceUrl: null,
+            completion: { completedAt: new Date(aDone) },
+            ...lessonExtra,
+          },
+          course: { key: 'html', titleAr: 'HTML', titleEn: 'HTML' },
+          outline: [
+            {
+              key: 'html.lesson-01',
+              titleAr: null,
+              titleEn: 'One',
+              completed: false,
+            },
+            {
+              key: 'html.lesson-02',
+              titleAr: null,
+              titleEn: 'Two',
+              completed: true,
+              ...itemExtra,
+            },
+          ],
+        },
+      }),
+    }) as unknown as LessonStore;
+  const attempt = async (store: LessonStore) => {
+    const stubbed = createApp({
+      auth,
+      lessons: store,
+      logStream: { write: () => undefined },
+    });
+    try {
+      return await get('html.lesson-02', 'user', stubbed);
+    } finally {
+      await stubbed.close();
+    }
+  };
+  // Without a leak the stubbed read is served, with the completion mapped.
+  const clean = markedBody(await attempt(read({}, {})));
+  assert.deepEqual(clean.lesson.completion, {
+    status: 'completed',
+    evidenceSource: 'self_report',
+    verificationStatus: 'unverified',
+    completedAt: aDone,
+  });
+  assert.deepEqual(
+    clean.outline.map((item) => item.completed),
+    [false, true],
+  );
+  for (const [lessonExtra, itemExtra] of [
+    [{ id: leaked }, {}],
+    [{}, { id: leaked }],
+    [{ versionId: leaked }, {}],
+    [{}, { stageId: leaked }],
+  ]) {
+    const response = await attempt(read(lessonExtra, itemExtra));
+    assert.equal(response.statusCode, 500, response.body);
+    assert.equal(response.json().code, 'internal_error');
+    assert.ok(!response.body.includes(leaked));
+  }
+});

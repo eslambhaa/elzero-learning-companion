@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { after, before, test } from 'node:test';
 import {
   createLessonProgressStore,
@@ -30,7 +31,6 @@ type Version = {
   items: Record<string, string>;
 };
 let current: Version;
-let draft: Version;
 let archived: Version;
 
 const asApi = () =>
@@ -40,7 +40,11 @@ const asOwner = () =>
 
 // Seeds a version while it is a draft: "base" has no prerequisites, "second"
 // requires "base", and "absent" has no reviewed rule.
-async function seedVersion(trackId: string, label: string): Promise<Version> {
+async function seedVersion(
+  trackId: string,
+  label: string,
+  extra: string[] = [],
+): Promise<Version> {
   const { client } = database;
   const query = async (text: string, params: unknown[]) =>
     (await client.query<{ id: string; key: string }>(text, params)).rows;
@@ -75,6 +79,7 @@ async function seedVersion(trackId: string, label: string): Promise<Version> {
     ['base', 'task', 'assignment'],
     ['second', 'lesson-three', 'lesson'],
     ['absent', 'lesson-four', 'lesson'],
+    ...extra.map((key) => ['base', key, 'lesson']),
   ].entries()) {
     const [row] = await query(
       `insert into public.content_items
@@ -104,12 +109,13 @@ before(async () => {
   } = await database.client.query<{ id: string }>(
     "insert into public.tracks (key) values ('front-end') returning id",
   );
-  archived = await seedVersion(track.id, 'old');
+  // Each non-published version also has a lesson key of its own (#81b).
+  archived = await seedVersion(track.id, 'old', ['archived-only']);
   await setStatus(archived.version, 'published');
   await setStatus(archived.version, 'archived');
   current = await seedVersion(track.id, 'current');
   await setStatus(current.version, 'published');
-  draft = await seedVersion(track.id, 'next');
+  await seedVersion(track.id, 'next', ['draft-only']);
   app = createApp({
     auth,
     lessonProgress: createLessonProgressStore(database.db),
@@ -141,9 +147,10 @@ type Request = {
   query?: string;
   token?: string;
 };
+// #81b AC9: the route takes the lesson key.
 async function put(
   sub: string | null,
-  lessonId: string,
+  lessonKey: string,
   {
     key = randomUUID(),
     body = { status: 'completed' },
@@ -156,7 +163,7 @@ async function put(
 ) {
   return target.inject({
     method: 'PUT',
-    url: `/v1/lessons/${lessonId}/progress${query}`,
+    url: `/v1/lessons/${encodeURIComponent(lessonKey)}/progress${query}`,
     headers: {
       ...(sub && { authorization: `Bearer ${token ?? (await sign(sub))}` }),
       ...(key !== null && { 'idempotency-key': key }),
@@ -203,26 +210,35 @@ async function expectProblem(
   return body;
 }
 
+// The ids a response must never carry.
+const privateIds = () => [
+  ...Object.values(current.items),
+  ...Object.values(current.stages),
+  current.version,
+];
+const tableCounts = async (userId: string) => ({
+  progress: await count('public.lesson_progress', userId),
+  stageProgress: await count('public.stage_progress', userId),
+  xp: await count('public.xp_ledger', userId),
+  streak: await count('public.streak_days', userId),
+});
+
 test('401 without a valid token', async () => {
+  await expectProblem(await put(null, 'lesson-one'), 401, 'unauthorized');
   await expectProblem(
-    await put(null, current.items['lesson-one']),
-    401,
-    'unauthorized',
-  );
-  await expectProblem(
-    await put(database.userA, current.items['lesson-one'], {
-      token: 'invalid',
-    }),
+    await put(database.userA, 'lesson-one', { token: 'invalid' }),
     401,
     'unauthorized',
   );
 });
 
-test('400 for an invalid id, key or body, without echoing input', async () => {
-  const lesson = current.items['lesson-one'];
+test('#81b AC9: 400 for an invalid lesson key, idempotency key or body, without echoing input', async () => {
+  const lesson = 'lesson-one';
   const secretKey = 'sensitive-key-value';
   const cases: [string, Request, string][] = [
-    ['not-a-uuid', { key: secretKey }, 'params.id'],
+    ['Not A Key', { key: secretKey }, 'params.'],
+    ['UPPER-CASE', { key: secretKey }, 'params.'],
+    ['-leading', { key: secretKey }, 'params.'],
     [lesson, { key: null }, 'headers.idempotency-key'],
     [lesson, { key: 'short' }, 'headers.idempotency-key'],
     [lesson, { key: 'has space and more' }, 'headers.idempotency-key'],
@@ -257,14 +273,24 @@ test('400 for an invalid id, key or body, without echoing input', async () => {
     ],
     [lesson, { key: secretKey, body: { status: 'incomplete' } }, 'body.status'],
   ];
-  for (const [id, request, path] of cases) {
-    const response = await put(database.userA, id, request);
+  for (const [key, request, path] of cases) {
+    const response = await put(database.userA, key, request);
     const body = await expectProblem(response, 400, 'invalid_request');
     assert.ok(
-      body.details.some((detail: { path: string }) => detail.path === path),
+      body.details.some((detail: { path: string }) =>
+        path.endsWith('.')
+          ? detail.path.startsWith(path)
+          : detail.path === path,
+      ),
       `${path}: ${response.body}`,
     );
-    for (const value of [secretKey, database.userB, 'not-a-uuid', 'short']) {
+    for (const value of [
+      secretKey,
+      database.userB,
+      'Not A Key',
+      'UPPER-CASE',
+      'short',
+    ]) {
       assert.ok(!response.body.includes(value), response.body);
     }
   }
@@ -275,7 +301,7 @@ test('503 when lesson progress storage is not configured', async () => {
   const bare = createApp({ auth, logStream: { write: () => undefined } });
   try {
     await expectProblem(
-      await put(database.userA, current.items['lesson-one'], {}, bare),
+      await put(database.userA, 'lesson-one', {}, bare),
       503,
       'service_unavailable',
     );
@@ -284,13 +310,16 @@ test('503 when lesson progress storage is not configured', async () => {
   }
 });
 
-test('404 for items that are not lessons in the published version', async () => {
+test('#81b AC9: 404 for keys that are not lessons in the published version, and for UUIDs', async () => {
   const user = await newUser();
   const key = 'refused-key-1';
   for (const lesson of [
-    current.items.task,
-    draft.items['lesson-one'],
-    archived.items['lesson-one'],
+    'task',
+    'draft-only',
+    'archived-only',
+    'nope',
+    // A UUID is a well-formed key, but no lesson has it as its key.
+    current.items['lesson-one'],
     randomUUID(),
   ]) {
     await expectProblem(
@@ -306,33 +335,51 @@ test('404 for items that are not lessons in the published version', async () => 
   );
 });
 
-test('403 for locked and unknown stages, recording nothing', async () => {
+test('#81b AC9: 403 stage_locked for a locked stage, recording nothing', async () => {
   const user = await newUser();
   const key = 'refused-key-2';
-  await expectProblem(
-    await put(user, current.items['lesson-three'], { key }),
+  const body = await expectProblem(
+    await put(user, 'lesson-three', { key }),
     403,
     'stage_locked',
   );
-  await expectProblem(
-    await put(user, current.items['lesson-four'], { key }),
-    403,
-    'stage_access_unknown',
-  );
+  assert.equal(body.code, 'stage_locked');
   assert.equal(await count('public.lesson_progress', user), 0);
   assert.equal(
     await count('lesson_progress_private.idempotency_keys', user),
     0,
   );
   // The refused key is still free.
-  const retried = await put(user, current.items['lesson-one'], { key });
-  assert.equal(retried.statusCode, 200);
+  const retried = await put(user, 'lesson-one', { key });
+  assert.equal(retried.statusCode, 200, retried.body);
 });
 
-test('200 records one self-reported, unverified completion and awards nothing', async () => {
-  const lesson = current.items['lesson-one'];
+test('#81b AC9 (Q2 default): an unknown stage records the completion and says so', async () => {
+  const user = await newUser();
+  const key = randomUUID();
+  const response = await put(user, 'lesson-four', { key });
+  assert.equal(response.statusCode, 200, response.body);
+  assert.ok(!response.body.includes('stage_access_unknown'));
+  const parsed = lessonProgressResponseSchema.parse(response.json());
+  assert.equal((parsed as Record<string, unknown>).lessonKey, 'lesson-four');
+  assert.deepEqual(parsed.stageAccess, { state: 'unknown' });
+  assert.equal(parsed.progress.evidenceSource, 'self_report');
+  assert.equal(parsed.progress.verificationStatus, 'unverified');
+  assert.deepEqual(await tableCounts(user), {
+    progress: 1,
+    stageProgress: 0,
+    xp: 0,
+    streak: 0,
+  });
+  const replay = await put(user, 'lesson-four', { key });
+  assert.equal(replay.body, response.body);
+});
+
+test('#81b AC9/AC10: 200 records one self-reported, unverified completion by key and awards nothing', async () => {
+  const lesson = 'lesson-one';
   const progressBefore = await count('public.stage_progress');
   const key = randomUUID();
+  logs.length = 0;
   const responses = await Promise.all(
     Array.from({ length: 5 }, () => put(database.userA, lesson, { key })),
   );
@@ -343,9 +390,16 @@ test('200 records one self-reported, unverified completion and awards nothing', 
   const { body } = responses[0];
   assert.ok(body.includes('"evidenceSource":"self_report"'));
   assert.ok(body.includes('"verificationStatus":"unverified"'));
-  const parsed = lessonProgressResponseSchema.parse(JSON.parse(body));
-  assert.equal(parsed.lessonId, lesson);
+  const json = JSON.parse(body);
+  assert.deepEqual(Object.keys(json).sort(), [
+    'lessonKey',
+    'progress',
+    'stageAccess',
+  ]);
+  const parsed = lessonProgressResponseSchema.parse(json);
+  assert.equal((parsed as Record<string, unknown>).lessonKey, lesson);
   assert.deepEqual(parsed.stageAccess, { state: 'available' });
+  for (const id of privateIds()) assert.ok(!body.includes(id), id);
   assert.equal(await count('public.lesson_progress', database.userA), 1);
 
   const replay = await put(database.userA, lesson, { key });
@@ -353,7 +407,12 @@ test('200 records one self-reported, unverified completion and awards nothing', 
   const fresh = await put(database.userA, lesson);
   assert.equal(fresh.statusCode, 200);
   assert.equal(fresh.body, body);
-  assert.equal(await count('public.lesson_progress', database.userA), 1);
+  assert.deepEqual(await tableCounts(database.userA), {
+    progress: 1,
+    stageProgress: 0,
+    xp: 0,
+    streak: 0,
+  });
 
   assert.equal(await count('public.stage_progress'), progressBefore);
   assert.equal(
@@ -364,16 +423,18 @@ test('200 records one self-reported, unverified completion and awards nothing', 
     ),
     'locked',
   );
+  // The idempotency key and the body stay out of the log.
+  const output = logs.join('');
+  assert.ok(!output.includes(key), 'idempotency key logged');
+  assert.ok(!output.includes('"status":"completed"'), 'body logged');
 });
 
-test('409 when a key is reused for another lesson', async () => {
+test('#81b AC9: 409 when a key is reused for another lesson', async () => {
   const key = randomUUID();
-  const first = await put(database.userA, current.items['lesson-one'], {
-    key,
-  });
+  const first = await put(database.userA, 'lesson-one', { key });
   assert.equal(first.statusCode, 200);
   await expectProblem(
-    await put(database.userA, current.items['lesson-two'], { key }),
+    await put(database.userA, 'lesson-two', { key }),
     409,
     'idempotency_key_reused',
   );
@@ -384,7 +445,7 @@ test('409 when a key is reused for another lesson', async () => {
 // request, which for a lesson returns the same body and stores the key again.
 test('200 with the same body when a key aged 25 hours is replayed (#101)', async () => {
   const user = await newUser();
-  const lesson = current.items['lesson-one'];
+  const lesson = 'lesson-one';
   const key = randomUUID();
   const first = await put(user, lesson, { key });
   assert.equal(first.statusCode, 200, first.body);
@@ -421,9 +482,8 @@ test('200 with the same body when a key aged 25 hours is replayed (#101)', async
 });
 
 test("another learner cannot affect or see A's completion", async () => {
-  const lesson = current.items['lesson-one'];
   const key = randomUUID();
-  const mine = await put(database.userA, lesson, { key });
+  const mine = await put(database.userA, 'lesson-one', { key });
   assert.equal(mine.statusCode, 200);
   const stored = () =>
     owner(
@@ -438,17 +498,17 @@ test("another learner cannot affect or see A's completion", async () => {
   const before = await stored();
 
   // B may use A's key for another lesson, since keys are scoped per learner.
-  const theirs = await put(database.userB, current.items['lesson-two'], {
+  const theirs = await put(database.userB, 'lesson-two', {
     key,
     query: `?userId=${database.userA}`,
   });
   assert.equal(theirs.statusCode, 200, theirs.body);
-  assert.equal(theirs.json().lessonId, current.items['lesson-two']);
+  assert.equal(theirs.json().lessonKey, 'lesson-two');
   assert.deepEqual(await stored(), before);
   assert.equal(await count('public.lesson_progress', database.userB), 1);
 
   await expectProblem(
-    await put(database.userB, lesson, {
+    await put(database.userB, 'lesson-one', {
       body: { status: 'completed', userId: database.userA },
     }),
     400,
@@ -470,6 +530,42 @@ test("another learner cannot affect or see A's completion", async () => {
   assert.ok(visible.every((row) => row.user_id === database.userB));
 });
 
+test('#81b AC9: the store gets the lesson key, and the 31st write in a window is limited before the store', async () => {
+  const calls: string[] = [];
+  const counting = {
+    complete: async (_user: string, lesson: string) => {
+      calls.push(lesson);
+      return { outcome: 'not_found' as const };
+    },
+  } as unknown as LessonProgressStore;
+  const limited = createApp({
+    auth,
+    lessonProgress: counting,
+    logStream: { write: () => undefined },
+  });
+  try {
+    const user = await newUser();
+    for (let n = 0; n < 30; n++) {
+      const response = await put(
+        user,
+        'html.lesson-01',
+        { key: `limit-key-${n}` },
+        limited,
+      );
+      assert.equal(response.statusCode, 404, response.body);
+    }
+    await expectProblem(
+      await put(user, 'html.lesson-01', { key: 'limit-key-30' }, limited),
+      429,
+      'rate_limited',
+    );
+    assert.equal(calls.length, 30);
+    assert.ok(calls.every((lesson) => lesson === 'html.lesson-01'));
+  } finally {
+    await limited.close();
+  }
+});
+
 test('500 on storage failure, logged without the key, body or token', async () => {
   const key = 'logged-key-must-not-appear';
   const failing: LessonProgressStore = {
@@ -487,7 +583,7 @@ test('500 on storage failure, logged without the key, body or token', async () =
     const token = await sign(database.userA);
     const response = await put(
       database.userA,
-      current.items['lesson-one'],
+      'lesson-one',
       { key, token },
       broken,
     );
@@ -500,4 +596,31 @@ test('500 on storage failure, logged without the key, body or token', async () =
   } finally {
     await broken.close();
   }
+});
+
+test('#81b AC10: the lesson routes in app.ts never reference XP, streak or stage progress', () => {
+  const source = readFileSync(new URL('./app.ts', import.meta.url), 'utf8');
+  const start = source.indexOf("v1.put('/lessons/");
+  assert.ok(start > 0, 'the progress route');
+  const end = source.indexOf("/notes'", start);
+  assert.ok(end > start, 'the notes routes follow');
+  const routes = source
+    .slice(start, end)
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/\/\/.*$/gm, '');
+  assert.match(routes, /\/lessons\/:\w+\/progress/);
+  assert.match(routes, /contentKeySchema/, 'the key is validated');
+  assert.doesNotMatch(routes, /lessonIdSchema/);
+  assert.doesNotMatch(routes, /stage_access_unknown/);
+  for (const name of [
+    /xp_private/,
+    /streak_private/,
+    /recordVerifiedActivity/,
+    /stage_progress/,
+    /stageProgress/,
+    /\bxp\b/i,
+    /\bstreak\b/i,
+    /\brewards\b/i,
+  ])
+    assert.doesNotMatch(routes, name, String(name));
 });
