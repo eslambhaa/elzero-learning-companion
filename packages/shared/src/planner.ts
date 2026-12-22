@@ -90,7 +90,20 @@ export function rebalanceWeek(
   });
 }
 
-const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+// A YYYY-MM-DD string that names a real calendar day: 2027-02-30 or
+// 2026-12-32 would pass the pattern but fail the database's ::date cast.
+const isoDate = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/)
+  .refine((value) => {
+    const [y, m, d] = value.split('-').map(Number) as [number, number, number];
+    const at = new Date(Date.UTC(y, m - 1, d));
+    return (
+      at.getUTCFullYear() === y &&
+      at.getUTCMonth() === m - 1 &&
+      at.getUTCDate() === d
+    );
+  }, 'Invalid date');
 const count = z.number().int().nonnegative();
 const step = z.number().int().min(0).max(reviewScheduleConfig.maxStep);
 const dayMinutes = z

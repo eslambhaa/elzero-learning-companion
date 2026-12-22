@@ -91,6 +91,17 @@ test('#84c A30 A31: the section names 0038, its three tables and functions, the 
     /wait[^.]*(both )?deploys?[^.]*live|live[^.]*then apply/i,
     'merge, wait for both deploys, then apply',
   );
+  assert.match(
+    text,
+    /0035 onward together, in one `db:migrate` run[^.]*number order/,
+    'all pending migrations go in one run, in number order',
+  );
+  assert.match(
+    text,
+    /Never apply 0038 ahead of a lower-numbered migration/,
+    'never 0038 ahead of a lower number',
+  );
+  assert.doesNotMatch(text, /apply 0038 soon/, 'no "apply soon" wording');
   assert.match(text, /relforcerowsecurity/);
   assert.match(text, /prosecdef/);
   assert.match(text, /proconfig/);

@@ -441,6 +441,39 @@ test('#84c A12 A34: "reschedule" keeps the step, needs today to today + 90, and 
   assert.equal(fake.calls.length, 0, 'nothing written');
 });
 
+test('#84c A12 A34: an impossible calendar date in "reschedule" is 400 body.dueOn and calls no store', async () => {
+  const fake = fakePlanner();
+  const harness = build({ planner: fake.store });
+  const user = randomUUID();
+  for (const dueOn of [
+    '2027-02-30',
+    '2027-02-29',
+    '2026-12-32',
+    '2027-13-01',
+  ]) {
+    const response = await call(
+      harness,
+      user,
+      'POST',
+      review('html.lesson-01'),
+      { action: 'reschedule', step: 2, dueOn },
+    );
+    assert.equal(response.statusCode, 400, dueOn);
+    const body = response.json() as {
+      code: string;
+      details: { path: string; code: string }[];
+    };
+    assert.equal(body.code, 'invalid_request');
+    assert.deepEqual(
+      body.details.map((d) => d.path),
+      ['body.dueOn'],
+      dueOn,
+    );
+    assert.doesNotMatch(response.body, new RegExp(dueOn), 'no value echoed');
+  }
+  assert.equal(fake.calls.length, 0, 'nothing written');
+});
+
 test('#84c A12: a bad lesson key or action is 400 and calls no store', async () => {
   const fake = fakePlanner();
   const harness = build({ planner: fake.store });

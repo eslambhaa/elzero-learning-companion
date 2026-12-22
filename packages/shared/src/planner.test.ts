@@ -377,6 +377,23 @@ test('#84c A9 A32: reviewActionSchema is discriminated on action', async () => {
   no(s, { action: 'reviewed', step: 0, userId: randomUUID() }, 'an extra key');
 });
 
+test('#84c A9 A32: reviewActionSchema takes only real calendar dates', async () => {
+  const p = await load();
+  const s = p.reviewActionSchema;
+  for (const dueOn of ['2028-02-29', '2027-12-31', '2027-01-01'])
+    ok(s, { action: 'reschedule', step: 0, dueOn }, dueOn);
+  for (const dueOn of [
+    '2027-02-29',
+    '2027-02-30',
+    '2026-12-32',
+    '2027-13-01',
+    '2027-00-10',
+    '2027-04-31',
+    '2027-01-00',
+  ])
+    no(s, { action: 'reschedule', step: 0, dueOn }, dueOn);
+});
+
 test('#84c A9 A32: reviewItemResponseSchema is strict', async () => {
   const p = await load();
   const s = p.reviewItemResponseSchema;
