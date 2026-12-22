@@ -3671,21 +3671,74 @@ test('A26: the card keeps one status region after its list, in every state, and 
   assert.equal(value('.planner-review-status', 'display', 320), undefined);
 });
 
-test('A26: after a new date is saved, focus goes back to the "Change date" toggle', () => {
+test('A26: after a new date is saved, focus goes back to the "Change date" toggle once it is enabled again', async () => {
   const island = read('./planner/review-actions.tsx');
   const toggle = island.match(
     /<button\s+ref=\{toggleRef\}[\s\S]*?aria-controls=\{panelId\}/,
   );
   assert.ok(toggle, 'the toggle carries the ref');
+  // The toggle is disabled while the request runs ...
+  assert.match(toggle[0], /disabled=\{pending\}/);
+  // ... so the action only asks for focus, and an effect on pending moves it.
   assert.match(
     island,
-    /if \(outcome\.focusToggle\) toggleRef\.current\?\.focus\(\);/,
+    /if \(outcome\.focusToggle\) focusAfter\.current = true;/,
   );
-  // Focus moves before the refresh, while the toggle is still on screen.
-  assert.ok(
-    island.indexOf('toggleRef.current?.focus()') <
-      island.indexOf('if (outcome.refresh) router.refresh();'),
+  assert.match(
+    island,
+    /React\.useEffect\(\(\) => \{\s*focusWhenIdle\(pending, focusAfter, toggleRef\.current\);\s*\}, \[pending\]\);/,
   );
+  const transition = island.slice(
+    island.indexOf('startTransition(async'),
+    island.indexOf('const hiddenTitle'),
+  );
+  assert.doesNotMatch(
+    transition,
+    /\.focus\(\)/,
+    'no focus inside the transition',
+  );
+
+  // focusWhenIdle against a button that is disabled exactly while pending,
+  // whose focus() does nothing when disabled, as in the browser.
+  const focusWhenIdle = (await helper('focusWhenIdle')) as (
+    pending: boolean,
+    wanted: { current: boolean },
+    target: { focus: () => void } | null,
+  ) => boolean;
+  const button = (pending: boolean) => {
+    const state = { disabled: pending, focused: false };
+    return {
+      state,
+      focus() {
+        if (!state.disabled) state.focused = true;
+      },
+    };
+  };
+  const wanted = { current: false };
+  // A save starts: pending; the action then asks for focus.
+  const during = button(true);
+  assert.equal(focusWhenIdle(true, wanted, during), false);
+  wanted.current = true;
+  assert.equal(focusWhenIdle(true, wanted, during), false, 'not while pending');
+  assert.equal(during.state.focused, false);
+  assert.equal(wanted.current, true, 'still wanted');
+  // The transition ends: pending is false, the toggle is enabled, focus moves.
+  const after = button(false);
+  assert.equal(focusWhenIdle(false, wanted, after), true);
+  assert.equal(after.state.focused, true, 'the enabled toggle has focus');
+  assert.equal(wanted.current, false, 'once per save');
+  // A later render with pending false does not take focus again.
+  const later = button(false);
+  assert.equal(focusWhenIdle(false, wanted, later), false);
+  assert.equal(later.state.focused, false);
+  // Marking reviewed, or an error, never asks for focus (reviewOutcome).
+  const reviewOutcome = (await helper('reviewOutcome')) as (
+    error: string | null,
+    action: string,
+  ) => { focusToggle: boolean };
+  assert.equal(reviewOutcome(null, 'reschedule').focusToggle, true);
+  assert.equal(reviewOutcome(null, 'reviewed').focusToggle, false);
+  assert.equal(reviewOutcome('conflict', 'reschedule').focusToggle, false);
 });
 
 test('A25: the weekly key is gone from both languages of the copy', () => {
@@ -3726,29 +3779,140 @@ test('A24 and A26: the write errors keep the timer texts; the review notices nam
     assert.ok(view.includes(text), 'the same texts as the timer');
 });
 
-test('A22 and A28: the days grid is 4 columns from 720px of the card, 2 from 400px and 1 below; the tiles wrap and today uses the accent surface', () => {
+/**
+ * The week plan card's content box at a viewport width, worked out from the
+ * stylesheet: the shell (the canvas frame's margin and border, the canvas
+ * padding and, from 921px, the sidebar and the canvas's scrollbar gutter),
+ * main's min(100% - 2rem, 72rem), the planner layout's side column from
+ * 1100px and the card's padding and border.
+ */
+function weekCardWidth(viewport: number, expanded: boolean) {
+  const lead = (text: string | undefined) => {
+    const length = (text ?? '').split(' ')[0]!;
+    return px(length);
+  };
+  const phone = viewport <= 920;
+  const frameBorder = lead(value('.academy-canvas-frame', 'border', viewport));
+  const frameMargin = phone
+    ? 2 * px(value('.academy-canvas-frame', 'margin', viewport)!.split(' ')[1]!)
+    : px(value('.academy-canvas-frame', 'margin-inline-end', viewport)!);
+  const canvasPadding = px(value('.academy-canvas', 'padding', viewport)!);
+  // On phones the canvas does not scroll (overflow visible), so no gutter.
+  assert.equal(
+    value('.academy-canvas', 'overflow', viewport),
+    phone ? 'visible' : undefined,
+  );
+  if (!phone)
+    assert.equal(value('.academy-canvas', 'overflow-y', viewport), 'auto');
+  assert.equal(
+    value('.academy-canvas', 'scrollbar-gutter', viewport),
+    'stable',
+  );
+  const gutter = phone
+    ? 0
+    : px(value('.academy-canvas::-webkit-scrollbar', 'width', viewport)!);
+  // From 921px the sidebar sits beside the canvas; below it is a drawer.
+  const sidebar = phone
+    ? 0
+    : px(
+        value(
+          expanded ? '.is-expanded .academy-sidebar' : '.academy-sidebar',
+          'width',
+          viewport,
+        )!,
+      );
+  const canvas =
+    viewport -
+    sidebar -
+    frameMargin -
+    2 * frameBorder -
+    2 * canvasPadding -
+    gutter;
+  const mainWidth = /^min\(100% - ([\d.]+rem), ([\d.]+rem)\)$/.exec(
+    value('main', 'width', viewport) ?? '',
+  );
+  assert.ok(mainWidth, 'main is min(100% - 2rem, 72rem)');
+  const main = Math.min(canvas - px(mainWidth[1]!), px(mainWidth[2]!));
+  const columns = squash(
+    value('.planner-layout', 'grid-template-columns', viewport),
+  );
+  let column = main;
+  if (columns !== 'minmax(0,1fr)') {
+    const side = /^minmax\(0,1fr\)minmax\(0,([\d.]+rem)\)$/.exec(columns ?? '');
+    assert.ok(side, `planner layout ${columns}`);
+    column =
+      main - px(value('.planner-layout', 'gap', viewport)!) - px(side[1]!);
+  }
+  const padding = px(value('.planner-page .habits-card', 'padding', viewport)!);
+  const border = lead(value('.planner-page .habits-card', 'border', viewport));
+  return column - 2 * padding - 2 * border;
+}
+const gridColumns = (template: string | undefined) => {
+  const text = squash(template);
+  if (text === 'minmax(0,1fr)') return 1;
+  const repeat = /^repeat\((\d+),minmax\(0,1fr\)\)$/.exec(text ?? '');
+  assert.ok(repeat, `columns ${text}`);
+  return Number(repeat[1]);
+};
+
+test('A22 and A28: the days grid follows the card: 1 column on phones, 4 on tablets, 2 or 4 in the two-column desktop layout, tiles at least about 119px; the tiles wrap and today uses the accent surface', () => {
   // The card is the container, so the tiles follow the card's width, not the
   // viewport's: in the two-column desktop layout the card is narrower.
   assert.equal(
     value('.planner-week-plan', 'container-type', 320),
     'inline-size',
   );
-  for (const width of [720, 1099, 1440])
-    assert.equal(
-      squash(containerValue('.planner-days', 'grid-template-columns', width)),
-      'repeat(4,minmax(0,1fr))',
-      `${width}px card`,
+  // The card's content box at real viewports and sidebar states.
+  const cases: [number, boolean, number, number][] = [
+    // viewport, sidebar expanded, card content width, columns
+    [320, false, 200, 1],
+    [390, false, 270, 1],
+    [400, false, 280, 2],
+    [720, false, 600, 4],
+    [768, false, 648, 4],
+    [839, false, 719, 4],
+    [1024, false, 832, 4],
+    [1024, true, 664, 4],
+    [1100, false, 448, 2],
+    [1100, true, 280, 2],
+    [1280, false, 628, 4],
+    [1280, true, 460, 2],
+    [1440, false, 646, 4],
+    [1440, true, 620, 4],
+    [1920, false, 646, 4],
+    [1920, true, 646, 4],
+  ];
+  const gap = px(value('.planner-days', 'gap', 320)!);
+  for (const [viewport, expanded, card, columns] of cases) {
+    const where = `${viewport}px, sidebar ${expanded ? 'expanded' : 'collapsed'}`;
+    const width = weekCardWidth(viewport, expanded);
+    assert.equal(width, card, `${where}: card content width`);
+    const count = gridColumns(
+      valueWhere(
+        exact('.planner-days'),
+        'grid-template-columns',
+        viewport,
+        width,
+      ),
     );
-  for (const width of [400, 719])
+    assert.equal(count, columns, `${where}: columns`);
+    if (count > 1) {
+      const tile = (width - (count - 1) * gap) / count;
+      assert.ok(tile >= 119, `${where}: ${tile.toFixed(1)}px tiles`);
+    }
+  }
+  // The thresholds themselves: 2 columns from a 17.5rem card, 4 from 32rem.
+  for (const [width, columns] of [
+    [279, 1],
+    [280, 2],
+    [511, 2],
+    [512, 4],
+  ] as const)
     assert.equal(
-      squash(containerValue('.planner-days', 'grid-template-columns', width)),
-      'repeat(2,minmax(0,1fr))',
-      `${width}px card`,
-    );
-  for (const width of [320, 399])
-    assert.equal(
-      squash(containerValue('.planner-days', 'grid-template-columns', width)),
-      'minmax(0,1fr)',
+      gridColumns(
+        containerValue('.planner-days', 'grid-template-columns', width),
+      ),
+      columns,
       `${width}px card`,
     );
   // No viewport query sets the columns any more.
@@ -3809,6 +3973,190 @@ const contrastOf = (a: string, b: string) => {
   return (hi! + 0.05) / (lo! + 0.05);
 };
 
+// A small cascade for one element: its tag, classes and attributes, inside
+// its ancestors (outermost first). It handles compound selectors of a tag,
+// classes, attributes and :root joined by descendant or child combinators;
+// any other selector (pseudo-classes, sibling combinators) does not match.
+type El = { tag: string; classes: string[]; attrs?: Record<string, string> };
+const compoundPart =
+  /^(\*|[a-z][a-z0-9-]*)?((?:\.[\w-]+|\[[\w-]+(?:=(?:'[^']*'|[\w-]+))?\]|:root)*)$/;
+function parseCompound(text: string) {
+  const match = compoundPart.exec(text);
+  if (!match) return null;
+  const tag = match[1] && match[1] !== '*' ? match[1] : null;
+  const parts = [
+    ...match[2]!.matchAll(
+      /\.([\w-]+)|\[([\w-]+)(?:=(?:'([^']*)'|([\w-]+)))?\]|(:root)/g,
+    ),
+  ];
+  return {
+    tag,
+    classes: parts.filter((p) => p[1]).map((p) => p[1]!),
+    attrs: parts
+      .filter((p) => p[2])
+      .map((p) => [p[2]!, p[3] ?? p[4] ?? null] as const),
+    root: parts.some((p) => p[5]),
+  };
+}
+function parseSelector(selector: string) {
+  const tokens = selector
+    .replace(/\s*>\s*/g, ' > ')
+    .trim()
+    .split(/\s+/);
+  const steps: {
+    compound: NonNullable<ReturnType<typeof parseCompound>>;
+    child: boolean;
+  }[] = [];
+  let child = false;
+  for (const token of tokens) {
+    if (token === '>') {
+      child = true;
+      continue;
+    }
+    const compound = parseCompound(token);
+    if (!compound) return null;
+    steps.push({ compound, child });
+    child = false;
+  }
+  return steps;
+}
+const matchesCompound = (
+  compound: NonNullable<ReturnType<typeof parseCompound>>,
+  el: El,
+  isRoot: boolean,
+) =>
+  (compound.tag === null || compound.tag === el.tag) &&
+  (!compound.root || isRoot) &&
+  compound.classes.every((c) => el.classes.includes(c)) &&
+  compound.attrs.every(
+    ([name, val]) =>
+      el.attrs?.[name] !== undefined &&
+      (val === null || el.attrs[name] === val),
+  );
+function matchesSelector(selector: string, chain: El[]) {
+  const steps = parseSelector(selector);
+  if (!steps) return false;
+  const at = (step: number, index: number): boolean => {
+    if (!matchesCompound(steps[step]!.compound, chain[index]!, index === 0))
+      return false;
+    if (step === 0) return true;
+    if (steps[step]!.child) return index > 0 && at(step - 1, index - 1);
+    for (let up = index - 1; up >= 0; up -= 1)
+      if (at(step - 1, up)) return true;
+    return false;
+  };
+  return at(steps.length - 1, chain.length - 1);
+}
+const specificity = (selector: string) => {
+  const steps = parseSelector(selector)!;
+  let classes = 0;
+  let tags = 0;
+  for (const { compound } of steps) {
+    classes +=
+      compound.classes.length + compound.attrs.length + (compound.root ? 1 : 0);
+    if (compound.tag) tags += 1;
+  }
+  return classes * 100 + tags;
+};
+/**
+ * The value of `prop` that applies to the last element of `chain` at a
+ * viewport `width`: among the rules that match it, the highest specificity
+ * wins and, at equal specificity, the later rule; nothing matching means the
+ * parent's value (colour inherits). Rules inside @container are left out (an
+ * assertion in the test checks they set no colour).
+ */
+function cascaded(
+  chain: El[],
+  prop: string,
+  width: number,
+): string | undefined {
+  let best: { weight: number; order: number; value: string } | undefined;
+  rules.forEach((rule, order) => {
+    if (rule.container !== null || !applies(rule.media, width)) return;
+    const matching = rule.selectors.filter((s) => matchesSelector(s, chain));
+    if (matching.length === 0) return;
+    const weight = Math.max(...matching.map(specificity));
+    for (const [name, val] of rule.decls) {
+      if (name !== prop) continue;
+      const important = /!important$/.test(val!);
+      const w = weight + (important ? 1e6 : 0);
+      if (
+        !best ||
+        w > best.weight ||
+        (w === best.weight && order >= best.order)
+      )
+        best = { weight: w, order, value: val!.replace(/\s*!important$/, '') };
+    }
+  });
+  if (best) return best.value;
+  return chain.length > 1
+    ? cascaded(chain.slice(0, -1), prop, width)
+    : undefined;
+}
+// Today's tile in the planner page, as the board renders it in the shell.
+const todayTile = (theme: 'light' | 'dark'): El[] => [
+  { tag: 'html', classes: [], attrs: { lang: 'en', 'data-theme': theme } },
+  { tag: 'body', classes: [] },
+  { tag: 'div', classes: ['academy-shell'] },
+  { tag: 'div', classes: ['academy-body'] },
+  { tag: 'div', classes: ['academy-canvas-frame'] },
+  { tag: 'div', classes: ['academy-canvas'] },
+  { tag: 'main', classes: [], attrs: { id: 'main', tabindex: '-1' } },
+  { tag: 'section', classes: ['page-content', 'planner-page'] },
+  { tag: 'div', classes: ['planner-layout'] },
+  { tag: 'div', classes: ['planner-main'] },
+  {
+    tag: 'section',
+    classes: [
+      'ui-card',
+      'ui-card-outlined',
+      'habits-card',
+      'planner-week-plan',
+    ],
+  },
+  { tag: 'ol', classes: ['planner-days'] },
+  {
+    tag: 'li',
+    classes: ['planner-day', 'planner-day-today'],
+    attrs: { 'aria-current': 'date' },
+  },
+];
+
+test('A28: the cascade helper picks the winner by specificity, then source order', () => {
+  // Checked against the rules it has to rank on today's tile.
+  assert.equal(specificity('.planner-day p'), 101);
+  assert.equal(specificity('.planner-day-today p'), 101);
+  assert.equal(specificity('.planner-day .planner-day-name'), 200);
+  assert.equal(specificity(':root'), 100);
+  assert.equal(specificity("html[data-theme='dark']"), 101);
+  const p: El = { tag: 'p', classes: ['planner-day-done'] };
+  const chain = [...todayTile('dark'), p];
+  assert.ok(matchesSelector('.planner-day p', chain));
+  assert.ok(matchesSelector('.planner-day-today p', chain));
+  assert.ok(matchesSelector('.planner-days > .planner-day p', chain));
+  assert.ok(!matchesSelector('.planner-days > p', chain));
+  assert.ok(!matchesSelector('.planner-day:hover p', chain));
+  assert.ok(!matchesSelector('.planner-day + .planner-day p', chain));
+  // Every selector of a rule that styles a tile is one the helper reads.
+  for (const rule of rules)
+    for (const selector of rule.selectors)
+      if (/\.planner-day\b|\.planner-day-/.test(selector))
+        assert.ok(
+          parseSelector(selector) !== null ||
+            /:(?:hover|focus|active)/.test(selector),
+          `readable selector ${selector}`,
+        );
+  // No @container rule sets a colour (cascaded leaves them out).
+  for (const rule of rules)
+    if (rule.container !== null)
+      for (const [name] of rule.decls)
+        assert.doesNotMatch(
+          name!,
+          /color|background/,
+          rule.selectors.join(', '),
+        );
+});
+
 test("A28: the text on today's tile is at least 4.5:1 on the accent surface in both themes", () => {
   const themes = {
     light: ':root',
@@ -3821,22 +4169,60 @@ test("A28: the text on today's tile is at least 4.5:1 on the accent surface in b
     assert.match(hex ?? '', /^#[0-9a-f]{6}$/i, `${theme} ${name}`);
     return hex!;
   };
-  const background = value('.planner-day-today', 'background', 1440);
-  const text = value('.planner-day-today p', 'color', 1440);
-  assert.equal(text, 'var(--text)', 'an existing on-surface token');
-  for (const theme of ['light', 'dark'] as const) {
-    const ratio = contrastOf(token(theme, text), token(theme, background));
-    assert.ok(ratio >= 4.5, `${theme}: ${ratio.toFixed(2)}:1`);
-  }
-  // The name and minutes keep their own colour; the rest was --muted, which
-  // is below 4.5:1 on --accent-soft in the dark theme.
+  // Each <p> the board can put on today's tile (planner-board.tsx DayTile).
+  const board = read('./planner/planner-board.tsx');
+  const texts = [
+    'planner-day-name',
+    'planner-day-minutes',
+    'planner-day-carry',
+    'planner-day-done',
+    'planner-day-streak',
+  ];
+  for (const name of texts)
+    assert.match(board, new RegExp(`<p className="${name}">`), name);
+  for (const theme of ['light', 'dark'] as const)
+    for (const width of [320, 720, 1440]) {
+      const tile = todayTile(theme);
+      const background = cascaded(tile, 'background', width);
+      assert.equal(background, 'var(--accent-soft)', `${theme} ${width}px`);
+      for (const name of texts) {
+        const where = `${theme} ${width}px .${name}`;
+        const color = cascaded(
+          [...tile, { tag: 'p', classes: [name] }],
+          'color',
+          width,
+        );
+        // The rule's cascade, not its selector alone: --text wins.
+        assert.equal(color, 'var(--text)', where);
+        const ratio = contrastOf(token(theme, color), token(theme, background));
+        assert.ok(ratio >= 4.5, `${where}: ${ratio.toFixed(2)}:1`);
+      }
+    }
+  // The reason for the rule: --muted on --accent-soft is below 4.5:1 in the
+  // dark theme, and on any other day's tile the secondary lines stay muted.
   assert.ok(
-    contrastOf(token('dark', 'var(--muted)'), token('dark', background)) < 4.5,
+    contrastOf(
+      token('dark', 'var(--muted)'),
+      token('dark', 'var(--accent-soft)'),
+    ) < 4.5,
     'the reason for the rule',
   );
-  for (const selector of [
-    '.planner-day .planner-day-name',
-    '.planner-day .planner-day-minutes',
-  ])
-    assert.equal(value(selector, 'color', 1440), 'var(--text)', selector);
+  const otherDay = todayTile('dark').slice(0, -1);
+  otherDay.push({ tag: 'li', classes: ['planner-day'] });
+  assert.equal(
+    cascaded(
+      [...otherDay, { tag: 'p', classes: ['planner-day-done'] }],
+      'color',
+      1440,
+    ),
+    'var(--muted)',
+  );
+  assert.equal(
+    cascaded(
+      [...otherDay, { tag: 'p', classes: ['planner-day-name'] }],
+      'color',
+      1440,
+    ),
+    'var(--text)',
+  );
 });

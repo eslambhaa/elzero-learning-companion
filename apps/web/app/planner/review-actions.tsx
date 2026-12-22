@@ -9,6 +9,7 @@ import { saveReviewAction } from './actions';
 import {
   addCalendarDays,
   plannerText,
+  focusWhenIdle,
   reviewNoticeText,
   reviewOutcome,
 } from './planner-copy';
@@ -85,12 +86,20 @@ export function ReviewActions({
   const router = useRouter();
   const setGone = React.useContext(ReviewNoticeContext);
   const toggleRef = React.useRef<HTMLButtonElement>(null);
+  // Set when a new date is saved; the effect below moves focus once the
+  // transition has ended and the toggle is enabled again.
+  const focusAfter = React.useRef(false);
   const latest = addCalendarDays(today, reviewScheduleConfig.rescheduleMaxDays);
   const start = dueOn < today ? today : dueOn > latest ? latest : dueOn;
   const [open, setOpen] = React.useState(false);
   const [date, setDate] = React.useState(start);
   const [notice, setNotice] = React.useState<StudyError | null>(null);
   const [pending, startTransition] = React.useTransition();
+  // focus() on a disabled button does nothing, and the toggle is disabled
+  // while the request runs, so focus moves after pending turns false.
+  React.useEffect(() => {
+    focusWhenIdle(pending, focusAfter, toggleRef.current);
+  }, [pending]);
   const panelId = `planner-review-panel-${index}`;
   const dateId = `planner-review-date-${index}`;
 
@@ -110,8 +119,8 @@ export function ReviewActions({
       setNotice(toCard ? null : result.error);
       if (outcome.closePanel) setOpen(false);
       // The date panel closes under its Save button: focus goes back to the
-      // toggle, as the week form does.
-      if (outcome.focusToggle) toggleRef.current?.focus();
+      // toggle, as the week form does, once the toggle is enabled again.
+      if (outcome.focusToggle) focusAfter.current = true;
       // 'conflict' and 'notFound' refresh to show the latest list.
       if (outcome.refresh) router.refresh();
     });

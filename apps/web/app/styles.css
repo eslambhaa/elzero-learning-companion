@@ -8968,10 +8968,12 @@ html[data-reduced-motion='true'] .mascot-launcher .ui-mascot {
   }
 }
 /* Planner week plan and spaced review, part 84c of issue 84: the week's days
-   as tiles in API order (4 columns from 720px of the card's width, 2 from
-   400px, 1 below, so the tiles stay wide in the two-column desktop layout),
-   today on the accent surface; the edit form's fields; each review item's
-   due label and actions. Appended at the end like the other later parts. */
+   as tiles in API order, by the card's width (the card is the container):
+   4 columns from a 32rem card, 2 from a 17.5rem card, 1 below. That gives
+   1 column on phones, 4 on tablets and 2 or 4 in the two-column desktop
+   layout, with tiles at least about 119px wide. Today is on the accent
+   surface; the edit form's fields; each review item's due label and
+   actions. Appended at the end like the other later parts. */
 .planner-week-plan {
   container-type: inline-size;
 }
@@ -8983,12 +8985,12 @@ html[data-reduced-motion='true'] .mascot-launcher .ui-mascot {
   padding: 0;
   list-style: none;
 }
-@container (min-width: 400px) {
+@container (min-width: 17.5rem) {
   .planner-days {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-@container (min-width: 720px) {
+@container (min-width: 32rem) {
   .planner-days {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
@@ -9008,10 +9010,6 @@ html[data-reduced-motion='true'] .mascot-launcher .ui-mascot {
   border-color: var(--accent);
   background: var(--accent-soft);
 }
-/* --muted on --accent-soft is below 4.5:1 in the dark theme. */
-.planner-day-today p {
-  color: var(--text);
-}
 .planner-day-head {
   display: flex;
   flex-wrap: wrap;
@@ -9023,6 +9021,12 @@ html[data-reduced-motion='true'] .mascot-launcher .ui-mascot {
   margin: 0;
   font-size: 0.8125rem;
   color: var(--muted);
+}
+/* --muted on --accent-soft is below 4.5:1 in the dark theme, so today's
+   tile sets --text. It comes after .planner-day p (the same specificity),
+   so it wins; the name and minutes rules (0,2,0) still win over both. */
+.planner-day-today p {
+  color: var(--text);
 }
 .planner-day .planner-day-name {
   color: var(--text);

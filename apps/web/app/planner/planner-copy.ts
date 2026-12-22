@@ -610,6 +610,23 @@ export function reviewOutcome(
   };
 }
 
+/**
+ * Moves focus to `target` once a request has ended (A26): only when
+ * `pending` is false, so the toggle is no longer disabled (focus() on a
+ * disabled button does nothing), and only once per request that asked for
+ * it. Returns whether it focused.
+ */
+export function focusWhenIdle(
+  pending: boolean,
+  wanted: { current: boolean },
+  target: { focus: () => void } | null,
+): boolean {
+  if (pending || !wanted.current || target === null) return false;
+  wanted.current = false;
+  target.focus();
+  return true;
+}
+
 /** A review action's notice: changed elsewhere, gone, or the write error. */
 export function reviewNoticeText(locale: Locale, error: string): string {
   const t = plannerText[locale];

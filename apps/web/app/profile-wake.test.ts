@@ -743,7 +743,7 @@ const unchanged: [string, string][] = [
   [
     './api-client.ts',
     // re-taken for admin-unpublish and #123 web, then for #84c (planner web)
-    '470659fa978cec6fe0e021052f4eccc1b3090939533209fd1dcef4b3c4558157',
+    'e63e6fd357d87e18d60af021c902255fb0797c93740426e64575182152dd43a4',
   ],
   [
     './track-cards.tsx',
@@ -752,7 +752,7 @@ const unchanged: [string, string][] = [
   [
     './styles.css',
     // re-taken for #123 (friend challenges web), then for #84c (planner web)
-    '8ea7b0032677faebf6fe7085bb1ee840bfa1a23a9a234c3b970fb30f8377c5dd',
+    'a733c06a6942dd76e531eebabaf44bd0d928364112c3bedf77f2a2610575fc40',
   ],
   [
     './layout.tsx',
@@ -861,7 +861,7 @@ const unchangedTrees: [string, string][] = [
   [
     './planner/',
     // re-taken for #84c (planner web: week plan and spaced review)
-    'df07f1dcdccfd5da4ddc300c1d3015bf030d41eee22b100f12bdf91e76a697b8',
+    'fcdb7c49ad5a1f275230c2f2f0126a68807ec048777d51e00f4d8ba3819fef2c',
   ],
   [
     './learn/',
