@@ -595,9 +595,10 @@ test('AC1: the page source keeps its reads, branches, actions and friends wiring
     page,
     /if \(!status\.data\.invitation_eligible && !status\.data\.joined\)/,
   );
+  // Re-taken for #124: the showcase and the mine list join the members' reads.
   assert.match(
     page,
-    /Promise\.all\(\[\s*getLeaderboard\(\),\s*status\.data\.joined \? getFriends\(\) : Promise\.resolve\(null\),?\s*\]\)/,
+    /Promise\.all\(\[\s*getLeaderboard\(\),\s*status\.data\.joined \? getFriends\(\) : Promise\.resolve\(null\),\s*status\.data\.joined \? getShowcase\(offset\) : Promise\.resolve\(null\),\s*status\.data\.joined \? getMyShowcase\(\) : Promise\.resolve\(null\),?\s*\]\)/,
   );
   for (const [key, action] of [
     ['join', 'joinAction'],
@@ -613,6 +614,10 @@ test('AC1: the page source keeps its reads, branches, actions and friends wiring
     ['block', 'blockAction'],
     ['unblock', 'unblockAction'],
     ['report', 'reportAction'],
+    // #124
+    ['publishShowcase', 'publishShowcaseAction'],
+    ['unpublishShowcase', 'unpublishShowcaseAction'],
+    ['reportShowcase', 'reportShowcaseAction'],
   ])
     assert.match(page, new RegExp(`\\b${key}: ${action},`), key);
   assert.match(
@@ -635,10 +640,13 @@ test('AC1: signed in, the page reads the status, then the leaderboard and (membe
   const cases: [Api, string[]][] = [
     [
       { status: member },
+      // Re-taken for #124: members also read the showcase and the mine list.
       [
         'GET /v1/community',
         'GET /v1/community/friends',
         'GET /v1/community/leaderboard',
+        'GET /v1/community/showcase',
+        'GET /v1/community/showcase/mine',
       ],
     ],
     [
@@ -1263,7 +1271,8 @@ test('AC2: the views keep their props, run/act logic, focus effect and alias fie
   const view = read('./community/community-view.tsx');
   assert.match(
     view,
-    /export function CommunityView\(\{\s*locale,\s*status,\s*rows,\s*actions,\s*friends = null,?\s*\}/,
+    // Re-taken for #124: the showcase props follow friends.
+    /export function CommunityView\(\{\s*locale,\s*status,\s*rows,\s*actions,\s*friends = null,\s*showcase,\s*showcaseOffset = 0,\s*myShowcase,?\s*\}/,
   );
   assert.match(
     view,
@@ -1477,10 +1486,16 @@ test('AC31: actions.ts keeps its 13 actions, api-client has no new community fun
       'findMemberAction',
       'joinAction',
       'loadFriendsAction',
+      // #124
+      'publishShowcaseAction',
       'removeFriendAction',
       'reportAction',
+      // #124
+      'reportShowcaseAction',
       'requestFriendAction',
       'unblockAction',
+      // #124
+      'unpublishShowcaseAction',
       'withdrawAction',
     ],
   );
@@ -1505,11 +1520,21 @@ test('AC31: actions.ts keeps its 13 actions, api-client has no new community fun
       'getCommunity',
       'getFriends',
       'getLeaderboard',
+      // #124
+      'getMyShowcase',
+      // #124
+      'getShowcase',
       'joinCommunity',
+      // #124
+      'publishShowcase',
       'removeFriend',
       'reportMember',
+      // #124
+      'reportShowcaseEntry',
       'sendFriendRequest',
       'unblockMember',
+      // #124
+      'unpublishShowcase',
       'withdrawCommunity',
     ],
   );
