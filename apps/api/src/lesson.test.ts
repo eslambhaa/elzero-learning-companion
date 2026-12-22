@@ -295,7 +295,13 @@ type Marked = {
 };
 const markedBody = (response: Awaited<ReturnType<typeof get>>) => {
   assert.equal(response.statusCode, 200, response.body);
-  return lessonResponseSchema.parse(response.json()) as unknown as Marked;
+  // The shared schema reads a missing completion as not done, so prove on the
+  // raw body that the API sends both fields.
+  const raw = response.json() as Marked;
+  assert.ok('completion' in raw.lesson, 'the API sends lesson.completion');
+  for (const item of raw.outline)
+    assert.ok('completed' in item, `the API sends completed for ${item.key}`);
+  return lessonResponseSchema.parse(raw) as unknown as Marked;
 };
 
 test('#81b AC8: a completed lesson carries its self-reported completion and a mixed outline', async () => {

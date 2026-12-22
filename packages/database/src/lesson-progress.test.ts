@@ -478,7 +478,7 @@ test('#81b AC10: completing lessons, every lesson of a stage included, awards no
 });
 
 test('#81b AC10: the Part A code paths never reference XP, streak or stage progress', () => {
-  const code = (path: string) =>
+  const code = (path: string | URL) =>
     readFileSync(path, 'utf8')
       .replace(/\/\*[\s\S]*?\*\//g, '')
       .replace(/\/\/.*$/gm, '')
@@ -488,7 +488,7 @@ test('#81b AC10: the Part A code paths never reference XP, streak or stage progr
     new URL('./lesson-progress.ts', import.meta.url),
     `${migrationsFolder}/0034_lesson_read_ids.sql`,
   ]) {
-    const text = code(path instanceof URL ? path.pathname : path);
+    const text = code(path);
     for (const name of [
       /xp_private/,
       /streak_private/,
