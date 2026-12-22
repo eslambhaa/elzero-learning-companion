@@ -691,8 +691,8 @@ test('AC1: under apps/web/app/, tests aside, only the six files of §4 change (n
       './',
       (rel) => !/\.test\.tsx?$/.test(rel) && !changedFiles.includes(rel),
     ),
-    // re-taken for admin-unpublish
-    'fe554618cd91c9fd9429cbd7a7a0e481e64e3f90fcfab8c11794d2c14c25562e',
+    // re-taken for #176
+    '02bccaad3a678985371164939f0922e6e07651bc4f8730a81932d14f443e17da',
   );
   for (const path of changedFiles)
     assert.ok(existsSync(new URL(path, import.meta.url)), path);
@@ -2023,13 +2023,13 @@ test('AC20: supabase/, .github/, apps/api/ and packages/ are unchanged (build ou
     ],
     [
       '../../api/',
-      // re-taken for admin-unpublish
-      '9dd8c19b0b40141153533fbf9899bd4cef36e35516ac8df2ecff8c4e72542f70',
+      // re-taken for #176
+      '440406cc298f5887f83d449137cee7d62aeba77d2814b9566085cf40a582b7d6',
     ],
     [
       '../../../packages/',
-      // re-taken for admin-unpublish
-      'c7effe278263556315197fa3cc1f5c2390d5ca62b7427400e8fb1d1541861040',
+      // re-taken for #176
+      '6ff2306a859ff5a4683893066a122952f61e5fdb6d7e75cedce2da8f36131faa',
     ],
   ] as const)
     assert.equal(treeDigest(path), digest, `${path} is unchanged`);

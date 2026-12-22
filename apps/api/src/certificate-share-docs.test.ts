@@ -109,11 +109,32 @@ test('AC32: the section gives the reversal of spec §3.5 and keeps certificates_
     ),
     'stop: revoke execute on both functions',
   );
+  // #176 (spec2 AC8): the pause revokes view_shared only, and the full stop
+  // is restored set_share first, so the combined grant line is gone.
   assert.ok(
-    text.includes(
-      `grant execute on function ${setShare}, ${viewShared} to elzero_api;`,
-    ),
+    text.includes(`revoke execute on function ${viewShared} from elzero_api;`),
+    'pause: revoke execute on view_shared only',
+  );
+  const grantView = `grant execute on function ${viewShared} to elzero_api;`;
+  assert.ok(
+    text.includes(grantView),
     'turn back on: grant execute (db:migrate does not re-grant)',
+  );
+  const fullStop = text.search(/Full stop/);
+  assert.ok(fullStop >= 0, 'a full stop step');
+  const grantSet = text.indexOf(
+    `grant execute on function ${setShare} to elzero_api;`,
+    fullStop,
+  );
+  assert.ok(grantSet >= 0, 'full stop: the lone set_share grant');
+  assert.ok(
+    grantSet < text.lastIndexOf(grantView),
+    'set_share is granted before the last view_shared grant',
+  );
+  assert.match(
+    text,
+    /full stop[^]*?(block|stop)s?[^.]*turn(ing)?[^.]*off/i,
+    'the full stop also stops turning a link off',
   );
   assert.ok(
     text.includes('delete from public.certificate_public_links;'),
