@@ -802,7 +802,9 @@ select count(*) from content_admin.audit where action in ('withdraw', 'discard')
 
 In the first, both columns are `true` only for `elzero_api`. The constraints list `withdraw` and `discard`, the index exists, and the count is `0` until someone uses the new forms. `pnpm --filter @elzero/database test` runs the synthetic fixture checks, which apply 0035 alone on a 0034 database and compare the catalog, the constraints and every row.
 
-To reverse it, first deploy the previous API and web, so no caller uses the new routes. Then, from the owner connection, in one transaction:
+To reverse it, first count the removal rows, before you deploy anything, from the owner connection: `select count(*) from content_admin.audit where action in ('withdraw', 'discard');`. The answer decides the path.
+
+If the count is `0`, deploy the previous API and web first, so no caller uses the new routes. Then, from the owner connection, in one transaction:
 
 ```sql
 begin;
@@ -819,4 +821,8 @@ delete from drizzle.__drizzle_migrations where created_at = 1766707200000;
 commit;
 ```
 
-Before you commit, run `select count(*) from content_admin.audit where action in ('withdraw', 'discard');`. If it returns `0`, also restore the 0007 checks in the same transaction: `alter table content_admin.audit drop constraint audit_action_check, drop constraint audit_check, add constraint audit_action_check check (action in ('import', 'review', 'publish', 'grant', 'revoke')), add constraint audit_check check (...)` with the `audit_check` definition from `0007_content_admin.sql`. Otherwise leave the wider constraints in place: the audit rows are append-only and must not be deleted, and the wider constraint does no harm to the old code. After a reversal, a withdrawn version stays `archived` and shows up again in the release history, and discarded drafts show up again in the catalog as drafts. Reversing a withdrawal itself is not a migration step: import the content again under a new label and review and publish it (the checked-in inventory is `content/front-end-development.inventory.json`, and the old snapshot stays in `content_admin.imports`).
+In the same transaction, before `commit;`, restore the 0007 checks: `alter table content_admin.audit drop constraint audit_action_check, drop constraint audit_check, add constraint audit_action_check check (action in ('import', 'review', 'publish', 'grant', 'revoke')), add constraint audit_check check (...)` with the `audit_check` definition from `0007_content_admin.sql`. Run the count once more before you commit; if it is no longer `0`, roll back and take the path below.
+
+If the count is more than `0`, do not roll the API and web back to a build from before admin-unpublish. Keep this release's code: its schemas know both actions. The audit rows are append-only and must not be deleted, and the old database functions accept them, but the old API and web reject them. To switch the feature off, run from the owner connection `revoke execute on function content_admin.withdraw(uuid, uuid), content_admin.discard(uuid, uuid) from elzero_api;`. The withdraw and discard routes then answer 500, and the rest of `/admin` keeps working. Leave the functions, the index and the wider checks in place. If an older build must be deployed anyway, know what breaks: `/admin/audit` answers 500 on every page that holds a removal row (the first page, newest first, right after a withdraw), the detail page of the withdrawn version and of every discarded draft fails, and discarded drafts show up again in the catalog and become publishable again. In that case, after that deploy, run the transaction above without restoring the 0007 checks; the withdrawn version stays `archived` and shows up again in the release history.
+
+Reversing a withdrawal itself is not a migration step: import the content again under a new label and review and publish it (the checked-in inventory is `content/front-end-development.inventory.json`, and the old snapshot stays in `content_admin.imports`).

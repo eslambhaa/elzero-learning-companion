@@ -22,11 +22,19 @@
 --
 -- Drizzle runs this file in one transaction: a failure changes nothing.
 -- Down path (reversal, explicit in docs/environments.md "Content removal
--- migration"): deploy the previous API and web first; then in one
+-- migration"): count the withdraw and discard audit rows first, before any
+-- deploy. Count 0: deploy the previous API and web first; then in one
 -- transaction drop the two functions, recreate catalog and transition from
 -- 0007, detail from 0030 and the two release_history functions from 0008,
--- drop the index, restore the 0007 checks only if no withdraw or discard row
--- exists, and delete this migration's record.
+-- drop the index, restore the 0007 checks and delete this migration's record.
+-- Count > 0: do not roll the API and web back to a build from before
+-- admin-unpublish (the old database functions accept the append-only rows,
+-- but the old API and web reject them). Switch the feature off with
+-- revoke execute on function content_admin.withdraw(uuid, uuid),
+-- content_admin.discard(uuid, uuid) from elzero_api; and leave the
+-- functions, the index and the wider checks in place. If an older build must
+-- be deployed anyway, /admin/audit and the detail of those versions fail,
+-- and discarded drafts become publishable again.
 alter table content_admin.audit
   drop constraint audit_action_check,
   drop constraint audit_check,
