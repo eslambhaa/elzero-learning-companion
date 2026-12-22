@@ -692,8 +692,8 @@ test('AC1: under apps/web/app/, tests aside, only the six files of §4 change (n
       './',
       (rel) => !/\.test\.tsx?$/.test(rel) && !changedFiles.includes(rel),
     ),
-    // re-taken for #41 assignments-live + #176 (merge), #123 web and #124 (committed tree: the showcase cards and /admin/moderation are new files)
-    '35268030612239da9242f754d2a41baf2f9078c56f1db047b5ab91f814b51c25',
+    // re-taken for #41 assignments-live + #176 (merge), #123 web and #124 (committed tree: the showcase cards and /admin/moderation are new files; round 3 double-click guard)
+    '53496177445530e429ff3f7c0e924f7b106151da6d942bf7dfecc4da46494e88',
   );
   for (const path of changedFiles)
     assert.ok(existsSync(new URL(path, import.meta.url)), path);

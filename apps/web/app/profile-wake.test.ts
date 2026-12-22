@@ -870,8 +870,8 @@ const unchangedTrees: [string, string][] = [
   [
     './admin/',
     // re-taken for admin-unpublish and assignments-live (#41)
-    // re-taken for #124 (/admin/moderation, committed tree)
-    'a14f5a6b5c1efd52c6b84b1e4c8a3b54c2b84de73c730a434265371dd6d6b5f9',
+    // re-taken for #124 (/admin/moderation, committed tree; round 3 double-click guard)
+    '55ae9d6677da5118441ee613c7d15ef11232dca0012b08814fc77babd39140cc',
   ],
   [
     './onboarding/',

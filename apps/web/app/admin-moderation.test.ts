@@ -883,6 +883,23 @@ test('A25: the second step cannot be skipped: Continue and the final button are 
   }
 });
 
+test('A25: the final button ignores the second click of a double click; a single click and the keyboard (detail 0) still confirm (round 3)', () => {
+  // No DOM library here: the guard is read from the final button's handler.
+  const src = read('./admin/moderation/moderation-view.tsx');
+  const final = src.match(/<Button\s+key="final"([\s\S]*?)>\s*\{busy/)?.[1];
+  assert.ok(final, 'the final button');
+  assert.equal(/onClick=\{onConfirm\}/.test(final), false);
+  const handler = final.match(/onClick=\{\(event\) => \{([\s\S]*?)\}\}/)?.[1];
+  assert.ok(handler, 'the final button has its own click handler');
+  // Only a click count above one is dropped: 1 (a single click) and 0 (Enter
+  // or Space) reach onConfirm.
+  assert.match(handler, /if \(event\.detail > 1\) return;\s*onConfirm\(\);/);
+  // Continue keeps its plain handler: the guard is on the confirming node.
+  assert.match(src, /key="next"[\s\S]*?onClick=\{onNext\}/);
+  // The comment no longer claims focus alone stops a double click.
+  assert.equal(/a double click or a held Enter/.test(src), false);
+});
+
 test('A25: Cancel returns focus to the action button that opened the confirm (round 2)', () => {
   const src = read('./admin/moderation/moderation-view.tsx');
   assert.match(src, /opener\.current = event\.currentTarget;/);

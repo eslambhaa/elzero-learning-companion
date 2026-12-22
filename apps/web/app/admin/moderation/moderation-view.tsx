@@ -96,17 +96,24 @@ export function ModerationConfirm({
   const effect = step === 'effect' && twoSteps(kind);
   // Each step takes focus: the reason field, or the effect sentence, which
   // is then read. Focus never rests on the final button when it appears, so
-  // a double click or a held Enter on Continue cannot confirm.
+  // a held Enter on Continue cannot confirm.
   useEffect(() => {
     if (effect) effectRef.current?.focus();
     else if (step === 'reason') input.current?.focus();
   }, [step, effect]);
   // Distinct keys: Continue and the final button (and Cancel and Back) are
   // different nodes, never one node with a new label.
+  // The final button sits in Continue's slot, and when the row does not move
+  // (the page scrolled to its end) the second click of a double click on
+  // Continue lands on it. `detail` is the click count, so a click past the
+  // first is ignored; the keyboard sends 0 and still confirms.
   const final = (
     <Button
       key="final"
-      onClick={onConfirm}
+      onClick={(event) => {
+        if (event.detail > 1) return;
+        onConfirm();
+      }}
       aria-describedby={effect ? `${id}-effect` : undefined}
       disabled={busy}
       aria-busy={busy || undefined}
