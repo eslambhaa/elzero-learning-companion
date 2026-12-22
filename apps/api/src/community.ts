@@ -10,6 +10,7 @@ import {
   communityTargetSchema,
   friendChallengeCreatedSchema,
   friendChallengeCreateSchema,
+  friendChallengeKeys,
   friendChallengesResponseSchema,
   friendRequestCreatedSchema,
   friendsResponseSchema,
@@ -25,6 +26,8 @@ import {
   COMMUNITY_WRITES_PER_WINDOW,
   createWriteLimit,
 } from './write-limit.js';
+
+const knownChallengeKeys: ReadonlySet<string> = new Set(friendChallengeKeys);
 
 const errors = {
   unauthenticated: [401, 'Sign in to continue.'],
@@ -359,8 +362,12 @@ export function registerCommunity(
     '/community/challenges',
     guarded(async (userId, _request, _reply, store) => {
       const rows = await store.challenges(userId);
+      // A stored key that is no longer in challengeSeeds is skipped, so one
+      // retired challenge cannot fail the whole list.
       return friendChallengesResponseSchema.parse({
-        challenges: rows.map((row) => ({
+        challenges: rows
+          .filter((row) => knownChallengeKeys.has(row.key))
+          .map((row) => ({
           challenge_id: row.challenge_id,
           role: row.role,
           alias: row.alias,
@@ -373,7 +380,7 @@ export function registerCommunity(
           state: row.state,
           my_progress: row.my_progress,
           friend_progress: row.friend_progress,
-        })),
+          })),
       });
     }),
   );

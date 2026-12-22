@@ -532,6 +532,40 @@ test('A9: accepting with 20 active accepted challenges is challenge_limit', asyn
   assert.equal((await stateOf(ids[20]))?.state, 'accepted');
 });
 
+test('A9: the 20-active cap holds for the inviter too: no new invite at 20, and no accept that would take the inviter past 20', async () => {
+  const inviter = await member('a9_inv');
+  const friends: string[] = [];
+  for (let n = 0; n < 11; n++) {
+    const f = await member(`a9_i${n}`);
+    friends.push(f);
+    await makeFriends(inviter, f, `a9_i${n}`);
+  }
+  // 10 weekly accepted, then 9 of 10 monthly accepted: 19 active, 1 pending.
+  for (let n = 0; n < 10; n++)
+    await respond(friends[n], await create(inviter, `a9_i${n}`), true);
+  const monthly: string[] = [];
+  for (let n = 0; n < 10; n++)
+    monthly.push(await create(inviter, `a9_i${n}`, MONTHLY));
+  for (let n = 0; n < 9; n++) await respond(friends[n], monthly[n], true);
+  // At 19 the inviter may still invite; that accept makes 20.
+  const twentieth = await create(inviter, 'a9_i10');
+  await respond(friends[10], twentieth, true);
+  // The invitee has 1 active, but the inviter has 20: refused, still pending.
+  await fails(respond(friends[9], monthly[9], true), 'challenge_limit');
+  assert.equal((await stateOf(monthly[9]))?.state, 'pending');
+  // At 20 active the inviter cannot send a new invite.
+  await fails(create(inviter, 'a9_i10', MONTHLY), 'challenge_limit');
+  // A repeat of an open invite is still returned at the cap.
+  assert.equal(await create(inviter, 'a9_i9', MONTHLY), monthly[9]);
+  // Leaving one frees a place on both paths.
+  await cancel(inviter, twentieth);
+  await respond(friends[9], monthly[9], true);
+  assert.equal((await stateOf(monthly[9]))?.state, 'accepted');
+  await fails(create(inviter, 'a9_i10'), 'challenge_limit');
+  await cancel(friends[0], monthly[0]);
+  assert.ok(await create(inviter, 'a9_i10'));
+});
+
 // --- A10: respond -----------------------------------------------------------
 
 test('A10: only the invitee responds; accept and decline, repeats are no-ops, and the inviter may invite again', async () => {

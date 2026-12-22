@@ -166,8 +166,9 @@ begin
   if friend is null then raise exception 'community_member_not_found'; end if;
   -- The inviter's own lock first, so parallel invites to different friends
   -- cannot pass the limit together; then the pair. Only create_challenge
-  -- and respond_challenge take a challenger lock, each for the actor only
-  -- and always before the pair lock, so the order cannot deadlock.
+  -- and respond_challenge take learner locks, always before the pair lock
+  -- (respond_challenge takes both sides' in uuid order), so the order
+  -- cannot deadlock.
   perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(
     'community_private.challenger:' || actor::text, 0));
   perform community_private.lock_pair(actor, friend);
@@ -206,6 +207,22 @@ begin
   ) >= 10 then
     raise exception 'community_challenge_limit';
   end if;
+  -- The 20-active cap holds for the inviter too (respond_challenge checks it
+  -- again for both sides at accept time).
+  if (
+    select count(*) from public.friend_challenges c
+    cross join lateral (
+      select case when c.challenger_id = actor then c.challenged_id
+        else c.challenger_id end as other
+    ) o
+    where (c.challenger_id = actor or c.challenged_id = actor)
+      and c.state = 'accepted' and c.ends_at > now()
+      and community_private.is_member(o.other)
+      and community_private.are_friends(actor, o.other)
+      and not community_private.blocked_between(actor, o.other)
+  ) >= 20 then
+    raise exception 'community_challenge_limit';
+  end if;
   insert into public.friend_challenges (challenger_id, challenged_id,
       challenge_key, kind, challenge_version, target, period_start,
       starts_at, ends_at)
@@ -239,9 +256,13 @@ begin
   select c.challenger_id into challenger from public.friend_challenges c
     where c.id = challenge and c.challenged_id = actor;
   if challenger is null then raise exception 'community_challenge_not_found'; end if;
+  -- Accepting counts toward both sides' 20-active cap: take both learner
+  -- locks, lower uuid first, before the pair lock.
   if accept then
     perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(
-      'community_private.challenger:' || actor::text, 0));
+      'community_private.challenger:' || least(actor, challenger)::text, 0));
+    perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(
+      'community_private.challenger:' || greatest(actor, challenger)::text, 0));
   end if;
   perform community_private.lock_pair(actor, challenger);
   select c.state, c.ends_at into current_state, current_end
@@ -255,18 +276,21 @@ begin
     or not community_private.are_friends(actor, challenger) then
     raise exception 'community_challenge_not_found';
   end if;
-  if accept and (
-    select count(*) from public.friend_challenges c
-    cross join lateral (
-      select case when c.challenger_id = actor then c.challenged_id
-        else c.challenger_id end as other
-    ) o
-    where (c.challenger_id = actor or c.challenged_id = actor)
-      and c.state = 'accepted' and c.ends_at > now()
-      and community_private.is_member(o.other)
-      and community_private.are_friends(actor, o.other)
-      and not community_private.blocked_between(actor, o.other)
-  ) >= 20 then
+  if accept and exists (
+    select 1 from (values (actor), (challenger)) side(u)
+    where (
+      select count(*) from public.friend_challenges c
+      cross join lateral (
+        select case when c.challenger_id = side.u then c.challenged_id
+          else c.challenger_id end as other
+      ) o
+      where (c.challenger_id = side.u or c.challenged_id = side.u)
+        and c.state = 'accepted' and c.ends_at > now()
+        and community_private.is_member(o.other)
+        and community_private.are_friends(side.u, o.other)
+        and not community_private.blocked_between(side.u, o.other)
+    ) >= 20
+  ) then
     raise exception 'community_challenge_limit';
   end if;
   update public.friend_challenges c set state = wanted, responded_at = now()

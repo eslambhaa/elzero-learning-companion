@@ -156,6 +156,8 @@ const names = [
   'ch_lima',
   'ch_mike',
   'ch_gone',
+  'ch_november',
+  'ch_oscar',
 ];
 
 before(async () => {
@@ -197,6 +199,7 @@ before(async () => {
     ['ch_india', 'ch_juliet'],
     ['ch_kilo', 'ch_lima'],
     ['ch_mike', 'ch_gone'],
+    ['ch_november', 'ch_oscar'],
   ])
     await befriend(a, b);
   await sql('select community_private.withdraw($1)', [as('ch_gone')]);
@@ -298,6 +301,46 @@ test('A19: create is 201 { challenge_id }; a repeat returns the same id; both si
       (await challenges(name)).some((c) => c.challenge_id === id),
       false,
     );
+});
+
+test('A19: a stored challenge key no longer in challengeSeeds is skipped; the rest of the list still answers 200', async () => {
+  const id = await created('ch_november', 'ch_oscar');
+  const period = challengePeriod('weekly', 'UTC', new Date());
+  const retired = 'retired_weekly_passes';
+  assert.equal(
+    challengeSeeds.some((s) => s.key === retired),
+    false,
+  );
+  const { rows } = await asPostgres(() =>
+    sql(
+      `insert into public.friend_challenges (challenger_id, challenged_id,
+          challenge_key, kind, challenge_version, target, period_start,
+          starts_at, ends_at, state, responded_at)
+        values ($1, $2, $3, 'weekly', 1, 3, $4::date, $5, $6, 'accepted', now())
+        returning id`,
+      [
+        as('ch_oscar'),
+        as('ch_november'),
+        retired,
+        period.start,
+        new Date(period.startMs).toISOString(),
+        new Date(period.endMs).toISOString(),
+      ],
+    ),
+  );
+  const retiredId = rows[0].id as string;
+  for (const name of ['ch_november', 'ch_oscar']) {
+    const list = await challenges(name);
+    assert.deepEqual(
+      list.map((c) => c.challenge_id),
+      [id],
+      name,
+    );
+    assert.equal(
+      list.some((c) => c.challenge_id === retiredId || c.key === retired),
+      false,
+    );
+  }
 });
 
 test('A19: decline is 204 and removes the invite; the inviter cancels with DELETE', async () => {
