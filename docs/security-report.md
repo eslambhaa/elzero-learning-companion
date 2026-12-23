@@ -67,7 +67,16 @@ Status words: **fixed** (changed in #112 and tested), **in place** (verified and
 
 **Result (local scan).** No JWT, Supabase key, `sk_`/`sk-` token, AWS key id, private key block, GitHub token or Google API key in any commit. The only matches were database URLs with a password, 16 matches in 8 commits, all in four test files (`apps/api/src/env-check.test.ts`, `apps/api/src/health-db.test.ts`, `apps/api/src/ops-scripts.test.ts`, `packages/database/src/owner-cli.test.ts`). Each is a test fixture: a local host (`127.0.0.1`, `localhost`), a one-letter or empty host, or a placeholder project reference and user. None looks like a live key, so the team names **no key to rotate**.
 
-**Earlier reviewed findings.** The reviewed list holds 232 `generic-api-key` fingerprints from five commits, all in the content inventory file: content identifiers (stage and lesson keys) that gitleaks' generic rule mistakes for keys. The workflow labels them "reviewed".
+The local-scan matches by file and commit (short commit IDs; no values):
+
+| File                                      | Commits                   |
+| ----------------------------------------- | ------------------------- |
+| `apps/api/src/env-check.test.ts`          | 0341025, 2496575, 93abaac |
+| `apps/api/src/health-db.test.ts`          | 660fbc1, 796c0ef          |
+| `apps/api/src/ops-scripts.test.ts`        | 660fbc1, 796c0ef, c1f99d3 |
+| `packages/database/src/owner-cli.test.ts` | a0a09d0, c9b2b56          |
+
+**Earlier reviewed findings.** The reviewed list holds 232 `generic-api-key` fingerprints from four commits (3b8d970, 57b99b7, 6988c80 and b7f95ff), all in the content inventory file: content identifiers (stage and lesson keys) that gitleaks' generic rule mistakes for keys. The workflow labels them "reviewed".
 
 ## Owner-only steps
 

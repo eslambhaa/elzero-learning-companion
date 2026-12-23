@@ -549,9 +549,11 @@ export const pagesWake = {
     // tests); again after merging #212 into #40 (both app.ts options,
     // GET /health/db in the route authz matrix); again for #40 round 3
     // (acceptance-map test: E2E spec evidence); again for #112 112e + #42
-    // 42f (security-report-docs.test.ts: the report and release gate test)
+    // 42f (security-report-docs.test.ts: the report and release gate test);
+    // again for its review round 1 (docs test link pattern and reviewed-list
+    // check, planner.test.ts log check on learner fields only)
     '../../api/':
-      'dc40463a6180181affd6cb478bb6535402bd111fae5f1f9e7f1b6db60750011a',
+      '7890897dde15c3731dee46079ab1fe8543fb0cc2f5a3484bd4fccd92b075e740',
     './dashboard/':
       '9a27a2ae201c54854e3af981780b245bd3fbc9d536e726c57dccbc8b3bfa4c87',
     './profile/':

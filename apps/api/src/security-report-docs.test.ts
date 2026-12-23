@@ -153,6 +153,30 @@ test('112e: the report names the zod exception, the report-only CSP, the history
   assert.match(sectionOf(report, 'Sign-off'), /Owner sign-off/);
 });
 
+test('112e: the reviewed-list count and its commits match the ignore file', () => {
+  // Read only: the owner manages the list; the report must describe it.
+  const entries = read('.github/security/gitleaks-historical.ignore')
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line !== '' && !line.startsWith('#'));
+  const commits = [
+    ...new Set(entries.map((line) => line.split(':')[0]!.slice(0, 7))),
+  ].sort();
+  const words = ['zero', 'one', 'two', 'three', 'four', 'five', 'six'];
+  const scan = sectionOf(report, 'History scan \\(item 24\\)');
+  const sentence =
+    /The reviewed list holds (\d+) `generic-api-key` fingerprints from (\w+) commits \(([^)]+)\)/.exec(
+      scan,
+    );
+  assert.ok(sentence, 'the reviewed-list sentence');
+  assert.equal(Number(sentence[1]), entries.length);
+  assert.equal(sentence[2], words[commits.length]);
+  assert.deepEqual(
+    sentence[3]!.split(/, | and /).map((sha) => sha.trim()),
+    commits,
+  );
+});
+
 test('112e: the report holds no key-shaped value', () => {
   for (const doc of [report, gate])
     assert.doesNotMatch(
@@ -223,12 +247,57 @@ const slug = (heading: string) =>
     .replace(/[^\p{L}\p{N} _-]/gu, '')
     .replace(/ /g, '-');
 
-const gateRows = tableRows(sectionOf(gate, 'Checklist')).map(
-  ([number, name, where, state, done]) => {
-    assert.ok(done !== undefined, `row ${number} has five cells`);
-    return { number: Number(number), name, where, state };
-  },
-);
+const checklistRows = (text: string) =>
+  tableRows(sectionOf(text, 'Checklist')).map(
+    ([number, name, where, state, done]) => {
+      assert.ok(done !== undefined, `row ${number} has five cells`);
+      return { number: Number(number), name, where, state };
+    },
+  );
+const gateRows = checklistRows(gate);
+
+// One link pattern for the row check and for resolving: the target (no
+// spaces), then an optional "title". A titled link is read like any other,
+// so it is resolved too (review round 1, finding 3).
+const linkPattern = /\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g;
+
+/** Every reason the release gate's links fail; empty when they all hold. */
+function gateLinkProblems(text: string) {
+  const problems: string[] = [];
+  // Every link in the checklist is one the pattern reads.
+  const checklist = sectionOf(text, 'Checklist');
+  const opened = checklist.split('](').length - 1;
+  const matched = [...checklist.matchAll(linkPattern)].length;
+  if (matched !== opened)
+    problems.push(
+      `${opened - matched} checklist link(s) the pattern cannot read`,
+    );
+  for (const row of checklistRows(text)) {
+    const links = [...row.where.matchAll(linkPattern)];
+    const issues = row.where.match(/#\d+/g) ?? [];
+    if (links.length === 0 && issues.length === 0)
+      problems.push(`row ${row.number} links no document and names no issue`);
+  }
+  // Every link in the file resolves, anchors included.
+  for (const [, target] of text.matchAll(linkPattern)) {
+    if (/^[a-z]+:/i.test(target!)) {
+      problems.push(`${target} is not a repository link`);
+      continue;
+    }
+    const [file, anchor] = target!.split('#') as [string, string?];
+    const path = join(root, 'docs', file);
+    if (!existsSync(path)) {
+      problems.push(`${target}: ${file} does not exist`);
+      continue;
+    }
+    if (
+      anchor &&
+      !headingsOf(readFileSync(path, 'utf8')).map(slug).includes(anchor)
+    )
+      problems.push(`${target}: #${anchor} is not a heading`);
+  }
+  return problems;
+}
 
 test('42f: the release gate has the spec rows, in order, ending with the owner sign-off', () => {
   const expected = [
@@ -254,29 +323,37 @@ test('42f: the release gate has the spec rows, in order, ending with the owner s
 });
 
 test('42f: every row links an existing document or names an issue', () => {
-  for (const row of gateRows) {
-    const links = [...row.where.matchAll(/\]\(([^)]+)\)/g)].map((m) => m[1]!);
-    const issues = row.where.match(/#\d+/g) ?? [];
-    assert.ok(
-      links.length > 0 || issues.length > 0,
-      `row ${row.number} links a document or an issue`,
-    );
-  }
-  // Every link in the file resolves, anchors included.
-  let count = 0;
-  for (const [, target] of gate.matchAll(/\]\(([^)\s]+)\)/g)) {
-    assert.doesNotMatch(target!, /^[a-z]+:/i, `${target} is a repository link`);
-    const [file, anchor] = target!.split('#') as [string, string?];
-    const path = join(root, 'docs', file);
-    assert.ok(existsSync(path), `${target}: ${file} exists`);
-    if (anchor)
-      assert.ok(
-        headingsOf(readFileSync(path, 'utf8')).map(slug).includes(anchor),
-        `${target}: #${anchor} is a heading`,
-      );
-    count++;
-  }
+  assert.deepEqual(gateLinkProblems(gate), []);
+  const count = [...gate.matchAll(linkPattern)].length;
   assert.ok(count >= 11, `${count} links`);
+});
+
+test('42f: a row whose only link has a title and points to a missing file fails', () => {
+  const row5 = gate.split('\n').find((line) => /^\| 5 +\|/.test(line));
+  assert.ok(row5, 'row 5');
+  const cells = row5.split('|');
+  // | 5 | gate | where | state | done |: the where cell is cells[3].
+  cells[3] = ' [backup and restore drill](missing-doc.md "x") ';
+  const titled = gate.replace(row5, cells.join('|'));
+  assert.notEqual(titled, gate);
+  assert.deepEqual(gateLinkProblems(titled), [
+    'missing-doc.md: missing-doc.md does not exist',
+  ]);
+  // The same link to an existing file, with its title, passes.
+  const existing = gate.replace(
+    row5,
+    cells.join('|').replace('missing-doc.md', 'backup-restore.md'),
+  );
+  assert.deepEqual(gateLinkProblems(existing), []);
+  // A link the pattern cannot read is reported, not skipped.
+  const unread = gate.replace(
+    row5,
+    cells.join('|').replace('(missing-doc.md "x")', '(missing doc.md)'),
+  );
+  assert.match(
+    gateLinkProblems(unread).join('\n'),
+    /checklist link\(s\) the pattern cannot read/,
+  );
 });
 
 test('42f: the migration row covers every migration from 0035 to the newest', () => {

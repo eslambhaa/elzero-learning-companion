@@ -16,9 +16,10 @@
 //    lessons, unverified link submissions): 381 of 763 items (49.9 %), 382
 //    (50.1 %) and all 763 (100 %), checked with community_private.full_track_pct.
 //
-// The learners with progress and the new learner are deleted and created
-// again on every run (their rows cascade), so a re-run starts from the same
-// state. learner-a and learner-b come from scripts/local/seed.mjs.
+// The learners with progress, the new learner and the two AC-05 learners
+// are deleted and created again on every run (their rows cascade), so a
+// re-run starts from the same state. learner-a and learner-b come from
+// scripts/local/seed.mjs.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
@@ -46,6 +47,10 @@ const accounts = [
   { label: 'BELOW', email: 'learner-below@example.test', fresh: true },
   { label: 'HALF', email: 'learner-half@example.test', fresh: true },
   { label: 'FULL', email: 'learner-full@example.test', fresh: true },
+  // AC-05 (assignment.spec.ts): one learner per attempt, so a retry starts
+  // with no submission instead of the one its first attempt saved.
+  { label: 'ASSIGN_1', email: 'learner-assign-1@example.test', fresh: true },
+  { label: 'ASSIGN_2', email: 'learner-assign-2@example.test', fresh: true },
 ];
 // Load-test learners (40d): created once, onboarded, no progress.
 const loadLearners = Number(process.env.E2E_LOAD_LEARNERS ?? 50);
