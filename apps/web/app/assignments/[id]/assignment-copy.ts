@@ -1,4 +1,4 @@
-import { assignmentCheckCatalog, resolveTimeZone } from '@elzero/shared';
+import { browserCheckOffered, resolveTimeZone } from '@elzero/shared';
 import type { SubmissionError } from '../../api-client';
 import type { Locale } from '../../preferences';
 
@@ -54,6 +54,49 @@ export const assignmentText = {
     },
     group: {
       title: 'Assignments in this group',
+    },
+    // The learner's check and review results (#41 41b). A browser check is
+    // unverified feedback; only the human review decides.
+    results: {
+      title: 'Check and review results',
+      failed:
+        'Your check and review results could not be loaded right now. Reload the page later.',
+      check: {
+        title: 'Browser check',
+        unverified:
+          'Unverified feedback from your browser: it never passes the assignment. A human reviewer decides.',
+        none: 'No browser check has run on your latest submission yet.',
+        running:
+          'Your last check has not finished. Run it again from the check on this page.',
+        met: 'Your last check met every criterion it checks.',
+        notMet: 'Your last check found criteria that are not met yet.',
+        stopped:
+          'Your last check stopped after several tries and went to a human reviewer.',
+        criterionMet: 'Met',
+        criterionNotMet: 'Not met',
+        checkedOn: (date: string) => `Checked on ${date}`,
+      },
+      review: {
+        title: 'Human review',
+        none: 'No human review has started for this assignment yet.',
+        waiting: (hours: string) =>
+          `Waiting for a reviewer. The target is a reply within ${hours} hours.`,
+        audit: 'A reviewer scored your work and is finishing the review.',
+        pass: 'Your submission reached the pass mark in the human review.',
+        fail: 'Below the pass mark for now. Read the feedback, improve your work and submit again.',
+        total: (total: string, max: string) => `Score: ${total} / ${max}`,
+        threshold: (points: string) => `A pass needs ${points} or more.`,
+        points: (got: string, max: string) => `${got} / ${max}`,
+        feedback: "Reviewer's feedback",
+        appeal: 'This is a second, independent review that you asked for.',
+        finalizedOn: (date: string) => `Reviewed on ${date}`,
+        criteria: {
+          correctness: 'Correctness',
+          structure_semantics: 'Structure and semantics',
+          styling_responsive: 'Styling and responsiveness',
+          code_quality: 'Code quality',
+        },
+      },
     },
     form: {
       title: 'Submit a GitHub link',
@@ -123,6 +166,44 @@ export const assignmentText = {
     },
     group: {
       title: 'تكليفات هذه المجموعة',
+    },
+    results: {
+      title: 'نتائج الفحص والمراجعة',
+      failed: 'تعذّر تحميل نتائج الفحص والمراجعة الآن. أعد تحميل الصفحة لاحقًا.',
+      check: {
+        title: 'فحص المتصفح',
+        unverified:
+          'ملاحظات غير موثّقة من متصفحك: لا تعني نجاح التكليف أبدًا. القرار لمراجع بشري.',
+        none: 'لم يُجرَ فحص في المتصفح على آخر تسليم لك بعد.',
+        running: 'لم ينتهِ فحصك الأخير. أعد تشغيله من الفحص في هذه الصفحة.',
+        met: 'حقّق فحصك الأخير كل المعايير التي يفحصها.',
+        notMet: 'وجد فحصك الأخير معايير لم تتحقق بعد.',
+        stopped: 'توقّف فحصك الأخير بعد عدة محاولات وذهب إلى مراجع بشري.',
+        criterionMet: 'متحقّق',
+        criterionNotMet: 'غير متحقّق',
+        checkedOn: (date: string) => `تاريخ الفحص: ${date}`,
+      },
+      review: {
+        title: 'المراجعة البشرية',
+        none: 'لم تبدأ مراجعة بشرية لهذا التكليف بعد.',
+        waiting: (hours: string) =>
+          `في انتظار مراجع. الهدف أن يصلك الرد خلال ${hours} ساعة.`,
+        audit: 'قيّم المراجع عملك ويُنهي المراجعة الآن.',
+        pass: 'نجح تسليمك في المراجعة البشرية.',
+        fail: 'لم ينجح بعد. اقرأ الملاحظات وحسّن عملك ثم سلّم مرة أخرى.',
+        total: (total: string, max: string) => `الدرجة: ${total} من ${max}`,
+        threshold: (points: string) => `النجاح يحتاج ${points} أو أكثر.`,
+        points: (got: string, max: string) => `${got} من ${max}`,
+        feedback: 'ملاحظات المراجع',
+        appeal: 'هذه مراجعة ثانية مستقلة طلبتها.',
+        finalizedOn: (date: string) => `تاريخ المراجعة: ${date}`,
+        criteria: {
+          correctness: 'صحة الحل',
+          structure_semantics: 'البنية ودلالة العناصر',
+          styling_responsive: 'التنسيق والتجاوب',
+          code_quality: 'جودة الكود',
+        },
+      },
     },
     form: {
       title: 'تسليم رابط GitHub',
@@ -211,18 +292,13 @@ export function keepSubmissionKey(
 /**
  * Whether the page shows the browser check runner (#41, S4): only for the
  * HTML and CSS courses, whose generic criteria it checks, or for a key with
- * its own check definition (the local smoke fixture). Other courses get a
- * human-review note instead.
+ * its own check definition (the local smoke fixture, #125 JavaScript). Other
+ * courses get a human-review note instead. The API refuses a check job by
+ * the same shared rule (#41 41b).
  */
 export function hasBrowserCheck(
   courseKey: string,
   assignmentKey: string,
 ): boolean {
-  return (
-    courseKey === 'html' ||
-    courseKey === 'css' ||
-    assignmentCheckCatalog.definitions.some(
-      (definition) => definition.assignmentKey === assignmentKey,
-    )
-  );
+  return browserCheckOffered(courseKey, assignmentKey);
 }

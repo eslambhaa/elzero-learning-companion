@@ -1,5 +1,6 @@
 import { normalizeGithubRepositoryUrl } from '@elzero/shared';
 import { sql } from 'drizzle-orm';
+import { readAssignmentResults } from './assignment-results.js';
 import type { Database, UserTransaction } from './index.js';
 import { evaluateStageAccess } from './stage-access.js';
 
@@ -274,6 +275,18 @@ export function createAssignmentStore(db: Database) {
       if (!found) return { outcome: 'not_found' };
       return { outcome: 'ok', submission: submission(found) };
     },
+    // The learner's check and review results for their submission (#41
+    // 41b): read as the learner, so only their own rows; empty for an
+    // unknown or someone else's submission.
+    results(userId: string, submissionId: string) {
+      return readAssignmentResults(db, userId, submissionId);
+    },
   };
 }
-export type AssignmentStore = ReturnType<typeof createAssignmentStore>;
+// results is optional for stores that predate it (#41 41b): the API then
+// answers without results, as an older API does.
+export type AssignmentStore = Omit<
+  ReturnType<typeof createAssignmentStore>,
+  'results'
+> &
+  Partial<Pick<ReturnType<typeof createAssignmentStore>, 'results'>>;

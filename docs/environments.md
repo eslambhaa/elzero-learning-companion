@@ -1187,3 +1187,59 @@ revoke execute on function code_drafts_private.save_draft(uuid, text, text, text
 ```
 
 Draft saves then answer `500`, and the editor keeps drafts on the device; reads keep working. To turn saves back on, run `grant execute on function code_drafts_private.save_draft(uuid, text, text, text, text, integer) to elzero_api;` (`db:migrate` skips 0041 once it is recorded). Removing the script for good needs a separate reviewed migration, in one transaction, that runs `drop function code_drafts_private.save_draft(uuid, text, text, text, text, integer);` and `alter table public.code_drafts drop column script;` (this deletes every learner's scripts; HTML and CSS stay), after rolling the API back to a build without #125, and removes the record with `delete from drizzle.__drizzle_migrations where created_at = 1767225600000;` (journal entry 41).
+
+### Assignment results migration
+
+Migration `0042_assignment_results` (#41, part 41b; spec `.abdy/jobs/41b/spec.md`) follows `0041_code_drafts_script` (journal index 42, `when` 1767312000000), after 0035 to 0041. If main moves, renumber it. It does two things and nothing else:
+
+- It replaces `manual_review_private.reviewer_review(uuid, uuid)` with `create or replace`, the 0026 body with one added branch: an `assignment_submission` review also carries the newest finished browser check job (`passed`, `failed` or `needs_review`) of its own submission, as `{ attemptCount, criteria, status }`, so the reviewer sees the learner's check on `/admin/reviews/[id]`, read-only. That result is unverified feedback from the learner's browser (owner decision #20): it never decides the review, unlocks a stage or awards anything. A `check_failed` review keeps its 0026 check exactly; project and appeal reviews still get none. `create or replace` keeps the owner, the ACL, `security definer` and `search_path = ''`, so only `elzero_api` executes it.
+- It adds `grading_private.check_target(uuid, uuid)`: the assignment key and course key of the caller's own submission, or null. It is `stable`, `security definer` with an empty search path, revoked by signature from every role and granted to `elzero_api` only. The API uses it to refuse a browser check job for an assignment the page offers no check for (`POST /v1/check-jobs` answers `409 check_not_offered`): HTML and CSS, and a key with its own check definition (the #125 JavaScript samples), keep working.
+
+No table, column, index, policy or table grant changes, and nothing is backfilled. The learner's results on `/assignments/[id]` (their newest check and their review: state, and once finalized the score, verdict, rubric points and feedback, never the reviewer) need no migration: they are read as the learner under RLS and through the existing `learner_review`. The migration runs in one transaction, so a failure changes nothing. It goes to the owner for review before merge; **it is not applied until the owner's final approval**, and the team never applies it.
+
+Deploy window: merge, wait until both Render (API) and Vercel (web) show the new deploy live, then apply 0042 together with every other pending migration. Migration order: apply all pending migrations from 0035 onward together, in one `db:migrate` run, which applies them in number order. Never apply 0042 ahead of a lower-numbered migration that is not yet applied (0035 to 0041): Drizzle's migrator runs only the migrations whose `when` is later than the newest one already recorded, so a lower number applied after 0042 is skipped for good while the run still prints `Migrations applied.` Until 0042 is applied, `POST /v1/check-jobs` answers `503 service_unavailable` (the new API calls `check_target` first and finds no such function), so the check runner shows its error and nothing is stored; the assignment page, its results and every review keep working, and reviewers see no check on an `assignment_submission` review yet.
+
+Owner steps:
+
+1. Review the PR: the migration (the replaced function, the new function and its grants), the results on the assignment page and the check-job refusal. Merge only after your yes.
+2. Wait until both deploys show live on Render and Vercel.
+3. In the project folder, get the merged code: `git checkout main && git pull`, then `pnpm install --frozen-lockfile`.
+4. Apply it, together with every other pending migration from 0035 onward, in this one run, with the owner connection, as in [deploy](deploy.md) (session pooler, port 5432). Type your own connection string where shown and never paste it into chat or a file in the repo:
+   `MIGRATION_DATABASE_URL='<your owner connection string>' pnpm --filter @elzero/database db:migrate`
+   It prints `Migrations applied.` On `Migrations failed`, nothing changed; send the team the error text without the connection string.
+5. Run `VERIFY_DATABASE_URL='<your owner connection string>' pnpm --filter @elzero/database verify:staging` and the checks below.
+
+Checks:
+
+```sql
+select r.role, f.fn, has_function_privilege(r.role, f.fn, 'EXECUTE') as can_execute
+from (values ('anon'), ('authenticated'), ('service_role'), ('elzero_api')) as r(role)
+cross join (values
+  ('manual_review_private.reviewer_review(uuid, uuid)'),
+  ('grading_private.check_target(uuid, uuid)')
+) as f(fn)
+order by 1, 2;
+
+select p.oid::regprocedure, p.prosecdef, p.proconfig, p.provolatile
+from pg_proc p
+where p.oid in ('manual_review_private.reviewer_review(uuid, uuid)'::regprocedure,
+  'grading_private.check_target(uuid, uuid)'::regprocedure);
+```
+
+In the first, `can_execute` is `true` only for `elzero_api`. The second returns two rows, each with `prosecdef` `true`, `proconfig` `{search_path=""}` and `provolatile` `s`. `pnpm --filter @elzero/database test` runs the synthetic fixture checks, which apply 0042 alone on the earlier database under hostile default privileges and compare the catalog and every row.
+
+To reverse it, first pause the refusal if needed (check jobs then answer `503 service_unavailable`):
+
+```sql
+revoke execute on function grading_private.check_target(uuid, uuid) from elzero_api;
+```
+
+and `grant execute on function grading_private.check_target(uuid, uuid) to elzero_api;` turns it back on (`db:migrate` skips 0042 once it is recorded). For the full reversal, first deploy the API from before this change, then run this script from the owner connection, with the old function body pasted where its comment says: copy the `create function manual_review_private.reviewer_review( ... $$;` statement from the named file and change `create function` to `create or replace function`. The owner and grants stay. It deletes no data row; it removes only the migration record.
+
+```sql
+begin;
+-- here: the manual_review_private.reviewer_review function of 0026_review_queue.sql, as create or replace function
+drop function grading_private.check_target(uuid, uuid);
+delete from drizzle.__drizzle_migrations where created_at = 1767312000000;
+commit;
+```

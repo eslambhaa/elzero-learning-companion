@@ -85,6 +85,9 @@ export const reviewerWorkSchema = z
         attemptCount: z.number().int().min(0),
         // Stored results: read leniently, see storedCheckCriterionSchema.
         criteria: z.array(storedCheckCriterionSchema),
+        // #41 41b: the job's state, given for an assignment_submission
+        // review (unverified browser feedback); absent for check_failed.
+        status: z.enum(['passed', 'failed', 'needs_review']).optional(),
       })
       .strict()
       .nullable(),

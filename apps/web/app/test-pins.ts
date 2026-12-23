@@ -31,8 +31,9 @@ export const fileText = {
     '42432bf6fd9186edfcc9cd69780084f2f46febd60b3cf192a83b59da59862b60',
   '../../../packages/database/src/manual-review.ts':
     '0634df9c1dd5acbac163a8c881aa4c0145e10b9bdc011174ff040643d995619e',
+  // re-taken for #41 41b (check and review results)
   '../../../packages/database/src/review-queue.ts':
-    '2187e27acd1e92fcf96ab23eeb2631a81e29c147b818b3cef102ab45573cba11',
+    'c89f68720bb52418c3d566bd2c21f4fbc4c4218ec54f1132a363837649e672ef',
   '../../../packages/database/src/xp.ts':
     '8c34cea2d81d0a3e05ddc66f4c55c8efb51eaed730170325976006d51d5d2ec6',
   '../../../packages/shared/src/admin-actions.ts':
@@ -45,8 +46,9 @@ export const fileText = {
     '24b8396865467fde7c578f1790ba973c0ee7f891338028ff1b7b27a8cb3eb942',
   '../../../packages/shared/src/manual-review.ts':
     '1392d03d208b7611d11c1974c670b974fbf47084361cad738785e6fe5d4a5dc2',
+  // re-taken for #41 41b (check and review results)
   '../../../packages/shared/src/review-queue.ts':
-    'e09ee7253a6ef326a5b66d48c332ff0b3169855f5f9b77564aca164604f4df80',
+    '9f94bc74408cbfa4a67f9df1ea640a66ac8f6f9fe877bdb9984786a1ff1b4776',
   '../../api/src/admin-actions.ts':
     '778254438d6bc262a1dc5129447df4b1e7af5f8b3dd02b8cd6292dec63206d40',
   '../../api/src/admin-roles.ts':
@@ -78,8 +80,9 @@ export const fileText = {
     'e72eadbddfa718a00780f75add6d2c6071dd07f4a37622fe78a8ff3f0a1c7925',
   './admin/reason-field.tsx':
     '6252fcc4e5609fce75c6d9569121b922a5fdb22d2b7a1ed325828b6f1e4d343a',
+  // re-taken for #41 41b (check and review results)
   './admin/reviews-copy.ts':
-    'bae7ff5ac69031e77fb1e88ed542208b580ad3315008005ed8d4c808ecd707a9',
+    '494279aa5e0851ceca426bf6048074c40eb16c370a4dcf5352884a89ad80b990',
   './admin/reviews/actions.ts':
     'fa66a6b11717a3dfeb3162bba08ed46b449e36584fd13a28c1bbae91da1ba0a5',
   './admin/reviews/refusal.tsx':
@@ -217,8 +220,9 @@ export const fileBytes = {
   // re-taken for 183c, then for #117 117b after merging #204 (the placement
   // practical section, before the 183c section), then for 183d (the console
   // output section, last)
+  // re-taken for #41 41b (check and review results) after merging #207
   './styles.css':
-    'a5a77dd2e754dce24a1421eb24ffada1cdfb1b75faef8820d052d596343cc33e',
+    '25f24e975c54643c976ebae672ef7cbf73d0b913d2c4e8dc2f26192e20bd30ec',
   './supabase-server.ts':
     '674fba0ae24ebfb1f0b8b1bbc3638d68bb5d3f97339497564117330804ec4cc2',
   './track-cards.tsx':
@@ -285,8 +289,9 @@ export const adminReviewsRestyle = {
     'c95195897db577370586fb6f03f896b0f21aa180f7b0ff5b1e7b240e9651ff9b',
     // review view: computed values and every handler
     '2a5068124c8b3add072ab9ec97c1181306a0ac2bbe104936f9ea745ec1779fe1',
+    // re-taken for #41 41b (check and review results)
     // review view: the facts, GitHub link, appeal and check notes
-    'f7d0719dc329fd0433a857bb24d200eacb239bb25f51933ab2fa4ceb9b1f164c',
+    '4abdd87e78c3b6f82bf884649c7371deaf5c7e6b0eef7c4cae8dda047a29803a',
     // review view: the status line and the error alert
     '65f6bd05472c84f6582e1af762d6fc04707a6154fedfebc4a48cb4504e9ab815',
     // review view: the finalized table and facts
@@ -433,8 +438,9 @@ export const pagesWake = {
     '0d4d1ff44f4221c1626ac8b7c68ba0370c86a739797bf891d3cc4d4ad8066b74',
   /** styles.css before the 183c section, trailing whitespace trimmed (taken on c25bf99) */
   // re-taken for #117 117b after merging #204: the 117b section sits above it
+  // re-taken for #41 41b (check and review results)
   stylesBefore183c:
-    '49e1cac5cefcbc2d4826ae17a50abcaf664d95aa5b012484c65cfabeebcac6b8',
+    '387e5c5f31ff668f706846f2e5b9547fdc3d3089e050a8038548b716c62b55bc',
   /** gateShape(): the page source before and after its waking gate */
   gate: {
     achievements: {
@@ -497,15 +503,19 @@ export const pagesWake = {
     // packages/ and apps/api/ re-taken for #187 187c (lesson instance);
     // packages/ again for the 187c review fix (stage check first); both
     // again for #125 125a (JavaScript exercises, 0041) after merging #206.
+    // re-taken for #41 41b (check and review results), again for its
+    // round-2 fix (check jobs answer 503 before 0042)
     '../../../packages/':
-      '50f2dd7d814f392978718dc4d3330226e3e6923dfee54a13de91693034b0b8fc',
+      'c59b287578b7402c5d4a3f2c29481e5c371d55917a3c37243018b1cd111199ff',
     '../../../supabase/':
       '4bcc8e6cb20c752fa28e514617aac75b35f1084f64650eeb07d6c9c6b3c155c2',
     // apps/api/ re-taken for #112 112a + 112b (security hooks, log safety,
     // production env check), then for the 112ab review fix (safe failure
-    // logs, B8)
+    // logs, B8); re-taken for #41 41b (check and review results), again for
+    // its round-2 fix (check jobs answer 503 before 0042), and again after
+    // merging #208 (41b round 3)
     '../../api/':
-      '8cd5a9ad6c48e1bb84432e6e4d7595df66a261a692e69aa83ba91db402db0ba3',
+      '58ad3decd59762f052b787372d0d33f2516e30f057cabfa0d95f119919d21841',
     './dashboard/':
       '9a27a2ae201c54854e3af981780b245bd3fbc9d536e726c57dccbc8b3bfa4c87',
     './profile/':
@@ -521,7 +531,8 @@ export const pagesWake = {
   // after merging #204 and #206 (the placement practical web files), then for
   // #125 125a after merging #203 (js-case-reason.tsx added), then for 183d
   // (the community and admin waking files, the nits)
-  webTree: 'c2598b3da667227a7877c8bbb2534bd364c9fb0678b78c9211a2facb8f6ab8d3',
+  // re-taken for #41 41b (check and review results) after merging #207
+  webTree: '82186ccab2f94e44f35be337fd80f454089674242e7ad2c16f56c10981fe326e',
 } as const;
 
 /** planner-view.test.ts */
@@ -570,8 +581,9 @@ export const profileWake = {
   trees: {
     // re-taken for #117 117b: the placement practicals list and review page,
     // then for 183d (admin-waking.tsx, waking-copy.ts and the page gates)
+    // re-taken for #41 41b (check and review results) after merging #207
     './admin/':
-      'e0a3c51c6e79ac88b27da73e415f66f95488a755c92246c8da9a1c4fc006ad85',
+      'b3a6271ddd37df5741152a188e13c9b765ec46dc3967af30ab35231e587be385',
     './learn/':
       'd0fe9dd91ed1912344508cc7ae9d4fee96acde94611952e3165276fb0a9c3ce9',
     './onboarding/':
