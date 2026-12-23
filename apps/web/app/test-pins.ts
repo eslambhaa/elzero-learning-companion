@@ -153,8 +153,10 @@ export const fileBytes = {
   // re-taken for #125 125b: sucrase (the one approved new dependency)
   // re-taken for #40 40b-40d (the three approved devDependencies) and #112
   // 112d (drizzle-orm 0.45.2, the postcss override)
+  // re-taken for pending-submit: the next@15.5.29 patch (React render-phase
+  // ping fix) adds patchedDependencies and the patch hash
   '../../../pnpm-lock.yaml':
-    'effd57385b8f25fa6a94569fe455791064f0d29a0b67ec7d8ced123268fa451b',
+    'a6e36067b38aeb7845c5299f7bf56b8c5e6acf961b3177a3da6055ef9826b849',
   '../../api/.env.example':
     '15f6fce8ea52742e2c553fcf708f73d19b662d10b458f38ad160ed81f34fbd1e',
   '../.env.example':
