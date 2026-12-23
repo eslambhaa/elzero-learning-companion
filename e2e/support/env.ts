@@ -25,7 +25,15 @@ function values() {
 }
 
 export type Account =
-  'LEARNER_A' | 'LEARNER_B' | 'NEW' | 'BELOW' | 'HALF' | 'FULL';
+  | 'LEARNER_A'
+  | 'LEARNER_B'
+  | 'NEW'
+  | 'NEW_2'
+  | 'BELOW'
+  | 'HALF'
+  | 'FULL'
+  | 'ASSIGN_1'
+  | 'ASSIGN_2';
 
 export function account(label: Account) {
   const v = values();

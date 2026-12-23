@@ -1,16 +1,22 @@
 import { api, token } from '../support/api';
+import type { Account } from '../support/env';
 import { expect, signInWithForm, test } from '../support/test';
 
 // AC-01: a new learner picks a language and a goal and signs up: the
 // preferences are saved, the first step shows, and the interface turns RTL
-// (or stays LTR). learner-new is recreated by the seed, so it has never
-// finished onboarding.
+// (or stays LTR). Each attempt has its own new learner (learner-new and
+// learner-new-2, recreated by the seed), so a retry has never finished
+// onboarding either.
 test.use({ timezoneId: 'Africa/Cairo' });
+const learners: Account[] = ['NEW', 'NEW_2'];
 
 test('AC-01 onboarding saves language, goal and zone, shows the first step and switches to RTL', async ({
   page,
-}) => {
-  await signInWithForm(page, 'NEW', '/dashboard');
+}, testInfo) => {
+  const learner = learners[testInfo.retry];
+  if (!learner)
+    throw new Error(`AC-01 has a learner for ${learners.length} attempts`);
+  await signInWithForm(page, learner, '/dashboard');
   // Sign-in sends a learner who has not finished onboarding there first.
   await expect(page).toHaveURL(/\/onboarding$/);
   await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
@@ -39,7 +45,7 @@ test('AC-01 onboarding saves language, goal and zone, shows the first step and s
   await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
 
   // The server stored exactly what was chosen.
-  const saved = await api('/v1/me/preferences', await token('NEW'));
+  const saved = await api('/v1/me/preferences', await token(learner));
   expect(saved.status).toBe(200);
   expect(saved.body).toMatchObject({
     locale: 'ar',

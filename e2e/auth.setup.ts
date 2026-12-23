@@ -7,7 +7,15 @@ import { blockThirdParties, signInWithForm } from './support/test';
 // One saved browser sign-in per seeded learner, made through the local test
 // sign-in form, for the journeys that start signed in. The new learner signs
 // in inside its own journey (AC-01).
-const labels: Account[] = ['LEARNER_A', 'LEARNER_B', 'BELOW', 'HALF', 'FULL'];
+const labels: Account[] = [
+  'LEARNER_A',
+  'LEARNER_B',
+  'BELOW',
+  'HALF',
+  'FULL',
+  'ASSIGN_1',
+  'ASSIGN_2',
+];
 
 for (const label of labels)
   setup(`sign in ${label}`, async ({ page, context }) => {

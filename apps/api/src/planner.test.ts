@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -679,6 +679,7 @@ test('#84c A16: a missing table (42P01) is 503 on every route, an RLS refusal (4
 });
 
 test('#84c A16 A34: no log line holds a lesson key, minutes, a date or the user id', async () => {
+  const started = Date.now();
   const user = randomUUID();
   const broken = async () => {
     throw new Error('html.lesson-77 435 2027-01-09');
@@ -709,9 +710,36 @@ test('#84c A16 A34: no log line holds a lesson key, minutes, a date or the user 
   // handlers' own lines never carry learner data.
   const lines = [...harness.logs, ...ok.logs];
   assert.ok(lines.length > 0);
+  // pino's own fields (the clock, the pid, the host, the request counter and
+  // the response time) are numbers the logger makes, not learner data, and a
+  // bare "435" can turn up in their digits by chance. Each is checked for its
+  // own shape, then everything else on the line is searched.
+  const learnerSide = lines.map((line) => {
+    const {
+      level,
+      time,
+      pid,
+      hostname: host,
+      reqId,
+      responseTime,
+      ...rest
+    } = JSON.parse(line) as Record<string, unknown>;
+    assert.ok(level === 30 || level === 50, line);
+    assert.ok(
+      typeof time === 'number' && time >= started && time <= Date.now(),
+      line,
+    );
+    assert.equal(pid, process.pid, line);
+    assert.equal(host, hostname(), line);
+    assert.match(String(reqId), /^req-\d+$/, line);
+    if (rest.msg === 'request completed')
+      assert.equal(typeof responseTime, 'number', line);
+    else assert.equal(responseTime, undefined, line);
+    return JSON.stringify(rest);
+  });
   for (const secret of ['435', '2027-01-09', plus(today(), 5), user])
     assert.equal(
-      lines.join('\n').includes(secret),
+      learnerSide.join('\n').includes(secret),
       false,
       `log holds ${secret}`,
     );
