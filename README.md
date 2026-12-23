@@ -15,7 +15,7 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Web: http://localhost:3000. API: http://127.0.0.1:3001/health (returns `{ "status": "ok" }`). `GET /v1/me` with `Authorization: Bearer <Supabase access token>` returns the caller's profile as `{ "id": "<uuid>", "profile": { "createdAt": "<ISO date>", "updatedAt": "<ISO date>" } }`, creating the profile on the first call; a missing or invalid token gets 401 `{ "code": "unauthorized", "message": "Authentication required.", "requestId": "..." }`. Without `DATABASE_URL`, an authenticated `GET /v1/me` returns 503 `{ "code": "service_unavailable", "message": "Profile storage is not configured.", "requestId": "..." }`.
+Web: http://localhost:3000. API: http://127.0.0.1:3001/health (returns `{ "status": "ok" }`). `GET /health/db` is public too: it answers `{ "status": "ok" }` once the database answers a `select 1`, `{ "status": "unavailable" }` (503) without one, and `{ "status": "rate_limited" }` (429) past 30 checks a minute; see [monitoring](docs/monitoring.md). `GET /v1/me` with `Authorization: Bearer <Supabase access token>` returns the caller's profile as `{ "id": "<uuid>", "profile": { "createdAt": "<ISO date>", "updatedAt": "<ISO date>" } }`, creating the profile on the first call; a missing or invalid token gets 401 `{ "code": "unauthorized", "message": "Authentication required.", "requestId": "..." }`. Without `DATABASE_URL`, an authenticated `GET /v1/me` returns 503 `{ "code": "service_unavailable", "message": "Profile storage is not configured.", "requestId": "..." }`.
 
 The caller's private preferences live at `/v1/me/preferences`, scoped only by the verified token; any user id in the query, body or headers is ignored or rejected:
 
@@ -91,6 +91,8 @@ CI runs the same checks using the lockfile. `pnpm format` formats the repository
 - `packages/ui`: shared React components.
 - `content`: the reviewed Front-End roadmap inventory (`front-end-development.inventory.json`) and its README.
 - `docs`: architecture notes. The PRD, technical design, and backlog in the project root are the source of truth.
+
+Operations: [backup and restore drill](docs/backup-restore.md), [monitoring](docs/monitoring.md), [cost guard](docs/cost-guard.md), [beta kit](docs/beta.md) and the [rights review](docs/rights-review.md) (#42).
 
 See [architecture](docs/architecture.md) for the hybrid architecture and grading boundary. Tailwind/shadcn is future work. The [deploy guide](docs/deploy.md) explains how to host the web app on Vercel, the API on Render and the database on Supabase.
 

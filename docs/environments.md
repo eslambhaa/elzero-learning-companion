@@ -1243,3 +1243,31 @@ drop function grading_private.check_target(uuid, uuid);
 delete from drizzle.__drizzle_migrations where created_at = 1767312000000;
 commit;
 ```
+
+### Public sequence grants migration
+
+Migration `0043_public_sequence_grants` (#112, part 112c item 3) follows `0042_assignment_results` (journal index 43, `when` 1767398400000), after 0035 to 0042. If main moves, renumber it. It does one thing: `revoke all on all sequences in schema public from public, anon, authenticated;`. Supabase's default privileges give `anon` and `authenticated` every privilege on each new sequence in `public`, and no earlier migration took them back for the identity sequence of `public.manual_review_audit` (`public.manual_review_audit_id_seq`, 0017). Its rows are written only by security definer functions, so no client role needs it; with the grant, a client role could read the sequence and learn how many review audit rows exist. The catalog test `packages/database/src/rls-catalog.test.ts` builds the database under Supabase-like default privileges and now fails on any client privilege on a sequence. No table, column, function, policy or other grant changes, nothing is backfilled, and `service_role` and `elzero_api` keep what they have. It does not change default privileges, so a sequence added to `public` later gets Supabase's `anon` and `authenticated` grants again; the catalog test fails on that, and the migration that adds it must revoke them. The migration runs in one transaction. **It is not applied until the owner's final approval**, and the team never applies it.
+
+Deploy window: none needed; the app never uses the sequence from a client role. Apply it together with every other pending migration from 0035 onward, in one `db:migrate` run, in number order. Never apply 0043 ahead of a lower-numbered migration that is not yet applied (0035 to 0042): Drizzle runs only migrations whose `when` is later than the newest recorded one, so a lower number applied after 0043 is skipped for good.
+
+Owner steps: the same one run as for 0042 above (`MIGRATION_DATABASE_URL='<your owner connection string>' pnpm --filter @elzero/database db:migrate`, typed by you, never pasted into chat or a file), then this check:
+
+```sql
+select c.oid::regclass, r.role,
+  has_sequence_privilege(r.role, c.oid, 'usage, select, update') as can_use
+from pg_class c join pg_namespace n on n.oid = c.relnamespace
+cross join (values ('anon'), ('authenticated')) as r(role)
+where c.relkind = 'S' and n.nspname = 'public'
+order by 1, 2;
+```
+
+Every row shows `can_use` `false`.
+
+To reverse it (not advised; nothing in the app needs the grant), run from the owner connection:
+
+```sql
+begin;
+grant all on sequence public.manual_review_audit_id_seq to anon, authenticated;
+delete from drizzle.__drizzle_migrations where created_at = 1767398400000;
+commit;
+```

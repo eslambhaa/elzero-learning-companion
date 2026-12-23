@@ -510,9 +510,12 @@ export const pagesWake = {
   trees: {
     // re-taken for #40 40b/40c (the new e2e workflow), again for its round-2
     // step that prints the failed tests' page snapshots, and again for its
-    // actions pinned to commit SHAs
+    // actions pinned to commit SHAs; re-taken for #42 42c + 42e (uptime.yml,
+    // beta-report.md issue template), again for the #42 round-2 fix
+    // (uptime.yml actions pinned to commit SHAs); again for #40 round 3
+    // (both merged, and the checks workflow's pnpm audit step)
     '../../../.github/':
-      '02a83d1761ce59d469fad0bb087666d9469c7af329288b409a3f6c75ccf6b0cf',
+      '09407ef3181fb5ba4ec24100753d3d7e755d39af9eb24094882d7b011b270142',
     // packages/ and apps/api/ re-taken for #187 187c (lesson instance);
     // packages/ again for the 187c review fix (stage check first); both
     // again for #125 125a (JavaScript exercises, 0041) after merging #206.
@@ -520,9 +523,17 @@ export const pagesWake = {
     // round-2 fix (check jobs answer 503 before 0042); both again for #125
     // 125b (react-render kind and React sample definitions in
     // packages/shared, React criterion test in apps/api) after merging #209;
-    // again for #112 112d (drizzle-orm ^0.45.2 in packages/database)
+    // again for #40 40f + #112 112c (data-export store, rls-catalog test,
+    // migration 0043_public_sequence_grants and the journal follower lists);
+    // again for its round-2 fix (export values as stored, practical
+    // feedback, two-learner seed, a note on the catalog query's case);
+    // again for #42 42a + 42c (official-claim check in the content inventory,
+    // the health store and the /health/db response schema); again for the
+    // #40 round-3 fix (export membership left to each community read) after
+    // merging #212; again for #112 112d (drizzle-orm ^0.45.2 in
+    // packages/database) after merging #213
     '../../../packages/':
-      'a4a524403046899343c4c75d8924455f82162648857b2e947023f723dfe36fc8',
+      '4430700dbe9903c5b1c520c29123d78c20975163d5ea6fb503b6828d36e92aca',
     '../../../supabase/':
       '4bcc8e6cb20c752fa28e514617aac75b35f1084f64650eeb07d6c9c6b3c155c2',
     // apps/api/ re-taken for #112 112a + 112b (security hooks, log safety,
@@ -530,9 +541,15 @@ export const pagesWake = {
     // logs, B8); re-taken for #41 41b (check and review results), again for
     // its round-2 fix (check jobs answer 503 before 0042), and again after
     // merging #208 (41b round 3); again for #125 125b (React criterion
-    // test) after merging #209
+    // test) after merging #209; again for #40 + #112 (40a/40e/40f/112c:
+    // GET /v1/me/export, route authz, log redaction, static guards); again
+    // for #42 42b + 42c (GET /health/db and the ops script and docs tests);
+    // again for the #42 round-2 fix (child environment, cleanup and SHA-pin
+    // tests); again after merging #212 into #40 (both app.ts options,
+    // GET /health/db in the route authz matrix); again for #40 round 3
+    // (acceptance-map test: E2E spec evidence)
     '../../api/':
-      'b846697cd8f0bb30dfb87cdf906a67d9c721f8a4600dc01bc0362994d41b698a',
+      'e33ddd48de84cdfdb12b360b35be6fbfbcadbb06141743ec2706e73d689c2224',
     './dashboard/':
       '9a27a2ae201c54854e3af981780b245bd3fbc9d536e726c57dccbc8b3bfa4c87',
     './profile/':
@@ -551,11 +568,13 @@ export const pagesWake = {
   // re-taken for #41 41b (check and review results) after merging #207,
   // then for #125 125b after merging #209 (react-check.ts,
   // sandbox/react-runtime.generated.ts, js-check.ts and the check runner's
-  // React path)
+  // React path), then for #40 40f (data-export.ts, data-export-button.tsx,
+  // data-export/route.ts and the settings export row), then for its round-2
+  // fix (the export button keeps focus and shows failures as alerts)
   // re-taken for #40 40c (shell.tsx, styles.css, and the lesson and
   // assignment segment layouts that give those pages a title), again for
-  // the 40c phone scroll padding in styles.css
-  webTree: 'd19e3a3e90628f2141d46f77a9f80d19fc92c68697c40f911582e98587e75535',
+  // the 40c phone scroll padding in styles.css, again after merging #213
+  webTree: '9d0c9157de1497e6774ba975f09bda0586b3019b4c99e4a1eaedaee737f23197',
 } as const;
 
 /** planner-view.test.ts */
@@ -581,9 +600,10 @@ export const profileView = {
     // re-taken for 183c
     './progress/':
       '7d920480793ed7b8cd18c14e3e56f576780cc3bf9002ee786a5acb55c126862a',
-    // re-taken for 183c
+    // re-taken for 183c, then for #40 40f (the export button and the
+    // export and deletion copy)
     './settings/':
-      'c3e8ca88e116fc50323f56e89088efc10a84725e3cf999146cba1bd49d38b56e',
+      '623ba2b1f16819e63215ef63ef6e193c7c73d93bb8818dea685bf0ddc2bc3e42',
   },
   /** styles.css up to '\nbody {' (:root and the dark tokens) */
   stylesTokens:

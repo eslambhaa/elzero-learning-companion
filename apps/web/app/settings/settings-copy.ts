@@ -45,9 +45,20 @@ export const settingsText = {
     communityFailed: 'Community status could not be loaded.',
     manage: 'Manage visibility',
     exportLabel: 'Export your data',
-    exportText: 'Not available yet.',
+    // #40 40f (AC-16): the export button and its status line.
+    exportText: 'Download a copy of your data as a file.',
+    exportButton: 'Download my data',
+    exportPreparing: 'Preparing your file…',
+    exportDone: 'Your file is downloading.',
+    exportErrors: {
+      unauthenticated: 'Your session has ended. Sign in again.',
+      unavailable: 'The export is not available right now. Try again later.',
+      failed: 'Your data could not be exported. Try again.',
+    },
     deleteLabel: 'Delete your account',
-    deleteText: 'Not available from the app yet.',
+    // Account deletion is an owner step (docs/account-deletion.md); the
+    // contact address and the period are added by the owner later.
+    deleteText: 'Email the site owner to delete your account.',
     privacy:
       'This page never shows your email or name, and your settings are never shared with other learners.',
     zone: 'Time zone',
@@ -114,9 +125,17 @@ export const settingsText = {
     communityFailed: 'تعذّر تحميل حالة المجتمع.',
     manage: 'إدارة الظهور',
     exportLabel: 'تصدير بياناتك',
-    exportText: 'غير متاح بعد.',
+    exportText: 'نزّل نسخة من بياناتك في ملف.',
+    exportButton: 'تنزيل بياناتي',
+    exportPreparing: 'جارٍ تجهيز الملف…',
+    exportDone: 'بدأ تنزيل الملف.',
+    exportErrors: {
+      unauthenticated: 'انتهت جلستك. سجّل الدخول مرة أخرى.',
+      unavailable: 'التصدير غير متاح الآن. حاول لاحقًا.',
+      failed: 'تعذّر تصدير بياناتك. حاول مرة أخرى.',
+    },
     deleteLabel: 'حذف الحساب',
-    deleteText: 'غير متاح من التطبيق بعد.',
+    deleteText: 'راسل صاحب الموقع لحذف حسابك.',
     privacy:
       'لا تعرض هذه الصفحة بريدك الإلكتروني أو اسمك، ولا ترسل إعداداتك إلى أي متعلم آخر.',
     zone: 'المنطقة الزمنية',

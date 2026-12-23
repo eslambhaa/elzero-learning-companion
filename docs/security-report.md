@@ -73,6 +73,8 @@ Checked on Dec 23, 2026 with `pnpm audit --prod` (pnpm 11.25.0) on `abdy/release
 
 After the changes `pnpm audit --prod` reports only the zod finding.
 
+From #40 round 3 the CI `checks` job runs `pnpm audit --prod --audit-level high` right after the install (`.github/workflows/ci.yml`), so a new high or critical advisory in a production dependency fails the build. The zod exception above is the only one, ignored by its advisory ID alone (`audit.ignore: [GHSA-mrhx-c7xc-m3w5]` in `pnpm-workspace.yaml`, with the reason in a comment there); any other zod advisory still fails. Checked on the merged tree (`abdy/release` f31d47c plus this branch): exit 0, "1 high (1 ignored)". Remove the entry with the zod 4 upgrade.
+
 Unused packages (item 22): every dependency in the six package manifests was checked against the files that import it (a one-off search, no tool kept). Each one is imported by its package, is a command or type package the package's scripts use (`eslint`, `prettier`, `turbo`, `typescript`, `typescript-eslint`, `tsx`, `@types/*`), or is a required peer (`@supabase/supabase-js` for `@supabase/ssr`; `react-dom` for `next`). Nothing was removed.
 
 New development tools, approved with the final approval: `@playwright/test` 1.66.1 (Apache-2.0), `@axe-core/playwright` 4.14.1 (MPL-2.0, with `axe-core` 4.14.1, MPL-2.0) and `autocannon` 9.0.0 (MIT), all at the repository root and never shipped to the web or API.

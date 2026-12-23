@@ -2,6 +2,7 @@ import {
   createAssignmentStore,
   createCodeDraftStore,
   createContentAdminStore,
+  createDataExportStore,
   createDatabase,
   createGradingJobStore,
   createHabitsStore,
@@ -30,6 +31,7 @@ import {
   createAnalyticsStore,
   createPlannerStore,
   createMilestoneStore,
+  createHealthStore,
 } from '@elzero/database';
 import { createApp } from './app.js';
 import { authConfigFromSupabaseUrl } from './auth.js';
@@ -54,6 +56,7 @@ const app = createApp({
   logLevel: logLevel(process.env),
   contentAdmin: database && createContentAdminStore(database.db),
   profiles: database && createProfileStore(database.db),
+  dataExport: database && createDataExportStore(database.db),
   preferences: database && createPreferenceStore(database.db),
   roadmap: database && createRoadmapStore(database.db),
   releaseHistory: database && createReleaseHistoryStore(database.db),
@@ -85,6 +88,7 @@ const app = createApp({
   analytics: database && createAnalyticsStore(database.db),
   planner: database && createPlannerStore(database.db),
   milestones: database && createMilestoneStore(database.db),
+  health: database && createHealthStore(database.db),
 });
 if (!auth) {
   app.log.warn(

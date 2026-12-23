@@ -244,7 +244,7 @@ Run this check again after every migration you apply (Step 2, Future migrations)
 
 ### Check the running site
 
-1. `https://<render-service>.onrender.com/health` returns `{"status":"ok"}`.
+1. `https://<render-service>.onrender.com/health` returns `{"status":"ok"}`, and `/health/db` returns `{"status":"ok"}` once the API reaches the database. To watch both, see [monitoring](monitoring.md).
 2. Open the Vercel URL. The welcome page loads.
 3. On `/login` of the main staging URL (not a preview), sign in with Google, then sign out and sign in with GitHub. Each should land on `/onboarding` the first time, then `/dashboard`.
 4. Finish onboarding, reload, and check the settings stayed.
