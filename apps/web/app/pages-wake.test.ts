@@ -2995,7 +2995,8 @@ const d183Modules = {
 
 test('D-copy: the admin and community waking copy hold exactly the two keys, in both languages, Arabic letters and no digits', async () => {
   for (const name of ['admin', 'community'] as const) {
-    const copy = await exported<Copy>(...d183Modules[name]);
+    const [path, name_] = d183Modules[name];
+    const copy = await exported<Copy>(path, name_);
     for (const locale of locales) {
       assert.deepEqual(
         copy[locale],
@@ -3364,7 +3365,7 @@ test('D2: each admin page passes every read to adminWaking right after its Promi
     assert.equal(src.split('adminWaking(').length - 1, 1, page.label);
     assert.match(
       src,
-      /^import \{ adminWaking \} from '(\.\.\/)+admin-waking';$/m,
+      /^import \{ adminWaking \} from '(\.\/|(\.\.\/)+)admin-waking';$/m,
       page.label,
     );
   }

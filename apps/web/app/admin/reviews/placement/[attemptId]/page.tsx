@@ -1,6 +1,7 @@
 import { placementAttemptIdSchema } from '@elzero/shared';
 import { getAdminMe, getPlacementReview } from '../../../../api-client';
 import { getPreferences } from '../../../../server-preferences';
+import { adminWaking } from '../../../admin-waking';
 import { AdminNav } from '../../../admin-nav';
 import { adminCopy } from '../../../copy';
 import { adminPlacementReviewsCopy } from '../../../placement-reviews-copy';
@@ -33,6 +34,8 @@ export default async function AdminPlacementReview({
     getPlacementReview(attemptId),
   ]);
   const t = adminPlacementReviewsCopy[locale];
+  const waking = await adminWaking(locale, t.review.title, [me, result]);
+  if (waking) return waking;
   const reviewer = me.ok && me.data.roles.reviewer;
   const valid = placementAttemptIdSchema.safeParse(attemptId).success;
   return (

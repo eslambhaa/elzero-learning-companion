@@ -4,6 +4,7 @@ import {
   getModerationQueue,
 } from '../../api-client';
 import { getPreferences } from '../../server-preferences';
+import { adminWaking } from '../admin-waking';
 import { AdminNav } from '../admin-nav';
 import { adminCopy } from '../copy';
 import { adminModerationCopy } from '../moderation-copy';
@@ -45,6 +46,8 @@ export default async function AdminModeration(props: {
     getModerationHolds(),
   ]);
   const t = adminModerationCopy[locale];
+  const waking = await adminWaking(locale, t.title, [me, queue, holds]);
+  if (waking) return waking;
   const moderator = me.ok && me.data.roles.moderator;
   return (
     <div className="admin-page admin-content">

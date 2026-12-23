@@ -676,6 +676,14 @@ type Piece = {
   digest: string;
   what: string;
 };
+// 183d adds the waking gate right after the reads; the slice is compared
+// without it (exactly one gate).
+const withoutWaking = (text: string) => {
+  const gate =
+    /\n {2}const waking = await adminWaking\([^;]*\);\n {2}if \(waking\) return waking;/g;
+  assert.equal(text.match(gate)?.length, 1, 'the 183d waking gate, once');
+  return text.replace(gate, '');
+};
 const rolesPageSrc = './admin/roles/page.tsx';
 const auditPageSrc = './admin/audit/page.tsx';
 const rolesView = './admin/roles/roles-view.tsx';
@@ -699,6 +707,7 @@ const pieces: Piece[] = [
     from: 'export async function generateMetadata()',
     to: 'const holders = admin ? result : null;',
     inclusive: true,
+    normal: withoutWaking,
     digest: adminRolesRestyle.pieces[0],
   },
   {
@@ -714,6 +723,7 @@ const pieces: Piece[] = [
     from: 'export async function generateMetadata()',
     to: "cursor !== null && feed?.ok === false && feed.error === 'invalid_request';",
     inclusive: true,
+    normal: withoutWaking,
     digest: adminRolesRestyle.pieces[2],
   },
   {

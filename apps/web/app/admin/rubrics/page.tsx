@@ -2,6 +2,7 @@ import { getAdminMe, getRubricVersions } from '../../api-client';
 import { getPreferences } from '../../server-preferences';
 import { adminActionsCopy } from '../actions-copy';
 import { ActionsRefusal, refusalOf } from '../actions-refusal';
+import { adminWaking } from '../admin-waking';
 import { AdminNav } from '../admin-nav';
 import { adminCopy } from '../copy';
 import { RubricsView } from './rubrics-view';
@@ -20,6 +21,8 @@ export default async function AdminRubrics() {
     getRubricVersions(),
   ]);
   const t = adminActionsCopy[locale].rubrics;
+  const waking = await adminWaking(locale, t.title, [me, rubrics]);
+  if (waking) return waking;
   const refusal = refusalOf(me);
   return (
     <div className="admin-page admin-content">

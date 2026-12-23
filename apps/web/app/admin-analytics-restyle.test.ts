@@ -748,6 +748,19 @@ const viewSrc = './admin/analytics/analytics-view.tsx';
 const loadingSrc = './admin/analytics/loading.tsx';
 const pageEdits: Edit[] = [
   edit("import { adminCopy } from '../copy';", '', 1, 'the ../copy import'),
+  // 183d: the waking gate right after the reads, and its import.
+  edit(
+    "import { adminWaking } from '../admin-waking';",
+    '',
+    1,
+    'the 183d ../admin-waking import',
+  ),
+  edit(
+    'const waking = await adminWaking(locale, t.title, [me, result]); if (waking) return waking;',
+    '',
+    1,
+    'the 183d waking gate',
+  ),
   edit(
     [
       '<div className="admin-page admin-content">',
