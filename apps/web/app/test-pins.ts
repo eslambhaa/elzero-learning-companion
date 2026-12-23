@@ -513,9 +513,10 @@ export const pagesWake = {
     // actions pinned to commit SHAs; re-taken for #42 42c + 42e (uptime.yml,
     // beta-report.md issue template), again for the #42 round-2 fix
     // (uptime.yml actions pinned to commit SHAs); again for #40 round 3
-    // (both merged, and the checks workflow's pnpm audit step)
+    // (both merged, and the checks workflow's pnpm audit step); again for
+    // #112 112e (history-scan.yml, the manual full-history secret scan)
     '../../../.github/':
-      '09407ef3181fb5ba4ec24100753d3d7e755d39af9eb24094882d7b011b270142',
+      '8ac47ec5913205dda3aaddb241f8b93ba10dc0c0a96555dd0052e16bc942a321',
     // packages/ and apps/api/ re-taken for #187 187c (lesson instance);
     // packages/ again for the 187c review fix (stage check first); both
     // again for #125 125a (JavaScript exercises, 0041) after merging #206.
@@ -547,9 +548,10 @@ export const pagesWake = {
     // again for the #42 round-2 fix (child environment, cleanup and SHA-pin
     // tests); again after merging #212 into #40 (both app.ts options,
     // GET /health/db in the route authz matrix); again for #40 round 3
-    // (acceptance-map test: E2E spec evidence)
+    // (acceptance-map test: E2E spec evidence); again for #112 112e + #42
+    // 42f (security-report-docs.test.ts: the report and release gate test)
     '../../api/':
-      'e33ddd48de84cdfdb12b360b35be6fbfbcadbb06141743ec2706e73d689c2224',
+      'dc40463a6180181affd6cb478bb6535402bd111fae5f1f9e7f1b6db60750011a',
     './dashboard/':
       '9a27a2ae201c54854e3af981780b245bd3fbc9d536e726c57dccbc8b3bfa4c87',
     './profile/':
