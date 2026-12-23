@@ -197,12 +197,12 @@ test('AC18: lesson keys are looked up, so JavaScript keeps 3 digits and React ro
     [
       'reactjs.assignments-01-06',
       'reactjs.assignments-07-10',
-      'reactjs.lessons-11-20',
+      'reactjs.lessons-11-84',
     ],
   );
   assert.equal(links(react[1]!.body)[0]?.href, '/learn/reactjs.lesson-07');
   const trailing = react[2]!.body;
-  assert.match(textOf(trailing), new RegExp(`Lessons 11${DASH}20`));
+  assert.match(textOf(trailing), new RegExp(`Lessons 11${DASH}84`));
   assert.deepEqual(
     links(trailing).map((entry) => entry.href),
     ['/learn/reactjs.lesson-11'],
