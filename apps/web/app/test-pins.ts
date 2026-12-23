@@ -490,13 +490,14 @@ export const pagesWake = {
     '../../../.github/':
       '766473b8f4cc4d45f71574e68ae0815aad2cd0956092b159a0fcc7cf84276c92',
     // packages/ and apps/api/ re-taken for #187 187c (lesson instance);
-    // packages/ again for the 187c review fix (stage check first).
+    // packages/ again for the 187c review fix (stage check first); both
+    // again for #125 125a (JavaScript exercises, 0041) after merging #206.
     '../../../packages/':
-      '31382445e2af802232e62b4b81933278469639cfb087b59a97b1178b623062b4',
+      '50f2dd7d814f392978718dc4d3330226e3e6923dfee54a13de91693034b0b8fc',
     '../../../supabase/':
       '4bcc8e6cb20c752fa28e514617aac75b35f1084f64650eeb07d6c9c6b3c155c2',
     '../../api/':
-      'e7dcad4e9f51a41cccb431d8870bc58c46a961fa4e04ed781036a52a691548b3',
+      '27ada4fe82962feef51228a9d88f748dd0ae6ac1eaef3b52670eacbce0538c0e',
     './dashboard/':
       '9a27a2ae201c54854e3af981780b245bd3fbc9d536e726c57dccbc8b3bfa4c87',
     './profile/':
@@ -505,11 +506,13 @@ export const pagesWake = {
   /**
    * treeDigest('./', keep): apps/web/app/ minus *.test.ts(x), the six
    * changedFiles and this file (test-pins.ts is test data, kept out like the
-   * tests, so a pin change never re-takes this digest)
+   * tests, so a pin change never re-takes this digest). Re-taken for #125
+   * 125a (js-check.ts and the check runner's JavaScript field).
    */
   // re-taken for 183c, then for 187c after merging #204, then for #117 117b
-  // after merging #204 and #206 (the placement practical web files)
-  webTree: 'ff9238f1f61d7eb7ba9bd084299bf8bcc1f863efd26d00447047d5b3f66e97d0',
+  // after merging #204 and #206 (the placement practical web files), then for
+  // #125 125a after merging #203 (js-case-reason.tsx added)
+  webTree: 'a0027fea83baff0b6b30a3e1d9d0b3051fa2e757f415d738ba0506624c639c7a',
 } as const;
 
 /** planner-view.test.ts */

@@ -1,6 +1,9 @@
 import { z } from 'zod';
 
-// A learner's private HTML/CSS editor draft for one assignment (#126). Both
+// A learner's private editor draft for one assignment (#126). A JavaScript
+// exercise (#125) adds `script`: a PUT may leave it out (an HTML/CSS editor,
+// or an older web build), which keeps the stored script, and a draft without
+// one reads back without the key, so the #126 contracts are unchanged. The
 // fields may be empty, which clears the draft (the server keeps the emptied
 // draft with a new version). The draft is inert text: the API stores and
 // returns it, never parses, renders or runs it. PostgreSQL text cannot hold
@@ -33,6 +36,7 @@ export const codeDraftPutSchema = z
   .object({
     html: codeDraftFieldSchema,
     css: codeDraftFieldSchema,
+    script: codeDraftFieldSchema.optional(),
     baseVersion: z.number().int().min(0).max(CODE_DRAFT_MAX_VERSION),
   })
   .strict();
@@ -41,6 +45,7 @@ export const codeDraftSchema = z
   .object({
     html: codeDraftFieldSchema,
     css: codeDraftFieldSchema,
+    script: codeDraftFieldSchema.nullable().optional(),
     version: z.number().int().min(0).max(CODE_DRAFT_MAX_VERSION),
     updatedAt: z.string().datetime().nullable(),
   })

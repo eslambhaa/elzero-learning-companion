@@ -16,6 +16,19 @@
 // - css-property: property, value? (a style rule, also inside @media or
 //   @supports, declares the property; with value, the normalized value).
 //
+// JavaScript kinds (#125, format 'js'). The learner's JS runs only in a Web
+// Worker inside the sandboxed check frame (apps/web/app/js-check.ts); the
+// result is unverified feedback, like every browser check:
+// - js-console: expectLines, match (the program's console.log lines equal
+//   expectLines; with 'trimmed', each line is compared trimmed).
+// - js-call: name, args, expect (a top-level function `name` of the program,
+//   called with the JSON args, returns a value deep-equal to the JSON
+//   expect).
+// - js-throws: name, args (calling the function throws).
+// A name is an identifier from this catalog, never from the learner. A
+// definition's format is 'html-css' (the default, DOM and CSS kinds only) or
+// 'js' (JavaScript kinds only).
+//
 // One id names one criterion: the same id in two definitions, or a reused
 // generic id, must have identical labels and check, so the server can find a
 // label by id alone.
@@ -49,6 +62,53 @@ const cssValueSchema = z
   // eslint-disable-next-line no-control-regex
   .regex(/^[^\u0000-\u001f\u007f-\u009f\u2028\u2029<>&"'\\]+$/);
 const countSchema = z.number().int().min(0).max(100);
+
+// JSON data for js-call and js-throws: null, booleans, finite numbers,
+// strings, arrays and plain objects, at most 8 levels deep. Nothing else
+// (undefined, NaN, Infinity, functions, dates, maps) is JSON.
+export type JsonValue =
+  null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue };
+function isJson(value: unknown, depth: number): boolean {
+  if (depth > 8) return false;
+  if (value === null || typeof value === 'boolean') return true;
+  if (typeof value === 'number') return Number.isFinite(value);
+  if (typeof value === 'string') return value.length <= 1000;
+  if (Array.isArray(value))
+    return value.length <= 50 && value.every((v) => isJson(v, depth + 1));
+  if (typeof value !== 'object') return false;
+  const proto: unknown = Object.getPrototypeOf(value);
+  if (proto !== Object.prototype && proto !== null) return false;
+  const entries = Object.entries(value);
+  return (
+    entries.length <= 50 &&
+    entries.every(([key, v]) => key.length <= 100 && isJson(v, depth + 1))
+  );
+}
+const jsonSchema = z.custom<JsonValue>((value) => isJson(value, 0), {
+  message: 'Not a JSON value',
+});
+// Words that cannot name a function (or that typeof could not look up).
+const reservedWords = new Set(
+  (
+    'await break case catch class const continue debugger default delete do ' +
+    'else enum export extends false finally for function if implements import ' +
+    'in instanceof interface let new null package private protected public ' +
+    'return static super switch this throw true try typeof var void while ' +
+    'with yield arguments eval undefined NaN Infinity'
+  ).split(' '),
+);
+// The name of a function the learner's program defines. It is written into
+// the worker source as an identifier, so only identifier text passes, and
+// the harness's own names (__elzero...) are refused.
+export const jsNamePattern = /^[A-Za-z_$][\w$]*$/;
+const jsNameSchema = z
+  .string()
+  .min(1)
+  .max(60)
+  .regex(jsNamePattern)
+  .refine((name) => !reservedWords.has(name), 'Reserved word')
+  .refine((name) => !name.startsWith('__elzero'), 'Reserved name');
+const jsArgsSchema = z.array(jsonSchema).max(10);
 
 const checkKindSchema = z.discriminatedUnion('kind', [
   z
@@ -99,6 +159,28 @@ const checkKindSchema = z.discriminatedUnion('kind', [
       value: cssValueSchema.optional(),
     })
     .strict(),
+  z
+    .object({
+      kind: z.literal('js-console'),
+      expectLines: z.array(z.string().max(1000)).max(200),
+      match: z.enum(['exact', 'trimmed']),
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal('js-call'),
+      name: jsNameSchema,
+      args: jsArgsSchema,
+      expect: jsonSchema,
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal('js-throws'),
+      name: jsNameSchema,
+      args: jsArgsSchema,
+    })
+    .strict(),
 ]);
 
 export const checkSchema = checkKindSchema.superRefine((check, ctx) => {
@@ -113,6 +195,16 @@ export const checkSchema = checkKindSchema.superRefine((check, ctx) => {
     ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'min > max' });
 });
 export type Check = z.infer<typeof checkSchema>;
+
+// The kinds a 'js' definition uses; every other kind needs a DOM.
+export const jsCheckKinds = ['js-console', 'js-call', 'js-throws'] as const;
+export const isJsCheck = (check: Check) =>
+  (jsCheckKinds as readonly string[]).includes(check.kind);
+
+// The exercise format of a definition (#125): 'html-css' (the default) or
+// 'js'. React ('react') comes with #125 part 125b.
+export const checkFormatSchema = z.enum(['html-css', 'js']);
+export type CheckFormat = z.infer<typeof checkFormatSchema>;
 
 // The format of every criterion id, in the catalog and in stored jobs.
 export const criterionIdPattern = /^[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -130,6 +222,7 @@ export type CheckCriterion = z.infer<typeof checkCriterionSchema>;
 export const checkDefinitionSchema = z
   .object({
     assignmentKey: contentKeySchema,
+    format: checkFormatSchema.optional(),
     criteria: z
       .array(checkCriterionSchema)
       .min(1)
@@ -140,7 +233,22 @@ export const checkDefinitionSchema = z
         'Repeated criterion id',
       ),
   })
-  .strict();
+  .strict()
+  .superRefine((definition, ctx) => {
+    // A js definition runs in a worker with no DOM; an html-css one never
+    // runs the learner's JavaScript.
+    const js = definition.format === 'js';
+    definition.criteria.forEach((criterion, c) => {
+      if (isJsCheck(criterion.check) !== js)
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: js
+            ? 'A js definition takes JavaScript kinds only'
+            : 'A JavaScript kind needs format js',
+          path: ['criteria', c, 'check'],
+        });
+    });
+  });
 export type CheckDefinition = z.infer<typeof checkDefinitionSchema>;
 
 // The 6 generic structure checks of #20, used when an assignment has no
@@ -289,6 +397,77 @@ export const assignmentCheckCatalog: AssignmentCheckCatalog =
           },
         ],
       },
+      // #125 125a: three sample JavaScript definitions, our own words (no
+      // Elzero task text, #9 rights rule). Pending the owner's content
+      // review, like the #109 definitions.
+      {
+        assignmentKey: 'javascript.assignment-001',
+        format: 'js',
+        criteria: [
+          {
+            id: 'js-logs-ten-then-twenty',
+            en: 'Prints 10, then 20, each on its own line',
+            ar: 'يطبع 10 ثم 20، كل رقم في سطر',
+            check: {
+              kind: 'js-console',
+              expectLines: ['10', '20'],
+              match: 'trimmed',
+            },
+          },
+        ],
+      },
+      {
+        assignmentKey: 'javascript.assignment-002',
+        format: 'js',
+        criteria: [
+          {
+            id: 'js-sum-two-numbers',
+            en: 'sum(2, 3) returns 5',
+            ar: 'الدالة sum(2, 3) تُرجع 5',
+            check: { kind: 'js-call', name: 'sum', args: [2, 3], expect: 5 },
+          },
+          {
+            id: 'js-sum-negative',
+            en: 'sum(-4, 4) returns 0',
+            ar: 'الدالة sum(-4, 4) تُرجع 0',
+            check: { kind: 'js-call', name: 'sum', args: [-4, 4], expect: 0 },
+          },
+        ],
+      },
+      {
+        assignmentKey: 'javascript.assignment-003',
+        format: 'js',
+        criteria: [
+          {
+            id: 'js-check-age-adult',
+            en: 'checkAge(20) returns "adult"',
+            ar: 'الدالة checkAge(20) تُرجع "adult"',
+            check: {
+              kind: 'js-call',
+              name: 'checkAge',
+              args: [20],
+              expect: 'adult',
+            },
+          },
+          {
+            id: 'js-check-age-child',
+            en: 'checkAge(9) returns "child"',
+            ar: 'الدالة checkAge(9) تُرجع "child"',
+            check: {
+              kind: 'js-call',
+              name: 'checkAge',
+              args: [9],
+              expect: 'child',
+            },
+          },
+          {
+            id: 'js-check-age-not-number',
+            en: 'checkAge("ten") throws an error',
+            ar: 'الدالة checkAge("ten") ترمي خطأ',
+            check: { kind: 'js-throws', name: 'checkAge', args: ['ten'] },
+          },
+        ],
+      },
     ],
   });
 
@@ -300,6 +479,17 @@ export function checksFor(
   return (
     catalog.definitions.find((d) => d.assignmentKey === assignmentKey)
       ?.criteria ?? genericCheckCriteria
+  );
+}
+
+// The exercise format of one assignment: its definition's, else html-css.
+export function formatFor(
+  assignmentKey: string,
+  catalog: AssignmentCheckCatalog = assignmentCheckCatalog,
+): CheckFormat {
+  return (
+    catalog.definitions.find((d) => d.assignmentKey === assignmentKey)
+      ?.format ?? 'html-css'
   );
 }
 

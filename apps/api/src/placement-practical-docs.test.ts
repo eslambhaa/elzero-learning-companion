@@ -48,7 +48,7 @@ const when = () =>
     }
   ).entries.find((e) => e.tag === '0040_placement_practical')?.when;
 
-test('AC26: docs/environments.md has a "Placement practical migration" section after every other migration section', () => {
+test('AC26: docs/environments.md has a "Placement practical migration" section after every other migration section (0041 aside)', () => {
   const headings = read('docs/environments.md')
     .split('\n')
     .filter((line) => /^#{1,6} /.test(line));
@@ -59,10 +59,11 @@ test('AC26: docs/environments.md has a "Placement practical migration" section a
   const migrations = headings
     .map((line, i) => [line, i] as const)
     .filter(([line]) => /^### .* migration\s*$/.test(line));
-  assert.equal(
-    migrations[migrations.length - 1][1],
-    mine,
-    'the last migration section',
+  assert.ok(
+    migrations.every(
+      ([line, i]) => i <= mine || /code drafts script/i.test(line),
+    ),
+    'the last migration section (0041 may follow)',
   );
 });
 

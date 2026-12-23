@@ -2,17 +2,21 @@ import { sql } from 'drizzle-orm';
 import type { Database, UserTransaction } from './index.js';
 import { evaluateStageAccess } from './stage-access.js';
 
-// One private HTML/CSS editor draft per learner and assignment (#126). The
+// One private editor draft per learner and assignment (#126). A JavaScript
+// exercise (#125, 0041) adds `script`, present only when one is stored. The
 // draft is inert text: it is stored and returned, never parsed or run.
 export type CodeDraft = {
   html: string;
   css: string;
+  script?: string;
   version: number;
   updatedAt: Date | null;
 };
+// A save without a script keeps the stored one.
 export type CodeDraftSave = {
   html: string;
   css: string;
+  script?: string;
   baseVersion: number;
 };
 export type CodeDraftReadResult =
@@ -24,6 +28,7 @@ export type CodeDraftSaveResult =
 type StoredDraft = {
   html: string;
   css: string;
+  script?: string | null;
   version: number;
   updatedAt: string | null;
 };
@@ -46,6 +51,7 @@ const empty: CodeDraft = { html: '', css: '', version: 0, updatedAt: null };
 const toDraft = (draft: StoredDraft): CodeDraft => ({
   html: draft.html,
   css: draft.css,
+  ...(typeof draft.script === 'string' && { script: draft.script }),
   version: draft.version,
   updatedAt: draft.updatedAt === null ? null : new Date(draft.updatedAt),
 });
@@ -112,6 +118,7 @@ export function createCodeDraftStore(db: Database) {
           .select({
             html: sql<string>`html`,
             css: sql<string>`css`,
+            script: sql<string | null>`script`,
             version: sql<number>`version`,
             updatedAt: sql<string>`updated_at`,
           })
@@ -125,6 +132,7 @@ export function createCodeDraftStore(db: Database) {
           draft: {
             html: row.html,
             css: row.css,
+            ...(typeof row.script === 'string' && { script: row.script }),
             version: Number(row.version),
             updatedAt: new Date(row.updatedAt),
           },
@@ -133,15 +141,17 @@ export function createCodeDraftStore(db: Database) {
     },
     // Saves only when baseVersion matches the stored version; otherwise the
     // result is a conflict carrying the stored draft, and nothing is written.
+    // Without a script the stored one is kept (0041's save_draft).
     async save(
       userId: string,
       assignmentKey: string,
-      { html, css, baseVersion }: CodeDraftSave,
+      { html, css, script, baseVersion }: CodeDraftSave,
     ): Promise<CodeDraftSaveResult> {
       checkUser(userId);
       if (
         !validField(html) ||
         !validField(css) ||
+        (script !== undefined && !validField(script)) ||
         !Number.isInteger(baseVersion) ||
         baseVersion < 0 ||
         baseVersion > maxVersion
@@ -155,7 +165,7 @@ export function createCodeDraftStore(db: Database) {
         const [row] = await tx
           .select({ result: sql<Saved>`result` })
           .from(
-            sql`code_drafts_private.save_draft(${userId}::uuid, ${assignmentKey}, ${html}, ${css}, ${baseVersion}::integer) as result`,
+            sql`code_drafts_private.save_draft(${userId}::uuid, ${assignmentKey}, ${html}, ${css}, ${script ?? null}::text, ${baseVersion}::integer) as result`,
           );
         const saved = row?.result;
         if (!saved) throw new Error('Code draft was not saved.');

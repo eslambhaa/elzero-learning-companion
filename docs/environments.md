@@ -1137,3 +1137,53 @@ revoke execute on function placement_attempts_private.practical_questions(uuid, 
 ```
 
 The practical routes then answer `500`, and theory placement keeps working. To turn it back on, run the same statement with `grant execute on function ... to elzero_api;` (`db:migrate` skips 0040 once it is recorded). Removing the feature for good needs a separate reviewed migration, in one transaction, that runs `drop table public.placement_practical_reviews, public.placement_practical_answers, placement_attempts_private.practical_audit;`, drops the seven functions and the two guard functions (the exact statements are in the migration's header), and removes the record with `delete from drizzle.__drizzle_migrations where created_at = 1767139200000;` (journal entry 40). It deletes the answers and reviews; placement results, unlocks and XP already recorded stay.
+
+### Code drafts script migration
+
+Migration `0041_code_drafts_script` (#125, part 125a; spec `.abdy/jobs/125/spec.md`) follows `0040_placement_practical` (journal index 41, `when` 1767225600000), after 0035 to 0040. If main moves, renumber it. It lets a JavaScript exercise keep the learner's script in the same private draft as the HTML and CSS of #126 (`0032_code_drafts`), so it follows the learner across devices. The script is inert text, never run or parsed by the database or the API: it runs only in the learner's own browser, in a Web Worker inside the sandboxed check frame, and its result is unverified feedback that never unlocks a stage (owner decision #20).
+
+What it adds:
+
+- `public.code_drafts.script`: `text`, null when the draft has none, at most 50,000 characters (like `html` and `css`). Learners read it through a column grant (`select (script)` for `authenticated`), and forced RLS with the existing select-own policy limits that read to their own rows. No role can write it directly.
+- `code_drafts_private.save_draft(uuid, text, text, text, text, integer)`: the #126 save with a script, `security definer` with an empty search path, revoked by signature from every role and granted to `elzero_api` only. A null script keeps the stored one (an HTML/CSS editor), a text script replaces it, and the #126 version and conflict rules count the script too.
+
+The #126 `code_drafts_private.save_draft(uuid, text, text, text, integer)` stays as it is, so an older API keeps working on a 0041 database and never touches the script. No existing table, column, grant, policy or function changes, and nothing is backfilled: existing drafts read back with `script = null`. The migration runs in one transaction, so a failure changes nothing. It goes to the owner for review before merge; **it is not applied until the owner's final approval**, and the team never applies it.
+
+Deploy window: merge, wait until both Render (API) and Vercel (web) show the new deploy live, then apply 0041 together with every other pending migration. Migration order: apply all pending migrations from 0035 onward together, in one `db:migrate` run, which applies them in number order. Never apply 0041 ahead of a lower-numbered migration that is not yet applied (0035 to 0040, or any other number below 0041): Drizzle's migrator runs only the migrations whose `when` is later than the newest one already recorded, so a lower number applied after 0041 is skipped for good while the run still prints `Migrations applied.` If one of them is not merged yet, wait for it, and apply them all in the same run once it is. Until 0041 is applied, the draft routes (`GET` and `PUT /v1/assignments/:id/draft`) answer `500 internal_error` (the new API reads and writes the script column), and the editor keeps every draft on the device and says "Not saved to your account yet. Kept on this device." until the account answers again; without `DATABASE_URL` they answer `503`. Checks are not affected.
+
+Owner steps:
+
+1. Review the PR: the migration (the column, its grant, the new function and its grants) and the editor's JavaScript check. Merge only after your yes.
+2. Wait until both deploys show live on Render and Vercel.
+3. In the project folder, get the merged code: `git checkout main && git pull`, then `pnpm install --frozen-lockfile`.
+4. Apply it, together with every other pending migration from 0035 onward, in this one run, with the owner connection, as in [deploy](deploy.md) (session pooler, port 5432). Type your own connection string where shown and never paste it into chat or a file in the repo:
+   `MIGRATION_DATABASE_URL='<your owner connection string>' pnpm --filter @elzero/database db:migrate`
+   It prints `Migrations applied.` On `Migrations failed`, nothing changed; send the team the error text without the connection string.
+5. Run `VERIFY_DATABASE_URL='<your owner connection string>' pnpm --filter @elzero/database verify:staging` and the checks below.
+
+Checks:
+
+```sql
+select c.relrowsecurity, c.relforcerowsecurity,
+  has_column_privilege('authenticated', 'public.code_drafts', 'script', 'SELECT') as learner_reads,
+  has_column_privilege('authenticated', 'public.code_drafts', 'script', 'UPDATE') as learner_writes,
+  has_column_privilege('elzero_api', 'public.code_drafts', 'script', 'UPDATE') as api_writes
+from pg_class c
+where c.oid = 'public.code_drafts'::regclass;
+
+select p.oid::regprocedure, p.prosecdef, p.proconfig,
+  has_function_privilege('elzero_api', p.oid, 'EXECUTE') as api,
+  has_function_privilege('authenticated', p.oid, 'EXECUTE') as learner
+from pg_proc p
+where p.oid = 'code_drafts_private.save_draft(uuid, text, text, text, text, integer)'::regprocedure;
+```
+
+The first returns `true`, `true`, `true`, `false` and `false`. The second returns one row with `prosecdef` `true`, `proconfig` `{search_path=""}`, `api` `true` and `learner` `false`. `pnpm --filter @elzero/database test` runs the synthetic fixture checks, which apply 0041 alone on the earlier database under hostile default privileges and compare the catalog and every row.
+
+To reverse it, first pause script saves and keep the data, from the owner connection:
+
+```sql
+revoke execute on function code_drafts_private.save_draft(uuid, text, text, text, text, integer) from elzero_api;
+```
+
+Draft saves then answer `500`, and the editor keeps drafts on the device; reads keep working. To turn saves back on, run `grant execute on function code_drafts_private.save_draft(uuid, text, text, text, text, integer) to elzero_api;` (`db:migrate` skips 0041 once it is recorded). Removing the script for good needs a separate reviewed migration, in one transaction, that runs `drop function code_drafts_private.save_draft(uuid, text, text, text, text, integer);` and `alter table public.code_drafts drop column script;` (this deletes every learner's scripts; HTML and CSS stay), after rolling the API back to a build without #125, and removes the record with `delete from drizzle.__drizzle_migrations where created_at = 1767225600000;` (journal entry 41).

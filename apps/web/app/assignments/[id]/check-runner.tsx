@@ -3,6 +3,7 @@ import React from 'react';
 import { Banner, Button, Card, StatusBadge } from '@elzero/ui';
 import {
   checksFor,
+  formatFor,
   gradingLimits,
   type CodeDraft as ServerDraft,
   type StoredCheckCriterion,
@@ -56,6 +57,16 @@ import {
   type CodeDraftSyncState,
   type CodeDraftSyncStatus,
 } from '../../code-draft-sync';
+import {
+  createJsRunGate,
+  jsCaseRows,
+  jsCheckDocument,
+  jsCheckText,
+  jsOutcome,
+  jsRunMessage,
+  type JsCaseResult,
+} from '../../js-check';
+import { JsCaseReason } from '../../js-case-reason';
 import type { Locale } from '../../preferences';
 import { CodeEditorField } from './code-editor';
 
@@ -180,7 +191,8 @@ function CodeDraftConflict({
   onResolve,
 }: {
   t: SyncText;
-  fields: { html: string; css: string };
+  // The fields the editor has: html and css, and script for a JS exercise.
+  fields: { html: string; css: string; script?: string };
   mine: CodeDraftContent;
   theirs: CodeDraftContent;
   heading: React.Ref<HTMLHeadingElement>;
@@ -209,22 +221,24 @@ function CodeDraftConflict({
         {versions.map(({ key, title, draft }) => (
           <div key={key} className="code-draft-version">
             <h4 id={`${id}-${key}`}>{title}</h4>
-            {(['html', 'css'] as const).map((field) => (
-              <div key={field} className="code-draft-part">
-                <p id={`${id}-${key}-${field}`} className="code-draft-label">
-                  {fields[field]}
-                </p>
-                <div
-                  className="code-draft-text"
-                  role="region"
-                  aria-labelledby={`${id}-${key} ${id}-${key}-${field}`}
-                  tabIndex={0}
-                  dir="ltr"
-                >
-                  {draft[field] || t.empty}
+            {(['html', 'css', 'script'] as const)
+              .filter((field) => fields[field] !== undefined)
+              .map((field) => (
+                <div key={field} className="code-draft-part">
+                  <p id={`${id}-${key}-${field}`} className="code-draft-label">
+                    {fields[field]}
+                  </p>
+                  <div
+                    className="code-draft-text"
+                    role="region"
+                    aria-labelledby={`${id}-${key} ${id}-${key}-${field}`}
+                    tabIndex={0}
+                    dir="ltr"
+                  >
+                    {draft[field] || t.empty}
+                  </div>
                 </div>
-              </div>
-            ))}
+              ))}
           </div>
         ))}
       </div>
@@ -282,9 +296,15 @@ export function CheckRunner({
     () => checksFor(assignmentKey),
     [assignmentKey],
   );
+  // A JavaScript exercise (#125) adds a script field and runs its check in
+  // a worker inside the sandboxed frame (../../js-check.ts).
+  const isJs = formatFor(assignmentKey) === 'js';
+  const j = jsCheckText[locale];
   const hintId = React.useId();
   const [html, setHtml] = React.useState('');
   const [css, setCss] = React.useState('');
+  // Empty for an HTML/CSS assignment.
+  const [script, setScript] = React.useState('');
   // The preview follows the fields once typing pauses.
   const [shown, setShown] = React.useState({ html: '', css: '' });
   // The draft (#126) is kept in the learner's account. Until the server has
@@ -324,6 +344,15 @@ export function CheckRunner({
   // The criteria the server stored for the finished job, with its labels.
   const [stored, setStored] = React.useState<StoredCheckCriterion[]>([]);
   const [error, setError] = React.useState<CheckError | null>(null);
+  // The last JS run: each case's result, the console output and why it
+  // could not finish (a timeout, or a browser that could not run it).
+  const [jsResults, setJsResults] = React.useState<JsCaseResult[] | null>(null);
+  const [jsOutput, setJsOutput] = React.useState<string[] | null>(null);
+  const [jsNotice, setJsNotice] = React.useState<
+    'timeout' | 'unsupported' | null
+  >(null);
+  // The script the current JS run checks, taken when the run starts.
+  const runCode = React.useRef('');
   const [doc, setDoc] = React.useState<string | null>(null);
   const frame = React.useRef<HTMLIFrameElement>(null);
   const runningJob = React.useRef<string | null>(null);
@@ -365,24 +394,60 @@ export function CheckRunner({
     if (!doc) return;
     const id = runningJob.current;
     if (!id) return;
+    // A JS run: the harness says it is ready, gets the code, and answers
+    // once, only from this run's frame.
+    const gate = isJs
+      ? createJsRunGate(() => frame.current?.contentWindow, criteria)
+      : null;
     const onMessage = (event: MessageEvent) => {
       if (event.source !== frame.current?.contentWindow) return;
-      const found = readCheckMessage(event.data, criteria);
-      if (!found || runningJob.current !== id) return;
+      let found: CheckResult[] | null = null;
+      // A timeout or a browser that could not run the JS: an error, which
+      // the server keeps pending, never failed.
+      let notice: 'timeout' | 'unsupported' | null = null;
+      if (gate) {
+        const read = gate.read(event);
+        if (!read || runningJob.current !== id) return;
+        if (read.kind === 'ready') {
+          frame.current?.contentWindow?.postMessage(
+            jsRunMessage(runCode.current, criteria),
+            '*',
+          );
+          return;
+        }
+        notice = jsOutcome(read.message).notice;
+        if (read.message.status === 'done') {
+          found = read.message.results.map(({ id: key, passed }) => ({
+            id: key,
+            passed,
+          }));
+          setJsResults(read.message.results);
+          setJsOutput(read.message.output);
+        }
+        setJsNotice(notice);
+      } else {
+        found = readCheckMessage(event.data, criteria);
+        if (!found || runningJob.current !== id) return;
+      }
       clearTimeout(timer);
       window.removeEventListener('message', onMessage);
-      setResults(found);
+      if (found) setResults(found);
       // The server replaces each label with its own catalog text.
-      const reported = found.map(({ id: key, passed }) => ({
+      const reported = found?.map(({ id: key, passed }) => ({
         id: key,
         label: key,
         passed,
       }));
       void safe
-        .report(id, {
-          outcome: found.every((r) => r.passed) ? 'passed' : 'failed',
-          criteria: reported,
-        })
+        .report(
+          id,
+          reported
+            ? {
+                outcome: reported.every((r) => r.passed) ? 'passed' : 'failed',
+                criteria: reported,
+              }
+            : { outcome: 'error' },
+        )
         .then(settle);
     };
     const timer = setTimeout(() => {
@@ -395,14 +460,17 @@ export function CheckRunner({
       clearTimeout(timer);
       window.removeEventListener('message', onMessage);
     };
-  }, [doc, safe, settle, criteria]);
+  }, [doc, safe, settle, criteria, isJs]);
 
   const run = async () => {
     if (!submissionId || view === 'running' || view === 'needs_review') return;
     setError(null);
     setResults(null);
     setStored([]);
-    if (contentBytes(html, css) > gradingLimits.maxSubmissionBytes) {
+    setJsResults(null);
+    setJsOutput(null);
+    setJsNotice(null);
+    if (contentBytes(html, css, script) > gradingLimits.maxSubmissionBytes) {
       setError('tooLarge');
       return;
     }
@@ -428,7 +496,7 @@ export function CheckRunner({
     if (!id) {
       const created = await safe.start({
         submissionId,
-        contentBytes: contentBytes(html, css),
+        contentBytes: contentBytes(html, css, script),
       });
       if (!created.ok) return settle(created);
       id = jobId.current = created.data.job.id;
@@ -437,7 +505,11 @@ export function CheckRunner({
     if (!started) return settle({ ok: false, error: 'failed' });
     if (!started.ok) return settle(started);
     runningJob.current = id;
-    setDoc(checkDocument(html, css, newNonce(), criteria));
+    if (isJs) {
+      // The frame gets only the harness; the code goes by postMessage.
+      runCode.current = script;
+      setDoc(jsCheckDocument(newNonce()));
+    } else setDoc(checkDocument(html, css, newNonce(), criteria));
   };
 
   React.useEffect(() => {
@@ -522,6 +594,7 @@ export function CheckRunner({
       if (edited.current) return;
       setHtml(content.html);
       setCss(content.css);
+      if (isJs) setScript(content.script ?? '');
     };
     const start = (server: ServerDraft | null, otherAccount = false) => {
       if (!live) return;
@@ -615,12 +688,14 @@ export function CheckRunner({
       writer.cancel();
       return;
     }
+    // A JS exercise keeps its script with the HTML and CSS (#125).
+    const content = isJs ? { html, css, script } : { html, css };
     const current = sync.current;
     if (!current) {
-      writer.schedule(draftKey, { html, css });
+      writer.schedule(draftKey, content);
       return;
     }
-    current.edit({ html, css });
+    current.edit(content);
     const state = current.state();
     showSync(state);
     // The copy goes only when the content equals the confirmed one and no
@@ -628,14 +703,11 @@ export function CheckRunner({
     // holds, so until it settles the current fields are kept here too.
     if (!codeDraftKeepLocal(state)) {
       writer.cancel();
-      removeOwnCodeDraft(browserStorage(), draftKey, owner.current, {
-        html,
-        css,
-      });
+      removeOwnCodeDraft(browserStorage(), draftKey, owner.current, content);
       return;
     }
-    writer.schedule(draftKey, { html, css, baseVersion: state.baseVersion });
-  }, [html, css, draftKey, writer, showSync]);
+    writer.schedule(draftKey, { ...content, baseVersion: state.baseVersion });
+  }, [html, css, script, isJs, draftKey, writer, showSync]);
 
   // Back online: send what is kept locally.
   React.useEffect(() => {
@@ -666,6 +738,7 @@ export function CheckRunner({
     if (taken) {
       setHtml(taken.html);
       setCss(taken.css);
+      if (isJs) setScript(taken.script ?? '');
       setShown({ html: taken.html, css: taken.css });
     }
     const state = current.state();
@@ -708,12 +781,18 @@ export function CheckRunner({
           localFailed: draft === 'unsaved',
           html,
           css,
+          script,
         })
       : !synced
         ? null
         : restored && !synced.unsynced && !conflict
           ? 'restored'
-          : !touched && !synced.unsynced && !conflict && !html && !css
+          : !touched &&
+              !synced.unsynced &&
+              !conflict &&
+              !html &&
+              !css &&
+              !script
             ? null
             : codeDraftSyncStatus({
                 conflict: conflict !== null,
@@ -722,6 +801,7 @@ export function CheckRunner({
                 localFailed: draft === 'unsaved',
                 html,
                 css,
+                script,
               });
 
   const preview = previewState(shown.html, shown.css);
@@ -740,6 +820,14 @@ export function CheckRunner({
         <p role="status">{t.noSubmission}</p>
       </Card>
     );
+
+  // Why each JS case was not met, by id (text only): the sentence, and the
+  // run's detail apart.
+  const jsMessages = new Map(
+    jsResults
+      ? jsCaseRows(jsResults, criteria, locale).map((row) => [row.id, row])
+      : [],
+  );
 
   const running = view === 'running';
   // The fields are read-only during a run and while the conflict view is
@@ -774,13 +862,28 @@ export function CheckRunner({
           readOnly={locked}
           describedBy={hintId}
         />
+        {isJs && (
+          <CodeEditorField
+            label={j.script}
+            value={script}
+            onChange={edit(setScript)}
+            readOnly={locked}
+            describedBy={hintId}
+          />
+        )}
       </div>
       {/* Any conflict opens the view: a stale copy on load, a 409 from an
           autosave, or a 409 after "Keep mine". */}
       {conflict && (
         <CodeDraftConflict
           t={s}
-          fields={{ html: t.html, css: t.css }}
+          fields={
+            isJs
+              ? { html: t.html, css: t.css, script: j.script }
+              : { html: t.html, css: t.css }
+          }
+          // While the view is open the sync holds this device's content (script
+          // included); the fallback is never shown.
           mine={synced?.mine ?? { html, css }}
           theirs={conflict}
           heading={conflictHeading}
@@ -793,6 +896,7 @@ export function CheckRunner({
         <p id={hintId} className="code-editor-hint">
           {e.tabHint}
         </p>
+        {isJs && <p className="code-editor-hint">{j.workerNote}</p>}
         {draftKey && <p className="code-draft-hint">{s.hint}</p>}
         <p
           className="code-editor-status"
@@ -831,6 +935,28 @@ export function CheckRunner({
         )}
         <p className="code-editor-preview-note">{e.previewNote}</p>
       </section>
+      {isJs && jsOutput && (
+        // The program's console output from the last run, as text only.
+        <section
+          className="code-editor-preview"
+          aria-labelledby={`${hintId}-console`}
+        >
+          <h3 id={`${hintId}-console`}>{j.consoleTitle}</h3>
+          {jsOutput.length > 0 ? (
+            <div
+              className="code-draft-text"
+              role="region"
+              aria-labelledby={`${hintId}-console`}
+              tabIndex={0}
+              dir="ltr"
+            >
+              <pre className="js-console-output">{jsOutput.join('\n')}</pre>
+            </div>
+          ) : (
+            <p className="code-editor-preview-empty">{j.consoleEmpty}</p>
+          )}
+        </section>
+      )}
       <div className="check-runner-controls">
         <Button
           type="button"
@@ -842,6 +968,7 @@ export function CheckRunner({
       </div>
       <div aria-live="polite">
         {error && <p className="check-runner-error">{t.errors[error]}</p>}
+        {jsNotice && <p>{j[jsNotice]}</p>}
         {view === 'pending' && <p>{t.pendingHelp}</p>}
         {view === 'needs_review' && <p>{t.reviewHelp}</p>}
         {results && (view === 'passed' || view === 'failed') && (
@@ -853,7 +980,19 @@ export function CheckRunner({
                 locale,
               ).map(({ id, label, passed }) => (
                 <li key={id}>
-                  <span>{label}</span>
+                  <span>
+                    {label}
+                    {/* Why a JS case was not met, as text. */}
+                    {jsMessages.get(id)?.message && (
+                      <>
+                        <br />
+                        <JsCaseReason
+                          message={jsMessages.get(id)!.message!}
+                          detail={jsMessages.get(id)!.detail}
+                        />
+                      </>
+                    )}
+                  </span>
                   <StatusBadge tone={passed ? 'success' : 'warning'}>
                     {passed ? t.met : t.notMet}
                   </StatusBadge>
