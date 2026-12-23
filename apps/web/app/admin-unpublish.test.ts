@@ -932,10 +932,11 @@ test('A21: page.tsx, actions.ts and copy.ts add no import, inline style, hex col
       path,
     );
     assert.doesNotMatch(src, /#[0-9a-f]{3,8}\b/i, `${path}: no hex colour`);
+    // 183d: the admin page also imports ./admin-waking.
     for (const m of src.matchAll(/from '([^']+)'/g))
       assert.match(
         m[1]!,
-        /^(@elzero\/(ui|shared)|react|next\/(link|cache|navigation)|\.\.\/(api-client|server-preferences|preferences)|\.\/(action-form|admin-nav|actions|import-form|copy))$/,
+        /^(@elzero\/(ui|shared)|react|next\/(link|cache|navigation)|\.\.\/(api-client|server-preferences|preferences)|\.\/(action-form|admin-nav|actions|import-form|copy|admin-waking))$/,
         `${path}: ${m[1]}`,
       );
   }

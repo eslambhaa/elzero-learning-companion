@@ -593,7 +593,12 @@ const refusalStates = (kind: Kind, ok: Api): PageState[] => [
   { name: `${kind} me forbidden`, kind, api: { ...ok, me: 403 } },
   { name: `${kind} me unauthenticated`, kind, api: { ...ok, me: 401 } },
   { name: `${kind} signed out`, kind, api: { ...ok, signedOut: true } },
-  { name: `${kind} me unavailable`, kind, api: { ...ok, me: 500 } },
+  // 183d: /v1/admin/me is the only read of /admin/certificates, so its
+  // failing there is a cold start: the waking panel (pages-wake.test.ts D2,
+  // and below), not a refusal.
+  ...(kind === 'certificates'
+    ? []
+    : [{ name: `${kind} me unavailable`, kind, api: { ...ok, me: 500 } }]),
 ];
 const rewardsOk: Api = { me: admin, config };
 const certificatesOk: Api = { me: admin };
@@ -817,8 +822,21 @@ const loadingSrc: Record<Kind, string> = {
   certificates: './admin/certificates/loading.tsx',
   rubrics: './admin/rubrics/loading.tsx',
 };
-const pageEdits = (intro: boolean): Edit[] => [
+const pageEdits = (intro: boolean, reads: string): Edit[] => [
   edit("import { adminCopy } from '../copy';", '', 1, 'the ../copy import'),
+  // 183d: the waking gate right after the reads, and its import.
+  edit(
+    "import { adminWaking } from '../admin-waking';",
+    '',
+    1,
+    'the 183d ../admin-waking import',
+  ),
+  edit(
+    `const waking = await adminWaking(locale, t.title, ${reads}); if (waking) return waking;`,
+    '',
+    1,
+    'the 183d waking gate',
+  ),
   edit(
     [
       '<div className="admin-page admin-content">',
@@ -857,17 +875,17 @@ const closeCards = (count: number) =>
 const restored: { path: string; edits: Edit[]; digest: string }[] = [
   {
     path: rewardsPageSrc,
-    edits: pageEdits(true),
+    edits: pageEdits(true, '[me, config]'),
     digest: adminRewardsRestyle.restored.rewardsPage,
   },
   {
     path: certificatesPageSrc,
-    edits: pageEdits(true),
+    edits: pageEdits(true, '[me]'),
     digest: adminRewardsRestyle.restored.certificatesPage,
   },
   {
     path: rubricsPageSrc,
-    edits: pageEdits(false),
+    edits: pageEdits(false, '[me, rubrics]'),
     digest: adminRewardsRestyle.restored.rubricsPage,
   },
   {
@@ -1152,7 +1170,15 @@ test('AC1-AC3/AC36: a non-admin, a signed-out visitor and an unavailable /v1/adm
         [`${kind} me forbidden`, t.refusal.forbidden, null],
         [`${kind} me unauthenticated`, t.refusal.unauthenticated, login],
         [`${kind} signed out`, t.refusal.unauthenticated, login],
-        [`${kind} me unavailable`, t.refusal.unavailable, ''],
+        ...(kind === 'certificates'
+          ? []
+          : [
+              [`${kind} me unavailable`, t.refusal.unavailable, ''] as [
+                string,
+                string,
+                string,
+              ],
+            ]),
       ];
       for (const [name, text, href] of cases) {
         const html = await pageOf(locale, stateNamed(name));
@@ -1183,6 +1209,13 @@ test('AC1-AC3/AC36: a non-admin, a signed-out visitor and an unavailable /v1/adm
         );
       }
     }
+    // 183d: on /admin/certificates an unavailable /v1/admin/me is its only
+    // read failing, so the page shows the waking panel, with no alert.
+    const waking = (
+      await renderWith(locale, { ...certificatesOk, me: 500 }, 'certificates')
+    ).html;
+    assert.equal(alerts(waking).length, 0, `${locale}: no refusal`);
+    assert.ok(hasClass(waking, 'dashboard-waking'), `${locale}: the panel`);
   }
 });
 
@@ -2387,6 +2420,8 @@ test('AC32/AC38: the changed sources log nothing, fetch nothing, use no storage,
     '../../server-preferences',
     '../actions-copy',
     '../actions-refusal',
+    // 183d: the waking panel on a cold start.
+    '../admin-waking',
     '../admin-nav',
     '../copy',
     view,

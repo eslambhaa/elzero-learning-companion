@@ -486,6 +486,7 @@ function harness(mode: 'run' | 'refuse' | 'hang' | 'loadError' | 'noParser') {
   const listeners: ((event: { source: unknown; data: unknown }) => void)[] = [];
   const timers: { run: () => void; ms: number; cleared: boolean }[] = [];
   const blobs = new Map<string, string>();
+  const revoked: string[] = [];
   const workers: { terminated: boolean }[] = [];
   class FakeWorker {
     onmessage: ((event: { data: unknown }) => void) | null = null;
@@ -546,7 +547,9 @@ function harness(mode: 'run' | 'refuse' | 'hang' | 'loadError' | 'noParser') {
         blobs.set(url, blob.text);
         return url;
       },
-      revokeObjectURL: () => undefined,
+      revokeObjectURL: (url: string) => {
+        revoked.push(url);
+      },
     },
     setTimeout: (run: () => void, ms: number) => {
       timers.push({ run, ms, cleared: false });
@@ -561,6 +564,7 @@ function harness(mode: 'run' | 'refuse' | 'hang' | 'loadError' | 'noParser') {
     toParent,
     timers,
     workers,
+    revoked,
     send(data: unknown, source: unknown = parent) {
       for (const listener of [...listeners]) listener({ source, data });
     },
@@ -724,7 +728,7 @@ test('AC18: a render failure keeps its reason through the harness; a DOM miss ha
   assert.equal(h.toParent.at(-1)?.preview, undefined, 'nothing rendered');
 });
 
-test('AC18 AC3: a component that never returns ends as a timeout after 5 s', async () => {
+test('AC18 AC3: a component that never returns ends as a timeout after 5 s, and its blob URL is revoked', async () => {
   const h = harness('hang');
   h.send(
     js.jsRunMessage(
@@ -737,8 +741,10 @@ test('AC18 AC3: a component that never returns ends as a timeout after 5 s', asy
   const timer = h.timers.find((t) => !t.cleared);
   assert.ok(timer, 'a timer');
   assert.equal(timer.ms, js.jsTimeoutMs);
+  assert.deepEqual(h.revoked, [], 'not before the timeout');
   timer.run();
   assert.equal(h.workers[0].terminated, true);
+  assert.deepEqual(h.revoked, ['blob:fake/1'], 'the worker blob URL, once');
   assert.deepEqual(h.toParent.at(-1), {
     type: 'elzero-js-check',
     status: 'timeout',

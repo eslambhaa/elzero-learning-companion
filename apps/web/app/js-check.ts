@@ -278,6 +278,7 @@ export const jsHarnessScript = `(function () {
     }
     var timer = setTimeout(function () {
       worker.terminate();
+      try { URL.revokeObjectURL(url); } catch (e) {}
       send({ type: 'elzero-js-check', status: 'timeout' });
     }, limitMs);
     function finish(message) {

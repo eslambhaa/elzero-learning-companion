@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { getAdminMe, getAuditFeed } from '../../api-client';
 import { getPreferences } from '../../server-preferences';
+import { adminWaking } from '../admin-waking';
 import { AdminNav, AdminRefusal } from '../admin-nav';
 import { adminCopy } from '../copy';
 import { adminRolesCopy } from '../roles-copy';
@@ -27,6 +28,8 @@ export default async function AdminAudit({
     getAuditFeed(cursor),
   ]);
   const t = adminRolesCopy[locale];
+  const waking = await adminWaking(locale, t.auditPage.title, [me, result]);
+  if (waking) return waking;
   const admin = me.ok && me.data.roles.admin;
   const feed = admin ? result : null;
   const expired =

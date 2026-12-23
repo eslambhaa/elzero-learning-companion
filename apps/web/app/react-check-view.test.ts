@@ -130,3 +130,86 @@ test('§2.5: the rendered markup is shown in the script-less preview document on
   assert.match(tsx, /jsPreview/);
   assert.doesNotMatch(tsx, /checkDocument\(\s*jsPreview/);
 });
+
+// --- Review round 1 (Nour): the preview after a React run --------------------------
+
+test('round 2: after a React run the preview shows the rendered markup with the React note in en and ar; otherwise the fields with the HTML and CSS note', async () => {
+  const { reactCheckText, reactPreviewSource } = await import('./react-check');
+  const { codeEditorText } = await import('./code-editor');
+  assert.equal(
+    reactCheckText.en.renderedPreviewNote,
+    'Shows what your component rendered at the last check. Scripts do not run.',
+  );
+  assert.equal(
+    reactCheckText.ar.renderedPreviewNote,
+    'تعرض ما عرضه المكوّن في آخر فحص. لا تعمل السكربتات.',
+  );
+  assert.deepEqual(reactPreviewSource('<h1>Hi Sara</h1>', '<p>field</p>'), {
+    html: '<h1>Hi Sara</h1>',
+    rendered: true,
+  });
+  assert.deepEqual(reactPreviewSource('', '<p>field</p>'), {
+    html: '',
+    rendered: true,
+  });
+  assert.deepEqual(reactPreviewSource(null, '<p>field</p>'), {
+    html: '<p>field</p>',
+    rendered: false,
+  });
+  // Before any run (and after an edit clears the run markup) a React
+  // exercise shows the editor's own note, in both languages.
+  for (const locale of ['en', 'ar'] as const) {
+    for (const key of ['reactjs.assignment-05', 'html.assignment-01']) {
+      const html = await render(locale, key);
+      const notes = [
+        ...html.matchAll(/<p class="code-editor-preview-note">([^<]*)<\/p>/g),
+      ].map((m) => m[1]);
+      assert.deepEqual(
+        notes,
+        [escaped(codeEditorText[locale].previewNote)],
+        `${locale} ${key}`,
+      );
+      assert.ok(
+        !html.includes(escaped(reactCheckText[locale].renderedPreviewNote)),
+        `${locale} ${key}: no React preview note`,
+      );
+    }
+  }
+});
+
+test('round 2: the run markup is dropped on any edit, draft restore or conflict choice, and the note follows it', () => {
+  const tsx = runnerTsx();
+  assert.match(
+    tsx,
+    /const edit = \(set: \(value: string\) => void\) => \(value: string\) => \{[^}]*setJsPreview\(null\);\s*set\(value\);\s*\};/,
+    'every field edit',
+  );
+  assert.match(
+    tsx,
+    /const fill = \(content: CodeDraftContent\) => \{\s*if \(edited\.current\) return;\s*setJsPreview\(null\);/,
+    'a draft restore',
+  );
+  assert.match(
+    tsx,
+    /if \(taken\) \{\s*setJsPreview\(null\);\s*setHtml\(taken\.html\);/,
+    'a conflict choice',
+  );
+  assert.match(
+    tsx,
+    /const previewSource = reactPreviewSource\(\s*isReact \? jsPreview : null,\s*shown\.html,?\s*\);\s*const previewHtml = previewSource\.html;/,
+  );
+  assert.match(
+    tsx,
+    /<p className="code-editor-preview-note">\s*\{previewSource\.rendered \? r\.renderedPreviewNote : e\.previewNote\}\s*<\/p>/,
+  );
+  assert.equal(
+    tsx.split('e.previewNote').length - 1,
+    1,
+    'the editor note is shown only through that choice',
+  );
+  // The markup is set only from a run's answer and cleared at the run start.
+  assert.deepEqual(
+    [...tsx.matchAll(/setJsPreview\(([^)]*)\)/g)].map((m) => m[1]),
+    ['message.preview ?? null', 'null', 'null', 'null', 'null'],
+  );
+});

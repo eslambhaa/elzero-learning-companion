@@ -40,13 +40,30 @@ export const reactCheckText = {
     script: 'JSX',
     firstRenderNote:
       'Only the first render of your component is checked: clicks, effects and state changes are not run.',
+    renderedPreviewNote:
+      'Shows what your component rendered at the last check. Scripts do not run.',
   },
   ar: {
     script: 'JSX',
     firstRenderNote:
       'يُفحص العرض الأول للمكوّن فقط: لا تُشغَّل النقرات ولا الـ effects ولا تغييرات الحالة.',
+    renderedPreviewNote: 'تعرض ما عرضه المكوّن في آخر فحص. لا تعمل السكربتات.',
   },
 } as const;
+
+// What the preview pane shows. After a React run, until the next edit,
+// draft restore or conflict choice, it shows the markup the component
+// rendered at that run (`rendered`, with the React note); otherwise the
+// HTML field (with the editor's "HTML and CSS only" note). Either way the
+// markup goes only into the script-less previewDocument.
+export function reactPreviewSource(
+  runMarkup: string | null,
+  fieldHtml: string,
+): { html: string; rendered: boolean } {
+  return runMarkup === null
+    ? { html: fieldHtml, rendered: false }
+    : { html: runMarkup, rendered: true };
+}
 
 // The DOM checks of #109 for the four kinds a react-render check takes,
 // with the same semantics as the HTML/CSS interpreter (check-runner.ts),
@@ -196,6 +213,7 @@ export const reactHarnessScript = `(function () {
     }
     var timer = setTimeout(function () {
       worker.terminate();
+      try { URL.revokeObjectURL(url); } catch (e) {}
       send({ type: 'elzero-js-check', status: 'timeout' });
     }, limitMs);
     function finish(message) {

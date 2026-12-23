@@ -71,6 +71,7 @@ import {
   prepareReactRun,
   reactCheckDocument,
   reactCheckText,
+  reactPreviewSource,
   reactSyntaxMessage,
 } from '../../react-check';
 import { JsCaseReason } from '../../js-case-reason';
@@ -644,6 +645,7 @@ export function CheckRunner({
         : Promise.resolve<CodeDraftResult>({ status: 'unavailable' });
     const fill = (content: CodeDraftContent) => {
       if (edited.current) return;
+      setJsPreview(null);
       setHtml(content.html);
       setCss(content.css);
       if (isJs) setScript(content.script ?? '');
@@ -788,6 +790,7 @@ export function CheckRunner({
     const taken = await current.resolve(choice);
     if (sync.current !== current) return;
     if (taken) {
+      setJsPreview(null);
       setHtml(taken.html);
       setCss(taken.css);
       if (isJs) setScript(taken.script ?? '');
@@ -813,6 +816,8 @@ export function CheckRunner({
     edited.current = true;
     setTouched(true);
     setRestored(false);
+    // The last run's rendered markup is no longer what the fields hold.
+    setJsPreview(null);
     set(value);
   };
 
@@ -856,9 +861,14 @@ export function CheckRunner({
                 script,
               });
 
-  // After a React run the preview shows the markup the component rendered
-  // (still the script-less preview document); otherwise the HTML field.
-  const previewHtml = isReact && jsPreview !== null ? jsPreview : shown.html;
+  // After a React run, until the next edit, the preview shows the markup the
+  // component rendered (still the script-less preview document); otherwise
+  // the HTML field.
+  const previewSource = reactPreviewSource(
+    isReact ? jsPreview : null,
+    shown.html,
+  );
+  const previewHtml = previewSource.html;
   const preview = previewState(previewHtml, shown.css);
   const previewDoc = React.useMemo(
     () =>
@@ -990,7 +1000,9 @@ export function CheckRunner({
             {preview === 'tooLarge' ? e.previewTooLarge : e.previewEmpty}
           </p>
         )}
-        <p className="code-editor-preview-note">{e.previewNote}</p>
+        <p className="code-editor-preview-note">
+          {previewSource.rendered ? r.renderedPreviewNote : e.previewNote}
+        </p>
       </section>
       {isJs && jsOutput && (
         // The program's console output from the last run, as text only.
