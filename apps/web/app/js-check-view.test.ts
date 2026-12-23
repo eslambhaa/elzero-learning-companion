@@ -121,3 +121,68 @@ test('AC1 AC2: the runner posts the code to the run frame only, and keeps one re
     'AC14: the size counts the script',
   );
 });
+
+test('review 125 round 1 (finding 1): a JS case detail is returned apart and rendered in its own <bdi dir="ltr">', async () => {
+  const { jsCaseRows } = await import('./js-check');
+  const { JsCaseReason } =
+    (await import('./assignments/[id]/check-runner')) as unknown as {
+      JsCaseReason: (props: {
+        message: string;
+        detail: string | null;
+      }) => React.ReactNode;
+    };
+  const rlo = '\u202e';
+  const detail = `Error: ${rlo}oops`;
+  const criteria = [
+    {
+      id: 'js-case',
+      en: 'Adds two numbers',
+      ar: 'يجمع عددين',
+      check: { kind: 'js-call', name: 'f', args: [], expect: 1 },
+    },
+  ] as unknown as Parameters<typeof jsCaseRows>[1];
+  for (const locale of ['ar', 'en'] as const) {
+    const [row] = jsCaseRows(
+      [{ id: 'js-case', passed: false, reason: 'threw', detail }],
+      criteria,
+      locale,
+    );
+    assert.equal(row.detail, detail, locale);
+    assert.ok(!row.message!.includes(rlo), `${locale}: the sentence has none`);
+    assert.equal(
+      row.message,
+      locale === 'ar' ? 'رمى الاستدعاء خطأ:' : 'The call threw an error:',
+    );
+    const html = renderToStaticMarkup(
+      createElement(JsCaseReason, {
+        message: row.message!,
+        detail: row.detail,
+      }),
+    );
+    assert.equal(
+      html,
+      `<small>${row.message} <bdi dir="ltr">${detail}</bdi></small>`,
+      locale,
+    );
+  }
+  // A reason with no detail renders the sentence alone, and a met case none.
+  const [plain] = jsCaseRows(
+    [{ id: 'js-case', passed: false, reason: 'didNotThrow', detail: 'x' }],
+    criteria,
+    'ar',
+  );
+  assert.equal(plain.detail, null);
+  assert.equal(
+    renderToStaticMarkup(
+      createElement(JsCaseReason, { message: plain.message!, detail: null }),
+    ),
+    `<small>${plain.message}</small>`,
+  );
+  const [met] = jsCaseRows([{ id: 'js-case', passed: true }], criteria, 'ar');
+  assert.deepEqual([met.message, met.detail], [null, null]);
+  // The runner renders every reason through JsCaseReason only.
+  const tsx = runnerTsx();
+  assert.match(tsx, /<bdi dir="ltr">\{detail\}<\/bdi>/);
+  assert.equal(tsx.split('<JsCaseReason').length - 1, 1);
+  assert.doesNotMatch(tsx, /<small>\{jsMessages/);
+});

@@ -270,6 +270,30 @@ function CodeDraftConflict({
   );
 }
 
+/** Why a JS case was not met: the sentence in the page locale, then the run's
+ *  detail. The detail is the learner's own (a thrown message, a returned
+ *  value, an engine error), so it sits in its own LTR <bdi>: its bidi
+ *  controls and punctuation cannot reorder the sentence or the row. */
+export function JsCaseReason({
+  message,
+  detail,
+}: {
+  message: string;
+  detail: string | null;
+}) {
+  return (
+    <small>
+      {message}
+      {detail !== null && (
+        <>
+          {' '}
+          <bdi dir="ltr">{detail}</bdi>
+        </>
+      )}
+    </small>
+  );
+}
+
 export function CheckRunner({
   locale,
   submissionId,
@@ -820,13 +844,11 @@ export function CheckRunner({
       </Card>
     );
 
-  // Why each JS case was not met, by id (text only).
+  // Why each JS case was not met, by id (text only): the sentence, and the
+  // run's detail apart.
   const jsMessages = new Map(
     jsResults
-      ? jsCaseRows(jsResults, criteria, locale).map((row) => [
-          row.id,
-          row.message,
-        ])
+      ? jsCaseRows(jsResults, criteria, locale).map((row) => [row.id, row])
       : [],
   );
 
@@ -984,10 +1006,13 @@ export function CheckRunner({
                   <span>
                     {label}
                     {/* Why a JS case was not met, as text. */}
-                    {jsMessages.get(id) && (
+                    {jsMessages.get(id)?.message && (
                       <>
                         <br />
-                        <small>{jsMessages.get(id)}</small>
+                        <JsCaseReason
+                          message={jsMessages.get(id)!.message!}
+                          detail={jsMessages.get(id)!.detail}
+                        />
                       </>
                     )}
                   </span>

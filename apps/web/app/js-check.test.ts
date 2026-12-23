@@ -544,7 +544,9 @@ test('§2.1: a syntax error fails every case with its message', async () => {
   );
   assert.match(String(done?.results?.[0].detail), /SyntaxError/);
   const [row] = js.jsCaseRows(done!.results!, twoCases, 'en');
-  assert.match(String(row.message), /^Your code has a syntax error: /);
+  // The sentence and the run's detail come apart (review 125 round 1, 1).
+  assert.equal(row.message, 'Your code has a syntax error:');
+  assert.match(String(row.detail), /SyntaxError/);
 });
 
 test('§2.1: a browser that refuses the worker gives "unsupported" (pending), never failed', async () => {

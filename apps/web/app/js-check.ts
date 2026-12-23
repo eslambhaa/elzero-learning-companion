@@ -463,34 +463,46 @@ export const jsCheckText = {
   },
 } as const;
 
+// Why a case was not met, in the page locale. The learner-controlled detail
+// (a thrown message, a returned value, an engine error) is never part of
+// this sentence: jsCaseRows returns it apart, and the page renders it in its
+// own <bdi dir="ltr">, so its bidi controls and punctuation cannot reorder
+// the sentence or the rest of the row (review 125 round 1, finding 1).
 const reasonText: Record<
   'en' | 'ar',
-  Record<JsReason, (name: string, detail: string) => string>
+  Record<JsReason, (name: string) => string>
 > = {
   en: {
     notFound: (name) => `Function ${name} was not found`,
-    threw: (_, detail) => `The call threw an error: ${detail}`,
-    codeThrew: (_, detail) => `Your code threw an error: ${detail}`,
-    syntax: (_, detail) => `Your code has a syntax error: ${detail}`,
-    returned: (_, detail) => `The call returned ${detail}`,
+    threw: () => 'The call threw an error:',
+    codeThrew: () => 'Your code threw an error:',
+    syntax: () => 'Your code has a syntax error:',
+    returned: () => 'The call returned',
     notComparable: () => 'The call returned a value that cannot be compared',
     didNotThrow: () => 'The call did not throw an error',
     outputDiffers: () => 'The console output was different',
   },
   ar: {
     notFound: (name) => `لم يُعثر على الدالة ${name}`,
-    threw: (_, detail) => `رمى الاستدعاء خطأ: ${detail}`,
-    codeThrew: (_, detail) => `رمى الكود خطأ: ${detail}`,
-    syntax: (_, detail) => `في الكود خطأ في الصياغة: ${detail}`,
-    returned: (_, detail) => `أرجع الاستدعاء ${detail}`,
+    threw: () => 'رمى الاستدعاء خطأ:',
+    codeThrew: () => 'رمى الكود خطأ:',
+    syntax: () => 'في الكود خطأ في الصياغة:',
+    returned: () => 'أرجع الاستدعاء',
     notComparable: () => 'أرجع الاستدعاء قيمة لا يمكن مقارنتها',
     didNotThrow: () => 'لم يرمِ الاستدعاء أي خطأ',
     outputDiffers: () => 'مخرجات الـ console مختلفة',
   },
 };
+// The reasons whose sentence is followed by the run's detail.
+const withDetail: ReadonlySet<JsReason> = new Set([
+  'threw',
+  'codeThrew',
+  'syntax',
+  'returned',
+]);
 
-// One result row of a JS run: the criterion's label in the page locale, and
-// what went wrong, as text.
+// One result row of a JS run: the criterion's label in the page locale, what
+// went wrong as a sentence, and the run's detail apart (text, or null).
 export function jsCaseRows(
   results: readonly {
     id: string;
@@ -506,14 +518,15 @@ export function jsCaseRows(
     const criterion = byId.get(id);
     const check = criterion?.check as { name?: unknown } | undefined;
     const name = typeof check?.name === 'string' ? check.name : '';
+    const known =
+      !passed && !!reason && (reasons as readonly string[]).includes(reason);
     return {
       id,
       label: criterion?.[locale] ?? id,
       passed,
-      message:
-        passed || !reason || !(reasons as readonly string[]).includes(reason)
-          ? null
-          : reasonText[locale][reason as JsReason](name, detail ?? ''),
+      message: known ? reasonText[locale][reason as JsReason](name) : null,
+      detail:
+        known && withDetail.has(reason as JsReason) && detail ? detail : null,
     };
   });
 }
