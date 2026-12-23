@@ -174,6 +174,7 @@ export * from './content-admin.js';
 export * from './release-history.js';
 export * from './lesson.js';
 export * from './assignment.js';
+export * from './assignment-results.js';
 export * from './lesson-notes.js';
 export * from './code-drafts.js';
 export * from './progress.js';

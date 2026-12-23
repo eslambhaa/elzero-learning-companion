@@ -377,7 +377,14 @@ export function ReviewWorkView({
       )}
       {work.check && (
         <div className="admin-note">
-          <p>{r.checkStopped(numbers.format(work.check.attemptCount))}</p>
+          <p>
+            {work.check.status === 'passed' || work.check.status === 'failed'
+              ? r.checkBrowser(
+                  work.check.status,
+                  numbers.format(work.check.attemptCount),
+                )
+              : r.checkStopped(numbers.format(work.check.attemptCount))}
+          </p>
           {work.check.criteria.length === 0 ? (
             <p className="hint">{r.checkNone}</p>
           ) : (

@@ -83,6 +83,12 @@ export const adminReviewsCopy = {
       urlLabel: 'Submission URL',
       checkStopped: (attempts: string) =>
         `The automated check stopped after ${attempts} attempts.`,
+      // An assignment_submission review's check (#41 41b): the learner's own
+      // browser run, unverified feedback only.
+      checkBrowser: (status: 'passed' | 'failed', attempts: string) =>
+        status === 'passed'
+          ? `The learner's browser check (unverified feedback) met every criterion it checks, after ${attempts} attempts.`
+          : `The learner's browser check (unverified feedback) found criteria that are not met, after ${attempts} attempts.`,
       checkResults: 'Last stored check results',
       checkNone: 'No check results were stored.',
       passed: 'Passed',
@@ -210,6 +216,10 @@ export const adminReviewsCopy = {
       urlLabel: 'رابط التسليم',
       checkStopped: (attempts: string) =>
         `توقّف الفحص الآلي بعد ${attempts} محاولات.`,
+      checkBrowser: (status: 'passed' | 'failed', attempts: string) =>
+        status === 'passed'
+          ? `فحص المتصفح الذي أجراه المتعلم (ملاحظات غير موثّقة) حقّق كل المعايير التي يفحصها، بعد ${attempts} محاولات.`
+          : `فحص المتصفح الذي أجراه المتعلم (ملاحظات غير موثّقة) وجد معايير لم تتحقق، بعد ${attempts} محاولات.`,
       checkResults: 'آخر نتائج محفوظة للفحص',
       checkNone: 'لم تُحفظ نتائج للفحص.',
       passed: 'ناجح',

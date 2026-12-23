@@ -14,6 +14,7 @@ const errors = {
   check_job_not_found: [404, 'Check job not found.'],
   submission_not_found: [404, 'Submission not found.'],
   check_job_active: [409, 'A check is already running for this assignment.'],
+  check_not_offered: [409, 'This assignment has no browser check.'],
   invalid_transition: [409, 'This check cannot change that way.'],
   submission_too_large: [413, 'The submission is too large to check.'],
   rate_limited: [429, 'Please try again later.'],
@@ -123,6 +124,12 @@ export function registerGradingJobs(
             return reject(request, reply, 'submission_too_large');
           case 'active_conflict':
             return reject(request, reply, 'check_job_active');
+          // #41 41b: only HTML/CSS and keys with their own check definition.
+          case 'not_offered':
+            return reject(request, reply, 'check_not_offered');
+          // Before 0042 is applied, or while check_target is paused.
+          case 'unavailable':
+            return reject(request, reply, 'service_unavailable');
           case 'learner_limited':
           case 'global_limited':
             limited(reply, result.retryAfterSeconds);
