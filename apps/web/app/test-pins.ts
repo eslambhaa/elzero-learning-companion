@@ -510,9 +510,11 @@ export const pagesWake = {
     // 125b (react-render kind and React sample definitions in
     // packages/shared, React criterion test in apps/api) after merging #209;
     // again for #40 40f + #112 112c (data-export store, rls-catalog test,
-    // migration 0043_public_sequence_grants and the journal follower lists)
+    // migration 0043_public_sequence_grants and the journal follower lists);
+    // again for its round-2 fix (export values as stored, practical
+    // feedback, two-learner seed, the catalog query)
     '../../../packages/':
-      'fd4aa306c178753ff9b1a2dc146583b3227d2cc7de0b87556af0c6df72fa57f8',
+      '2ef106ab82df320b5367b265e7f17997e9d6f542cfc43ee6b20938c002198fb6',
     '../../../supabase/':
       '4bcc8e6cb20c752fa28e514617aac75b35f1084f64650eeb07d6c9c6b3c155c2',
     // apps/api/ re-taken for #112 112a + 112b (security hooks, log safety,
@@ -543,8 +545,9 @@ export const pagesWake = {
   // then for #125 125b after merging #209 (react-check.ts,
   // sandbox/react-runtime.generated.ts, js-check.ts and the check runner's
   // React path), then for #40 40f (data-export.ts, data-export-button.tsx,
-  // data-export/route.ts and the settings export row)
-  webTree: '9eed7394449d7889a39ff434b48b24386cc7149b5d1e4b6e1a7a67d416692ecd',
+  // data-export/route.ts and the settings export row), then for its round-2
+  // fix (the export button keeps focus and shows failures as alerts)
+  webTree: '4816bc4a0d07674bfbce6ff7c66a9641f515d9e4105c0a2953c5be85fe710593',
 } as const;
 
 /** planner-view.test.ts */

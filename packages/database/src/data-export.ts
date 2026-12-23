@@ -13,8 +13,9 @@ import { createShowcaseStore } from './showcase.js';
 // a second guard where that column is granted. The review result, community
 // relations, friend challenges and the showcase list come from the existing
 // learner-view definer reads, which never name the reviewer or another
-// learner's id. No migration and no grant: a column the authenticated role
-// may not read is not exported. Internal keys (idempotency and dedup keys,
+// learner's id; the finalized placement practical feedback comes from the
+// learner's practical_questions read. No migration and no grant: a column
+// the authenticated role may not read is not exported. Internal keys (idempotency and dedup keys,
 // queue order) and the ids of other people are left out; so is the reason
 // and the author of an XP reversal, as on /v1/rewards.
 
@@ -72,9 +73,10 @@ const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 const camel = (key: string) =>
   key.replace(/_([a-z0-9])/g, (_, c: string) => c.toUpperCase());
 // A timestamptz as a raw query returns it as text (PGlite) or a Date
-// (postgres-js); both become the same ISO string.
+// (postgres-js), and inside jsonb as JSON text; all become the same ISO
+// string.
 const pgTimestamp =
-  /^(\d{4}-\d\d-\d\d) (\d\d:\d\d:\d\d(?:\.\d+)?)([+-]\d\d)(?::?(\d\d))?$/;
+  /^(\d{4}-\d\d-\d\d)[ T](\d\d:\d\d:\d\d(?:\.\d+)?)([+-]\d\d)(?::?(\d\d))?$/;
 function isoText(value: string) {
   const match = pgTimestamp.exec(value);
   if (!match) return value;
@@ -82,14 +84,31 @@ function isoText(value: string) {
   const parsed = new Date(`${day}T${time}${hours}:${minutes}`);
   return Number.isNaN(parsed.getTime()) ? value : parsed.toISOString();
 }
-// Dates become ISO strings and keys camelCase, at every depth.
-function plain(value: unknown): unknown {
+// One row as the learner stored it: only the row's own column names become
+// camelCase, and only a Date or a timestamp column (a name ending in _at)
+// becomes an ISO string. jsonb values (review scores, check criteria, study
+// segments, notification payloads) and the learner's text (a note body that
+// reads like a time) are left exactly as stored.
+function plainRow(row: DataExportRow): DataExportRow {
+  return Object.fromEntries(
+    Object.entries(row).map(([key, value]) => [
+      camel(key),
+      value instanceof Date
+        ? value.toISOString()
+        : typeof value === 'string' && key.endsWith('_at')
+          ? isoText(value)
+          : value,
+    ]),
+  );
+}
+// The learner-view store reads already return camelCase objects; only their
+// Dates become ISO strings, at any depth. Keys and strings are kept.
+function isoDates(value: unknown): unknown {
   if (value instanceof Date) return value.toISOString();
-  if (typeof value === 'string') return isoText(value);
-  if (Array.isArray(value)) return value.map(plain);
+  if (Array.isArray(value)) return value.map(isoDates);
   if (value && typeof value === 'object')
     return Object.fromEntries(
-      Object.entries(value).map(([key, inner]) => [camel(key), plain(inner)]),
+      Object.entries(value).map(([key, inner]) => [key, isoDates(inner)]),
     );
   return value;
 }
@@ -97,7 +116,15 @@ const rowsOf = (result: unknown): DataExportRow[] =>
   (Array.isArray(result)
     ? (result as DataExportRow[])
     : ((result as { rows?: DataExportRow[] }).rows ?? [])
-  ).map((row) => plain(row) as DataExportRow);
+  ).map(plainRow);
+// A review that disappeared between the two reads is left out, not a 500.
+const notFound = (error: unknown) => {
+  for (let at = error, depth = 0; at && depth < 4; depth++) {
+    if (/review_not_found/.test(String((at as Error).message))) return true;
+    at = (at as { cause?: unknown }).cause;
+  }
+  return false;
+};
 
 // The learner's own rows, one statement per table. Dates (not timestamps)
 // are read as text so they keep their calendar day.
@@ -217,30 +244,66 @@ export function createDataExportStore(db: Database): DataExportStore {
         'repeatable read',
       );
       // The learner's view of each review (state, and the scores and
-      // feedback once finalized), never the reviewer.
+      // feedback once finalized), never the reviewer. Only the result's own
+      // keys become camelCase; the scores keep their rubric criterion keys.
       const reviews = own.manualReviews as DataExportRow[];
       const manualReviews: DataExportRow[] = [];
       for (const review of reviews) {
+        let result: unknown = null;
+        try {
+          const [row] = rowsOf(
+            await db.execute(
+              sql`select manual_review_private.learner_review(${userId}::uuid, ${String(review.id)}::uuid) as result`,
+            ),
+          );
+          result = row?.result ?? null;
+        } catch (error) {
+          if (notFound(error)) continue;
+          throw error;
+        }
+        manualReviews.push({
+          ...review,
+          result:
+            result && typeof result === 'object' && !Array.isArray(result)
+              ? plainRow(result as DataExportRow)
+              : null,
+        });
+      }
+      // The finalized feedback of each placement practical review, from the
+      // learner's existing read (practical_questions, which elzero_api may
+      // run); null until the review is finalized. The question prompts are
+      // not read.
+      const practical = own.placementPracticalReviews as DataExportRow[];
+      const placementPracticalReviews: DataExportRow[] = [];
+      for (const review of practical) {
         const [row] = rowsOf(
           await db.execute(
-            sql`select manual_review_private.learner_review(${userId}::uuid, ${String(review.id)}::uuid) as result`,
+            sql`select placement_attempts_private.practical_questions(${userId}::uuid, ${String(review.attemptId)}::uuid)->'review'->>'feedback' as feedback`,
           ),
         );
-        manualReviews.push({ ...review, result: row?.result ?? null });
+        placementPracticalReviews.push({
+          ...review,
+          feedback: typeof row?.feedback === 'string' ? row.feedback : null,
+        });
       }
       const consent = own.communityConsent as DataExportRow[];
-      const joined = consent.some((row) => row.withdrawnAt == null);
+      // A member has an unwithdrawn consent and an alias
+      // (community_private.is_member); the learner-view lists answer
+      // not_joined otherwise, so a consent without an alias exports none.
+      const joined =
+        consent.some((row) => row.withdrawnAt == null) &&
+        own.communityAlias != null;
       const communityData: DataExportCommunity = {
         consent,
         alias: own.communityAlias as DataExportRow | null,
         relations: joined
-          ? (plain(await community.relations(userId)) as DataExportRow[])
+          ? (isoDates(await community.relations(userId)) as DataExportRow[])
           : [],
         challenges: joined
-          ? (plain(await community.challenges(userId)) as DataExportRow[])
+          ? (isoDates(await community.challenges(userId)) as DataExportRow[])
           : [],
         showcase: joined
-          ? (plain(await showcase.showcaseMine(userId)) as DataExportRow[])
+          ? (isoDates(await showcase.showcaseMine(userId)) as DataExportRow[])
           : [],
       };
       const result: Record<string, unknown> = {};
@@ -250,7 +313,9 @@ export function createDataExportStore(db: Database): DataExportStore {
             ? communityData
             : section === 'manualReviews'
               ? manualReviews
-              : own[section];
+              : section === 'placementPracticalReviews'
+                ? placementPracticalReviews
+                : own[section];
       return result as DataExport;
     },
   };

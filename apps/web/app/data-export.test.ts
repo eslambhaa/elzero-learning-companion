@@ -188,7 +188,11 @@ test('40f: the button is a client island that downloads the file and announces e
   assert.match(source, /\.download = 'elzero-data-export\.json'/);
   assert.match(source, /role="status"/);
   assert.match(source, /aria-live="polite"/);
-  assert.match(source, /disabled=\{pending\}/);
+  // Focus stays on the button while the file is prepared (review N1).
+  assert.match(source, /aria-disabled=\{pending \|\| undefined\}/);
+  assert.match(source, /aria-busy=\{pending \|\| undefined\}/);
+  assert.doesNotMatch(source, /\sdisabled=\{/);
+  assert.match(source, /className="settings-row-action settings-export"/);
   assert.doesNotMatch(source, /localStorage|document\.cookie|process\.env/);
   const mod = await load('./data-export-button');
   const Button = mod.DataExportButton as React.FC<{ locale: 'en' | 'ar' }>;
@@ -203,4 +207,40 @@ test('40f: the button is a client island that downloads the file and announces e
     assert.match(html, /role="status"/);
     assert.doesNotMatch(html, /<a\b|href=|danger|error/);
   }
+});
+
+test('40f: preparing and done are a status line; each failure is an alert in the error style', async () => {
+  const mod = await load('./data-export-button');
+  const Status = mod.DataExportStatus as React.FC<{
+    locale: 'en' | 'ar';
+    state: string;
+  }>;
+  const render = (locale: 'en' | 'ar', state: string) =>
+    renderToStaticMarkup(createElement(Status, { locale, state }));
+  for (const locale of ['en', 'ar'] as const) {
+    const idle = render(locale, 'idle');
+    assert.match(idle, /^<p class="settings-status" role="status"[^>]*><\/p>$/);
+    for (const state of ['pending', 'done']) {
+      const html = render(locale, state);
+      assert.match(html, /class="settings-status" role="status"/);
+      assert.doesNotMatch(
+        html,
+        /role="alert"|settings-error|settings-row-hint/,
+      );
+    }
+    for (const state of ['unauthenticated', 'unavailable', 'failed']) {
+      const html = render(locale, state);
+      assert.match(html, /^<p class="settings-error" role="alert">/, state);
+      assert.doesNotMatch(html, /role="status"|settings-row-hint/);
+    }
+    assert.match(
+      render(locale, 'unauthenticated'),
+      /<a href="\/login\?next=%2Fsettings">/,
+    );
+    assert.doesNotMatch(render(locale, 'failed'), /<a\b/);
+  }
+  assert.ok(
+    render('en', 'failed').includes('Your data could not be exported.'),
+  );
+  assert.ok(render('en', 'pending').includes('Preparing your file'));
 });

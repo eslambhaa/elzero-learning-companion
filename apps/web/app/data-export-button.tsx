@@ -1,18 +1,54 @@
 'use client';
 import { useState } from 'react';
+import Link from 'next/link';
 import { Button } from '@elzero/ui';
 import type { Locale } from './preferences';
-import { settingsText } from './settings/settings-copy';
+import { settingsText, signInHref } from './settings/settings-copy';
 
 // "Download my data" on /settings (#40 40f, AC-16). GET /data-export answers
 // the learner's own export as a file; the browser saves it under a fixed
-// name. Each state is announced in the polite status line.
-type State =
+// name. Progress is announced in the polite status line, a failure in an
+// alert, as elsewhere on the page. The button stays focusable while the file
+// is prepared (aria-disabled, not disabled), so keyboard focus is kept.
+export type DataExportState =
   'idle' | 'pending' | 'done' | 'unauthenticated' | 'unavailable' | 'failed';
+
+/** The line under the button: status while preparing or done, alert on failure. */
+export function DataExportStatus({
+  locale,
+  state,
+}: {
+  locale: Locale;
+  state: DataExportState;
+}) {
+  const t = settingsText[locale];
+  if (state === 'idle' || state === 'pending' || state === 'done')
+    return (
+      <p className="settings-status" role="status" aria-live="polite">
+        {state === 'pending'
+          ? t.exportPreparing
+          : state === 'done'
+            ? t.exportDone
+            : ''}
+      </p>
+    );
+  return (
+    <p className="settings-error" role="alert">
+      {state === 'unauthenticated' ? (
+        <>
+          {t.exportErrors.unauthenticated}{' '}
+          <Link href={signInHref}>{t.signIn}</Link>
+        </>
+      ) : (
+        t.exportErrors[state]
+      )}
+    </p>
+  );
+}
 
 export function DataExportButton({ locale }: { locale: Locale }) {
   const t = settingsText[locale];
-  const [state, setState] = useState<State>('idle');
+  const [state, setState] = useState<DataExportState>('idle');
   const pending = state === 'pending';
   const download = async () => {
     if (pending) return;
@@ -42,28 +78,18 @@ export function DataExportButton({ locale }: { locale: Locale }) {
       setState('unavailable');
     }
   };
-  const line =
-    state === 'idle'
-      ? ''
-      : state === 'pending'
-        ? t.exportPreparing
-        : state === 'done'
-          ? t.exportDone
-          : t.exportErrors[state];
   return (
-    <div className="settings-export">
+    <div className="settings-row-action settings-export">
       <Button
         variant="outlined"
         className="settings-pill"
-        disabled={pending}
-        aria-busy={pending}
+        aria-disabled={pending || undefined}
+        aria-busy={pending || undefined}
         onClick={download}
       >
         {t.exportButton}
       </Button>
-      <p className="settings-row-hint" role="status" aria-live="polite">
-        {line}
-      </p>
+      <DataExportStatus locale={locale} state={state} />
     </div>
   );
 }
