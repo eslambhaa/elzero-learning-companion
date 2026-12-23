@@ -523,7 +523,7 @@ export const pagesWake = {
     // test) after merging #209; again for #40 + #112 (40a/40e/40f/112c:
     // GET /v1/me/export, route authz, log redaction, static guards)
     '../../api/':
-      '31565e9795ebdce2f99e576e72b98977cfce6ad116afc58653e23f269e373c48',
+      'be3036fcef3804e0b3ed678169298ed0b3cba2ddba7f3705d2bb1d8622785d69',
     './dashboard/':
       '9a27a2ae201c54854e3af981780b245bd3fbc9d536e726c57dccbc8b3bfa4c87',
     './profile/':

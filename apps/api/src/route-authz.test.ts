@@ -417,7 +417,9 @@ test('40e: a signed-in non-admin gets one identical 403 from every admin route a
       payload: bodyFor(method),
     });
     assert.equal(res.statusCode, 403, `${route}: ${res.body}`);
-    const { requestId: _id, ...body } = res.json() as Record<string, unknown>;
+    // The request id differs per request; the rest must be identical.
+    const body = res.json() as Record<string, unknown>;
+    delete body.requestId;
     bodies.add(JSON.stringify(body));
   }
   assert.equal(bodies.size, 1, [...bodies].join('\n'));
