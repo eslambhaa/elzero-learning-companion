@@ -1015,11 +1015,15 @@ test('AC19: the runtime holds no network URL, keeps the React licenses and loads
 // --- AC20: sucrase and the runtime load only on React exercise pages ---------------------
 
 const appDir = fileURLToPath(new URL('./', import.meta.url));
+// Product sources: the tests and test-pins.ts (test data, imported only by
+// tests) aside.
 function appSources(dir = appDir): string[] {
   return readdirSync(dir).flatMap((name) => {
     const full = `${dir}${name}`;
     if (statSync(full).isDirectory()) return appSources(`${full}/`);
-    return /\.(ts|tsx)$/.test(name) && !/\.test\.tsx?$/.test(name)
+    return /\.(ts|tsx)$/.test(name) &&
+      !/\.test\.tsx?$/.test(name) &&
+      full !== `${appDir}test-pins.ts`
       ? [full]
       : [];
   });

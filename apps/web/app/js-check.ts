@@ -29,7 +29,11 @@ export type JsReason =
   | 'returned'
   | 'notComparable'
   | 'didNotThrow'
-  | 'outputDiffers';
+  | 'outputDiffers'
+  // React exercises (#125 125b, react-check.ts).
+  | 'componentNotFound'
+  | 'renderThrew'
+  | 'tooLarge';
 const reasons: readonly JsReason[] = [
   'notFound',
   'threw',
@@ -39,6 +43,9 @@ const reasons: readonly JsReason[] = [
   'notComparable',
   'didNotThrow',
   'outputDiffers',
+  'componentNotFound',
+  'renderThrew',
+  'tooLarge',
 ];
 export type JsCaseResult = {
   id: string;
@@ -46,16 +53,24 @@ export type JsCaseResult = {
   reason?: JsReason;
   detail?: string;
 };
+// A React run (125b) also carries the markup its first case rendered, for
+// the script-less preview.
 export type JsCheckMessage =
-  | { status: 'done'; results: JsCaseResult[]; output: string[] }
+  | {
+      status: 'done';
+      results: JsCaseResult[];
+      output: string[];
+      preview?: string;
+    }
   | { status: 'timeout' }
   | { status: 'unsupported' };
 
 // Runs in the worker, before the learner's code: console capture (with the
 // output limits), the value formatter, JSON deep-equal and the case runner.
 // Every name starts with __elzero (the catalog refuses such names).
-// Not strict: the learner's code runs as a classic script would.
-const workerPrefix = String.raw`var __elzeroPost = self.postMessage.bind(self);
+// Not strict: the learner's code runs as a classic script would. The React
+// worker (react-check.ts) starts with the same prefix.
+export const jsWorkerPrefix = String.raw`var __elzeroPost = self.postMessage.bind(self);
 var __elzeroClone = typeof structuredClone === 'function' ? structuredClone
   : function (v) { return JSON.parse(JSON.stringify(v)); };
 var __elzeroOut = [];
@@ -195,7 +210,7 @@ function __elzeroRun(found, failed, error, cases) {
 
 // A JS string literal that is safe inside a <script> element: no "<" (so no
 // "</script" or "<!--"), and the line separators escaped.
-const literal = (text: string) =>
+export const scriptLiteral = (text: string) =>
   JSON.stringify(text)
     .replace(/</g, '\\u003c')
     .replace(/\u2028/g, '\\u2028')
@@ -206,7 +221,7 @@ const literal = (text: string) =>
 // source are checked to be identifiers here too, whatever the catalog said.
 // It holds no "<" character, as the harness must not.
 export const jsWorkerBuilder = `function (code, cases) {
-  var prefix = ${literal(workerPrefix)};
+  var prefix = ${scriptLiteral(jsWorkerPrefix)};
   var names = [];
   for (var i = 0; i !== cases.length; i++) {
     var check = cases[i] && cases[i].check;
@@ -323,15 +338,18 @@ export function jsCheckDocument(nonce: string) {
 }
 
 // The message the page posts to the run frame once it is ready: the code
-// and the cases (ids and checks, never the labels).
+// and the cases (ids and checks, never the labels). A React run (125b) also
+// carries the React runtime text (react-check.ts), as data.
 export function jsRunMessage(
   code: string,
   criteria: readonly CheckCriterion[],
+  runtime?: string,
 ) {
   return {
     type: 'elzero-js-run' as const,
     code,
     cases: criteria.map(({ id, check }) => ({ id, check })),
+    ...(runtime !== undefined && { runtime }),
   };
 }
 
@@ -355,13 +373,18 @@ export function limitJsOutput(lines: readonly string[]): string[] {
 }
 
 // Accepts only the harness's answer: done with exactly the run's case ids,
-// each once (results in criteria order), or timeout, or unsupported.
+// each once (results in criteria order), or timeout, or unsupported. A
+// React run's preview markup is kept when it is text of at most 64 KB, and
+// dropped otherwise (the results stay).
 export function readJsCheckMessage(
   data: unknown,
   criteria: readonly CheckCriterion[],
 ): JsCheckMessage | null {
   if (!data || typeof data !== 'object') return null;
-  const { type, status, results, output } = data as Record<string, unknown>;
+  const { type, status, results, output, preview } = data as Record<
+    string,
+    unknown
+  >;
   if (type !== 'elzero-js-check') return null;
   if (status === 'timeout' || status === 'unsupported') return { status };
   if (status !== 'done') return null;
@@ -392,6 +415,8 @@ export function readJsCheckMessage(
     status: 'done',
     results: criteria.map(({ id }) => found.get(id)!),
     output: limitJsOutput(output as string[]),
+    ...(typeof preview === 'string' &&
+      preview.length <= jsOutputLimits.chars && { preview }),
   };
 }
 
@@ -481,6 +506,9 @@ const reasonText: Record<
     notComparable: () => 'The call returned a value that cannot be compared',
     didNotThrow: () => 'The call did not throw an error',
     outputDiffers: () => 'The console output was different',
+    componentNotFound: (name) => `Component ${name} was not found`,
+    renderThrew: () => 'Rendering the component threw an error:',
+    tooLarge: () => 'The rendered markup is over 64 KB',
   },
   ar: {
     notFound: (name) => `لم يُعثر على الدالة ${name}`,
@@ -491,6 +519,9 @@ const reasonText: Record<
     notComparable: () => 'أرجع الاستدعاء قيمة لا يمكن مقارنتها',
     didNotThrow: () => 'لم يرمِ الاستدعاء أي خطأ',
     outputDiffers: () => 'مخرجات الـ console مختلفة',
+    componentNotFound: (name) => `لم يُعثر على المكوّن ${name}`,
+    renderThrew: () => 'رمى المكوّن خطأ أثناء العرض:',
+    tooLarge: () => 'حجم الـ markup المعروض أكبر من 64 كيلوبايت',
   },
 };
 // The reasons whose sentence is followed by the run's detail.
@@ -499,6 +530,7 @@ const withDetail: ReadonlySet<JsReason> = new Set([
   'codeThrew',
   'syntax',
   'returned',
+  'renderThrew',
 ]);
 
 // One result row of a JS run: the criterion's label in the page locale, what
@@ -516,8 +548,16 @@ export function jsCaseRows(
   const byId = new Map(criteria.map((c) => [c.id, c]));
   return results.map(({ id, passed, reason, detail }) => {
     const criterion = byId.get(id);
-    const check = criterion?.check as { name?: unknown } | undefined;
-    const name = typeof check?.name === 'string' ? check.name : '';
+    // The function of a js-call / js-throws, or the component of a
+    // react-render check.
+    const check = criterion?.check as
+      { name?: unknown; component?: unknown } | undefined;
+    const name =
+      typeof check?.name === 'string'
+        ? check.name
+        : typeof check?.component === 'string'
+          ? check.component
+          : '';
     const known =
       !passed && !!reason && (reasons as readonly string[]).includes(reason);
     return {

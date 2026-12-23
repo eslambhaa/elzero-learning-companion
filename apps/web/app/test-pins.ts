@@ -143,8 +143,9 @@ export const fileBytes = {
     'c20dbf57a589e665b3876a128ab38e08bd553eb3d6ee612a3cc0a8ebeeae4595',
   '../../../packages/database/.env.example':
     '4977fb45040767d0eb79584c57854a96447c7608bb4ca7879c5a20b1617ee064',
+  // re-taken for #125 125b: sucrase (the one approved new dependency)
   '../../../pnpm-lock.yaml':
-    '94f7d57ad24836077bc0d7cb703f556d48cb62e4c1e169f9f51138603d65f933',
+    '6b59087e6042b4e481ed97dd2601ec35994368fb36809e79232535c19067886d',
   '../../api/.env.example':
     '15f6fce8ea52742e2c553fcf708f73d19b662d10b458f38ad160ed81f34fbd1e',
   '../.env.example':
@@ -153,8 +154,9 @@ export const fileBytes = {
     '7d910667cf994c6ca03d1a8eba3208897433c063d0fb15b8268787b5a5427d47',
   '../next.config.ts':
     '06be79247af6b1b2a2306219b25e7ca338c7e9c8091de007019e3df12ccdce1b',
+  // re-taken for #125 125b: sucrase pinned to an exact version
   '../package.json':
-    'c88cb8c520f7d827d5e15b67e55a228713375f5f8823e6e4dbe1b91308042429',
+    'dc33919d696ef62a3d56477de15915b5e6544b3de562284605518e8a04c26f76',
   // re-taken for 183c
   './achievements/achievements-view.tsx':
     '3df760325f275a846b7420c9efea21dc11993c21bcaa86d71cb93c1eccecf21d',
@@ -491,13 +493,15 @@ export const pagesWake = {
       '766473b8f4cc4d45f71574e68ae0815aad2cd0956092b159a0fcc7cf84276c92',
     // packages/ and apps/api/ re-taken for #187 187c (lesson instance);
     // packages/ again for the 187c review fix (stage check first); both
-    // again for #125 125a (JavaScript exercises, 0041) after merging #206.
+    // again for #125 125a (JavaScript exercises, 0041) after merging #206;
+    // both again for #125 125b (react-render kind and React sample
+    // definitions in packages/shared, React criterion test in apps/api).
     '../../../packages/':
-      '50f2dd7d814f392978718dc4d3330226e3e6923dfee54a13de91693034b0b8fc',
+      '4c8fa76e2c67e280d53445823d3dde108edd490747e7835eb5735b066c059dd3',
     '../../../supabase/':
       '4bcc8e6cb20c752fa28e514617aac75b35f1084f64650eeb07d6c9c6b3c155c2',
     '../../api/':
-      '27ada4fe82962feef51228a9d88f748dd0ae6ac1eaef3b52670eacbce0538c0e',
+      '1a3f6773c31c510d0358d63318a8467b143c93c4fd0b9c5f9915ce8dc46c4e0f',
     './dashboard/':
       '9a27a2ae201c54854e3af981780b245bd3fbc9d536e726c57dccbc8b3bfa4c87',
     './profile/':
@@ -511,8 +515,10 @@ export const pagesWake = {
    */
   // re-taken for 183c, then for 187c after merging #204, then for #117 117b
   // after merging #204 and #206 (the placement practical web files), then for
-  // #125 125a after merging #203 (js-case-reason.tsx added)
-  webTree: 'a0027fea83baff0b6b30a3e1d9d0b3051fa2e757f415d738ba0506624c639c7a',
+  // #125 125a after merging #203 (js-case-reason.tsx added), then for #125
+  // 125b (react-check.ts, sandbox/react-runtime.generated.ts, js-check.ts
+  // and the check runner's React path)
+  webTree: 'c8682a6ebef3a4cea18026e5671f3f169bee56aa05ca88805ca1949c09b8a737',
 } as const;
 
 /** planner-view.test.ts */

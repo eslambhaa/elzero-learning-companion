@@ -65,7 +65,14 @@ import {
   jsOutcome,
   jsRunMessage,
   type JsCaseResult,
+  type JsCheckMessage,
 } from '../../js-check';
+import {
+  prepareReactRun,
+  reactCheckDocument,
+  reactCheckText,
+  reactSyntaxMessage,
+} from '../../react-check';
 import { JsCaseReason } from '../../js-case-reason';
 import type { Locale } from '../../preferences';
 import { CodeEditorField } from './code-editor';
@@ -297,9 +304,15 @@ export function CheckRunner({
     [assignmentKey],
   );
   // A JavaScript exercise (#125) adds a script field and runs its check in
-  // a worker inside the sandboxed frame (../../js-check.ts).
-  const isJs = formatFor(assignmentKey) === 'js';
+  // a worker inside the sandboxed frame (../../js-check.ts). A React
+  // exercise (#125 125b) does the same with JSX: the page turns it into JS
+  // and the worker renders it, first render only (../../react-check.ts).
+  const format = formatFor(assignmentKey);
+  const isReact = format === 'react';
+  const isJs = format === 'js' || isReact;
   const j = jsCheckText[locale];
+  const r = reactCheckText[locale];
+  const scriptLabel = isReact ? r.script : j.script;
   const hintId = React.useId();
   const [html, setHtml] = React.useState('');
   const [css, setCss] = React.useState('');
@@ -351,8 +364,12 @@ export function CheckRunner({
   const [jsNotice, setJsNotice] = React.useState<
     'timeout' | 'unsupported' | null
   >(null);
-  // The script the current JS run checks, taken when the run starts.
+  // The markup the last React run rendered, shown in the preview.
+  const [jsPreview, setJsPreview] = React.useState<string | null>(null);
+  // The script the current JS run checks, taken when the run starts (for a
+  // React run, the JS the page made from the JSX), and the React runtime.
   const runCode = React.useRef('');
+  const runRuntime = React.useRef<string | undefined>(undefined);
   const [doc, setDoc] = React.useState<string | null>(null);
   const frame = React.useRef<HTMLIFrameElement>(null);
   const runningJob = React.useRef<string | null>(null);
@@ -387,52 +404,11 @@ export function CheckRunner({
     setView(next);
   }, []);
 
-  // The run ends with the checker's message or the local timeout. A timeout
-  // is reported as an error, which the server keeps retryable. A layout
-  // effect listens before the frame can load and post.
-  React.useLayoutEffect(() => {
-    if (!doc) return;
-    const id = runningJob.current;
-    if (!id) return;
-    // A JS run: the harness says it is ready, gets the code, and answers
-    // once, only from this run's frame.
-    const gate = isJs
-      ? createJsRunGate(() => frame.current?.contentWindow, criteria)
-      : null;
-    const onMessage = (event: MessageEvent) => {
-      if (event.source !== frame.current?.contentWindow) return;
-      let found: CheckResult[] | null = null;
-      // A timeout or a browser that could not run the JS: an error, which
-      // the server keeps pending, never failed.
-      let notice: 'timeout' | 'unsupported' | null = null;
-      if (gate) {
-        const read = gate.read(event);
-        if (!read || runningJob.current !== id) return;
-        if (read.kind === 'ready') {
-          frame.current?.contentWindow?.postMessage(
-            jsRunMessage(runCode.current, criteria),
-            '*',
-          );
-          return;
-        }
-        notice = jsOutcome(read.message).notice;
-        if (read.message.status === 'done') {
-          found = read.message.results.map(({ id: key, passed }) => ({
-            id: key,
-            passed,
-          }));
-          setJsResults(read.message.results);
-          setJsOutput(read.message.output);
-        }
-        setJsNotice(notice);
-      } else {
-        found = readCheckMessage(event.data, criteria);
-        if (!found || runningJob.current !== id) return;
-      }
-      clearTimeout(timer);
-      window.removeEventListener('message', onMessage);
+  // Reports a finished run: the results, or an error (pending) without
+  // them. The server replaces each label with its own catalog text.
+  const finish = React.useCallback(
+    (id: string, found: CheckResult[] | null) => {
       if (found) setResults(found);
-      // The server replaces each label with its own catalog text.
       const reported = found?.map(({ id: key, passed }) => ({
         id: key,
         label: key,
@@ -449,6 +425,63 @@ export function CheckRunner({
             : { outcome: 'error' },
         )
         .then(settle);
+    },
+    [safe, settle],
+  );
+  // A JS or React run's answer: its cases, console output and preview, or
+  // a timeout / a browser that could not run it (an error, which the server
+  // keeps pending, never failed).
+  const finishJs = React.useCallback(
+    (id: string, message: JsCheckMessage) => {
+      setJsNotice(jsOutcome(message).notice);
+      if (message.status !== 'done') return finish(id, null);
+      setJsResults(message.results);
+      setJsOutput(message.output);
+      setJsPreview(message.preview ?? null);
+      finish(
+        id,
+        message.results.map(({ id: key, passed }) => ({ id: key, passed })),
+      );
+    },
+    [finish],
+  );
+
+  // The run ends with the checker's message or the local timeout. A timeout
+  // is reported as an error, which the server keeps retryable. A layout
+  // effect listens before the frame can load and post.
+  React.useLayoutEffect(() => {
+    if (!doc) return;
+    const id = runningJob.current;
+    if (!id) return;
+    // A JS run: the harness says it is ready, gets the code, and answers
+    // once, only from this run's frame.
+    const gate = isJs
+      ? createJsRunGate(() => frame.current?.contentWindow, criteria)
+      : null;
+    const onMessage = (event: MessageEvent) => {
+      if (event.source !== frame.current?.contentWindow) return;
+      if (gate) {
+        const read = gate.read(event);
+        if (!read || runningJob.current !== id) return;
+        if (read.kind === 'ready') {
+          // The code (for React, the JS made from the JSX) and, for React,
+          // the runtime, as data.
+          frame.current?.contentWindow?.postMessage(
+            jsRunMessage(runCode.current, criteria, runRuntime.current),
+            '*',
+          );
+          return;
+        }
+        clearTimeout(timer);
+        window.removeEventListener('message', onMessage);
+        finishJs(id, read.message);
+        return;
+      }
+      const found = readCheckMessage(event.data, criteria);
+      if (!found || runningJob.current !== id) return;
+      clearTimeout(timer);
+      window.removeEventListener('message', onMessage);
+      finish(id, found);
     };
     const timer = setTimeout(() => {
       window.removeEventListener('message', onMessage);
@@ -460,7 +493,7 @@ export function CheckRunner({
       clearTimeout(timer);
       window.removeEventListener('message', onMessage);
     };
-  }, [doc, safe, settle, criteria, isJs]);
+  }, [doc, safe, settle, criteria, isJs, finish, finishJs]);
 
   const run = async () => {
     if (!submissionId || view === 'running' || view === 'needs_review') return;
@@ -469,6 +502,7 @@ export function CheckRunner({
     setStored([]);
     setJsResults(null);
     setJsOutput(null);
+    setJsPreview(null);
     setJsNotice(null);
     if (contentBytes(html, css, script) > gradingLimits.maxSubmissionBytes) {
       setError('tooLarge');
@@ -505,9 +539,27 @@ export function CheckRunner({
     if (!started) return settle({ ok: false, error: 'failed' });
     if (!started.ok) return settle(started);
     runningJob.current = id;
-    if (isJs) {
+    if (isReact) {
+      // JSX to JS here, string to string; the frame gets only the harness,
+      // the code and the runtime go by postMessage.
+      const prepared = await prepareReactRun(script);
+      if (runningJob.current !== id) return;
+      if (prepared.status !== 'ready') {
+        runningJob.current = null;
+        return finishJs(
+          id,
+          prepared.status === 'syntax'
+            ? reactSyntaxMessage(criteria, prepared.message)
+            : { status: 'unsupported' },
+        );
+      }
+      runCode.current = prepared.code;
+      runRuntime.current = prepared.runtime;
+      setDoc(reactCheckDocument(newNonce()));
+    } else if (isJs) {
       // The frame gets only the harness; the code goes by postMessage.
       runCode.current = script;
+      runRuntime.current = undefined;
       setDoc(jsCheckDocument(newNonce()));
     } else setDoc(checkDocument(html, css, newNonce(), criteria));
   };
@@ -804,10 +856,14 @@ export function CheckRunner({
                 script,
               });
 
-  const preview = previewState(shown.html, shown.css);
+  // After a React run the preview shows the markup the component rendered
+  // (still the script-less preview document); otherwise the HTML field.
+  const previewHtml = isReact && jsPreview !== null ? jsPreview : shown.html;
+  const preview = previewState(previewHtml, shown.css);
   const previewDoc = React.useMemo(
-    () => (preview === 'ready' ? previewDocument(shown.html, shown.css) : null),
-    [preview, shown],
+    () =>
+      preview === 'ready' ? previewDocument(previewHtml, shown.css) : null,
+    [preview, previewHtml, shown.css],
   );
   // During a run the same frame shows the check document; it goes back to
   // the preview when the run settles.
@@ -864,7 +920,7 @@ export function CheckRunner({
         />
         {isJs && (
           <CodeEditorField
-            label={j.script}
+            label={scriptLabel}
             value={script}
             onChange={edit(setScript)}
             readOnly={locked}
@@ -879,7 +935,7 @@ export function CheckRunner({
           t={s}
           fields={
             isJs
-              ? { html: t.html, css: t.css, script: j.script }
+              ? { html: t.html, css: t.css, script: scriptLabel }
               : { html: t.html, css: t.css }
           }
           // While the view is open the sync holds this device's content (script
@@ -897,6 +953,7 @@ export function CheckRunner({
           {e.tabHint}
         </p>
         {isJs && <p className="code-editor-hint">{j.workerNote}</p>}
+        {isReact && <p className="code-editor-hint">{r.firstRenderNote}</p>}
         {draftKey && <p className="code-draft-hint">{s.hint}</p>}
         <p
           className="code-editor-status"
