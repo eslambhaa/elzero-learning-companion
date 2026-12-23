@@ -153,6 +153,10 @@ export const placementText = {
         after: '.',
       } as TimeLine,
     },
+    // The waking panel's "couldn't load" line (183c).
+    loadFailedTitle: "This placement test couldn't load",
+    loadFailedBody:
+      'The server answered, but this placement test could not be loaded. Try again in a moment.',
   },
   ar: {
     title: 'اختبار تحديد المستوى',
@@ -268,6 +272,9 @@ export const placementText = {
         after: '.',
       } as TimeLine,
     },
+    loadFailedTitle: 'تعذّر تحميل اختبار تحديد المستوى',
+    loadFailedBody:
+      'استجاب الخادم، لكن تعذّر تحميل اختبار تحديد المستوى. حاول مرة أخرى بعد قليل.',
   },
 } satisfies Record<Locale, unknown>;
 

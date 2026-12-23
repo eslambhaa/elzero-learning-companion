@@ -3,9 +3,12 @@ import {
   getCodeDraft,
   getSavedPreferences,
 } from '../../api-client';
+import { allUnavailable } from '../../api-reachability';
 import { assignmentEntry } from '../../roadmap/stage-catalog';
 import { getPreferences } from '../../server-preferences';
+import { ServerWaking } from '../../server-waking';
 import { getSignedInUserId } from '../../supabase-server';
+import { wakingText } from '../../waking-copy';
 import {
   loadDraft,
   reportCheck,
@@ -13,7 +16,7 @@ import {
   startCheck,
   submitLink,
 } from './actions';
-import { hasBrowserCheck } from './assignment-copy';
+import { assignmentText, hasBrowserCheck } from './assignment-copy';
 import { AssignmentSignedOut, AssignmentView } from './assignment-view';
 
 // The assignment page (#83a): the titles, the source link, the learner's
@@ -47,6 +50,32 @@ export default async function Assignment({
     getSavedPreferences(),
     getCodeDraft(assignmentKey),
   ]);
+  // Every read failed as unavailable (the free API is usually starting): the
+  // shared waking panel (183c) under the page title, as the error view shows
+  // it. The draft read reports its result as a status.
+  if (allUnavailable([result, saved]) && draft.status === 'unavailable')
+    return (
+      <ServerWaking
+        pageClassName="page-content assignment-page"
+        header={
+          <h1 className="assignment-title">{assignmentText[locale].title}</h1>
+        }
+        text={{
+          wakingTitle: wakingText[locale].wakingTitle,
+          wakingBody: wakingText[locale].wakingBody,
+          wakingAction: wakingText[locale].wakingAction,
+          gaveUpTitle: wakingText[locale].gaveUpTitle,
+          gaveUpBody: wakingText[locale].gaveUpBody,
+          gaveUpAction: wakingText[locale].gaveUpAction,
+          loadFailedTitle: assignmentText[locale].loadFailedTitle,
+          loadFailedBody: assignmentText[locale].loadFailedBody,
+        }}
+        layout={{
+          waiting: 'dashboard-waking-alone',
+          alone: 'dashboard-waking-alone',
+        }}
+      />
+    );
   // The group's assignments from the server-only catalog (sync, no request).
   const entry = assignmentEntry(assignmentKey);
   return (

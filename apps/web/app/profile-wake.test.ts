@@ -1188,12 +1188,18 @@ test('AC10: ServerWaking and DashboardWaking render only behind a page sign-in g
   );
   assert.deepEqual(
     all.filter(([, s]) => renders(s, 'ServerWaking')).map(([p]) => p),
+    // #183b added three files and 183c five (pages-wake.test.ts C3).
     [
       'achievements/page.tsx',
+      'assignments/[id]/page.tsx',
+      'certificate/page.tsx',
       'dashboard/dashboard-waking.tsx',
       'learn/[lesson]/lesson-view.tsx',
+      'placement/[stage]/page.tsx',
+      'planner/page.tsx',
       'profile/page.tsx',
       'progress/page.tsx',
+      'settings/page.tsx',
     ],
   );
   assert.deepEqual(

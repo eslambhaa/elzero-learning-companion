@@ -8,10 +8,14 @@ import {
   getRoadmap,
   getSavedPreferences,
 } from '../../api-client';
+import { allUnavailable } from '../../api-reachability';
 import { getPreferences } from '../../server-preferences';
 import { stageTitle as titleOf } from '../../roadmap/stage-model';
+import { ServerWaking } from '../../server-waking';
 import { getSignedInUserId } from '../../supabase-server';
+import { wakingText } from '../../waking-copy';
 import { startAttempt, submitAnswers } from './actions';
+import { placementText } from './placement-copy';
 import {
   PlacementSignedOut,
   PlacementView,
@@ -79,6 +83,32 @@ export default async function Placement({
     attemptId === null ? null : getPlacementAttempt(attemptId),
     attemptId === null ? null : getPlacementQuestions(attemptId),
   ]);
+  // Every read made failed as unavailable (the free API is usually
+  // starting): the shared waking panel (183c) under the page title, as the
+  // plain views show it.
+  const reads = [roadmap, saved, attempt, questions].filter(
+    (read) => read !== null,
+  );
+  if (allUnavailable(reads))
+    return (
+      <ServerWaking
+        pageClassName="page-content placement-page"
+        header={
+          <h1 className="placement-title">{placementText[locale].title}</h1>
+        }
+        text={{
+          wakingTitle: wakingText[locale].wakingTitle,
+          wakingBody: wakingText[locale].wakingBody,
+          wakingAction: wakingText[locale].wakingAction,
+          gaveUpTitle: wakingText[locale].gaveUpTitle,
+          gaveUpBody: wakingText[locale].gaveUpBody,
+          gaveUpAction: wakingText[locale].gaveUpAction,
+          loadFailedTitle: placementText[locale].loadFailedTitle,
+          loadFailedBody: placementText[locale].loadFailedBody,
+        }}
+        layout={{}}
+      />
+    );
   // The roadmap is the stage list; when it cannot load, the page goes on
   // without the stage's name.
   const found = roadmap.ok

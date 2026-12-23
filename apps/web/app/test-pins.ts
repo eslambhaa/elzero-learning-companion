@@ -154,8 +154,9 @@ export const fileBytes = {
     '06be79247af6b1b2a2306219b25e7ca338c7e9c8091de007019e3df12ccdce1b',
   '../package.json':
     'c88cb8c520f7d827d5e15b67e55a228713375f5f8823e6e4dbe1b91308042429',
+  // re-taken for 183c
   './achievements/achievements-view.tsx':
-    'bcd51206fee8c3d2c5c77562936d0fb937a600cfe3c91665e6b174a8fc534c87',
+    '3df760325f275a846b7420c9efea21dc11993c21bcaa86d71cb93c1eccecf21d',
   './achievements/loading.tsx':
     '124831b460e2ab6fb5511741a297f177774af140cfacf5e43a2affcfaa3d097e',
   './api-client.ts':
@@ -200,16 +201,18 @@ export const fileBytes = {
     'dc30da77c4c521d4ba65c1f4592351c0010286366afdd97c5e480bb0dc0b4c67',
   './progress/loading.tsx':
     '6454cbb802f5090525bc66f262158a58bed32c0adfec02664e8bb02347853715',
+  // re-taken for 183c
   './progress/progress-view.tsx':
-    '2c7d9c84661b24c9590d4c9275fd81516ddf726677ead3c63bf9d7db8055770a',
+    '68715bb467f180a292c2c073cf7a798fe8ebdf4a90d000da94059212cfa8c83d',
   './server-preferences.ts':
     'fb04fd4c06b2865c9a7d7537d20ffc5c535856b36c40724667095c6aab8c6631',
   './server-waking.tsx':
     '24742434dfadfdbd7ba3840a3e28141ec67f7f907243e36cbda7a59bd3c5e001',
   './shell.tsx':
     'b634963a35aa13f4d68cb9286c3ba4912a1a96b1f94b7cee368924ce4e51b46a',
+  // re-taken for 183c
   './styles.css':
-    '9b9c53b830c7ef4c4fe7a6899705f2af19e6598a72c766effa26bf3ee6e7d036',
+    'b01d6cbfc9da78435de5ad65d3d132498114f6f1a8e7c9494aa251733e2edada',
   './supabase-server.ts':
     '674fba0ae24ebfb1f0b8b1bbc3638d68bb5d3f97339497564117330804ec4cc2',
   './track-cards.tsx':
@@ -408,8 +411,9 @@ export const dashboardWake = {
   dashboardText:
     'd01098232d684f68acb1365a955639fffb8ddff4425653e73de15eb828b7baf7',
   /** styles.css before the appended section, trailing whitespace trimmed */
+  // re-taken for 183c
   stylesBeforeAppend:
-    'e483df7ff58c8a18aa6c7c1e56c25591dd8bd4e222a8cdae98367aaaca6e240c',
+    '384880c7cdff67e18c4e5de9a2851b7df185f77ba105ad04b288243b9dba3c8e',
 } as const;
 
 /** pages-wake.test.ts */
@@ -417,11 +421,15 @@ export const pagesWake = {
   /** JSON of the en and ar achievements entries without the added keys */
   achievementsText:
     '0d4d1ff44f4221c1626ac8b7c68ba0370c86a739797bf891d3cc4d4ad8066b74',
+  /** styles.css before the 183c section, trailing whitespace trimmed (taken on c25bf99) */
+  stylesBefore183c:
+    '4564591597d7b515a63f50858ed1d76c898498e81540fdaaa4357fd87fc80b6e',
   /** gateShape(): the page source before and after its waking gate */
   gate: {
     achievements: {
       head: '489cae0991e0362fe0400ec81452e02817fe156ecd232074f5fcfbb528c9a103',
-      tail: 'a21f5cd29cb5eafd4f26e284eaae75da273256d23854f83bf7de3f62de618d79',
+      // re-taken for 183c
+      tail: 'fdabcafdb07542ad27d9f169988bb0427bc9ea101f82959a8cd7f9f658c35d10',
     },
     lesson: {
       head: '504ff3c5bb3375ec0a39a7caff1efe58e6b1e0bacae2c9cbf05941a287e2864c',
@@ -429,7 +437,8 @@ export const pagesWake = {
     },
     progress: {
       head: 'd4554c309ac9d1e935c9c4957972f09c55c66b9406cec7ceae09c62722b4d907',
-      tail: '2db1e8225bfe52ce7c81307e909c4c82fd6779c2fcbd1e4dcd520cbe850e8cc4',
+      // re-taken for 183c
+      tail: '42f09a7d9a6234d80c2fc88552295f9a63d55fa0fcb972134e4d34ee30aa353a',
     },
   },
   /** LessonView rendered with the lesson-view.test.ts fixtures, ids normalised */
@@ -491,7 +500,8 @@ export const pagesWake = {
    * changedFiles and this file (test-pins.ts is test data, kept out like the
    * tests, so a pin change never re-takes this digest)
    */
-  webTree: 'd838ef12b8c324a432544085912f9a10c9d58f2e5872dcec210cdb950d965513',
+  // re-taken for 183c
+  webTree: '4023e9059e81de316e9f46ec6e28d45fea9d4c64f842a7371857d1af5d67bf24',
 } as const;
 
 /** planner-view.test.ts */
@@ -505,16 +515,20 @@ export const plannerView = {
 export const profileView = {
   /** dirDigest(path): the tracked files directly in the folder, by name and bytes */
   dirs: {
+    // re-taken for 183c
     './achievements/':
-      '836889bfc445f8221816bcdd4bdf2ae8129a93d445b4aadddeb4c67ff2003c90',
+      'e84e2c64c7aad1cb72b33f743278aeea3c39b8a44e547893f392e139423ff60b',
+    // re-taken for 183c
     './certificate/':
-      'a86b390751f71be44c30cb200d9a132db61a99329a92f561b72540443e06be56',
+      '7477dcd02506bca4bbe97ea66c641018d83cb4315780cbf610eb977dc5e0cb2d',
     './community/':
       'fb21e1e5f4fadb0dc887b24a1424a97c7376209268d18fab8d1c1feb58281116',
+    // re-taken for 183c
     './progress/':
-      '5d47e7f9a36653294e0b8c2566884481eb82c62dff44ec4eaf8ce3b0e902ca15',
+      '7d920480793ed7b8cd18c14e3e56f576780cc3bf9002ee786a5acb55c126862a',
+    // re-taken for 183c
     './settings/':
-      '51436df1e29497f4576561197ff8a8e2f1d2f3f1c5c416642ebab14b1ea4a0a9',
+      'c3e8ca88e116fc50323f56e89088efc10a84725e3cf999146cba1bd49d38b56e',
   },
   /** styles.css up to '\nbody {' (:root and the dark tokens) */
   stylesTokens:
@@ -539,8 +553,9 @@ export const profileWake = {
       '16da04d18d7e640537c7b8cd85e20ba8bcd3cbde4b1e0ef214b86c47f8aa0f0c',
     './onboarding/':
       '5b36f5e48a510d0254fe703d4a5c5835f309ccc3d2d35fcd31f3c102f2f57f26',
+    // re-taken for 183c
     './planner/':
-      'fcdb7c49ad5a1f275230c2f2f0126a68807ec048777d51e00f4d8ba3819fef2c',
+      'a43130d2c40c7e3644e610c43492c6b450af88bb4446094d91f644470fb5a8f8',
   },
   /** logic() of server-waking.tsx (code lines of the #179 waking logic) */
   wakingLogic:

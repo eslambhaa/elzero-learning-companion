@@ -5,7 +5,7 @@ import {
   getRoadmap,
   getWeeklySummary,
 } from '../api-client';
-import { allUnavailable } from '../api-reachability';
+import { allUnavailable, someFailed } from '../api-reachability';
 import { pageMetadata } from '../page-content';
 import { stageSummaries } from '../roadmap/stage-catalog';
 import { getPreferences } from '../server-preferences';
@@ -69,6 +69,7 @@ export default async function Progress() {
       progress={progress}
       roadmap={roadmap}
       summaries={summaries}
+      retry={someFailed([week, eta, review, progress, roadmap])}
     />
   );
 }

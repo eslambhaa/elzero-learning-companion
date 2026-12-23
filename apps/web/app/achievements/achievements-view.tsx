@@ -10,6 +10,7 @@ import {
   type StreakResponse,
 } from '@elzero/shared';
 import type { ApiResult } from '../api-preferences';
+import { PartialBanner } from '../partial-banner';
 import type { Locale } from '../preferences';
 import {
   BookIcon,
@@ -564,6 +565,7 @@ export function AchievementsView({
   timeZone,
   timeZoneFailed = false,
   stageNames,
+  retry = false,
 }: {
   locale: Locale;
   rewards: Rewards;
@@ -575,10 +577,13 @@ export function AchievementsView({
   /** True when the saved preferences could not be read. */
   timeZoneFailed?: boolean;
   stageNames: Record<string, string>;
+  /** Some cards failed while the server answered others (183c). */
+  retry?: boolean;
 }) {
   return (
     <section className="page-content achievements-page">
       <AchievementsHeader locale={locale} rewards={rewards} />
+      {retry ? <PartialBanner locale={locale} /> : null}
       <div className="achievements-grid">
         <BadgesCard
           locale={locale}
