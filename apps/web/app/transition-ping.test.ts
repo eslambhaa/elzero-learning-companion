@@ -142,6 +142,9 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 })();
 `;
 
+// No development case: in the development builds this harness commits even
+// without the patch, so it could not catch a missing fix; the static check
+// below covers those builds.
 function run(variant: 'production', timing: 'late' | 'early') {
   const result = spawnSync(
     process.execPath,
@@ -170,7 +173,11 @@ test('every bundled react-dom records a ping that arrives in the render phase', 
       const source = readFileSync(join(cjs, file), 'utf8');
       const start = source.indexOf('function pingSuspendedRoot(');
       if (start === -1) continue;
-      const body = source.slice(start, source.indexOf('\n}', start));
+      // Cut at the function that follows: the development builds indent
+      // their functions, so there is no closing brace at the line start.
+      const end = source.indexOf('function retryTimedOutBoundary(', start);
+      assert.notEqual(end, -1, `${name}/${file} has retryTimedOutBoundary`);
+      const body = source.slice(start, end);
       builds.push(`${name}/${file}`);
       const dropped =
         /0 === \(executionContext & 2\) && prepareFreshStack\(root, 0\)|\(executionContext & RenderContext\) === NoContext &&\s+prepareFreshStack\(root, 0\)/;
