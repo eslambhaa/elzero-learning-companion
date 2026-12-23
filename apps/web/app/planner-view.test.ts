@@ -903,6 +903,7 @@ test('AC30 and AC31: no client code, fetch, writes, storage or clock in the serv
     'next',
     'react',
     'react-dom',
+    'sucrase',
   ]);
   assert.deepEqual(Object.keys(pkg.devDependencies).sort(), [
     '@types/react',

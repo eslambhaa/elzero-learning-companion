@@ -1614,6 +1614,7 @@ test('guard AC24: the web app has no new dependency and no chart library', () =>
     'next',
     'react',
     'react-dom',
+    'sucrase',
   ]);
   assert.deepEqual(Object.keys(pkg.devDependencies).sort(), [
     '@types/react',

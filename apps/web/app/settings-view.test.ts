@@ -2152,6 +2152,7 @@ test('AC28: the settings folder holds the eight files; server files never touch 
     'next',
     'react',
     'react-dom',
+    'sucrase',
   ]);
   assert.deepEqual(Object.keys(pkg.devDependencies).sort(), [
     '@types/react',

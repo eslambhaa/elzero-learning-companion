@@ -642,6 +642,7 @@ test('AC11: no new dependency, no PDF library and no PWA files', () => {
     'next',
     'react',
     'react-dom',
+    'sucrase',
   ]);
   assert.deepEqual(Object.keys(pkg.devDependencies).sort(), [
     '@types/react',

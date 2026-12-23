@@ -131,7 +131,8 @@ test('AC11: a definition has format html-css (default) or js', () => {
   assert.ok(s.checkFormatSchema, 'checkFormatSchema export');
   for (const format of ['html-css', 'js'])
     assert.ok(s.checkFormatSchema.safeParse(format).success, format);
-  for (const format of ['react', 'JS', '', 'python'])
+  // #125 125b: 'react' is a format now (react-checks.test.ts).
+  for (const format of ['JS', '', 'python'])
     assert.ok(!s.checkFormatSchema.safeParse(format).success, format);
   assert.deepEqual([...(s.jsCheckKinds ?? [])].sort(), [
     'js-call',
@@ -152,7 +153,7 @@ test('AC11: a definition has format html-css (default) or js', () => {
   assert.ok(
     !checkDefinitionSchema.safeParse(definition('react', [consoleCheck]))
       .success,
-    'react comes with 125b',
+    'a react definition takes react-render only (125b)',
   );
 });
 
