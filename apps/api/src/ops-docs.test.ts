@@ -173,10 +173,18 @@ test('42c: .github/workflows/uptime.yml runs on workflow_dispatch only and reads
   );
   assert.match(code, /GH_TOKEN: \$\{\{ github\.token \}\}/);
   assert.match(code, /timeout-minutes: \d+/);
-  // The same action versions as ci.yml.
-  const ci = read('.github/workflows/ci.yml');
-  for (const action of code.match(/uses: \S+/g) ?? [])
-    assert.ok(ci.includes(action), `${action} is the CI version`);
+  // This job holds an issues: write token, so every action is pinned to a
+  // full commit SHA (a tag can be moved), with its release tag in a comment.
+  const uses = [...code.matchAll(/^\s*(?:-\s+)?uses:\s*(.*)$/gm)].map((m) =>
+    m[1]!.trim(),
+  );
+  assert.ok(uses.length >= 2, 'checkout and setup-node');
+  for (const action of uses)
+    assert.match(
+      action,
+      /^[\w.-]+\/[\w.-]+@[0-9a-f]{40} # v\d+\.\d+\.\d+$/,
+      `${action} is pinned to a commit SHA`,
+    );
   // Tabs break YAML.
   assert.doesNotMatch(yml, /\t/);
 });

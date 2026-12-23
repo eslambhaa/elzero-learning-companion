@@ -39,6 +39,7 @@ import {
   connectionFromEnv,
   guardUncaught,
   decryptCommand,
+  onCleanup,
   parseDrillArgs,
   parseRowCounts,
   pgRestoreAppArgs,
@@ -81,9 +82,17 @@ const record = (step, ok, note = '') => {
   );
 };
 
-guardUncaught('drill');
 let secrets = [];
+// The private folder that holds the plain dump while the drill runs. It is
+// removed on every way out: the end of the run, an uncaught error, Ctrl-C,
+// SIGTERM, SIGHUP and the process's exit.
 let work = null;
+const cleanup = () => {
+  if (work) rmSync(work, { recursive: true, force: true });
+  work = null;
+};
+guardUncaught('drill', cleanup);
+onCleanup(cleanup);
 const started = Date.now();
 try {
   const args = parseDrillArgs(process.argv.slice(2));
@@ -276,7 +285,7 @@ grant authenticated to elzero_api;`);
     error instanceof OpsError ? error.message : 'unexpected failure';
   record('drill', false, redact(message, secrets));
 } finally {
-  if (work) rmSync(work, { recursive: true, force: true });
+  cleanup();
 }
 
 const minutes = ((Date.now() - started) / 60000).toFixed(1);

@@ -500,9 +500,10 @@ export const pagesWake = {
    * aside), by relative path and bytes
    */
   trees: {
-    // re-taken for #42 42c + 42e (uptime.yml, beta-report.md issue template)
+    // re-taken for #42 42c + 42e (uptime.yml, beta-report.md issue template),
+    // again for the #42 round-2 fix (uptime.yml actions pinned to commit SHAs)
     '../../../.github/':
-      'e94af2ea70832a6f7e97653ad096cf5820d539388813f130ab1ea5140d754482',
+      'b64c0164e7faf4b9e962929507c88475ce7061b6341878f9b4a4d7ac9fe36c68',
     // packages/ and apps/api/ re-taken for #187 187c (lesson instance);
     // packages/ again for the 187c review fix (stage check first); both
     // again for #125 125a (JavaScript exercises, 0041) after merging #206.
@@ -522,9 +523,10 @@ export const pagesWake = {
     // its round-2 fix (check jobs answer 503 before 0042), and again after
     // merging #208 (41b round 3); again for #125 125b (React criterion
     // test) after merging #209; again for #42 42b + 42c (GET /health/db and
-    // the ops script and docs tests)
+    // the ops script and docs tests); again for the #42 round-2 fix (child
+    // environment, cleanup and SHA-pin tests)
     '../../api/':
-      'd01a38240eff85e7ba06a2019274874d2c1cd1ff137740b919d82adb2f87b5b3',
+      'bb08112c5c77c745a2700483f67b1b7424ef510ba67837a02fcf5daa74848762',
     './dashboard/':
       '9a27a2ae201c54854e3af981780b245bd3fbc9d536e726c57dccbc8b3bfa4c87',
     './profile/':

@@ -76,8 +76,35 @@ function envName(flag, value) {
     throw new OpsError(
       `${flag} expects an environment variable name (A-Z, 0-9, _).`,
     );
+  // childEnv() keeps these away from every child, so openssl could not read
+  // a passphrase from one of them.
+  if (isChildEnvBlocked(value))
+    throw new OpsError(
+      `${flag} expects a name that is not PG*, ${BACKUP_URL_ENV} or ${DRILL_URL_ENV}.`,
+    );
   return value;
 }
+
+// Every child process (pg_dump, pg_restore, psql, openssl, age, pnpm,
+// supabase) gets this environment: the parent's, minus every PG* variable
+// and the two connection-string variables, plus `extra`. An inherited
+// PGSERVICE, PGSERVICEFILE, PGHOSTADDR or the like would otherwise override
+// the host the script checked, and the owner URL would reach every child.
+function isChildEnvBlocked(key) {
+  return /^PG/i.test(key) || key === BACKUP_URL_ENV || key === DRILL_URL_ENV;
+}
+
+export function childEnv(extra = {}, base = process.env) {
+  const env = {};
+  for (const [key, value] of Object.entries(base))
+    if (!isChildEnvBlocked(key) && value !== undefined) env[key] = value;
+  return { ...env, ...extra };
+}
+
+// A database name is a plain identifier: libpq expands a `-d` value that
+// holds `=` (or a URL) as a whole connection string, so a crafted name could
+// point the restore at another server.
+const DATABASE_NAME = /^[A-Za-z0-9_][A-Za-z0-9_-]*$/;
 
 const backupUsage =
   'usage: node scripts/ops/backup.mjs [--out <folder>] [--encryption openssl|age] [--passphrase-env NAME]';
@@ -165,6 +192,10 @@ export function connectionFromEnv(env, name) {
   const user = decode(url.username);
   const password = decode(url.password);
   const database = decode(url.pathname.replace(/^\//, '')) || 'postgres';
+  if (!DATABASE_NAME.test(database))
+    throw new OpsError(
+      `${name} names a database that is not a plain name (A-Z, a-z, 0-9, _ and -).`,
+    );
   const port = url.port || '5432';
   const pgEnv = {
     PGHOST: host,
@@ -454,7 +485,7 @@ export function run(
   return new Promise((done, reject) => {
     const child = spawn(cmd, args, {
       cwd,
-      env: { ...process.env, ...env },
+      env: childEnv(env),
       // No input: the terminal (a prompt); '' : nothing; text: piped in.
       stdio: [
         input === undefined ? 'inherit' : input === '' ? 'ignore' : 'pipe',
@@ -492,7 +523,7 @@ export function run(
 // encryption prompt.
 export function pipe(from, to, { env = {}, secrets = [] } = {}) {
   return new Promise((done, reject) => {
-    const opts = { env: { ...process.env, ...env } };
+    const opts = { env: childEnv(env) };
     const a = spawn(from.cmd, from.args, {
       ...opts,
       stdio: ['ignore', 'pipe', 'pipe'],
@@ -547,7 +578,7 @@ export function runToFile(cmd, args, file, { env = {}, secrets = [] } = {}) {
   return new Promise((done, reject) => {
     const fd = openSync(file, 'wx', 0o600);
     const child = spawn(cmd, args, {
-      env: { ...process.env, ...env },
+      env: childEnv(env),
       stdio: ['inherit', fd, 'pipe'],
     });
     let stderr = '';
@@ -584,14 +615,36 @@ export async function hasCommand(cmd) {
 }
 
 // Last resort: an error nobody caught is reported without its text, which
-// could hold the connection string.
-export function guardUncaught(label) {
+// could hold the connection string. onExit (the script's cleanup) runs
+// before the exit.
+export function guardUncaught(label, onExit = () => undefined) {
   const handler = () => {
     console.error(`${label} failed: unexpected failure`);
-    process.exit(1);
+    try {
+      onExit();
+    } finally {
+      process.exit(1);
+    }
   };
   process.on('uncaughtException', handler);
   process.on('unhandledRejection', handler);
+}
+
+// Ctrl-C, a closed terminal or a kill skip every `finally`, so the cleanup
+// also runs on these signals and on the process's exit.
+export const CLEANUP_SIGNALS = Object.freeze({
+  SIGINT: 130,
+  SIGTERM: 143,
+  SIGHUP: 129,
+});
+
+export function onCleanup(cleanup) {
+  process.on('exit', cleanup);
+  for (const [signal, code] of Object.entries(CLEANUP_SIGNALS))
+    process.on(signal, () => {
+      cleanup();
+      process.exit(code);
+    });
 }
 
 export async function psql(sql, { env, secrets }) {

@@ -36,6 +36,7 @@ import {
   connectionFromEnv,
   guardUncaught,
   encryptCommand,
+  onCleanup,
   hasCommand,
   parseBackupArgs,
   parseRowCounts,
@@ -60,10 +61,16 @@ function sha256(file) {
   });
 }
 
-guardUncaught('backup');
 let secrets = [];
-// A folder whose backup did not finish is removed.
+// A folder whose backup did not finish is removed: on a failure, an uncaught
+// error, Ctrl-C, SIGTERM, SIGHUP and the process's exit.
 let unfinished = null;
+const cleanup = () => {
+  if (unfinished) rmSync(unfinished, { recursive: true, force: true });
+  unfinished = null;
+};
+guardUncaught('backup', cleanup);
+onCleanup(cleanup);
 try {
   const args = parseBackupArgs(process.argv.slice(2));
   if (args.help) {
@@ -147,6 +154,6 @@ try {
   const message =
     error instanceof OpsError ? error.message : 'unexpected failure';
   console.error(`backup failed: ${redact(message, secrets)}`);
-  if (unfinished) rmSync(unfinished, { recursive: true, force: true });
+  cleanup();
   process.exitCode = 1;
 }

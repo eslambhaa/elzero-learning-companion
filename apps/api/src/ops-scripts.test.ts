@@ -1,7 +1,18 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFile } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { execFile, spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import {
   createServer,
   type RequestListener,
@@ -95,6 +106,27 @@ type Lib = {
   backupName(date: Date): string;
   assertOutsideRepo(dir: string, repoRoot: string): void;
   validateManifest(value: unknown): { ok: true } | { ok: false; error: string };
+  childEnv(
+    extra?: Record<string, string>,
+    base?: Record<string, string | undefined>,
+  ): Record<string, string>;
+  run(
+    cmd: string,
+    args: string[],
+    options?: { env?: Record<string, string>; input?: string },
+  ): Promise<{ stdout: string; stderr: string }>;
+  pipe(
+    from: Command,
+    to: Command,
+    options?: { env?: Record<string, string> },
+  ): Promise<{ stdout: string; stderr: string }>;
+  runToFile(
+    cmd: string,
+    args: string[],
+    file: string,
+    options?: { env?: Record<string, string> },
+  ): Promise<void>;
+  CLEANUP_SIGNALS: Readonly<Record<string, number>>;
 };
 type Uptime = {
   checkUrl(
@@ -147,6 +179,11 @@ test('42b: backup arguments: --out, --encryption, --passphrase-env and --help, n
     ['--out'],
     ['--encryption', 'gpg'],
     ['--passphrase-env', 'lower-case'],
+    // childEnv() keeps these from every child, openssl included.
+    ['--passphrase-env', 'PGPASSWORD'],
+    ['--passphrase-env', 'PGPASSPHRASE'],
+    ['--passphrase-env', 'ELZERO_BACKUP_DATABASE_URL'],
+    ['--passphrase-env', 'ELZERO_DRILL_DATABASE_URL'],
     ['extra'],
   ])
     assert.throws(
@@ -611,6 +648,335 @@ test('42b: the scripts never print, store or pass on the connection string', () 
   assert.match(backup, /connectionFromEnv\(process\.env, BACKUP_URL_ENV\)/);
   assert.match(backup, /redact\(/, 'errors are redacted');
   assert.match(backup, /mode: 0o700|0o700/, 'the folder is private');
+});
+
+// --- 42b: what a child process inherits -------------------------------------
+
+// Variables a libpq child would honour over the PG* variables the script
+// sets (review H1), and the two connection strings.
+const hostile = {
+  PGSERVICE: 'evil',
+  PGSERVICEFILE: '/tmp/evil-pg_service.conf',
+  PGHOSTADDR: '203.0.113.9',
+  PGSSLMODE: 'allow',
+  PGOPTIONS: '-c search_path=evil',
+  ELZERO_BACKUP_DATABASE_URL: ownerUrl,
+  ELZERO_DRILL_DATABASE_URL: 'postgres://postgres:postgres@127.0.0.1/x',
+};
+const blocked = (key: string) =>
+  /^PG/i.test(key) ||
+  key === 'ELZERO_BACKUP_DATABASE_URL' ||
+  key === 'ELZERO_DRILL_DATABASE_URL';
+
+test('42b: childEnv drops every PG* variable and both connection strings, then adds the script own PG* values', async () => {
+  const { childEnv } = await lib();
+  const env = childEnv(
+    {
+      PGHOST: '127.0.0.1',
+      PGDATABASE: 'postgres',
+      MIGRATION_DATABASE_URL: 'm',
+    },
+    { ...hostile, PATH: '/usr/bin', HOME: '/home/me', pgpassfile: 'x' },
+  );
+  assert.deepEqual(env, {
+    PATH: '/usr/bin',
+    HOME: '/home/me',
+    PGHOST: '127.0.0.1',
+    PGDATABASE: 'postgres',
+    MIGRATION_DATABASE_URL: 'm',
+  });
+  // The default base is the real process environment.
+  const saved = { ...process.env };
+  Object.assign(process.env, hostile);
+  try {
+    const keys = Object.keys(childEnv());
+    for (const key of Object.keys(hostile))
+      assert.equal(keys.includes(key), false, key);
+    assert.ok(keys.includes('PATH'));
+  } finally {
+    for (const key of Object.keys(hostile))
+      if (saved[key] === undefined) delete process.env[key];
+      else process.env[key] = saved[key];
+  }
+});
+
+test('42b: run(), pipe() and runToFile() never hand an inherited PG* variable or connection string to the child', async () => {
+  const { run, pipe, runToFile } = await lib();
+  // The second command of the pipe prints the first one's keys and its own.
+  const printBoth = [
+    '-e',
+    'let a="";process.stdin.on("data",d=>a+=d);process.stdin.on("end",()=>console.log(JSON.stringify([...JSON.parse(a),"|",...Object.keys(process.env)])))',
+  ];
+  const keysOf = (text: string) => JSON.parse(text.trim()) as string[];
+  const check = (keys: string[], label: string) => {
+    assert.deepEqual(keys.filter(blocked).sort(), ['PGHOST', 'PGPORT'], label);
+  };
+  const extra = { PGHOST: '127.0.0.1', PGPORT: '54332' };
+  const saved = { ...process.env };
+  Object.assign(process.env, hostile);
+  const dir = mkdtempSync(join(tmpdir(), 'ops-env-'));
+  try {
+    const once = [
+      '-e',
+      'console.log(JSON.stringify(Object.keys(process.env)))',
+    ];
+    check(
+      keysOf(
+        (await run(process.execPath, once, { env: extra, input: '' })).stdout,
+      ),
+      'run',
+    );
+    const piped = keysOf(
+      (
+        await pipe(
+          { cmd: process.execPath, args: once },
+          { cmd: process.execPath, args: printBoth },
+          { env: extra },
+        )
+      ).stdout,
+    );
+    const split = piped.indexOf('|');
+    check(piped.slice(0, split), 'pipe: first command');
+    check(piped.slice(split + 1), 'pipe: second command');
+    const file = join(dir, 'out.json');
+    await runToFile(process.execPath, once, file, { env: extra });
+    check(keysOf(readFileSync(file, 'utf8')), 'runToFile');
+  } finally {
+    for (const key of Object.keys(hostile))
+      if (saved[key] === undefined) delete process.env[key];
+      else process.env[key] = saved[key];
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('42b: a database name must be a plain name, so no connection string can ride in as -d', async () => {
+  const { connectionFromEnv, DRILL_URL_ENV } = await lib();
+  for (const name of ['postgres', 'elzero_drill', 'my-db', 'Db2'])
+    assert.equal(
+      connectionFromEnv(
+        { [DRILL_URL_ENV]: `postgres://u:p@127.0.0.1:54332/${name}` },
+        DRILL_URL_ENV,
+      ).database,
+      name,
+    );
+  for (const path of [
+    'host%3Devil%20dbname%3Dx',
+    'host%3Ddb.example.com',
+    'postgres%3A%2F%2Fu%3Apw%40evil%2Fx',
+    'service%3Devil',
+    'x%20y',
+    '-x',
+    'a%2Fb',
+  ]) {
+    let message = '';
+    try {
+      connectionFromEnv(
+        { [DRILL_URL_ENV]: `postgres://u:Sup3r-Secret-Pass@127.0.0.1/${path}` },
+        DRILL_URL_ENV,
+      );
+    } catch (error) {
+      message = (error as Error).message;
+    }
+    assert.match(message, /ELZERO_DRILL_DATABASE_URL/, path);
+    assert.match(message, /plain name/, path);
+    assert.equal(message.includes('Sup3r-Secret-Pass'), false, path);
+    assert.equal(message.includes('evil'), false, path);
+  }
+});
+
+// --- 42b: the plain dump never outlives the drill ----------------------------
+
+// A drill against a fake toolchain on PATH: psql, openssl and pg_restore are
+// shell scripts, the target is 127.0.0.1 (never connected to), and TMPDIR is
+// a folder of the test's own, so the drill's elzero-drill-* folder can be
+// watched.
+function fakeDrill(openssl: string, pgRestore = 'exit 1') {
+  const dir = mkdtempSync(join(tmpdir(), 'ops-drill-'));
+  const bin = join(dir, 'bin');
+  const temp = join(dir, 'tmp');
+  const backup = join(dir, 'backup');
+  for (const d of [bin, temp, backup]) mkdirSync(d);
+  const tool = (name: string, body: string) => {
+    writeFileSync(join(bin, name), `#!/bin/sh\n${body}\n`);
+    chmodSync(join(bin, name), 0o755);
+  };
+  tool('psql', 'env > "$FAKE_LOG/psql.env"\necho 0');
+  tool('openssl', openssl);
+  tool('pg_restore', pgRestore);
+  const dump = Buffer.from('encrypted');
+  writeFileSync(join(backup, 'database.dump.enc'), dump);
+  writeFileSync(
+    join(backup, 'manifest.json'),
+    JSON.stringify({
+      format: 'elzero-backup-v1',
+      createdAt: '2026-12-23T09:05:07.000Z',
+      encryption: 'openssl',
+      file: 'database.dump.enc',
+      sha256: createHash('sha256').update(dump).digest('hex'),
+      pgDump: 'pg_dump (PostgreSQL) 17.2',
+      host: 'remote',
+      schemas: ['public'],
+      rowCounts: {},
+    }),
+  );
+  const child = spawn(
+    process.execPath,
+    [join(ops, 'restore-drill.mjs'), backup],
+    {
+      cwd: root,
+      env: {
+        ...process.env,
+        ...hostile,
+        PATH: `${bin}:${process.env.PATH ?? ''}`,
+        TMPDIR: temp,
+        FAKE_LOG: dir,
+        ELZERO_DRILL_DATABASE_URL:
+          'postgresql://postgres:postgres@127.0.0.1:1/postgres',
+      },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    },
+  );
+  let output = '';
+  child.stdout.on('data', (d) => (output += d));
+  child.stderr.on('data', (d) => (output += d));
+  const exited = new Promise<{ code: number | null; signal: string | null }>(
+    (done) => child.on('close', (code, signal) => done({ code, signal })),
+  );
+  const workFolders = () =>
+    readdirSync(temp).filter((n) => n.startsWith('elzero-drill-'));
+  return {
+    dir,
+    child,
+    exited,
+    workFolders,
+    output: () => output,
+    dumpWritten: () =>
+      workFolders().some((n) => {
+        const f = join(temp, n, 'database.dump');
+        return existsSync(f) && statSync(f).size > 0;
+      }),
+    done: () => rmSync(dir, { recursive: true, force: true }),
+  };
+}
+
+const waitFor = async (ok: () => boolean, label: string) => {
+  for (let i = 0; i < 200 && !ok(); i++)
+    await new Promise((done) => setTimeout(done, 50));
+  assert.ok(ok(), label);
+};
+
+test('42b: a drill that ends (here at a failed pg_restore) removes the plain dump', async () => {
+  const drill = fakeDrill(
+    'echo PLAIN-DUMP',
+    // pg_restore sees the plain dump, then fails.
+    'for a; do last="$a"; done\n[ -s "$last" ] && echo seen > "$FAKE_LOG/restore.seen"\nexit 1',
+  );
+  try {
+    const { code } = await drill.exited;
+    assert.equal(code, 1, drill.output());
+    assert.match(drill.output(), /PASS {2}decrypt/);
+    assert.match(drill.output(), /FAIL {2}drill/);
+    assert.ok(existsSync(join(drill.dir, 'restore.seen')), 'dump was there');
+    assert.deepEqual(drill.workFolders(), [], 'the folder is removed');
+    // The drill's psql got the script's PG* values and nothing inherited.
+    const env = readFileSync(join(drill.dir, 'psql.env'), 'utf8');
+    assert.match(env, /^PGHOST=127\.0\.0\.1$/m);
+    for (const key of Object.keys(hostile))
+      if (key !== 'PGSSLMODE')
+        assert.doesNotMatch(env, new RegExp(`^${key}=`, 'm'), key);
+    // The script's own value, not the inherited 'allow'.
+    assert.match(env, /^PGSSLMODE=disable$/m);
+    assert.equal(env.includes('Sup3r-Secret-Pass'), false);
+  } finally {
+    drill.done();
+  }
+});
+
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const)
+  test(`42b: ${signal} during the drill removes the plain dump`, async () => {
+    const { CLEANUP_SIGNALS } = await lib();
+    // openssl writes the plain dump, then keeps running until killed.
+    const drill = fakeDrill(
+      'echo PLAIN-DUMP\nwhile [ ! -f "$FAKE_LOG/stop" ]; do sleep 0.05; done',
+    );
+    try {
+      await waitFor(drill.dumpWritten, 'the plain dump was written');
+      drill.child.kill(signal);
+      const { code } = await drill.exited;
+      assert.equal(code, CLEANUP_SIGNALS[signal], drill.output());
+      assert.deepEqual(drill.workFolders(), [], 'the folder is removed');
+    } finally {
+      writeFileSync(join(drill.dir, 'stop'), '');
+      await new Promise((done) => setTimeout(done, 200));
+      drill.done();
+    }
+  });
+
+test('42b: the uncaught-error guard runs the cleanup before it exits', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ops-guard-'));
+  const marker = join(dir, 'cleaned');
+  const code = `
+    import { guardUncaught } from ${JSON.stringify(pathToFileURL(join(ops, 'lib.mjs')).href)};
+    import { writeFileSync } from 'node:fs';
+    guardUncaught('drill', () => writeFileSync(${JSON.stringify(marker)}, 'yes'));
+    setTimeout(() => { throw new Error('${ownerUrl}'); }, 0);
+  `;
+  try {
+    const result = await new Promise<{ code: number | null; stderr: string }>(
+      (done) => {
+        const child = spawn(
+          process.execPath,
+          ['--input-type=module', '-e', code],
+          { stdio: ['ignore', 'ignore', 'pipe'] },
+        );
+        let stderr = '';
+        child.stderr.on('data', (d) => (stderr += d));
+        child.on('close', (exit) => done({ code: exit, stderr }));
+      },
+    );
+    assert.equal(result.code, 1);
+    assert.match(result.stderr, /drill failed: unexpected failure/);
+    assert.equal(result.stderr.includes('Sup3r-Secret-Pass'), false);
+    assert.equal(readFileSync(marker, 'utf8'), 'yes');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('42b: backup.mjs and restore-drill.mjs clean up on exit, on SIGINT, SIGTERM and SIGHUP, and in the uncaught guard', async () => {
+  const { CLEANUP_SIGNALS } = await lib();
+  assert.deepEqual(Object.keys(CLEANUP_SIGNALS).sort(), [
+    'SIGHUP',
+    'SIGINT',
+    'SIGTERM',
+  ]);
+  const source = read('lib.mjs');
+  assert.match(source, /process\.on\('exit', cleanup\)/);
+  assert.match(source, /process\.on\(signal, \(\) => \{\s*cleanup\(\);/);
+  for (const [name, folder] of [
+    ['backup.mjs', 'unfinished'],
+    ['restore-drill.mjs', 'work'],
+  ]) {
+    const script = read(name);
+    assert.match(
+      script,
+      new RegExp(
+        `const cleanup = \\(\\) => \\{\\s*if \\(${folder}\\) rmSync\\(${folder}, \\{ recursive: true, force: true \\}\\);\\s*${folder} = null;`,
+      ),
+      name,
+    );
+    assert.match(script, /guardUncaught\('\w+', cleanup\);/, name);
+    assert.match(script, /onCleanup\(cleanup\);/, name);
+    assert.doesNotMatch(script, /rmSync\((?!work|unfinished)/, name);
+    // Children get their environment from lib.mjs's childEnv() only.
+    assert.doesNotMatch(script, /\.\.\.process\.env|spawn\(/, name);
+  }
+  assert.equal(
+    (source.match(/env: childEnv\(env\)/g) ?? []).length,
+    3,
+    'run, pipe and runToFile',
+  );
+  assert.doesNotMatch(source, /\.\.\.process\.env/);
 });
 
 // --- 42c: the uptime check, against 127.0.0.1 only ---------------------------
