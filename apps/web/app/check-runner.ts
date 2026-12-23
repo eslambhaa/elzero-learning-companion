@@ -24,8 +24,12 @@ export const checkTimeoutMs = Math.min(
   gradingLimits.job.wallSeconds * 1000,
 );
 
-export const contentBytes = (html: string, css: string) =>
-  new TextEncoder().encode(html).length + new TextEncoder().encode(css).length;
+// The size a check counts: HTML, CSS and the script of a JS exercise (#125),
+// in UTF-8 bytes.
+export const contentBytes = (html: string, css: string, script = '') =>
+  new TextEncoder().encode(html).length +
+  new TextEncoder().encode(css).length +
+  new TextEncoder().encode(script).length;
 
 // Runs inside the iframe after the learner's markup is parsed. One fixed
 // interpreter for the closed set of check kinds (#109): the criteria are

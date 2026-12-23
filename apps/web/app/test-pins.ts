@@ -474,13 +474,13 @@ export const pagesWake = {
   trees: {
     '../../../.github/':
       '766473b8f4cc4d45f71574e68ae0815aad2cd0956092b159a0fcc7cf84276c92',
-    // packages/ and apps/api/ re-taken for #117 117a (placement practical).
+    // packages/ and apps/api/ re-taken for #125 125a (JavaScript exercises).
     '../../../packages/':
-      'fc9d1ce8520f57968ab3064d278e3f4b2844239ec2a9d58f95f3ce7d22af80a4',
+      '5b2cb914cd9526fd8f1da9956fda36bde57d853902f0f69c3ec816ad02add07e',
     '../../../supabase/':
       '4bcc8e6cb20c752fa28e514617aac75b35f1084f64650eeb07d6c9c6b3c155c2',
     '../../api/':
-      '4ad31f2ab9fc502b40bb751b223ea6355f9798b7d40cfa2b95089b0e8a361474',
+      'f228cec1ba1a9eb3c2527644ec7317cad5aeb7ad9520978ce80b4c67b5a12ae8',
     './dashboard/':
       '9a27a2ae201c54854e3af981780b245bd3fbc9d536e726c57dccbc8b3bfa4c87',
     './profile/':
@@ -489,9 +489,10 @@ export const pagesWake = {
   /**
    * treeDigest('./', keep): apps/web/app/ minus *.test.ts(x), the six
    * changedFiles and this file (test-pins.ts is test data, kept out like the
-   * tests, so a pin change never re-takes this digest)
+   * tests, so a pin change never re-takes this digest). Re-taken for #125
+   * 125a (js-check.ts and the check runner's JavaScript field).
    */
-  webTree: 'd838ef12b8c324a432544085912f9a10c9d58f2e5872dcec210cdb950d965513',
+  webTree: 'd9f1c9aad59babe98ad5ae42515b575a3da8dbfe55852f0f3d326786c4e3a664',
 } as const;
 
 /** planner-view.test.ts */

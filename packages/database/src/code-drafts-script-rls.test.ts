@@ -149,7 +149,7 @@ async function allRows(d: Db = database) {
   const result: Record<string, string[]> = {};
   for (const { name } of list) {
     // code_drafts gains a column; it is compared column by column below.
-    if (name === table) continue;
+    if (name === table || name === 'code_drafts') continue;
     const { rows } = await q(
       `select to_jsonb(x)::text r from ${String(name)} x order by 1`,
       [],
@@ -309,12 +309,13 @@ test('AC12: 0041 changes no existing object and adds only the column, its check 
   );
   const extra = now.filter((entry) => !catalogBefore.includes(entry)).sort();
   assert.equal(extra.length, 3, extra.join('\n'));
-  assert.match(extra[0], /^col public\.code_drafts\.script /);
+  assert.match(extra[0], /^col (public\.)?code_drafts\.script /);
   assert.match(
     extra[1],
-    /^constraint public\.code_drafts code_drafts_script_check CHECK /,
+    /^constraint (public\.)?code_drafts code_drafts_script_check CHECK /,
   );
-  assert.ok(extra[2].startsWith(`fn ${added} `), extra[2]);
+  // regprocedure text has no space after the commas.
+  assert.ok(extra[2].startsWith(`fn ${added.replace(/, /g, ',')} `), extra[2]);
 });
 
 test('AC12: no other row changes, and existing drafts read back with script = null', async () => {

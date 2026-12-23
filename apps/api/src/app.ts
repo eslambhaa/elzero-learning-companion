@@ -196,10 +196,12 @@ function noteResponse(note: LessonNote) {
   };
 }
 
+// A draft with no script (an HTML/CSS one) has no script key (#125).
 function draftResponse(draft: CodeDraft) {
   return {
     html: draft.html,
     css: draft.css,
+    ...(draft.script !== undefined && { script: draft.script }),
     version: draft.version,
     updatedAt: draft.updatedAt?.toISOString() ?? null,
   };
@@ -1022,8 +1024,8 @@ export function createApp({
           }
         },
       });
-      // The verified token user's private HTML/CSS editor draft for an
-      // assignment (#126). Like notes, a locked stage is refused and an
+      // The verified token user's private editor draft for an assignment
+      // (#126): HTML and CSS, and the script of a JavaScript exercise (#125). Like notes, a locked stage is refused and an
       // unknown one is served. The draft is inert text: it is stored and
       // returned, never parsed, rendered or run, and never reaches a log.
       const draftFailed = (request: FastifyRequest, reply: FastifyReply) => {

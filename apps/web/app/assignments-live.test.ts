@@ -314,7 +314,10 @@ test('AC16: hasBrowserCheck is true for html and css and for a key with its own 
     ['html', 'html.assignment-01', true],
     ['css', 'css.assignment-74', true],
     ['css', 'anything', true],
-    ['javascript', 'javascript.assignment-001', false],
+    // #125 125a: javascript.assignment-001 now has its own (js) definition,
+    // so another JavaScript key stands for one without.
+    ['javascript', 'javascript.assignment-050', false],
+    ['javascript', 'javascript.assignment-001', true],
     ['reactjs', 'reactjs.assignment-01', false],
     ['command-line', 'command-line.assignment-01', false],
     ['jest', 'jest.assignment-01', false],

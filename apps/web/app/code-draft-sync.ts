@@ -23,7 +23,13 @@ export type CodeDraftResult =
   | { status: CodeDraftError };
 export type CodeDraftSaveResult = CodeDraftResult;
 
-export type CodeDraftContent = { html: string; css: string };
+// script is the JavaScript of a JS exercise (#125); an HTML/CSS draft has
+// none, and a missing (or null) script equals an empty one.
+export type CodeDraftContent = {
+  html: string;
+  css: string;
+  script?: string | null;
+};
 export type CodeDraftBody = CodeDraftContent & { baseVersion: number };
 export type CodeDraftSyncStatus =
   | 'accountChanged'
@@ -66,18 +72,35 @@ export async function forEditorAccount(
 }
 
 const sameContent = (a: CodeDraftContent, b: CodeDraftContent) =>
-  a.html === b.html && a.css === b.css;
+  a.html === b.html && a.css === b.css && (a.script ?? '') === (b.script ?? '');
+// The content of a server draft: its script only when it has one.
+const contentOf = (draft: {
+  html: string;
+  css: string;
+  script?: string | null;
+}): CodeDraftContent => ({
+  html: draft.html,
+  css: draft.css,
+  ...(typeof draft.script === 'string' && { script: draft.script }),
+});
+const copyContent = (content: CodeDraftContent): CodeDraftContent => ({
+  html: content.html,
+  css: content.css,
+  ...(typeof content.script === 'string' && { script: content.script }),
+});
 
 // Whether the server would store this content as sent: within the limit,
 // with no NUL and no unpaired UTF-16 surrogate. Anything else stays local and
 // is never sent, so it cannot be resent in a loop.
-export const codeDraftSendable = ({ html, css }: CodeDraftContent) =>
-  codeDraftFieldFits(html) && codeDraftFieldFits(css);
+export const codeDraftSendable = ({ html, css, script }: CodeDraftContent) =>
+  codeDraftFieldFits(html) &&
+  codeDraftFieldFits(css) &&
+  codeDraftFieldFits(script ?? '');
 
 // An emptied account draft is kept at its version with empty text (#126
 // round 2); for restoring it counts as no content.
-export const codeDraftHasContent = ({ html, css }: CodeDraftContent) =>
-  html !== '' || css !== '';
+export const codeDraftHasContent = ({ html, css, script }: CodeDraftContent) =>
+  html !== '' || css !== '' || (script ?? '') !== '';
 
 // What to do with the local copy once the server draft is known: fill the
 // fields from the server, nothing, remove the local copy (the server already
@@ -114,6 +137,7 @@ export function codeDraftSyncStatus({
   localFailed = false,
   html,
   css,
+  script,
 }: {
   accountChanged?: boolean;
   conflict: boolean;
@@ -123,13 +147,14 @@ export function codeDraftSyncStatus({
   localFailed?: boolean;
   html: string;
   css: string;
+  script?: string;
 }): Exclude<CodeDraftSyncStatus, 'restored'> {
   if (accountChanged)
     return localFailed && unsynced ? 'accountChangedUnsaved' : 'accountChanged';
   if (conflict) return 'conflict';
   if (syncing) return 'syncing';
   if (localFailed && unsynced) return 'unsaved';
-  if (!codeDraftSendable({ html, css })) return 'tooLarge';
+  if (!codeDraftSendable({ html, css, script })) return 'tooLarge';
   return unsynced ? 'local' : 'synced';
 }
 
@@ -276,7 +301,7 @@ export function createCodeDraftSync({
   // The server holds `draft` at its version: confirm it, then remove the
   // local copy, or send what is still newer on that version.
   const accept = (draft: CodeDraft) => {
-    const held = { html: draft.html, css: draft.css };
+    const held = contentOf(draft);
     base = draft.version;
     known = held;
     unconfirmed = false;
@@ -290,7 +315,7 @@ export function createCodeDraftSync({
     stop();
     stopRecover();
     conflict = server;
-    mine = latest ? { ...latest } : { html: '', css: '' };
+    mine = latest ? copyContent(latest) : { html: '', css: '' };
     resolveFailed = false;
   };
   // A load that worked after the first one failed: the same rule as on a
@@ -298,7 +323,7 @@ export function createCodeDraftSync({
   const reconcile = (server: CodeDraft) => {
     if (!latest) {
       base = server.version;
-      known = { html: server.html, css: server.css };
+      known = contentOf(server);
       return;
     }
     const choice = codeDraftRestore({ ...latest, baseVersion: base }, server);
@@ -309,7 +334,7 @@ export function createCodeDraftSync({
     else if (choice === 'clear' || choice === 'sync') {
       const moved = base !== server.version;
       base = server.version;
-      known = { html: server.html, css: server.css };
+      known = contentOf(server);
       if (moved) rebaseLocal?.(base, latest);
       schedule();
     } else open(server);
@@ -331,11 +356,7 @@ export function createCodeDraftSync({
     notify();
     let result: CodeDraftResult;
     try {
-      result = await save({
-        html: sent.html,
-        css: sent.css,
-        baseVersion: base,
-      });
+      result = await save({ ...copyContent(sent), baseVersion: base });
     } catch {
       result = { status: 'unavailable' };
     }
@@ -389,7 +410,7 @@ export function createCodeDraftSync({
 
   return {
     edit(next: CodeDraftContent) {
-      latest = { html: next.html, css: next.css };
+      latest = copyContent(next);
       if (saving) editedDuringSave = true;
       schedule();
     },
@@ -451,7 +472,7 @@ export function createCodeDraftSync({
         mine = null;
         resolveFailed = false;
         base = server.version;
-        known = { html: server.html, css: server.css };
+        known = contentOf(server);
         unconfirmed = false;
         if (latest && unsynced()) rebaseLocal?.(base, latest);
         else removeLocal(latest ?? known);
@@ -498,7 +519,7 @@ export function createCodeDraftSync({
             resolveFailed = false;
             unconfirmed = false;
             base = result.draft.version;
-            known = { html: result.draft.html, css: result.draft.css };
+            known = contentOf(result.draft);
           } else open(result.draft);
           notify();
           return null;
@@ -506,7 +527,7 @@ export function createCodeDraftSync({
         taken = result.draft;
       }
       resolving = false;
-      const held = { html: taken.html, css: taken.css };
+      const held = contentOf(taken);
       const dropped = latest ?? mine ?? held;
       if (removeLocal(dropped) === 'failed') {
         resolveFailed = true;
@@ -519,7 +540,7 @@ export function createCodeDraftSync({
       unconfirmed = false;
       base = taken.version;
       known = held;
-      latest = { ...held };
+      latest = copyContent(held);
       notify();
       return taken;
     },

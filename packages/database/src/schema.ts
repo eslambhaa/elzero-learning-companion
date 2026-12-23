@@ -612,6 +612,8 @@ export const codeDrafts = pgTable(
     assignmentKey: text('assignment_key').notNull(),
     html: text('html').notNull(),
     css: text('css').notNull(),
+    // #125 (0041): the JavaScript of a js exercise; null when there is none.
+    script: text('script'),
     version: integer('version').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()

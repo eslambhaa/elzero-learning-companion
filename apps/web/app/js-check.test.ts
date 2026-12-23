@@ -42,8 +42,9 @@ function build(code: string, list: Case[]): string {
 }
 function runWorker(code: string, criteria: CheckCriterion[]): Posted {
   const posted: Posted[] = [];
+  // postMessage clones its data, so the test sees this realm's objects.
   const context = vm.createContext({
-    postMessage: (message: Posted) => posted.push(message),
+    postMessage: (message: Posted) => posted.push(structuredClone(message)),
     structuredClone,
   });
   (context as { self?: unknown }).self = context;
@@ -379,7 +380,9 @@ type Sent = {
 };
 function harness(mode: 'run' | 'refuse' | 'hang' | 'loadError') {
   const toParent: Sent[] = [];
-  const parent = { postMessage: (message: Sent) => toParent.push(message) };
+  const parent = {
+    postMessage: (message: Sent) => toParent.push(structuredClone(message)),
+  };
   const listeners: ((event: { source: unknown; data: unknown }) => void)[] = [];
   const timers: { run: () => void; ms: number; cleared: boolean }[] = [];
   const blobs = new Map<string, string>();
@@ -403,7 +406,7 @@ function harness(mode: 'run' | 'refuse' | 'hang' | 'loadError') {
         }
         const posted: unknown[] = [];
         const context = vm.createContext({
-          postMessage: (m: unknown) => posted.push(m),
+          postMessage: (m: unknown) => posted.push(structuredClone(m)),
           structuredClone,
         });
         (context as { self?: unknown }).self = context;
@@ -416,7 +419,8 @@ function harness(mode: 'run' | 'refuse' | 'hang' | 'loadError') {
           });
           return;
         }
-        for (const data of posted) this.onmessage?.({ data });
+        for (const data of posted)
+          this.onmessage?.({ data: structuredClone(data) });
       });
     }
     terminate() {

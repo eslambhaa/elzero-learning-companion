@@ -130,9 +130,12 @@ export function previewState(html: string, css: string): PreviewState {
 // confirmed; a draft written before #126 has none and reads as null.
 // writeId names one local write (#126 round 3), so a tab can tell its own
 // record from another tab's with the same text; an older record has none.
+// script is the JavaScript of a JS exercise (#125); an HTML/CSS draft has
+// none.
 export type CodeDraft = {
   html: string;
   css: string;
+  script?: string;
   savedAt: string;
   baseVersion: number | null;
   writeId: string | null;
@@ -142,6 +145,7 @@ type DraftStorage = Pick<Storage, 'getItem' | 'setItem'>;
 type DraftContent = {
   html: string;
   css: string;
+  script?: string;
   baseVersion?: number | null;
   writeId?: string;
 };
@@ -225,16 +229,16 @@ export function parseCodeDraft(raw: string | null): CodeDraft | null {
     const value: unknown = JSON.parse(raw);
     if (typeof value !== 'object' || value === null || Array.isArray(value))
       return null;
-    const { html, css, savedAt, baseVersion, writeId } = value as Record<
-      string,
-      unknown
-    >;
+    const { html, css, script, savedAt, baseVersion, writeId } =
+      value as Record<string, unknown>;
     if (
       typeof html !== 'string' ||
       typeof css !== 'string' ||
-      typeof savedAt !== 'string'
+      typeof savedAt !== 'string' ||
+      (script !== undefined && typeof script !== 'string')
     )
       return null;
+    const code = typeof script === 'string' ? { script } : {};
     // A missing or malformed write id reads as none: the record stays
     // readable, but no tab owns it unless it read it on load.
     const id =
@@ -244,14 +248,14 @@ export function parseCodeDraft(raw: string | null): CodeDraft | null {
         ? writeId
         : null;
     if (baseVersion === undefined || baseVersion === null)
-      return { html, css, savedAt, baseVersion: null, writeId: id };
+      return { html, css, ...code, savedAt, baseVersion: null, writeId: id };
     if (
       typeof baseVersion !== 'number' ||
       !Number.isInteger(baseVersion) ||
       baseVersion < 0
     )
       return null;
-    return { html, css, savedAt, baseVersion, writeId: id };
+    return { html, css, ...code, savedAt, baseVersion, writeId: id };
   } catch {
     return null;
   }
@@ -281,6 +285,7 @@ export function writeCodeDraft(
     const value = {
       html: draft.html,
       css: draft.css,
+      ...(typeof draft.script === 'string' && { script: draft.script }),
       savedAt: new Date().toISOString(),
       ...(typeof draft.baseVersion === 'number' && {
         baseVersion: draft.baseVersion,
@@ -307,9 +312,12 @@ export function removeCodeDraft(
   }
 }
 
-type Content = { html: string; css: string };
+// A missing script (an HTML/CSS draft) equals an empty one.
+type Content = { html: string; css: string; script?: string | null };
 const sameText = (a: Content, b: Content) =>
-  a.html === b.html && a.css === b.css;
+  a.html === b.html && a.css === b.css && (a.script ?? '') === (b.script ?? '');
+const withScript = (content: Content) =>
+  typeof content.script === 'string' ? { script: content.script } : {};
 
 // One local record, by its write id and content.
 export type DraftRecordRef = Content & { writeId: string | null };
@@ -338,7 +346,13 @@ export function writeOwnCodeDraft(
   writeId = newDraftWriteId(),
 ) {
   const written = writeCodeDraft(storage, key, { ...draft, writeId });
-  if (written) owner.last = { html: draft.html, css: draft.css, writeId };
+  if (written)
+    owner.last = {
+      html: draft.html,
+      css: draft.css,
+      ...withScript(draft),
+      writeId,
+    };
   return written;
 }
 
@@ -408,6 +422,7 @@ export function rebaseOwnCodeDraft(
   const written = writeOwnCodeDraft(storage, key, owner, {
     html: stored.html,
     css: stored.css,
+    ...withScript(stored),
     baseVersion,
   });
   if (written && wasLoaded) owner.loaded = null;
