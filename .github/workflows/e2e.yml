@@ -50,6 +50,15 @@ jobs:
         run: pnpm test:e2e e2e/journeys/browser-checks.spec.ts
         env:
           E2E_START_SERVERS: '1'
+      - name: Print the browser-check screenshots
+        if: always()
+        run: |
+          for f in test-results/browser-checks/*.png; do
+            echo "SHOT-BEGIN $(basename "$f")"
+            base64 -w0 "$f"; echo
+            echo "SHOT-END"
+          done
+          cat test-results/browser-checks/csp.txt || true
       - name: Show the pages of failed tests
         # Playwright's snapshot of the page (its accessibility tree) for each
         # failed test, so a failure can be read from the log alone. Seeded
