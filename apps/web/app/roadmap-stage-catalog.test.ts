@@ -148,7 +148,7 @@ test('every group row has a range, counts and a real lesson key of rank firstLes
   }
 });
 
-test('React lessons 11-20 that no group covers get one trailing row with only lessons', () => {
+test('React lessons 11-84 that no group covers get one trailing row with only lessons', () => {
   const detail = stageDetail('reactjs');
   assert.ok(detail);
   assert.deepEqual(
@@ -160,18 +160,18 @@ test('React lessons 11-20 that no group covers get one trailing row with only le
     [
       ['reactjs.assignments-01-06', 1, 6],
       ['reactjs.assignments-07-10', 7, 10],
-      ['reactjs.lessons-11-20', 11, 20],
+      ['reactjs.lessons-11-84', 11, 84],
     ],
   );
   // The key is looked up by rank: reactjs.lesson-07 sits at position 11.
   assert.equal(detail.groups[1]!.lessonKey, 'reactjs.lesson-07');
   assert.deepEqual(detail.groups[2], {
-    key: 'reactjs.lessons-11-20',
+    key: 'reactjs.lessons-11-84',
     firstLesson: 11,
-    lastLesson: 20,
+    lastLesson: 84,
     titleEn: null,
     titleAr: null,
-    lessonCount: 10,
+    lessonCount: 74,
     assignmentCount: 0,
     lessonKey: 'reactjs.lesson-11',
     assignmentsUrl: null,
@@ -219,14 +219,14 @@ test('#81 lessonGroup handles 3-digit JavaScript lessons', () => {
 });
 
 test('#81 lessonGroup returns the uncovered React row with no assignments', () => {
-  for (const n of [11, 15, 20])
+  for (const n of [11, 15, 20, 21, 84])
     assert.deepEqual(lessonGroup('reactjs', n), {
-      key: 'reactjs.lessons-11-20',
+      key: 'reactjs.lessons-11-84',
       firstLesson: 11,
-      lastLesson: 20,
+      lastLesson: 84,
       titleEn: null,
       titleAr: null,
-      lessonCount: 10,
+      lessonCount: 74,
       assignmentCount: 0,
       lessonKey: 'reactjs.lesson-11',
       assignmentsUrl: null,
