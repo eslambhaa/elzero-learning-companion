@@ -1389,6 +1389,7 @@ test('AC32: the module exports stay, api-client has no new certificate function,
     'next',
     'react',
     'react-dom',
+    'sucrase',
   ]);
   assert.deepEqual(Object.keys(pkg.devDependencies).sort(), [
     '@types/react',

@@ -1200,6 +1200,7 @@ test('AC30: no new web dependency', () => {
     'next',
     'react',
     'react-dom',
+    'sucrase',
   ]);
   assert.deepEqual(Object.keys(pkg.devDependencies).sort(), [
     '@types/react',

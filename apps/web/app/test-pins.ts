@@ -147,8 +147,9 @@ export const fileBytes = {
     'c20dbf57a589e665b3876a128ab38e08bd553eb3d6ee612a3cc0a8ebeeae4595',
   '../../../packages/database/.env.example':
     '4977fb45040767d0eb79584c57854a96447c7608bb4ca7879c5a20b1617ee064',
+  // re-taken for #125 125b: sucrase (the one approved new dependency)
   '../../../pnpm-lock.yaml':
-    '94f7d57ad24836077bc0d7cb703f556d48cb62e4c1e169f9f51138603d65f933',
+    '6b59087e6042b4e481ed97dd2601ec35994368fb36809e79232535c19067886d',
   '../../api/.env.example':
     '15f6fce8ea52742e2c553fcf708f73d19b662d10b458f38ad160ed81f34fbd1e',
   '../.env.example':
@@ -158,8 +159,9 @@ export const fileBytes = {
     'd857c8218ab7c3d6f94f4c67c42b2d3959bf4db8e11e9d86346d8a7c832a76be',
   '../next.config.ts':
     '06be79247af6b1b2a2306219b25e7ca338c7e9c8091de007019e3df12ccdce1b',
+  // re-taken for #125 125b: sucrase pinned to an exact version
   '../package.json':
-    'c88cb8c520f7d827d5e15b67e55a228713375f5f8823e6e4dbe1b91308042429',
+    'dc33919d696ef62a3d56477de15915b5e6544b3de562284605518e8a04c26f76',
   // re-taken for 183c
   './achievements/achievements-view.tsx':
     '3df760325f275a846b7420c9efea21dc11993c21bcaa86d71cb93c1eccecf21d',
@@ -504,18 +506,21 @@ export const pagesWake = {
     // packages/ again for the 187c review fix (stage check first); both
     // again for #125 125a (JavaScript exercises, 0041) after merging #206.
     // re-taken for #41 41b (check and review results), again for its
-    // round-2 fix (check jobs answer 503 before 0042)
+    // round-2 fix (check jobs answer 503 before 0042); both again for #125
+    // 125b (react-render kind and React sample definitions in
+    // packages/shared, React criterion test in apps/api) after merging #209
     '../../../packages/':
-      'c59b287578b7402c5d4a3f2c29481e5c371d55917a3c37243018b1cd111199ff',
+      '33de31b997492fe5ac9768ab0106200078f1f1ba9420752ae3519075f5e32e5d',
     '../../../supabase/':
       '4bcc8e6cb20c752fa28e514617aac75b35f1084f64650eeb07d6c9c6b3c155c2',
     // apps/api/ re-taken for #112 112a + 112b (security hooks, log safety,
     // production env check), then for the 112ab review fix (safe failure
     // logs, B8); re-taken for #41 41b (check and review results), again for
     // its round-2 fix (check jobs answer 503 before 0042), and again after
-    // merging #208 (41b round 3)
+    // merging #208 (41b round 3); again for #125 125b (React criterion
+    // test) after merging #209
     '../../api/':
-      '58ad3decd59762f052b787372d0d33f2516e30f057cabfa0d95f119919d21841',
+      'b846697cd8f0bb30dfb87cdf906a67d9c721f8a4600dc01bc0362994d41b698a',
     './dashboard/':
       '9a27a2ae201c54854e3af981780b245bd3fbc9d536e726c57dccbc8b3bfa4c87',
     './profile/':
@@ -531,8 +536,11 @@ export const pagesWake = {
   // after merging #204 and #206 (the placement practical web files), then for
   // #125 125a after merging #203 (js-case-reason.tsx added), then for 183d
   // (the community and admin waking files, the nits)
-  // re-taken for #41 41b (check and review results) after merging #207
-  webTree: '82186ccab2f94e44f35be337fd80f454089674242e7ad2c16f56c10981fe326e',
+  // re-taken for #41 41b (check and review results) after merging #207,
+  // then for #125 125b after merging #209 (react-check.ts,
+  // sandbox/react-runtime.generated.ts, js-check.ts and the check runner's
+  // React path)
+  webTree: '24f3a6f7a9b8d2616aa16ea1e047936715681be798d61a88edce16808b1236ec',
 } as const;
 
 /** planner-view.test.ts */

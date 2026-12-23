@@ -2499,6 +2499,7 @@ test('AC34: no dependency is added to apps/web', () => {
     'next',
     'react',
     'react-dom',
+    'sucrase',
   ]);
   assert.deepEqual(Object.keys(pkg.devDependencies).sort(), [
     '@types/react',

@@ -25,9 +25,18 @@
 //   called with the JSON args, returns a value deep-equal to the JSON
 //   expect).
 // - js-throws: name, args (calling the function throws).
-// A name is an identifier from this catalog, never from the learner. A
-// definition's format is 'html-css' (the default, DOM and CSS kinds only) or
-// 'js' (JavaScript kinds only).
+// A name is an identifier from this catalog, never from the learner.
+//
+// React kind (#125 part 125b, format 'react'). The learner's JSX is turned
+// into JS in the page (sucrase, string to string) and the component renders
+// in the same worker, with React built from the installed packages; first
+// render only, no clicks or state changes:
+// - react-render: component, props, check (the component the program
+//   defines, rendered to static markup with the JSON props, satisfies one
+//   DOM check: element-count, element-text, attribute or any-element).
+//
+// A definition's format is 'html-css' (the default, DOM and CSS kinds
+// only), 'js' (JavaScript kinds only) or 'react' (react-render only).
 //
 // One id names one criterion: the same id in two definitions, or a reused
 // generic id, must have identical labels and check, so the server can find a
@@ -110,42 +119,80 @@ const jsNameSchema = z
   .refine((name) => !name.startsWith('__elzero'), 'Reserved name');
 const jsArgsSchema = z.array(jsonSchema).max(10);
 
+// The DOM kinds, which a react-render check also takes as its inner check.
+const elementCountSchema = z
+  .object({
+    kind: z.literal('element-count'),
+    tag: tagSchema,
+    min: countSchema.optional(),
+    max: countSchema.optional(),
+    within: tagSchema.optional(),
+  })
+  .strict();
+const elementTextSchema = z
+  .object({
+    kind: z.literal('element-text'),
+    tag: tagSchema,
+    match: z.enum(['first', 'any']).optional(),
+  })
+  .strict();
+const attributeCheckSchema = z
+  .object({
+    kind: z.literal('attribute'),
+    tag: tagSchema,
+    attribute: attributeSchema,
+    every: z.boolean(),
+    nonEmpty: z.boolean(),
+  })
+  .strict();
+const anyElementSchema = z
+  .object({
+    kind: z.literal('any-element'),
+    tags: z
+      .array(tagSchema)
+      .min(1)
+      .max(20)
+      .refine((tags) => new Set(tags).size === tags.length, 'Repeated tag'),
+  })
+  .strict();
+// element-count needs min or max, and min <= max.
+function refineCount(
+  check: { kind: string; min?: number; max?: number },
+  ctx: z.RefinementCtx,
+) {
+  if (check.kind !== 'element-count') return;
+  if (check.min === undefined && check.max === undefined)
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Needs min or max' });
+  else if (
+    check.min !== undefined &&
+    check.max !== undefined &&
+    check.min > check.max
+  )
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'min > max' });
+}
+const domCheckSchema = z
+  .discriminatedUnion('kind', [
+    elementCountSchema,
+    elementTextSchema,
+    attributeCheckSchema,
+    anyElementSchema,
+  ])
+  .superRefine(refineCount);
+// The props of a react-render check: one plain JSON object.
+const jsPropsSchema = z.custom<{ [key: string]: JsonValue }>(
+  (value) =>
+    value !== null &&
+    typeof value === 'object' &&
+    !Array.isArray(value) &&
+    isJson(value, 0),
+  { message: 'Not a JSON object' },
+);
+
 const checkKindSchema = z.discriminatedUnion('kind', [
-  z
-    .object({
-      kind: z.literal('element-count'),
-      tag: tagSchema,
-      min: countSchema.optional(),
-      max: countSchema.optional(),
-      within: tagSchema.optional(),
-    })
-    .strict(),
-  z
-    .object({
-      kind: z.literal('element-text'),
-      tag: tagSchema,
-      match: z.enum(['first', 'any']).optional(),
-    })
-    .strict(),
-  z
-    .object({
-      kind: z.literal('attribute'),
-      tag: tagSchema,
-      attribute: attributeSchema,
-      every: z.boolean(),
-      nonEmpty: z.boolean(),
-    })
-    .strict(),
-  z
-    .object({
-      kind: z.literal('any-element'),
-      tags: z
-        .array(tagSchema)
-        .min(1)
-        .max(20)
-        .refine((tags) => new Set(tags).size === tags.length, 'Repeated tag'),
-    })
-    .strict(),
+  elementCountSchema,
+  elementTextSchema,
+  attributeCheckSchema,
+  anyElementSchema,
   z
     .object({
       kind: z.literal('css-rule-count'),
@@ -181,19 +228,17 @@ const checkKindSchema = z.discriminatedUnion('kind', [
       args: jsArgsSchema,
     })
     .strict(),
+  z
+    .object({
+      kind: z.literal('react-render'),
+      component: jsNameSchema,
+      props: jsPropsSchema,
+      check: domCheckSchema,
+    })
+    .strict(),
 ]);
 
-export const checkSchema = checkKindSchema.superRefine((check, ctx) => {
-  if (check.kind !== 'element-count') return;
-  if (check.min === undefined && check.max === undefined)
-    ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Needs min or max' });
-  else if (
-    check.min !== undefined &&
-    check.max !== undefined &&
-    check.min > check.max
-  )
-    ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'min > max' });
-});
+export const checkSchema = checkKindSchema.superRefine(refineCount);
 export type Check = z.infer<typeof checkSchema>;
 
 // The kinds a 'js' definition uses; every other kind needs a DOM.
@@ -201,9 +246,14 @@ export const jsCheckKinds = ['js-console', 'js-call', 'js-throws'] as const;
 export const isJsCheck = (check: Check) =>
   (jsCheckKinds as readonly string[]).includes(check.kind);
 
-// The exercise format of a definition (#125): 'html-css' (the default) or
-// 'js'. React ('react') comes with #125 part 125b.
-export const checkFormatSchema = z.enum(['html-css', 'js']);
+// The kind a 'react' definition uses (#125 125b).
+export const reactCheckKinds = ['react-render'] as const;
+export const isReactCheck = (check: Check) =>
+  (reactCheckKinds as readonly string[]).includes(check.kind);
+
+// The exercise format of a definition (#125): 'html-css' (the default),
+// 'js' or 'react'.
+export const checkFormatSchema = z.enum(['html-css', 'js', 'react']);
 export type CheckFormat = z.infer<typeof checkFormatSchema>;
 
 // The format of every criterion id, in the catalog and in stored jobs.
@@ -235,16 +285,27 @@ export const checkDefinitionSchema = z
   })
   .strict()
   .superRefine((definition, ctx) => {
-    // A js definition runs in a worker with no DOM; an html-css one never
-    // runs the learner's JavaScript.
-    const js = definition.format === 'js';
+    // A js definition runs in a worker with no DOM; a react one renders
+    // there and takes react-render only; an html-css one never runs the
+    // learner's JavaScript.
+    const format = definition.format ?? 'html-css';
     definition.criteria.forEach((criterion, c) => {
-      if (isJsCheck(criterion.check) !== js)
+      const kind = isJsCheck(criterion.check)
+        ? 'js'
+        : isReactCheck(criterion.check)
+          ? 'react'
+          : 'html-css';
+      if (kind !== format)
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
-          message: js
-            ? 'A js definition takes JavaScript kinds only'
-            : 'A JavaScript kind needs format js',
+          message:
+            format === 'js'
+              ? 'A js definition takes JavaScript kinds only'
+              : format === 'react'
+                ? 'A react definition takes react-render only'
+                : kind === 'js'
+                  ? 'A JavaScript kind needs format js'
+                  : 'react-render needs format react',
           path: ['criteria', c, 'check'],
         });
     });
@@ -465,6 +526,60 @@ export const assignmentCheckCatalog: AssignmentCheckCatalog =
             en: 'checkAge("ten") throws an error',
             ar: 'الدالة checkAge("ten") ترمي خطأ',
             check: { kind: 'js-throws', name: 'checkAge', args: ['ten'] },
+          },
+        ],
+      },
+      // #125 125b: two sample React definitions, our own words (no Elzero
+      // task text, #9 rights rule). Pending the owner's content review, like
+      // the #109 and 125a definitions. First render only.
+      {
+        assignmentKey: 'reactjs.assignment-05',
+        format: 'react',
+        criteria: [
+          {
+            id: 'react-greeting-one-h1',
+            en: 'Greeting with a name renders one h1 heading',
+            ar: 'المكوّن Greeting مع اسم يعرض عنوان h1 واحدًا',
+            check: {
+              kind: 'react-render',
+              component: 'Greeting',
+              props: { name: 'Sara' },
+              check: { kind: 'element-count', tag: 'h1', min: 1, max: 1 },
+            },
+          },
+          {
+            id: 'react-greeting-h1-text',
+            en: 'The h1 heading of Greeting has text',
+            ar: 'عنوان h1 في المكوّن Greeting فيه نص',
+            check: {
+              kind: 'react-render',
+              component: 'Greeting',
+              props: { name: 'Sara' },
+              check: { kind: 'element-text', tag: 'h1' },
+            },
+          },
+        ],
+      },
+      {
+        assignmentKey: 'reactjs.assignment-06',
+        format: 'react',
+        criteria: [
+          {
+            id: 'react-item-list-three-items',
+            en: 'ItemList with three items renders three li elements in a ul',
+            ar: 'المكوّن ItemList مع ثلاثة عناصر يعرض ثلاثة عناصر li داخل ul',
+            check: {
+              kind: 'react-render',
+              component: 'ItemList',
+              props: { items: ['Tea', 'Milk', 'Bread'] },
+              check: {
+                kind: 'element-count',
+                tag: 'li',
+                min: 3,
+                max: 3,
+                within: 'ul',
+              },
+            },
           },
         ],
       },

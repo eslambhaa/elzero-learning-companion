@@ -823,6 +823,7 @@ test('AC26 and AC20: no client module, fetch, writes or storage under achievemen
     'next',
     'react',
     'react-dom',
+    'sucrase',
   ]);
   assert.deepEqual(Object.keys(pkg.devDependencies).sort(), [
     '@types/react',

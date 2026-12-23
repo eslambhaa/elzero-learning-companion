@@ -1796,6 +1796,7 @@ test('AC30/AC31: the changed sources log nothing, fetch nothing, use no storage 
     'next',
     'react',
     'react-dom',
+    'sucrase',
   ]);
   assert.deepEqual(Object.keys(pkg.devDependencies).sort(), [
     '@types/react',

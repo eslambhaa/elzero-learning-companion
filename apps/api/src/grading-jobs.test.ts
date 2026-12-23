@@ -515,3 +515,38 @@ test('#125 AC3: a timed-out JavaScript run (error report) is pending, error_retr
   const [row] = await rows();
   assert.equal(row.state, 'error_retryable');
 });
+
+// --- #125 125b: React exercise criteria (spec .abdy/jobs/125/spec.md AC7, AC18) ---
+// A browser React check reports like the others: catalog ids and labels,
+// unverified browser feedback.
+
+test('#125 125b: React criterion ids are accepted, stored with catalog labels and stay unverified', async () => {
+  await reset();
+  const ids = ['reactjs.assignment-05', 'reactjs.assignment-06'].flatMap(
+    (key) => shared.checksFor(key).map((c) => c.id),
+  );
+  assert.ok(ids.length >= 2);
+  assert.ok(ids.every((id) => id.startsWith('react-')));
+  const user = await learnerJs();
+  const { job } = (await create(user)).json();
+  await report(user, job.id, { outcome: 'running' });
+  const res = await report(user, job.id, {
+    outcome: 'passed',
+    criteria: ids.map((id) => ({ id, label: 'Client text', passed: true })),
+  });
+  assert.equal(res.statusCode, 200, res.body);
+  const body = res.json().job;
+  assert.deepEqual(
+    body.criteria,
+    ids.map((id) => ({
+      id,
+      label: shared.checkCriterionById(id)?.en,
+      passed: true,
+    })),
+  );
+  assert.equal(body.verified, false);
+  assert.equal(body.resultSource, 'browser');
+  assert.equal(body.verificationStatus, 'unverified');
+  const [row] = await rows();
+  assert.equal(row.verification_status, 'unverified');
+});
