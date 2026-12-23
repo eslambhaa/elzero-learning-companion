@@ -89,8 +89,9 @@ export const fileText = {
     '0a9070f0ed5a6c3e7fbcd8615050339d448b6d703b4d301fd88d4a2f8e03023d',
   './admin/roles/actions.ts':
     '091300acb1ec0202e27342277b684da42d93623cf8ad01d6b5343a39a567d2dd',
+  // re-taken for #117 117b: the placement practical client calls
   './api-client.ts':
-    'c1f67283d9cd00cca201435ac9786380a74ede03e96cc9b20d75e9b7171c2080',
+    '22d80f0bf081ac994c0d184872516ffa8c380a0bd70521c60a4ae3b9bbaa195f',
   './api-preferences.ts':
     '5407e12530ceb8300bfcbc7077c9919886794446d4331939f3f6a223257e043a',
   './certificate/actions.ts':
@@ -158,8 +159,9 @@ export const fileBytes = {
     'bcd51206fee8c3d2c5c77562936d0fb937a600cfe3c91665e6b174a8fc534c87',
   './achievements/loading.tsx':
     '124831b460e2ab6fb5511741a297f177774af140cfacf5e43a2affcfaa3d097e',
+  // re-taken for #117 117b: the placement practical client calls
   './api-client.ts':
-    'c1f67283d9cd00cca201435ac9786380a74ede03e96cc9b20d75e9b7171c2080',
+    '22d80f0bf081ac994c0d184872516ffa8c380a0bd70521c60a4ae3b9bbaa195f',
   './api-preferences.ts':
     '5407e12530ceb8300bfcbc7077c9919886794446d4331939f3f6a223257e043a',
   './api-reachability.ts':
@@ -208,8 +210,9 @@ export const fileBytes = {
     '24742434dfadfdbd7ba3840a3e28141ec67f7f907243e36cbda7a59bd3c5e001',
   './shell.tsx':
     'b634963a35aa13f4d68cb9286c3ba4912a1a96b1f94b7cee368924ce4e51b46a',
+  // re-taken for #117 117b: the appended placement practical section
   './styles.css':
-    '9b9c53b830c7ef4c4fe7a6899705f2af19e6598a72c766effa26bf3ee6e7d036',
+    '80598c8a30fee6226b55df07e7d460d27a65662475a89f092fcccbd26af613a4',
   './supabase-server.ts':
     '674fba0ae24ebfb1f0b8b1bbc3638d68bb5d3f97339497564117330804ec4cc2',
   './track-cards.tsx':
@@ -245,9 +248,11 @@ export const adminReviewsRestyle = {
   /** sha of each between() slice, after its normal(), in table order */
   pieces: [
     // queue page: metadata, the one Promise.all, the reviewer check
-    '03554abfe7b00680339ce2d53ac7e1691c1431d84d111a14e869df5134c73e79',
+    // re-taken for #117 117b: the placement practicals read
+    '8e24f8847bcd3a56b26a9a82bed8b43e5a05ffd813b122ce6d9a575091812bf6',
     // queue page: sub-nav, refusal mapping and next, the view and its props
-    'a93017f5871efe6f7384edae80fe67f84628c4159f5e36498f13447e70e1f102',
+    // re-taken for #117 117b: the placement practicals list
+    '00ae9d8285f99643147d91e01dd1488cc14226f8cc605fdbf86288b07654f198',
     // review page: reviewPath, metadata, params, the one Promise.all, the reviewer check
     '8abf25613ac23565712bad22f8ed8e0f3f694b31db290f608820cd7c86d1b809',
     // review page: sub-nav, refusal mapping and next, the view and its props
@@ -491,7 +496,8 @@ export const pagesWake = {
    * changedFiles and this file (test-pins.ts is test data, kept out like the
    * tests, so a pin change never re-takes this digest)
    */
-  webTree: 'd838ef12b8c324a432544085912f9a10c9d58f2e5872dcec210cdb950d965513',
+  // re-taken for #117 117b: the placement practical web files
+  webTree: '9e86b3bf9e832eec26faecdf4d3d08c0e26c37fd102a51b63ea4347f8c729888',
 } as const;
 
 /** planner-view.test.ts */
@@ -533,8 +539,9 @@ export const profileWake = {
     '1caf7df589924a53b8ceb81064f4db11bf3a8f81d1d9ba96ae7870e9a3c53fc2',
   /** treeDigest(path): every git-tracked file under the folder, by relative path and bytes */
   trees: {
+    // re-taken for #117 117b: the placement practicals list and review page
     './admin/':
-      '55ae9d6677da5118441ee613c7d15ef11232dca0012b08814fc77babd39140cc',
+      'eb193d24117da90a5021d5b441dc4da6bb5d6e330ce31f62e2689c0ac07d95f7',
     './learn/':
       '16da04d18d7e640537c7b8cd85e20ba8bcd3cbde4b1e0ef214b86c47f8aa0f0c',
     './onboarding/':
