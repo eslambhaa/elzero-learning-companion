@@ -54,7 +54,7 @@ const when = () =>
     }
   ).entries.find((e) => e.tag === '0039_project_showcase')?.when;
 
-test('#124 A26 A31: docs/environments.md has a "Project showcase migration" section after every other migration section', () => {
+test('#124 A26 A31: docs/environments.md has a "Project showcase migration" section after every other migration section but 0040', () => {
   const headings = read('docs/environments.md')
     .split('\n')
     .filter((line) => /^#{1,6} /.test(line));
@@ -65,10 +65,11 @@ test('#124 A26 A31: docs/environments.md has a "Project showcase migration" sect
   const migrations = headings
     .map((line, i) => [line, i] as const)
     .filter(([line]) => /^### .* migration\s*$/.test(line));
-  assert.equal(
-    migrations[migrations.length - 1][1],
-    mine,
-    'the last migration section',
+  assert.ok(
+    migrations.every(
+      ([line, i]) => i <= mine || /placement practical/i.test(line),
+    ),
+    'the last migration section (0040 may follow)',
   );
 });
 

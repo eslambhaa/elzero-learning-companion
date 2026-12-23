@@ -18,6 +18,7 @@ import type {
   ManualReviewStore,
   PlacementAttempt,
   PlacementAttemptStore,
+  PlacementPracticalStore,
   PreferenceStore,
   Preferences,
   ProfileStore,
@@ -89,6 +90,10 @@ import { lessonVideo } from './lesson-videos.js';
 import { registerStudySessions } from './study-sessions.js';
 import { registerGradingJobs } from './grading-jobs.js';
 import { registerManualReviews } from './manual-review.js';
+import {
+  maskPlacementPracticalPath,
+  registerPlacementPractical,
+} from './placement-practical.js';
 import { maskReviewQueuePath, registerReviewQueue } from './review-queue.js';
 import { registerHabits } from './habits.js';
 import { registerPlanner } from './planner.js';
@@ -125,6 +130,7 @@ export type AppOptions = {
   assignments?: AssignmentStore | null;
   progress?: ProgressStore | null;
   placement?: PlacementAttemptStore | null;
+  placementPractical?: PlacementPracticalStore | null;
   studySessions?: StudySessionStore | null;
   gradingJobs?: GradingJobStore | null;
   manualReviews?: ManualReviewStore | null;
@@ -260,6 +266,7 @@ export function createApp({
   assignments = null,
   progress = null,
   placement = null,
+  placementPractical = null,
   studySessions = null,
   gradingJobs = null,
   manualReviews = null,
@@ -302,14 +309,16 @@ export function createApp({
         req: (request: { method?: string; url?: string }) => ({
           method: request.method,
           // The query is dropped, a certificate code is cut to 4
-          // characters and grading queue, manual review and notification
-          // ids are masked.
+          // characters and grading queue, manual review, placement
+          // practical and notification ids are masked.
           url:
             request.url === undefined
               ? undefined
               : maskCertificatePath(
                   maskNotificationPath(
-                    maskReviewQueuePath(request.url.split('?')[0]),
+                    maskPlacementPracticalPath(
+                      maskReviewQueuePath(request.url.split('?')[0]),
+                    ),
                   ),
                 ),
         }),
@@ -411,6 +420,7 @@ export function createApp({
         admitWrite(submissionLimit, request, reply),
       );
       registerManualReviews(v1, manualReviews);
+      registerPlacementPractical(v1, placementPractical, placementLimit);
       registerReviewQueue(v1, gradingQueue);
       registerNotifications(v1, notifications);
       registerHabits(v1, habits, preferences, streak);

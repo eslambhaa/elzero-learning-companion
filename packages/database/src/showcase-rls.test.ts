@@ -38,6 +38,7 @@ const allowed: Record<number, string> = {
   37: '0037_friend_challenges',
   38: '0038_planner_schedule',
   39: '0039_project_showcase',
+  40: '0040_placement_practical',
 };
 const roles = ['anon', 'authenticated', 'service_role', 'elzero_api'] as const;
 const tables = [
@@ -302,7 +303,7 @@ async function as<T>(
 
 // --- A11: journal and file -----------------------------------------------------------
 
-test(`#124 A11 A28: journal has ${tag} once, idx ${idx}, when ${when}, last, with breakpoints`, () => {
+test(`#124 A11 A28: journal has ${tag} once, idx ${idx}, when ${when}, with breakpoints, followed only by 0040_placement_practical`, () => {
   const entries = journal();
   const mine = entries.filter((e) => e.tag === tag);
   assert.equal(mine.length, 1);
@@ -311,15 +312,20 @@ test(`#124 A11 A28: journal has ${tag} once, idx ${idx}, when ${when}, last, wit
   assert.equal(entry.idx, idx);
   assert.equal(entry.when, when);
   assert.equal(entry.breakpoints, true);
-  assert.equal(entry.idx, Math.max(...entries.map((e) => e.idx)), 'last');
+  // Only 0040_placement_practical (#117) may follow 0039.
+  const later = entries.filter((e) => e.idx > idx);
+  assert.ok(
+    later.every((e) => allowed[e.idx] === e.tag && e.when > entry.when),
+    'only 0040_placement_practical follows 0039, and later',
+  );
   for (const e of entries)
     if (allowed[e.idx] !== undefined)
       assert.equal(e.tag, allowed[e.idx], `idx ${e.idx}`);
-  const others = entries.filter((e) => e !== entry);
+  const others = entries.filter((e) => e !== entry && !later.includes(e));
   assert.ok(others.every((e) => Number(e.tag.slice(0, 4)) < idx));
   assert.ok(
     entry.when > Math.max(...others.map((e) => e.when)),
-    'greatest when',
+    'greatest when of the earlier entries',
   );
 });
 

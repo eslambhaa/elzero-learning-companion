@@ -336,6 +336,12 @@ export {
   type PlacementThresholds,
 } from './placement-attempts.js';
 export {
+  createPlacementPracticalStore,
+  type PlacementPracticalFailure,
+  type PlacementPracticalStore,
+  type PlacementPracticalSubmitResult,
+} from './placement-practical.js';
+export {
   createStudySessionStore,
   type StudySessionRecord,
   type StudySessionStartResult,

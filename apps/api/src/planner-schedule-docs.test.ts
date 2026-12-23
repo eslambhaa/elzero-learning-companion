@@ -58,8 +58,10 @@ test('#84c A30 A31: docs/environments.md has a "Planner schedule migration" sect
     .map((line, i) => [line, i] as const)
     .filter(([line]) => /^### .* migration\s*$/.test(line));
   assert.ok(
-    migrations.every(([line, i]) => i <= mine || /showcase/i.test(line)),
-    'the last migration section (0039 may follow)',
+    migrations.every(
+      ([line, i]) => i <= mine || /showcase|placement practical/i.test(line),
+    ),
+    'the last migration section (0039 and 0040 may follow)',
   );
 });
 

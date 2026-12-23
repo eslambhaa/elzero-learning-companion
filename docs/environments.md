@@ -1078,3 +1078,62 @@ delete from community_private.suspensions;
 ```
 
 Removing the feature for good needs a separate reviewed migration, in one transaction: restore the 0023 bodies of `community_private.is_member` and `community_private.leaderboard_for` (copy each statement from `packages/database/migrations/0023_community_friends.sql` and change `create function` to `create or replace function`); drop the 14 new functions and the six tables; run `delete from public.reports where target_kind = 'showcase_entry';` (this deletes the showcase reports) before restoring the two report checks; `drop index public.reports_open_showcase;`; drop `reports_target_ref_check`, restore `reports_target_kind_check` as `check (target_kind in ('member'))` and add back `reports_check1` as `check (target_kind <> 'member' or target_ref is null)`; and remove the record with `delete from drizzle.__drizzle_migrations where created_at = 1767052800000;` (journal entry 39). Member reports stay.
+
+### Placement practical migration
+
+Migration `0040_placement_practical` (#117, part 117a; owner delegation 2026-12-22, lead pick Q2 = B) follows `0039_project_showcase` (journal index 40, `when` 1767139200000), after 0035 to 0039. If main moves, renumber it. It adds the practical part of placement, reviewed by people: after the theory submit the learner sends one plain-text answer per practical question of the attempt's pinned revision; a reviewer (anyone in `manual_review_private.reviewers`, never the learner of the attempt) claims it, ticks every rubric criterion as met or not met and finalizes it. The score is `round(100 × met / total, 2)`, and finalize calls the existing `placement_attempts_private.record_result(attempt, score, 'manual_review', true)` in the same transaction, so the pinned weights, thresholds, cooldown and unlock apply as before. Answers are stored as text and never run.
+
+What it adds, each table with forced RLS, an owner policy and every privilege revoked from `public`, `anon`, `authenticated`, `service_role` and `elzero_api`:
+
+- `public.placement_practical_answers`: one row per attempt and practical question (`answer` 1 to 20 000 characters, `submitted_at`), insert-only (the guard `public.placement_practical_answers_guard()` rejects update, delete and truncate except the account or attempt cascade). No learner select.
+- `public.placement_practical_reviews`: one row per attempt (`review_needed`, `claimed`, `finalized`, `due_at` 72 hours after the submit, the reviewer, the criteria, the feedback and the practical score). The guard `public.placement_practical_reviews_guard()` keeps a finalized row unchanged (only the reviewer reference may become null when that account is deleted) and puts a claim back in the queue when the claimer's account is deleted. A learner selects five columns of their own row: `attempt_id`, `state`, `due_at`, `created_at`, `finalized_at`.
+- `placement_attempts_private.practical_audit`: one row per action (`submitted`, `claimed`, `released`, `finalized`) with the actor.
+- Seven `security definer` functions with an empty search path, revoked by name from every role and granted to `elzero_api` only: `practical_questions`, `submit_practical`, `practical_queue`, `claim_practical`, `release_practical`, `practical_detail` and `finalize_practical` (all in `placement_attempts_private`). The two guard functions are executable by nobody.
+
+No existing table, column, function, grant or policy changes (`manual_reviews`, `record_result` and `record_activity` are untouched), and nothing is backfilled. The migration runs in one transaction, so a failure changes nothing. It goes to the owner for review before merge; **it is not applied until the owner's final approval**, and the team never applies it.
+
+Deploy window: merge, wait until both Render (API) and Vercel (web) show the new deploy live, then apply 0040 together with every other pending migration. Migration order: apply all pending migrations from 0035 onward together, in one `db:migrate` run, which applies them in number order. Never apply 0040 ahead of a lower-numbered migration that is not yet applied (0035 to 0039, or any other number below 0040): Drizzle's migrator runs only the migrations whose `when` is later than the newest one already recorded, so a lower number applied after 0040 is skipped for good while the run still prints `Migrations applied.` If one of them is not merged yet, wait for it, and apply them all in the same run once it is. Until 0040 is applied, the new routes (`/v1/placement/attempts/:id/practical` and `/v1/placement-reviews/*`) answer `500 internal_error` and the theory placement routes work as before; without `DATABASE_URL` they answer `503`. Old code works on a 0040 database. Until a reviewed revision with a practical question exists (content work, #41), the submit answers `409 practical_unavailable` and placement shows "The practical part is not available yet".
+
+Owner steps:
+
+1. Review the PR: the migration (RLS, grants, the two guards, the seven functions) and the routes. Merge only after your yes.
+2. Wait until both deploys show live on Render and Vercel.
+3. In the project folder, get the merged code: `git checkout main && git pull`, then `pnpm install --frozen-lockfile`.
+4. Apply it, together with every other pending migration from 0035 onward, in this one run, with the owner connection, as in [deploy](deploy.md) (session pooler, port 5432). Type your own connection string where shown and never paste it into chat or a file in the repo:
+   `MIGRATION_DATABASE_URL='<your owner connection string>' pnpm --filter @elzero/database db:migrate`
+   It prints `Migrations applied.` On `Migrations failed`, nothing changed; send the team the error text without the connection string.
+5. Run `VERIFY_DATABASE_URL='<your owner connection string>' pnpm --filter @elzero/database verify:staging` and the checks below.
+6. Grant the reviewer permission to whoever reviews placement practicals (the existing admin roles page).
+
+Checks:
+
+```sql
+select c.oid::regclass, c.relrowsecurity, c.relforcerowsecurity
+from pg_class c
+where c.oid in ('public.placement_practical_answers'::regclass, 'public.placement_practical_reviews'::regclass,
+  'placement_attempts_private.practical_audit'::regclass);
+
+select r.role, t.name,
+  has_table_privilege(r.role, t.name, 'SELECT, INSERT, UPDATE, DELETE') as can_touch
+from (values ('anon'), ('authenticated'), ('service_role'), ('elzero_api')) as r(role)
+cross join (values ('public.placement_practical_answers'), ('public.placement_practical_reviews'),
+  ('placement_attempts_private.practical_audit')) as t(name);
+
+select p.oid::regprocedure, p.prosecdef, p.proconfig,
+  has_function_privilege('elzero_api', p.oid, 'EXECUTE') as api,
+  has_function_privilege('authenticated', p.oid, 'EXECUTE') as learner
+from pg_proc p
+where p.pronamespace = 'placement_attempts_private'::regnamespace
+  and p.proname in ('practical_questions', 'submit_practical', 'practical_queue', 'claim_practical',
+    'release_practical', 'practical_detail', 'finalize_practical');
+```
+
+The first returns `true` and `true` for the three tables. In the second, `can_touch` is `false` everywhere (the learner's read of five review columns is a column grant, which this check does not count). In the third, every row has `prosecdef` `true`, `proconfig` `{search_path=""}`, `api` `true` and `learner` `false`. `pnpm --filter @elzero/database test` runs the synthetic fixture checks, which apply 0040 alone on the earlier database under hostile default privileges and compare the catalog and every row.
+
+To reverse it, first pause the feature and keep the data, from the owner connection:
+
+```sql
+revoke execute on function placement_attempts_private.practical_questions(uuid, uuid), placement_attempts_private.submit_practical(uuid, uuid, jsonb), placement_attempts_private.practical_queue(uuid), placement_attempts_private.claim_practical(uuid, uuid), placement_attempts_private.release_practical(uuid, uuid), placement_attempts_private.practical_detail(uuid, uuid), placement_attempts_private.finalize_practical(uuid, uuid, jsonb, text) from elzero_api;
+```
+
+The practical routes then answer `500`, and theory placement keeps working. To turn it back on, run the same statement with `grant execute on function ... to elzero_api;` (`db:migrate` skips 0040 once it is recorded). Removing the feature for good needs a separate reviewed migration, in one transaction, that runs `drop table public.placement_practical_reviews, public.placement_practical_answers, placement_attempts_private.practical_audit;`, drops the seven functions and the two guard functions (the exact statements are in the migration's header), and removes the record with `delete from drizzle.__drizzle_migrations where created_at = 1767139200000;` (journal entry 40). It deletes the answers and reviews; placement results, unlocks and XP already recorded stay.

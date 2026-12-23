@@ -19,6 +19,19 @@ test('placement submit accepts unique theory keys and rejects duplicates and ext
     assert.equal(placementSubmitSchema.safeParse(body).success, false);
 });
 
+test('placement submit refuses NUL and unpaired surrogates in a theory answer', () => {
+  const answer = (text: string) => ({
+    answers: [{ questionKey: 'seed-library-heading', answer: text }],
+  });
+  assert.ok(placementSubmitSchema.safeParse(answer('h2 \u{1F600}')).success);
+  for (const text of ['h\u00002', 'h2\uD800', '\uDC00h2', '\uDC00\uD800'])
+    assert.equal(
+      placementSubmitSchema.safeParse(answer(text)).success,
+      false,
+      JSON.stringify(text),
+    );
+});
+
 test('placement attempt response carries the server verdict and no extra keys', () => {
   const attempt = {
     id: '00000000-0000-4000-8000-000000000000',

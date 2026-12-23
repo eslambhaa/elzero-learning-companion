@@ -474,12 +474,13 @@ export const pagesWake = {
   trees: {
     '../../../.github/':
       '766473b8f4cc4d45f71574e68ae0815aad2cd0956092b159a0fcc7cf84276c92',
+    // packages/ and apps/api/ re-taken for #117 117a (placement practical).
     '../../../packages/':
-      '0a8d092bd754ba2793e9aa879cd97479bdbd6227a4675034fded012cfe4e751d',
+      'fc9d1ce8520f57968ab3064d278e3f4b2844239ec2a9d58f95f3ce7d22af80a4',
     '../../../supabase/':
       '4bcc8e6cb20c752fa28e514617aac75b35f1084f64650eeb07d6c9c6b3c155c2',
     '../../api/':
-      'f3944b286bfe4f3ae6ce57aa68a419a3820f020826a5621db9ecb517eb1caf69',
+      '4ad31f2ab9fc502b40bb751b223ea6355f9798b7d40cfa2b95089b0e8a361474',
     './dashboard/':
       '9a27a2ae201c54854e3af981780b245bd3fbc9d536e726c57dccbc8b3bfa4c87',
     './profile/':
