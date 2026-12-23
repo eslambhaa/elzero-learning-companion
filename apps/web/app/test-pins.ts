@@ -501,14 +501,16 @@ export const pagesWake = {
     // packages/ and apps/api/ re-taken for #187 187c (lesson instance);
     // packages/ again for the 187c review fix (stage check first); both
     // again for #125 125a (JavaScript exercises, 0041) after merging #206.
-    // re-taken for #41 41b (check and review results)
+    // re-taken for #41 41b (check and review results), again for its
+    // round-2 fix (check jobs answer 503 before 0042)
     '../../../packages/':
-      '5364788ee73efdca3f39cf80f2ac8cbfcece9b728e6cced5120145ee994a468d',
+      'c59b287578b7402c5d4a3f2c29481e5c371d55917a3c37243018b1cd111199ff',
     '../../../supabase/':
       '4bcc8e6cb20c752fa28e514617aac75b35f1084f64650eeb07d6c9c6b3c155c2',
-    // re-taken for #41 41b (check and review results)
+    // re-taken for #41 41b (check and review results), again for its
+    // round-2 fix (check jobs answer 503 before 0042)
     '../../api/':
-      'd7424f7483792bbb7603c85f6662a5a61dba07458479028074cdbd6ec391a52b',
+      '5b97dc4fc87ef9fee0bf2c976a8c484203907689ae515cf9f49bd75e033fd280',
     './dashboard/':
       '9a27a2ae201c54854e3af981780b245bd3fbc9d536e726c57dccbc8b3bfa4c87',
     './profile/':

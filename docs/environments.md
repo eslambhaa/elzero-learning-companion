@@ -1197,7 +1197,7 @@ Migration `0042_assignment_results` (#41, part 41b; spec `.abdy/jobs/41b/spec.md
 
 No table, column, index, policy or table grant changes, and nothing is backfilled. The learner's results on `/assignments/[id]` (their newest check and their review: state, and once finalized the score, verdict, rubric points and feedback, never the reviewer) need no migration: they are read as the learner under RLS and through the existing `learner_review`. The migration runs in one transaction, so a failure changes nothing. It goes to the owner for review before merge; **it is not applied until the owner's final approval**, and the team never applies it.
 
-Deploy window: merge, wait until both Render (API) and Vercel (web) show the new deploy live, then apply 0042 together with every other pending migration. Migration order: apply all pending migrations from 0035 onward together, in one `db:migrate` run, which applies them in number order. Never apply 0042 ahead of a lower-numbered migration that is not yet applied (0035 to 0041): Drizzle's migrator runs only the migrations whose `when` is later than the newest one already recorded, so a lower number applied after 0042 is skipped for good while the run still prints `Migrations applied.` Until 0042 is applied, `POST /v1/check-jobs` answers `500 internal_error` (the new API calls `check_target` first), so the check runner shows its error and nothing is stored; the assignment page, its results and every review keep working, and reviewers see no check on an `assignment_submission` review yet.
+Deploy window: merge, wait until both Render (API) and Vercel (web) show the new deploy live, then apply 0042 together with every other pending migration. Migration order: apply all pending migrations from 0035 onward together, in one `db:migrate` run, which applies them in number order. Never apply 0042 ahead of a lower-numbered migration that is not yet applied (0035 to 0041): Drizzle's migrator runs only the migrations whose `when` is later than the newest one already recorded, so a lower number applied after 0042 is skipped for good while the run still prints `Migrations applied.` Until 0042 is applied, `POST /v1/check-jobs` answers `503 service_unavailable` (the new API calls `check_target` first and finds no such function), so the check runner shows its error and nothing is stored; the assignment page, its results and every review keep working, and reviewers see no check on an `assignment_submission` review yet.
 
 Owner steps:
 
@@ -1228,13 +1228,13 @@ where p.oid in ('manual_review_private.reviewer_review(uuid, uuid)'::regprocedur
 
 In the first, `can_execute` is `true` only for `elzero_api`. The second returns two rows, each with `prosecdef` `true`, `proconfig` `{search_path=""}` and `provolatile` `s`. `pnpm --filter @elzero/database test` runs the synthetic fixture checks, which apply 0042 alone on the earlier database under hostile default privileges and compare the catalog and every row.
 
-To reverse it, first pause the refusal if needed (check jobs then answer `500`):
+To reverse it, first pause the refusal if needed (check jobs then answer `503 service_unavailable`):
 
 ```sql
 revoke execute on function grading_private.check_target(uuid, uuid) from elzero_api;
 ```
 
-and `grant execute on function grading_private.check_target(uuid, uuid) to elzero_api;` turns it back on (`db:migrate` skips 0042 once it is recorded). For the full reversal, first deploy the API from before this change, then run this script from the owner connection, with the old function body pasted where its comment says: copy the `create function manual_review_private.reviewer_review( ... $$;` statement from the named file and change `create function` to `create or replace function`. The owner and grants stay. It deletes no row.
+and `grant execute on function grading_private.check_target(uuid, uuid) to elzero_api;` turns it back on (`db:migrate` skips 0042 once it is recorded). For the full reversal, first deploy the API from before this change, then run this script from the owner connection, with the old function body pasted where its comment says: copy the `create function manual_review_private.reviewer_review( ... $$;` statement from the named file and change `create function` to `create or replace function`. The owner and grants stay. It deletes no data row; it removes only the migration record.
 
 ```sql
 begin;

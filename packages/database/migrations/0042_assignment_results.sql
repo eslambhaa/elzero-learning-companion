@@ -20,7 +20,7 @@
 -- is backfilled. Drizzle runs this file in one transaction, so a failure
 -- changes nothing.
 -- Down path (owner only). To pause the check job refusal (check jobs then
--- answer 500 until it is granted again):
+-- answer 503 service_unavailable until it is granted again):
 --   revoke execute on function grading_private.check_target(uuid, uuid) from elzero_api;
 -- and the same statement with grant ... to elzero_api to restore it. The full
 -- reversal script is in docs/environments.md, "Assignment results

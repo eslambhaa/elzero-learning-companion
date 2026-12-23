@@ -29,7 +29,8 @@ export type GradingJobCreateResult =
   | { outcome: 'learner_limited'; retryAfterSeconds: number }
   | { outcome: 'global_limited'; retryAfterSeconds: number }
   | { outcome: 'not_found' }
-  | { outcome: 'not_offered' };
+  | { outcome: 'not_offered' }
+  | { outcome: 'unavailable' };
 export type GradingJobReportResult =
   | { outcome: 'ok'; job: GradingJob }
   | { outcome: 'not_found' }
@@ -72,6 +73,23 @@ function checkUser(userId: unknown) {
     throw new Error('Invalid learner id.');
 }
 
+// Before 0042 is applied (42883 undefined function) or while its execute is
+// revoked (42501, the documented pause), check_target cannot be called; the
+// route answers 503 instead of 500. Any other error is rethrown.
+const checkTargetMissing = new Set(['42883', '42501']);
+function checkTargetUnavailable(error: unknown) {
+  for (let e: unknown = error; e instanceof Error; e = e.cause) {
+    const code = (e as { code?: unknown }).code;
+    if (
+      typeof code === 'string' &&
+      checkTargetMissing.has(code) &&
+      e.message.includes('check_target')
+    )
+      return true;
+  }
+  return false;
+}
+
 const toJob = (stored: StoredJob): GradingJob => ({
   id: stored.id,
   submissionId: stored.submission_id,
@@ -106,12 +124,18 @@ export function createGradingJobStore(db: Database): GradingJobStore {
         return { outcome: 'not_found' };
       // #41 41b (0042): only an assignment the page offers a browser check
       // for gets a job; nothing is stored or counted otherwise.
-      const target = await call<{
-        assignmentKey: string;
-        courseKey: string;
-      } | null>(
-        sql`grading_private.check_target(${userId}::uuid, ${submissionId}::uuid)`,
-      );
+      let target: { assignmentKey: string; courseKey: string } | null;
+      try {
+        target = await call<{
+          assignmentKey: string;
+          courseKey: string;
+        } | null>(
+          sql`grading_private.check_target(${userId}::uuid, ${submissionId}::uuid)`,
+        );
+      } catch (error) {
+        if (checkTargetUnavailable(error)) return { outcome: 'unavailable' };
+        throw error;
+      }
       if (!target) return { outcome: 'not_found' };
       if (!browserCheckOffered(target.courseKey, target.assignmentKey))
         return { outcome: 'not_offered' };

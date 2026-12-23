@@ -127,6 +127,9 @@ export function registerGradingJobs(
           // #41 41b: only HTML/CSS and keys with their own check definition.
           case 'not_offered':
             return reject(request, reply, 'check_not_offered');
+          // Before 0042 is applied, or while check_target is paused.
+          case 'unavailable':
+            return reject(request, reply, 'service_unavailable');
           case 'learner_limited':
           case 'global_limited':
             limited(reply, result.retryAfterSeconds);

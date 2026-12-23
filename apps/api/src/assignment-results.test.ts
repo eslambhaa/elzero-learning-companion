@@ -249,3 +249,54 @@ test('AC10: HTML/CSS and a JavaScript key with its own definition still get a jo
     assert.equal(response.statusCode, 201, `${key}: ${response.body}`);
   }
 });
+
+test('AC10: before 0042 (no check_target) or while it is paused, POST /v1/check-jobs answers 503 service_unavailable with no job row', async () => {
+  const learner = await user();
+  const submissionId = await submit(learner, 'css.assignment-01');
+  const fn = 'grading_private.check_target(uuid, uuid)';
+  const jobs = () =>
+    owner(async () =>
+      Number(
+        (
+          await database.client.query<{ n: number }>(
+            'select count(*)::int n from public.assignment_check_jobs where user_id = $1',
+            [learner],
+          )
+        ).rows[0].n,
+      ),
+    );
+  const refused = async (label: string) => {
+    const response = await createJob(learner, submissionId);
+    assert.equal(response.statusCode, 503, `${label}: ${response.body}`);
+    assert.equal(response.json().code, 'service_unavailable', label);
+    assert.equal(await jobs(), 0, label);
+  };
+  // The documented pause: execute revoked from elzero_api (42501).
+  await owner(() =>
+    database.client.exec(`revoke execute on function ${fn} from elzero_api`),
+  );
+  try {
+    await refused('paused');
+  } finally {
+    await owner(() =>
+      database.client.exec(`grant execute on function ${fn} to elzero_api`),
+    );
+  }
+  // A database before 0042: the function does not exist (42883).
+  await owner(() =>
+    database.client.exec(
+      `alter function ${fn} rename to check_target_before_0042`,
+    ),
+  );
+  try {
+    await refused('before 0042');
+  } finally {
+    await owner(() =>
+      database.client.exec(
+        'alter function grading_private.check_target_before_0042(uuid, uuid) rename to check_target',
+      ),
+    );
+  }
+  const response = await createJob(learner, submissionId);
+  assert.equal(response.statusCode, 201, response.body);
+});

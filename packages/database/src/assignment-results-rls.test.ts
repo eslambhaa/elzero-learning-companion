@@ -243,6 +243,9 @@ test('AC8: the file has the header, the pause line and the record line, and touc
     header.includes(`revoke execute on function ${added} from elzero_api;`),
     'the pause line',
   );
+  // Check jobs answer 503 service_unavailable while check_target is paused.
+  assert.match(header, /503 service_unavailable/, 'the paused answer');
+  assert.doesNotMatch(header, /\b500\b/, 'no 500 while paused');
   assert.match(sql, /^--> statement-breakpoint$/m);
   const statements = statementsOnly(sql);
   assert.doesNotMatch(
@@ -400,6 +403,13 @@ test('AC8: docs/environments.md describes 0042 after the 0041 section, with chec
     assert.ok(body.includes(name), name);
   assert.match(body, /backfill/i, 'says nothing is backfilled');
   assert.match(body, /unverified/i);
+  // Before 0042 and while paused, check jobs answer 503, never 500.
+  assert.match(
+    body,
+    /`POST \/v1\/check-jobs` answers `503 service_unavailable`/,
+  );
+  assert.match(body, /check jobs then answer `503 service_unavailable`/);
+  assert.doesNotMatch(body, /\b500\b/, 'no 500 in the 0042 section');
   assert.ok(
     body.includes(
       `delete from drizzle.__drizzle_migrations where created_at = ${when};`,
