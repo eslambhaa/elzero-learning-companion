@@ -109,6 +109,7 @@ import { registerRewards } from './rewards.js';
 import { registerCommunity } from './community.js';
 import { registerShowcase } from './showcase.js';
 import { registerModeration } from './moderation.js';
+import { failure, redactedLogPaths, registerSecurity } from './security.js';
 import {
   certificatePublicPath,
   createCertificateSharing,
@@ -154,6 +155,8 @@ export type AppOptions = {
   // Tests inject a fixed sequence to force a share code collision (#128).
   generateShareCode?: () => string;
   logStream?: FastifyLoggerOptions['stream'];
+  // index.ts passes logLevel(process.env) (env-check.ts); default info.
+  logLevel?: string;
 };
 
 function problem(
@@ -290,6 +293,7 @@ export function createApp({
   generateVerificationCode,
   generateShareCode,
   logStream,
+  logLevel = 'info',
 }: AppOptions = {}) {
   const certificateVerification = createCertificateVerification(certificates);
   const certificateSharing = createCertificateSharing(certificates);
@@ -307,7 +311,10 @@ export function createApp({
   };
   const app = Fastify({
     logger: {
-      redact: ['req.headers.authorization', 'headers.authorization'],
+      level: logLevel,
+      // #112 112b: secrets and personal fields are redacted wherever a log
+      // call puts them (the request serializer below logs no headers).
+      redact: redactedLogPaths,
       serializers: {
         req: (request: { method?: string; url?: string }) => ({
           method: request.method,
@@ -360,6 +367,7 @@ export function createApp({
       );
     },
   });
+  registerSecurity(app);
   // Unmatched routes log nothing beyond the masked request line and never
   // echo the URL (Fastify's default handler logs and returns it, which
   // would carry a verification code from a URL the route does not match).
@@ -590,7 +598,10 @@ export function createApp({
             await roadmap.get(request.userId, key.data),
           );
         } catch (error) {
-          request.log.error({ err: error }, 'roadmap lookup failed');
+          request.log.error(
+            { failure: failure(error) },
+            'roadmap lookup failed',
+          );
           return problem(
             request,
             reply,
@@ -660,7 +671,10 @@ export function createApp({
             },
           });
         } catch (error) {
-          request.log.error({ err: error }, 'profile lookup failed');
+          request.log.error(
+            { failure: failure(error) },
+            'profile lookup failed',
+          );
           return problem(
             request,
             reply,
@@ -684,7 +698,10 @@ export function createApp({
         reply: FastifyReply,
         error: unknown,
       ) => {
-        request.log.error({ err: error }, 'preferences request failed');
+        request.log.error(
+          { failure: failure(error) },
+          'preferences request failed',
+        );
         return problem(
           request,
           reply,

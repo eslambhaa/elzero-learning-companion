@@ -98,7 +98,11 @@ export function authenticate(auth: AuthConfig | null) {
   return async (request: FastifyRequest, reply: FastifyReply) => {
     const result = await verify(request.headers.authorization, auth);
     if ('reason' in result) {
-      request.log.info({ reason: result.reason }, 'authentication failed');
+      // #112 112b: a fixed category and the jose reason code, never the token.
+      request.log.warn(
+        { category: 'auth_rejected', reason: result.reason },
+        'authentication failed',
+      );
       return unauthorized(request, reply);
     }
     request.userId = result.userId;
