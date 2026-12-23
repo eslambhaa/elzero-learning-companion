@@ -29,7 +29,8 @@ const q = (text: string, params: unknown[] = [], d: Db = database) =>
 const tag = '0042_assignment_results';
 const idx = 42;
 const when = 1767312000000;
-// The entries from 0035 on: each must match, and nothing follows 0042.
+// The entries from 0035 on: each must match; only 0043_public_sequence_grants
+// (#112 112c) may follow 0042.
 const allowed: Record<number, string> = {
   35: '0035_content_removal',
   36: '0036_assignment_review',
@@ -39,6 +40,7 @@ const allowed: Record<number, string> = {
   40: '0040_placement_practical',
   41: '0041_code_drafts_script',
   42: '0042_assignment_results',
+  43: '0043_public_sequence_grants',
 };
 const roles = ['anon', 'authenticated', 'service_role', 'elzero_api'] as const;
 const replaced = 'manual_review_private.reviewer_review(uuid, uuid)';
@@ -200,7 +202,7 @@ after(() => database?.close());
 
 // --- journal and file ---------------------------------------------------------------
 
-test(`AC8: journal has ${tag} once, idx ${idx}, when ${when}, last, with breakpoints`, () => {
+test(`AC8: journal has ${tag} once, idx ${idx}, when ${when}, with breakpoints, followed only by 0043_public_sequence_grants`, () => {
   const entries = journal();
   const mine = entries.filter((e) => e.tag === tag);
   assert.equal(mine.length, 1);
@@ -209,7 +211,10 @@ test(`AC8: journal has ${tag} once, idx ${idx}, when ${when}, last, with breakpo
   assert.equal(entry.idx, idx);
   assert.equal(entry.when, when);
   assert.equal(entry.breakpoints, true);
-  assert.equal(entry.idx, Math.max(...entries.map((e) => e.idx)), 'last');
+  assert.ok(
+    entries.filter((e) => e.idx > idx).every((e) => allowed[e.idx] === e.tag),
+    'only 0043_public_sequence_grants follows 0042',
+  );
   for (const e of entries)
     if (allowed[e.idx] !== undefined)
       assert.equal(e.tag, allowed[e.idx], `idx ${e.idx}`);
@@ -218,11 +223,15 @@ test(`AC8: journal has ${tag} once, idx ${idx}, when ${when}, last, with breakpo
     '0041_code_drafts_script',
     'stacked on 0041',
   );
-  const others = entries.filter((e) => e !== entry);
-  assert.ok(others.every((e) => Number(e.tag.slice(0, 4)) < idx));
+  const earlier = entries.filter((e) => e.idx < idx);
+  assert.ok(earlier.every((e) => Number(e.tag.slice(0, 4)) < idx));
   assert.ok(
-    entry.when > Math.max(...others.map((e) => e.when)),
-    'greatest when',
+    entry.when > Math.max(...earlier.map((e) => e.when)),
+    'greater when than every earlier entry',
+  );
+  assert.ok(
+    entries.filter((e) => e.idx > idx).every((e) => e.when > entry.when),
+    'every later entry has a greater when',
   );
 });
 
@@ -387,7 +396,15 @@ test('AC8: docs/environments.md describes 0042 after the 0041 section, with chec
   const migrations = headings
     .map((line, i) => [line, i] as const)
     .filter(([line]) => /^### .* migration\s*$/.test(line));
-  assert.equal(migrations[migrations.length - 1][1], mine, 'the last one');
+  // Only the 0043 section (#112 112c) may follow it.
+  const after0042 = migrations
+    .filter(([, i]) => i > mine)
+    .map(([line]) => line);
+  assert.deepEqual(
+    after0042,
+    after0042.length ? ['### Public sequence grants migration'] : [],
+    'the last one, or followed only by the 0043 section',
+  );
   const body = section();
   for (const name of [
     tag,

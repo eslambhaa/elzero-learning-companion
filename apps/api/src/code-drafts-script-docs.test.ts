@@ -35,7 +35,7 @@ const when = () =>
     }
   ).entries.find((e) => e.tag === '0041_code_drafts_script')?.when;
 
-test('AC12: docs/environments.md has a "Code drafts script migration" section, the last migration section (0042 aside)', () => {
+test('AC12: docs/environments.md has a "Code drafts script migration" section, the last migration section (0042 and 0043 aside)', () => {
   const headings = read('docs/environments.md')
     .split('\n')
     .filter((line) => /^#{1,6} /.test(line));
@@ -48,9 +48,10 @@ test('AC12: docs/environments.md has a "Code drafts script migration" section, t
     .filter(([line]) => /^### .* migration\s*$/.test(line));
   assert.ok(
     migrations.every(
-      ([line, i]) => i <= mine || /assignment results/i.test(line),
+      ([line, i]) =>
+        i <= mine || /assignment results|public sequence grants/i.test(line),
     ),
-    'the last migration section (0042 may follow)',
+    'the last migration section (0042 and 0043 may follow)',
   );
 });
 

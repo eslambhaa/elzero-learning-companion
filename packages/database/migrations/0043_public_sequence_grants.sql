@@ -1,0 +1,19 @@
+-- Public sequence grants (#112, part 112c item 3; spec .abdy/jobs/112/spec.md;
+-- the owner approves this before merge and applies it). One change, nothing
+-- else:
+-- - every sequence in public loses the privileges that Supabase's default
+--   privileges give anon and authenticated (and anything granted to
+--   public). The only such sequence today is the identity sequence of
+--   public.manual_review_audit (0017,
+--   public.manual_review_audit_id_seq): its rows are written by security
+--   definer functions only, so no client role needs it, and reading it would
+--   tell a client how many review audit rows exist.
+-- No table, column, function, policy or other grant changes, and nothing is
+-- backfilled; service_role and elzero_api keep what they have. Drizzle runs
+-- this file in one transaction, so a failure changes nothing.
+-- Down path (owner only): this only takes privileges away, and nothing in
+-- the app needs them back. The reversal in docs/environments.md, "Public
+-- sequence grants migration", grants them again on
+-- public.manual_review_audit_id_seq and removes the record with
+--   delete from drizzle.__drizzle_migrations where created_at = 1767398400000;
+revoke all on all sequences in schema public from public, anon, authenticated;

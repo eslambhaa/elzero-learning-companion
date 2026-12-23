@@ -511,10 +511,16 @@ export const pagesWake = {
     // round-2 fix (check jobs answer 503 before 0042); both again for #125
     // 125b (react-render kind and React sample definitions in
     // packages/shared, React criterion test in apps/api) after merging #209;
+    // again for #40 40f + #112 112c (data-export store, rls-catalog test,
+    // migration 0043_public_sequence_grants and the journal follower lists);
+    // again for its round-2 fix (export values as stored, practical
+    // feedback, two-learner seed, a note on the catalog query's case);
     // again for #42 42a + 42c (official-claim check in the content inventory,
-    // the health store and the /health/db response schema)
+    // the health store and the /health/db response schema); again for the
+    // #40 round-3 fix (export membership left to each community read) after
+    // merging #212
     '../../../packages/':
-      'fc6ffc20c20ef47c940d4294f617ac4d329b7f04a94e1193389732f11c5b77ab',
+      '5f09638f250e740c64d4a8a1c44125837648acd1bf622c180377fcc0f7cdb7d8',
     '../../../supabase/':
       '4bcc8e6cb20c752fa28e514617aac75b35f1084f64650eeb07d6c9c6b3c155c2',
     // apps/api/ re-taken for #112 112a + 112b (security hooks, log safety,
@@ -522,11 +528,14 @@ export const pagesWake = {
     // logs, B8); re-taken for #41 41b (check and review results), again for
     // its round-2 fix (check jobs answer 503 before 0042), and again after
     // merging #208 (41b round 3); again for #125 125b (React criterion
-    // test) after merging #209; again for #42 42b + 42c (GET /health/db and
-    // the ops script and docs tests); again for the #42 round-2 fix (child
-    // environment, cleanup and SHA-pin tests)
+    // test) after merging #209; again for #40 + #112 (40a/40e/40f/112c:
+    // GET /v1/me/export, route authz, log redaction, static guards); again
+    // for #42 42b + 42c (GET /health/db and the ops script and docs tests);
+    // again for the #42 round-2 fix (child environment, cleanup and SHA-pin
+    // tests); again after merging #212 into #40 (both app.ts options,
+    // GET /health/db in the route authz matrix)
     '../../api/':
-      'bb08112c5c77c745a2700483f67b1b7424ef510ba67837a02fcf5daa74848762',
+      'f7645dec6578a524c499a1077c09aba23030669b749ac5c5a73702affa887237',
     './dashboard/':
       '9a27a2ae201c54854e3af981780b245bd3fbc9d536e726c57dccbc8b3bfa4c87',
     './profile/':
@@ -545,8 +554,10 @@ export const pagesWake = {
   // re-taken for #41 41b (check and review results) after merging #207,
   // then for #125 125b after merging #209 (react-check.ts,
   // sandbox/react-runtime.generated.ts, js-check.ts and the check runner's
-  // React path)
-  webTree: '24f3a6f7a9b8d2616aa16ea1e047936715681be798d61a88edce16808b1236ec',
+  // React path), then for #40 40f (data-export.ts, data-export-button.tsx,
+  // data-export/route.ts and the settings export row), then for its round-2
+  // fix (the export button keeps focus and shows failures as alerts)
+  webTree: '4816bc4a0d07674bfbce6ff7c66a9641f515d9e4105c0a2953c5be85fe710593',
 } as const;
 
 /** planner-view.test.ts */
@@ -572,9 +583,10 @@ export const profileView = {
     // re-taken for 183c
     './progress/':
       '7d920480793ed7b8cd18c14e3e56f576780cc3bf9002ee786a5acb55c126862a',
-    // re-taken for 183c
+    // re-taken for 183c, then for #40 40f (the export button and the
+    // export and deletion copy)
     './settings/':
-      'c3e8ca88e116fc50323f56e89088efc10a84725e3cf999146cba1bd49d38b56e',
+      '623ba2b1f16819e63215ef63ef6e193c7c73d93bb8818dea685bf0ddc2bc3e42',
   },
   /** styles.css up to '\nbody {' (:root and the dark tokens) */
   stylesTokens:

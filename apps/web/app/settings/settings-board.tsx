@@ -14,6 +14,7 @@ import { PartialBanner } from '../partial-banner';
 import type { Locale, Motion, Theme } from '../preferences';
 import { BellIcon, TargetIcon } from '../roadmap/roadmap-icons';
 import { CardFailed, CardHead } from '../track-cards';
+import { DataExportButton } from '../data-export-button';
 import { SettingsDisplay, type SaveDisplay } from './settings-display';
 import {
   SettingsNotifications,
@@ -190,7 +191,7 @@ function ContentCard({
       <VersionRow locale={locale} releases={releases} timeZone={timeZone} />
       <hr className="settings-divider" />
       <CommunityRow locale={locale} community={community} />
-      <Row label={t.exportLabel}>
+      <Row label={t.exportLabel} action={<DataExportButton locale={locale} />}>
         <p className="settings-row-hint">{t.exportText}</p>
       </Row>
       <Row label={t.deleteLabel}>

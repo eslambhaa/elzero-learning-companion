@@ -458,9 +458,11 @@ const t = {
     communityFailed: 'Community status could not be loaded.',
     manage: 'Manage visibility',
     exportLabel: 'Export your data',
-    exportText: 'Not available yet.',
+    // #40 40f (AC-16): export is built; deletion is an owner step.
+    exportText: 'Download a copy of your data as a file.',
+    exportButton: 'Download my data',
     deleteLabel: 'Delete your account',
-    deleteText: 'Not available from the app yet.',
+    deleteText: 'Email the site owner to delete your account.',
     privacy:
       'This page never shows your email or name, and your settings are never shared with other learners.',
     zone: 'Time zone',
@@ -522,9 +524,10 @@ const t = {
     communityFailed: 'تعذّر تحميل حالة المجتمع.',
     manage: 'إدارة الظهور',
     exportLabel: 'تصدير بياناتك',
-    exportText: 'غير متاح بعد.',
+    exportText: 'نزّل نسخة من بياناتك في ملف.',
+    exportButton: 'تنزيل بياناتي',
     deleteLabel: 'حذف الحساب',
-    deleteText: 'غير متاح من التطبيق بعد.',
+    deleteText: 'راسل صاحب الموقع لحذف حسابك.',
     privacy:
       'لا تعرض هذه الصفحة بريدك الإلكتروني أو اسمك، ولا ترسل إعداداتك إلى أي متعلم آخر.',
     zone: 'المنطقة الزمنية',
@@ -1206,7 +1209,7 @@ test('AC12: a divider separates the version row from the data rows', async () =>
   assert.ok(divider < box.indexOf(t.en.community));
 });
 
-test('AC13 and AC14: export and deletion rows say "not available" and hold no control, link, file or danger colour', async () => {
+test('AC13 and AC14 (#40 40f): the export row holds one download button; the deletion row is text only, with no control, link, file or danger colour', async () => {
   for (const locale of locales)
     for (const state of [
       {},
@@ -1222,16 +1225,36 @@ test('AC13 and AC14: export and deletion rows say "not available" and hold no co
             text.indexOf(t[locale].deleteLabel),
         'community, export, deletion',
       );
-      for (const [label, line] of [
-        [t[locale].exportLabel, t[locale].exportText],
-        [t[locale].deleteLabel, t[locale].deleteText],
-      ] as const) {
-        const r = row(box, label);
-        assert.ok(textOf(r).includes(line), `${locale}: ${line}`);
-        assert.doesNotMatch(r, /<(button|a|dialog|form|input)\b/, label);
-        assert.doesNotMatch(r, /\bdownload\b|href=|role="button"/, label);
-        assert.doesNotMatch(r, /danger|ui-tone-|error/, label);
-      }
+      const exportRow = row(box, t[locale].exportLabel);
+      assert.ok(textOf(exportRow).includes(t[locale].exportText), locale);
+      const buttons = [
+        ...exportRow.matchAll(/<button\b[^>]*>([\s\S]*?)<\/button>/g),
+      ];
+      assert.equal(buttons.length, 1, `${locale}: one button`);
+      assert.equal(textOf(buttons[0]![1]!), t[locale].exportButton);
+      assert.match(buttons[0]![0]!, /type="button"/);
+      assert.match(exportRow, /role="status"/);
+      assert.doesNotMatch(exportRow, /<(a|dialog|form|input)\b/, 'export');
+      assert.doesNotMatch(exportRow, /\bdownload=|href=/, 'export');
+      assert.doesNotMatch(exportRow, /danger|ui-tone-|error/, 'export');
+      const deleteRow = row(box, t[locale].deleteLabel);
+      assert.ok(textOf(deleteRow).includes(t[locale].deleteText), locale);
+      assert.doesNotMatch(
+        deleteRow,
+        /<(button|a|dialog|form|input)\b/,
+        'delete',
+      );
+      assert.doesNotMatch(
+        deleteRow,
+        /\bdownload\b|href=|role="button"/,
+        'delete',
+      );
+      assert.doesNotMatch(deleteRow, /danger|ui-tone-|error/, 'delete');
+      assert.doesNotMatch(
+        textOf(deleteRow),
+        /@|\d/,
+        'no address or period yet',
+      );
     }
 });
 

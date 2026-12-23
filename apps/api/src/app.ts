@@ -9,6 +9,7 @@ import type {
   CodeDraft,
   CodeDraftStore,
   ContentAdminStore,
+  DataExportStore,
   GradingJobStore,
   HabitsStore,
   LessonNote,
@@ -83,6 +84,7 @@ import {
   COMMUNITY_WRITES_PER_WINDOW,
   createWriteLimit,
   DRAFT_WRITES_PER_WINDOW,
+  EXPORTS_PER_WINDOW,
   MODERATION_WRITES_PER_WINDOW,
   PLACEMENT_WRITES_PER_WINDOW,
   PLANNER_WRITES_PER_WINDOW,
@@ -152,6 +154,8 @@ export type AppOptions = {
   analytics?: AnalyticsStore | null;
   planner?: PlannerStore | null;
   milestones?: MilestoneStore | null;
+  // #40 40f: the learner's own data export (GET /v1/me/export).
+  dataExport?: DataExportStore | null;
   // GET /health/db (#42 42c); tests shorten its timeout.
   health?: HealthStore | null;
   healthTimeoutMs?: number;
@@ -295,6 +299,7 @@ export function createApp({
   analytics = null,
   planner = null,
   milestones = null,
+  dataExport = null,
   health = null,
   healthTimeoutMs,
   generateVerificationCode,
@@ -406,6 +411,8 @@ export function createApp({
   const plannerLimit = createWriteLimit({
     maxPerWindow: PLANNER_WRITES_PER_WINDOW,
   });
+  // #40 40f: an export reads every own table, so it is limited like a write.
+  const exportLimit = createWriteLimit({ maxPerWindow: EXPORTS_PER_WINDOW });
   const admitWrite = (
     limit: ReturnType<typeof createWriteLimit>,
     request: FastifyRequest,
@@ -682,6 +689,51 @@ export function createApp({
           request.log.error(
             { failure: failure(error) },
             'profile lookup failed',
+          );
+          return problem(
+            request,
+            reply,
+            500,
+            'internal_error',
+            'Something went wrong.',
+          );
+        }
+      });
+      // #40 40f (AC-16): the caller's own data as a JSON download, read as
+      // that learner only (the store takes the verified id, never a query,
+      // header or body value). Failures log a fixed category and the #208
+      // failure() shape (never the SQL or its parameters).
+      v1.get('/me/export', async (request, reply) => {
+        if (!dataExport)
+          return problem(
+            request,
+            reply,
+            503,
+            'service_unavailable',
+            'Data export is unavailable.',
+          );
+        const limited = admitWrite(exportLimit, request, reply);
+        if (limited) return limited;
+        try {
+          const userId = request.userId;
+          if (!userId) throw new Error('Unauthenticated export request.');
+          const data = await dataExport.export(userId);
+          reply
+            .header(
+              'content-disposition',
+              'attachment; filename="elzero-data-export.json"',
+            )
+            .header('cache-control', 'private, no-store');
+          return {
+            format: 'elzero-learning-companion-export',
+            version: 1,
+            exportedAt: new Date().toISOString(),
+            data,
+          };
+        } catch (error) {
+          request.log.error(
+            { category: 'data_export_failed', failure: failure(error) },
+            'data export failed',
           );
           return problem(
             request,
