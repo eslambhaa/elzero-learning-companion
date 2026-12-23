@@ -895,6 +895,76 @@ test('R4 (reviewer note): bidi controls and invisible characters are shown as [U
   assert.deepEqual(answerParts(''), []);
 });
 
+test('R4 (review round 1, finding 2): soft hyphen, line and paragraph separators, invisible operators, annotation marks and Tag characters are marked and counted', async () => {
+  const { answerParts, hiddenCount } = (await load(
+    './admin/reviews/placement/answer-text',
+  )) as {
+    answerParts: (a: string) => unknown[];
+    hiddenCount: (a: string) => number;
+  };
+  for (const [char, code] of [
+    ['\u00ad', 'U+00AD'],
+    ['\u180e', 'U+180E'],
+    ['\u2028', 'U+2028'],
+    ['\u2029', 'U+2029'],
+    ['\u2061', 'U+2061'],
+    ['\u2062', 'U+2062'],
+    ['\u2063', 'U+2063'],
+    ['\u2064', 'U+2064'],
+    ['\ufff9', 'U+FFF9'],
+    ['\ufffa', 'U+FFFA'],
+    ['\ufffb', 'U+FFFB'],
+    ['\u{e0000}', 'U+E0000'],
+    ['\u{e0041}', 'U+E0041'],
+    ['\u{e007f}', 'U+E007F'],
+  ] as const) {
+    assert.equal(hiddenCount(`x${char}y`), 1, code);
+    assert.deepEqual(
+      answerParts(`x${char}y`),
+      [
+        { kind: 'text', text: 'x' },
+        { kind: 'hidden', code },
+        { kind: 'text', text: 'y' },
+      ],
+      code,
+    );
+  }
+  // A Tag character is one mark, not two halves of a surrogate pair.
+  const tagged = 'ok\u{e0068}\u{e0069}!';
+  assert.equal(hiddenCount(tagged), 2);
+  assert.deepEqual(answerParts(tagged), [
+    { kind: 'text', text: 'ok' },
+    { kind: 'hidden', code: 'U+E0068' },
+    { kind: 'hidden', code: 'U+E0069' },
+    { kind: 'text', text: '!' },
+  ]);
+  // ZWNJ and ZWJ stay: Arabic and emoji text use them. Emoji and other
+  // astral text outside the Tag block are untouched too.
+  for (const text of ['می\u200cخواهم', '👩\u200d💻', '😀 \u{1d400}'])
+    assert.equal(hiddenCount(text), 0, text);
+  // On the page, U+2028 and a Tag character show as marks, not as themselves.
+  const base = detailBody();
+  const detail = detailBody({
+    questions: [
+      { ...base.questions[0]!, answer: 'line\u2028next\u{e0041}end' },
+      base.questions[1]!,
+    ],
+  });
+  for (const locale of locales) {
+    const { result: html } = await detailPage(locale, {
+      me: reviewer,
+      detail,
+    });
+    assert.ok(!html.includes('\u2028'), 'U+2028 removed');
+    assert.ok(!html.includes('\u{e0041}'), 'U+E0041 removed');
+    const pre = html.match(/<pre\b[^>]*>([\s\S]*?)<\/pre>/)![1]!;
+    assert.deepEqual(allByClass(pre, 'placement-review-hidden').map(textOf), [
+      '[U+2028]',
+      '[U+E0041]',
+    ]);
+  }
+});
+
 test('R4: previewScore is round(100 × met / total, 2), as the server computes it', async () => {
   const previewScore = await exported<(r: unknown, t: unknown) => number>(
     './admin/reviews/placement/[attemptId]/placement-review-view',

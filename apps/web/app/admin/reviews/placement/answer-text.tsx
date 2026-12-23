@@ -7,11 +7,17 @@
 // changed; line breaks and tabs stay.
 
 // Bidi formatting characters (ALM, LRM, RLM, LRE…RLO, LRI…PDI), zero-width
-// space, word joiner and BOM, and every C0 or C1 control except tab, line
-// feed and carriage return.
+// space, word joiner and BOM, every C0 or C1 control except tab, line feed
+// and carriage return, and other characters that hide or break text: soft
+// hyphen, Mongolian vowel separator, line and paragraph separators (they
+// break lines in the <pre> but are not line feeds), the invisible math
+// operators U+2061–U+2064, the interlinear annotation marks U+FFF9–U+FFFB
+// and the Tag block U+E0000–U+E007F (invisible "ASCII smuggling" text). The
+// `u` flag lets the pattern match that astral block. ZWNJ and ZWJ (U+200C,
+// U+200D) stay unmarked: Arabic and emoji text use them.
 const hiddenPattern =
   // eslint-disable-next-line no-control-regex
-  /[\u061c\u200b\u200e\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/g;
+  /[\u00ad\u061c\u180e\u200b\u200e\u200f\u2028\u2029\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff\ufff9-\ufffb\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u{e0000}-\u{e007f}]/gu;
 
 export type AnswerPart =
   { kind: 'text'; text: string } | { kind: 'hidden'; code: string };
