@@ -41,8 +41,9 @@ export function createLessonProgressStore(db: Database) {
     // refused: a stage with no reviewed rule (unknown) is recorded, as the
     // lesson read, notes and code drafts allow it. The item id stays here.
     // `instance`, when given, is the one the lesson read handed out: if the
-    // key now names another published item, nothing is checked or written
-    // and the caller is told the lesson changed (#187 item 3).
+    // key now names another published item, nothing is written and the
+    // caller is told the lesson changed (#187 item 3). A locked stage is
+    // refused first, so a locked lesson never answers lesson_changed.
     async complete(
       userId: string,
       lessonKey: string,
@@ -75,8 +76,6 @@ export function createLessonProgressStore(db: Database) {
           );
         const lesson = resolved?.result;
         if (!lesson) return { outcome: 'not_found' };
-        if (instance !== undefined && instance !== lessonInstance(lesson.id))
-          return { outcome: 'lesson_changed' };
 
         const claims = JSON.stringify({ sub: userId, role: 'authenticated' });
         await tx.execute(sql`set local role authenticated`);
@@ -91,6 +90,10 @@ export function createLessonProgressStore(db: Database) {
         );
         if (access === 'locked') return { outcome: 'locked' };
         await tx.execute(sql`reset role`);
+        // After the stage check, so a locked lesson answers 403 whatever
+        // instance is sent; still before any write or stored key.
+        if (instance !== undefined && instance !== lessonInstance(lesson.id))
+          return { outcome: 'lesson_changed' };
 
         const [row] = await tx
           .select({ result: sql<Recorded>`result` })
