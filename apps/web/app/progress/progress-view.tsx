@@ -14,6 +14,7 @@ import { dashboardText } from '../dashboard/dashboard-copy';
 import { EtaCard, ReviewBlock, WeeklyCard } from '../habits-blocks';
 import { continueHref, habitsText } from '../habits-view';
 import { MilestoneCelebration } from '../milestone-celebration';
+import { PartialBanner } from '../partial-banner';
 import type { Locale } from '../preferences';
 import {
   countLabel,
@@ -475,6 +476,7 @@ export function ProgressView({
   progress,
   roadmap,
   summaries,
+  retry = false,
 }: {
   locale: Locale;
   week: ApiResult<WeeklySummaryResponse>;
@@ -483,10 +485,13 @@ export function ProgressView({
   progress: Progress;
   roadmap: ApiResult<RoadmapResponse>;
   summaries: Readonly<Record<string, StageSummary>>;
+  /** Some cards failed while the server answered others (183c). */
+  retry?: boolean;
 }) {
   return (
     <section className="page-content progress-page">
       <ProgressHeader locale={locale} progress={progress} />
+      {retry ? <PartialBanner locale={locale} /> : null}
       <MilestoneCelebration
         percent={progress.ok ? progress.data.completion.full.percent : null}
         curriculum={progress.ok ? (progress.data.version?.label ?? null) : null}

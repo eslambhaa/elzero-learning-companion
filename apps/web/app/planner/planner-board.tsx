@@ -17,6 +17,7 @@ import type { ApiResult } from '../api-preferences';
 import type { StudyResult } from '../api-client';
 import { continueHref, habitsText } from '../habits-view';
 import { lessonHref, localizedTitle } from '../lesson-player';
+import { PartialBanner } from '../partial-banner';
 import type { Locale } from '../preferences';
 import {
   BookIcon,
@@ -557,6 +558,7 @@ export function PlannerBoard({
   timeZone,
   timeZoneFailed = false,
   timer,
+  retry = false,
 }: {
   locale: Locale;
   today: Today;
@@ -571,10 +573,13 @@ export function PlannerBoard({
   /** True when the saved preferences could not be read. */
   timeZoneFailed?: boolean;
   timer: ReactNode;
+  /** Some cards failed while the server answered others (183c). */
+  retry?: boolean;
 }) {
   return (
     <section className="page-content planner-page">
       <PlannerHeader locale={locale} eta={eta} />
+      {retry ? <PartialBanner locale={locale} /> : null}
       <div className="planner-layout">
         <div className="planner-main">
           {timer}

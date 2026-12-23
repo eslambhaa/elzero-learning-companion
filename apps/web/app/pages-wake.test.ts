@@ -16,6 +16,7 @@ import Module, { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import * as React from 'react';
 import {
+  cloneElement,
   createElement,
   isValidElement,
   type ReactElement,
@@ -24,12 +25,15 @@ import {
 import { renderToStaticMarkup } from 'react-dom/server';
 import { AppRouterContext } from 'next/dist/shared/lib/app-router-context.shared-runtime';
 import {
+  communityStatusSchema,
   etaResponseSchema,
   lessonNoteResponseSchema,
   lessonResponseSchema,
   milestonesResponseSchema,
+  notificationPreferencesResponseSchema,
   preferencesResponseSchema,
   progressResponseSchema,
+  releaseHistoryResponseSchema,
   reviewQueueResponseSchema,
   rewardsResponseSchema,
   roadmapResponseSchema,
@@ -728,7 +732,8 @@ test('AC2: progress/page.tsx adds only the waking imports (and progressText for 
       'getRoadmap',
       'getWeeklySummary',
     ],
-    '../api-reachability': ['allUnavailable'],
+    // 183c adds someFailed, for the partial-failure banner.
+    '../api-reachability': ['allUnavailable', 'someFailed'],
     '../page-content': ['pageMetadata'],
     '../roadmap/stage-catalog': ['stageSummaries'],
     '../server-preferences': ['getPreferences'],
@@ -895,7 +900,8 @@ test('AC5: achievements/page.tsx adds only the waking imports and AchievementsHe
       'getSavedPreferences',
       'getStreak',
     ],
-    '../api-reachability': ['allUnavailable'],
+    // 183c adds someFailed, for the partial-failure banner.
+    '../api-reachability': ['allUnavailable', 'someFailed'],
     '../roadmap/stage-model': ['stageTitle'],
     '../server-preferences': ['getPreferences'],
     '../server-waking': ['ServerWaking'],
@@ -1886,16 +1892,22 @@ const renders = (source: string, name: string) =>
 const appSources = () =>
   sources(fileURLToPath(new URL('.', import.meta.url)).replace(/\/$/, ''));
 
-test('AC16: ServerWaking renders only in the five files, and LessonWaking only in the lesson page', () => {
+test('AC16: ServerWaking renders only in the listed files (five in #183b, ten with 183c), and LessonWaking only in the lesson page', () => {
   const all = appSources();
   assert.deepEqual(
     all.filter(([, s]) => renders(s, 'ServerWaking')).map(([p]) => p),
+    // 183c adds the five files of its pages (C3 below).
     [
       'achievements/page.tsx',
+      'assignments/[id]/page.tsx',
+      'certificate/page.tsx',
       'dashboard/dashboard-waking.tsx',
       'learn/[lesson]/lesson-view.tsx',
+      'placement/[stage]/page.tsx',
+      'planner/page.tsx',
       'profile/page.tsx',
       'progress/page.tsx',
+      'settings/page.tsx',
     ],
   );
   assert.deepEqual(
@@ -2031,3 +2043,892 @@ test(
     }
   },
 );
+
+// =====================================================================================
+// #183c: the waking panel on the remaining signed-in pages, the partial-failure
+// banners and the banner gap on grid pages. Spec: .abdy/jobs/179/spec-final.md
+// §L3 (part 183c), following the #183b pattern above. Contract the tests read:
+//
+// - planner/, settings/, certificate/, placement/[stage]/ and
+//   assignments/[id]/page.tsx: after the page's own sign-in check and its
+//   reads, `if (allUnavailable([...every read]))` returns <ServerWaking> with
+//   the page's section class, its header, the eight WakingText keys (six from
+//   wakingText[locale], loadFailedTitle/loadFailedBody from the page copy),
+//   its layout and no placeholders. /assignments/[id] counts the draft by its
+//   `status`; /placement counts the attempt reads only when it makes them.
+// - The certificate copy goes in a new certificate/waking-copy.ts
+//   (certificateWakingText): certificate-share.test.ts counts the keys of
+//   certificate-text.ts.
+// - /community and /admin/* are not changed here: their restyle tests fence
+//   their sources (import allow-lists, "only the allowed edits" digests, the
+//   community read order and attribution, the certificates refusal on an
+//   unavailable /v1/admin/me). See .abdy/jobs/183c/build.md.
+// - partial-banner.tsx: PartialBanner({ locale }) renders
+//   div.dashboard-retry > Banner(warning, action RetryButton) with
+//   wakingText[locale].partialNotice, the markup ProfileView renders.
+//   ProgressView, AchievementsView, PlannerBoard and SettingsView take
+//   `retry = false` and render it right after their header; each page passes
+//   `retry={someFailed([...visible reads])}`.
+// - styles.css: `.profile-page > .dashboard-retry { margin-block-start: 0; }`
+//   closes the 85d section (profile-view.test.ts keeps every .profile- rule
+//   there, each selector starting with .profile-), and the stylesheet ends
+//   with one section, its header without "(#", holding one
+//   `.page-content.<page> > .dashboard-retry` rule each for achievements,
+//   planner and settings (achievements-view and settings-view
+//   refuse a rule mixing their selectors with others).
+
+// --- Copy (typed here from the spec) -------------------------------------------------
+
+const loadCopy = (en: [string, string], ar: [string, string]): LoadCopy => ({
+  en: { loadFailedTitle: en[0], loadFailedBody: en[1] },
+  ar: { loadFailedTitle: ar[0], loadFailedBody: ar[1] },
+});
+const later = {
+  en: (what: string) =>
+    `The server answered, but ${what} could not be loaded. Try again in a moment.`,
+  ar: (what: string) =>
+    `استجاب الخادم، لكن تعذّر تحميل ${what}. حاول مرة أخرى بعد قليل.`,
+};
+const pageLoad = {
+  planner: loadCopy(
+    ["Your study planner couldn't load", later.en('your study planner')],
+    ['تعذّر تحميل مخطط المذاكرة', later.ar('مخطط المذاكرة')],
+  ),
+  settings: loadCopy(
+    ["Your settings couldn't load", later.en('your settings')],
+    ['تعذّر تحميل إعداداتك', later.ar('إعداداتك')],
+  ),
+  certificate: loadCopy(
+    ["Your certificate couldn't load", later.en('your certificate')],
+    ['تعذّر تحميل شهادتك', later.ar('شهادتك')],
+  ),
+  placement: loadCopy(
+    ["This placement test couldn't load", later.en('this placement test')],
+    ['تعذّر تحميل اختبار تحديد المستوى', later.ar('اختبار تحديد المستوى')],
+  ),
+  assignment: loadCopy(
+    ["This assignment couldn't load", later.en('this assignment')],
+    ['تعذّر تحميل هذا التكليف', later.ar('هذا التكليف')],
+  ),
+} as const;
+type PageName = keyof typeof pageLoad;
+// Where each copy lives: the module and its export.
+const copyModules: Record<PageName, [string, string]> = {
+  planner: ['./planner/planner-copy', 'plannerText'],
+  settings: ['./settings/settings-copy', 'settingsText'],
+  certificate: ['./certificate/waking-copy', 'certificateWakingText'],
+  placement: ['./placement/[stage]/placement-copy', 'placementText'],
+  assignment: ['./assignments/[id]/assignment-copy', 'assignmentText'],
+};
+const copyOf = (name: PageName) =>
+  exported<Copy>(copyModules[name][0], copyModules[name][1]);
+const partialNotice = {
+  en: 'Some sections could not be loaded.',
+  ar: 'تعذّر تحميل بعض الأقسام.',
+} as const;
+const retryLabel = { en: 'Try again', ar: 'حاول مرة أخرى' } as const;
+
+test('C-copy: every page copy gains loadFailedTitle and loadFailedBody, exactly, in both languages', async () => {
+  for (const name of Object.keys(pageLoad) as PageName[]) {
+    const copy = await copyOf(name);
+    for (const locale of locales)
+      for (const [key, value] of Object.entries(pageLoad[name][locale]))
+        assert.equal(copy[locale]![key], value, `${name} ${locale}.${key}`);
+  }
+});
+
+test('C-copy: each copy has the same keys in both languages, and every new Arabic value has Arabic letters and no digits', async () => {
+  for (const name of Object.keys(pageLoad) as PageName[]) {
+    const copy = await copyOf(name);
+    assert.deepEqual(
+      Object.keys(copy.ar!).sort(),
+      Object.keys(copy.en!).sort(),
+      `${name}: the same keys`,
+    );
+    for (const key of ['loadFailedTitle', 'loadFailedBody']) {
+      const ar = copy.ar![key] as string;
+      assert.match(ar, /[\u0621-\u064a]/, `${name}.ar.${key}: Arabic letters`);
+      for (const locale of locales)
+        assert.doesNotMatch(
+          copy[locale]![key] as string,
+          /[0-9\u0660-\u0669]/,
+          `${name}.${locale}.${key}: no digits`,
+        );
+    }
+  }
+});
+
+test('C-copy: the certificate waking copy holds only the two keys, in both languages', async () => {
+  const copy = await copyOf('certificate');
+  for (const locale of locales)
+    assert.deepEqual(Object.keys(copy[locale]!).sort(), [
+      'loadFailedBody',
+      'loadFailedTitle',
+    ]);
+});
+
+// --- Harness for 183c: async server components are expanded -------------------------
+
+/** Awaits every async (server) component in the tree (as certificate-restyle). */
+async function expand(node: ReactNode): Promise<ReactNode> {
+  if (Array.isArray(node)) return Promise.all(node.map(expand));
+  if (!isValidElement(node)) return node;
+  const element = node as ReactElement<{ children?: ReactNode }>;
+  const type = element.type as unknown;
+  if (typeof type === 'function' && type.constructor.name === 'AsyncFunction')
+    return expand(
+      await (type as (props: unknown) => Promise<ReactNode>)(element.props),
+    );
+  if (element.props && 'children' in element.props)
+    return cloneElement(element, {
+      children: await expand(element.props.children),
+    } as never);
+  return element;
+}
+// Fixtures for the reads the earlier pages did not make.
+const moreFixtures: Record<string, () => unknown> = {
+  '/v1/notification-preferences': () =>
+    notificationPreferencesResponseSchema.parse({
+      reminders: true,
+      milestones: false,
+      weeklySummary: true,
+      reminderHour: 18,
+      summaryDay: 'sunday',
+    }),
+  '/v1/community': () =>
+    communityStatusSchema.parse({ joined: true, alias: 'quiet-falcon' }),
+  '/v1/tracks/front-end/releases': () =>
+    releaseHistoryResponseSchema.parse({
+      current: null,
+      prior: [],
+      nextCursor: null,
+    }),
+};
+const allFixtures = { ...fixtures, ...moreFixtures };
+/** Every read answers 200 with its fixture, except the ones overridden. */
+const answeringAll =
+  (over: Record<string, (call: Call) => Response | Promise<Response>> = {}) =>
+  (call: Call) => {
+    const path = pathOf(call);
+    if (over[path]) return over[path]!(call);
+    if (allFixtures[path]) return json(200, allFixtures[path]!());
+    return error(404);
+  };
+/** `over` answers its paths; every other read times out. */
+const timingOut =
+  (over: Record<string, (call: Call) => Response | Promise<Response>> = {}) =>
+  (call: Call) => {
+    const path = pathOf(call);
+    return over[path] ? over[path]!(call) : timeout();
+  };
+
+async function runFull(
+  path: string,
+  props: unknown,
+  respond: Respond,
+  locale: Locale,
+  { token = true, user = true, base = 'http://api.test' }: Session = {},
+) {
+  const calls: Call[] = [];
+  globalThis.fetch = ((url: string | URL, init: RequestInit = {}) => {
+    const call = {
+      url: String(url),
+      method: (init.method ?? 'GET').toUpperCase(),
+    };
+    calls.push(call);
+    return respond(call);
+  }) as typeof fetch;
+  const before = process.env.NEXT_PUBLIC_API_URL;
+  if (base === null) delete process.env.NEXT_PUBLIC_API_URL;
+  else process.env.NEXT_PUBLIC_API_URL = base;
+  process.env.NEXT_PUBLIC_SUPABASE_URL = 'http://supabase.test';
+  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = 'publishable-test';
+  state.locale = locale;
+  state.token = token;
+  state.user = user;
+  try {
+    const mod = await load(path);
+    const Page = mod.default as (p: unknown) => Promise<ReactElement>;
+    const element = await Page(props);
+    return { element, html: wrap(await expand(element)), calls };
+  } finally {
+    globalThis.fetch = realFetch;
+    if (before === undefined) delete process.env.NEXT_PUBLIC_API_URL;
+    else process.env.NEXT_PUBLIC_API_URL = before;
+    state.locale = 'en';
+    state.token = true;
+    state.user = true;
+  }
+}
+
+const ASSIGNMENT = 'html.assignment-01';
+const ATTEMPT = '6f1c2d3e-4a5b-4c6d-8e7f-9a0b1c2d3e4f';
+type WakePage = {
+  label: string;
+  path: string;
+  props: () => unknown;
+  copy: PageName;
+  /** The section's classes. */
+  section: string[];
+  /** The busy div's class attribute (none, or dashboard-waking-alone). */
+  alone: boolean;
+  /** Fetches when every read times out. */
+  reads: number;
+  /** Section classes that must not show while waking. */
+  none: string[];
+};
+const noProps = () => undefined;
+const wakePages: WakePage[] = [
+  {
+    label: '/planner',
+    path: './planner/page',
+    props: noProps,
+    copy: 'planner',
+    section: ['page-content', 'planner-page'],
+    alone: false,
+    reads: 7,
+    none: ['planner-layout', 'planner-eta', 'habits-card', 'dashboard-retry'],
+  },
+  {
+    label: '/settings',
+    path: './settings/page',
+    props: noProps,
+    copy: 'settings',
+    section: ['page-content', 'settings-page'],
+    alone: false,
+    reads: 4,
+    none: ['settings-grid', 'settings-card', 'dashboard-retry'],
+  },
+  {
+    label: '/certificate',
+    path: './certificate/page',
+    props: noProps,
+    copy: 'certificate',
+    section: ['page-content'],
+    alone: false,
+    reads: 1,
+    none: ['certificate-signed-out', 'certificate-note'],
+  },
+  {
+    label: '/placement/html',
+    path: './placement/[stage]/page',
+    props: () => ({
+      params: Promise.resolve({ stage: 'html' }),
+      searchParams: Promise.resolve({}),
+    }),
+    copy: 'placement',
+    section: ['page-content', 'placement-page'],
+    alone: false,
+    reads: 2,
+    none: ['placement-header', 'placement-failure', 'placement-signed-out'],
+  },
+  {
+    label: '/placement/html?attempt=…',
+    path: './placement/[stage]/page',
+    props: () => ({
+      params: Promise.resolve({ stage: 'html' }),
+      searchParams: Promise.resolve({ attempt: ATTEMPT }),
+    }),
+    copy: 'placement',
+    section: ['page-content', 'placement-page'],
+    alone: false,
+    reads: 4,
+    none: ['placement-header', 'placement-failure', 'placement-signed-out'],
+  },
+  {
+    label: '/assignments/[id]',
+    path: './assignments/[id]/page',
+    props: () => ({ params: Promise.resolve({ id: ASSIGNMENT }) }),
+    copy: 'assignment',
+    section: ['page-content', 'assignment-page'],
+    alone: true,
+    reads: 3,
+    none: ['assignment-header', 'assignment-grid', 'assignment-signed-out'],
+  },
+];
+const run = (page: WakePage, respond: Respond, locale: Locale, s?: Session) =>
+  runFull(page.path, page.props(), respond, locale, s);
+const pageNamed = (label: string) => wakePages.find((p) => p.label === label)!;
+
+/** The waking markup: the page section, its header, then the busy div alone. */
+function assertWakingPage(html: string, page: WakePage, locale: Locale) {
+  const label = `${page.label} ${locale}`;
+  assert.ok(html.startsWith('<section'), `${label}: a section`);
+  const section = outer(html, 0);
+  assert.equal(section, html, `${label}: one section`);
+  assert.deepEqual(classes(section), page.section, `${label}: section class`);
+  const items = children(section);
+  const div = items.at(-1)!;
+  assert.ok(div.startsWith('<div'), `${label}: the busy div last`);
+  if (page.alone)
+    assert.deepEqual(classes(div), ['dashboard-waking-alone'], label);
+  else assert.doesNotMatch(openTag(div), /\bclass=/, `${label}: no class`);
+  assertPanel(div, locale);
+  assert.equal(h1s(html).length, 1, `${label}: one h1`);
+  assert.ok(html.indexOf('<h1') < html.indexOf('<h2'), `${label}: h1 first`);
+  assertNone(html, [...page.none, 'ui-banner'], label);
+}
+
+// --- C1: every read unavailable -> the shared panel ---------------------------------
+
+test('C1: every read times out: each page renders the shared panel under its own header, with no per-section failure', async () => {
+  for (const page of wakePages)
+    for (const locale of locales) {
+      const { html, calls } = await run(page, timeout, locale);
+      assertWakingPage(html, page, locale);
+      assert.equal(calls.length, page.reads, `${page.label}: each read once`);
+      assert.ok(
+        calls.every((c) => c.method === 'GET'),
+        `${page.label}: reads only`,
+      );
+      assert.ok(
+        !calls.some((c) => pathOf(c) === '/health'),
+        `${page.label}: no probe from the server`,
+      );
+    }
+});
+
+test('C1: a 503 on every read also shows the panel', async () => {
+  for (const page of wakePages) {
+    const { html } = await run(page, () => error(503), 'en');
+    assertWakingPage(html, page, 'en');
+  }
+});
+
+test('C1: no API URL while signed in: the panel, with no fetch', async () => {
+  for (const page of wakePages) {
+    const { html, calls } = await run(page, answeringAll(), 'ar', {
+      base: null,
+    });
+    assertWakingPage(html, page, 'ar');
+    assert.equal(calls.length, 0, page.label);
+  }
+});
+
+test('C1: the panel header is the page\u2019s own: its h1 is the one today\u2019s view shows when every read returns 401', async () => {
+  for (const page of wakePages)
+    for (const locale of locales) {
+      const waking = await run(page, timeout, locale);
+      const today = await run(page, () => error(401), locale);
+      assert.ok(!hasWaking(today.html), `${page.label}: no panel on 401`);
+      assert.deepEqual(h1s(waking.html), h1s(today.html), page.label);
+    }
+});
+
+test('C1: the certificate panel header is the eyebrow, title and lead PageContent renders', async () => {
+  for (const locale of locales) {
+    const waking = await run(pageNamed('/certificate'), timeout, locale);
+    const today = await run(
+      pageNamed('/certificate'),
+      () => error(401),
+      locale,
+    );
+    const head = (html: string) => children(outer(html, 0)).slice(0, 3);
+    assert.deepEqual(head(waking.html), head(today.html), locale);
+  }
+});
+
+test('C1: the panel carries the page\u2019s own couldn\u2019t-load copy (the ServerWaking text prop)', async () => {
+  for (const page of wakePages)
+    for (const locale of locales) {
+      const { element } = await run(page, timeout, locale);
+      const props = (element as ReactElement<Record<string, unknown>>).props;
+      assert.deepEqual(
+        props.text,
+        expectedText(locale, pageLoad[page.copy]),
+        `${page.label} ${locale}: the eight keys`,
+      );
+      assert.equal(props.placeholders, undefined, 'no placeholders');
+    }
+});
+
+// --- C1: signed out, a stale cookie, or the API answering -> no panel ------------------
+
+test('C1: signed out: today\u2019s signed-out view, no fetch and no panel', async () => {
+  for (const page of wakePages)
+    for (const locale of locales) {
+      const { html, calls } = await run(page, timeout, locale, signedOut);
+      assert.equal(calls.length, 0, `${page.label}: no fetch`);
+      assert.ok(!hasWaking(html), `${page.label}: no panel`);
+      assert.match(html, /href="\/login/, `${page.label}: a sign-in link`);
+    }
+});
+
+test('C1: signed out with no API URL: no panel on any page (no reload loop)', async () => {
+  for (const page of wakePages) {
+    const { html } = await run(page, timeout, 'en', {
+      ...signedOut,
+      base: null,
+    });
+    assert.ok(!hasWaking(html), page.label);
+  }
+});
+
+test('C1: a stale cookie (a token, no verified user) and every read timing out: no panel', async () => {
+  for (const page of wakePages) {
+    const { html } = await run(page, timeout, 'en', {
+      token: true,
+      user: false,
+    });
+    assert.ok(!hasWaking(html), page.label);
+  }
+});
+
+test('C1: one read answers and the rest time out: today\u2019s page, no panel', async () => {
+  const answered: Record<string, string> = {
+    '/planner': '/v1/me/preferences',
+    '/settings': '/v1/me/preferences',
+    '/placement/html': '/v1/tracks/front-end',
+    '/placement/html?attempt=…': '/v1/tracks/front-end',
+    '/assignments/[id]': '/v1/me/preferences',
+  };
+  for (const [label, path] of Object.entries(answered)) {
+    const { html } = await run(
+      pageNamed(label),
+      timingOut({ [path]: () => json(200, allFixtures[path]!()) }),
+      'en',
+    );
+    assert.ok(!hasWaking(html), label);
+  }
+});
+
+test('C1: the assignment draft answering (the API is up) keeps today\u2019s page', async () => {
+  const { html } = await run(
+    pageNamed('/assignments/[id]'),
+    timingOut({
+      [`/v1/assignments/${ASSIGNMENT}/draft`]: () => error(404),
+    }),
+    'en',
+  );
+  assert.ok(!hasWaking(html));
+});
+
+test('C1: /certificate with its one read failing 500 keeps today\u2019s view, no panel', async () => {
+  for (const locale of locales) {
+    const { html } = await run(
+      pageNamed('/certificate'),
+      () => error(500),
+      locale,
+    );
+    assert.ok(!hasWaking(html), locale);
+  }
+});
+
+test('C1: /community and /admin pages keep today\u2019s view on a cold start (not part of this change)', async () => {
+  for (const [path, props] of [
+    ['./community/page', { searchParams: Promise.resolve({}) }],
+    ['./admin/page', { searchParams: Promise.resolve({}) }],
+    ['./admin/roles/page', undefined],
+  ] as const) {
+    const { html } = await runFull(path, props, timeout, 'en');
+    assert.ok(!hasWaking(html), path);
+  }
+});
+
+// --- C2: partial failure -> one banner with Try again ---------------------------------
+
+const bannerPages = {
+  progress: {
+    path: './progress/page',
+    section: 'progress-page',
+    header: 'progress-header',
+    fails: '/v1/habits/eta',
+  },
+  achievements: {
+    path: './achievements/page',
+    section: 'achievements-page',
+    header: 'achievements-header',
+    fails: '/v1/streak',
+  },
+  planner: {
+    path: './planner/page',
+    section: 'planner-page',
+    header: 'planner-header',
+    fails: '/v1/habits/plan',
+  },
+  settings: {
+    path: './settings/page',
+    section: 'settings-page',
+    header: 'settings-header',
+    fails: '/v1/notification-preferences',
+  },
+} as const;
+/** The one banner, right after the header, with the notice and Try again. */
+function assertBanner(html: string, section: string, header: string) {
+  const retry = allByClass(html, 'dashboard-retry');
+  assert.equal(retry.length, 1, `${section}: one banner`);
+  const page = byClass(html, section);
+  const items = children(page);
+  const at = items.findIndex((item) => item === retry[0]);
+  assert.ok(at > 0, `${section}: a direct child of the page`);
+  assert.ok(classes(items[at - 1]!).includes(header), 'right after the header');
+  assert.deepEqual(classes(retry[0]!), ['dashboard-retry']);
+  const banner = children(retry[0]!);
+  assert.equal(banner.length, 1, 'the banner alone');
+  assert.ok(classes(banner[0]!).includes('ui-banner'), 'a Banner');
+  assert.ok(classes(banner[0]!).includes('ui-tone-warning'), 'warning tone');
+  return banner[0]!;
+}
+function assertBannerText(banner: string, locale: Locale) {
+  assert.ok(textOf(banner).includes(partialNotice[locale]), 'the notice');
+  const buttons = [
+    ...banner.matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/g),
+  ];
+  assert.equal(buttons.length, 1, 'one button');
+  assert.equal(textOf(buttons[0]![2]!), retryLabel[locale], 'Try again');
+  assert.match(buttons[0]![1]!, /\btype="button"/);
+}
+
+test('C2: one visible read fails with 500 and the rest succeed: the page and one warning banner with Try again', async () => {
+  for (const [name, page] of Object.entries(bannerPages)) {
+    if (name === 'planner') continue; // below, with the other reads timing out
+    for (const locale of locales) {
+      const { html } = await runFull(
+        page.path,
+        undefined,
+        answeringAll({ [page.fails]: () => error(500) }),
+        locale,
+      );
+      assert.ok(!hasWaking(html), `${name}: no panel`);
+      assertBannerText(assertBanner(html, page.section, page.header), locale);
+    }
+  }
+});
+
+test('C2: /planner with one read failing 500 and the others timing out: the board and one banner', async () => {
+  const page = bannerPages.planner;
+  for (const locale of locales) {
+    const { html } = await runFull(
+      page.path,
+      undefined,
+      timingOut({ [page.fails]: () => error(500) }),
+      locale,
+    );
+    assert.ok(!hasWaking(html), 'no panel');
+    assert.ok(hasClass(html, 'planner-layout'), 'the board');
+    assertBannerText(assertBanner(html, page.section, page.header), locale);
+  }
+});
+
+test('C2: /planner counts the six visible reads for the banner, not the saved preferences (the review card notes the zone)', async () => {
+  const { html } = await runFull(
+    bannerPages.planner.path,
+    undefined,
+    answeringAll({
+      '/v1/me/preferences': () => error(500),
+      // The planner's other reads have no fixture here: they answer 401,
+      // which shows a sign-in hint and counts for no banner.
+      '/v1/study-sessions/today': () => error(401),
+      '/v1/habits/plan': () => error(401),
+      '/v1/habits/review-schedule': () => error(401),
+      '/v1/habits/week': () => error(401),
+    }),
+    'en',
+  );
+  assert.ok(!hasWaking(html));
+  assert.ok(!hasClass(html, 'dashboard-retry'), 'no banner');
+});
+
+test('C2: every read succeeds: no banner', async () => {
+  for (const [name, page] of Object.entries(bannerPages)) {
+    if (name === 'planner') continue;
+    const { html } = await runFull(page.path, undefined, answeringAll(), 'en');
+    assert.ok(!hasClass(html, 'dashboard-retry'), name);
+    assert.ok(!hasWaking(html), name);
+  }
+});
+
+test('C2: every read returns 401: today\u2019s sign-in hints, no banner and no panel', async () => {
+  for (const [name, page] of Object.entries(bannerPages))
+    for (const locale of locales) {
+      const { html } = await runFull(
+        page.path,
+        undefined,
+        () => error(401),
+        locale,
+      );
+      assert.ok(!hasClass(html, 'dashboard-retry'), `${name}: no banner`);
+      assert.ok(!hasWaking(html), `${name}: no panel`);
+    }
+});
+
+test('C2: on /achievements only the badge and streak reads count; the milestones and the saved zone alone show no banner', async () => {
+  for (const path of ['/v1/rewards/milestones', '/v1/me/preferences']) {
+    const { html } = await runFull(
+      bannerPages.achievements.path,
+      undefined,
+      answeringAll({ [path]: () => error(500) }),
+      'en',
+    );
+    assert.ok(!hasClass(html, 'dashboard-retry'), path);
+  }
+  const { html } = await runFull(
+    bannerPages.achievements.path,
+    undefined,
+    answeringAll({ '/v1/rewards': () => error(500) }),
+    'en',
+  );
+  assertBanner(html, 'achievements-page', 'achievements-header');
+});
+
+test('C2: on /progress the roadmap read counts too', async () => {
+  const { html } = await runFull(
+    bannerPages.progress.path,
+    undefined,
+    answeringAll({ '/v1/tracks/front-end': () => error(500) }),
+    'ar',
+  );
+  assertBanner(html, 'progress-page', 'progress-header');
+});
+
+test('C2: on /settings a failed saved-preferences read alone shows the banner (its card says so)', async () => {
+  const { html } = await runFull(
+    bannerPages.settings.path,
+    undefined,
+    answeringAll({ '/v1/me/preferences': () => error(500) }),
+    'en',
+  );
+  assertBanner(html, 'settings-page', 'settings-header');
+});
+
+test('C2: PartialBanner is the profile\u2019s banner markup, and each of the four views renders it once, right after its header, only when asked (retry = false)', async () => {
+  const source = read('./partial-banner.tsx');
+  hasNot(source, /^\s*['"]use client['"]/m, "'use client'");
+  has(
+    source,
+    /export function PartialBanner\(\{ locale \}: \{ locale: Locale \}\)/,
+  );
+  const PartialBanner = await exported<(p: { locale: Locale }) => ReactElement>(
+    './partial-banner',
+    'PartialBanner',
+  );
+  for (const locale of locales) {
+    const html = wrap(createElement(PartialBanner, { locale }));
+    assert.deepEqual(classes(html), ['dashboard-retry']);
+    assertBannerText(children(html)[0]!, locale);
+  }
+  for (const [path, name, header] of [
+    [
+      './progress/progress-view.tsx',
+      'ProgressView',
+      '<ProgressHeader locale={locale} progress={progress} />',
+    ],
+    [
+      './achievements/achievements-view.tsx',
+      'AchievementsView',
+      '<AchievementsHeader locale={locale} rewards={rewards} />',
+    ],
+    [
+      './planner/planner-board.tsx',
+      'PlannerBoard',
+      '<PlannerHeader locale={locale} eta={eta} />',
+    ],
+    [
+      './settings/settings-board.tsx',
+      'SettingsView',
+      '<SettingsHeader locale={locale} />',
+    ],
+  ] as const) {
+    const fn = fnSource(read(path), name);
+    has(fn, /\n {2}retry = false,\n/, `${name}: retry = false`);
+    has(fn, /\n {2}retry\?: boolean;\n/, `${name}: retry?: boolean`);
+    assert.equal(fn.split('<PartialBanner').length - 1, 1, `${name}: once`);
+    assert.ok(
+      fn.includes(
+        `${header}\n      {retry ? <PartialBanner locale={locale} /> : null}\n`,
+      ),
+      `${name}: right after the header`,
+    );
+  }
+});
+
+test('C2: each page asks for the banner over its visible reads', () => {
+  for (const [path, reads] of [
+    ['./progress/page.tsx', '[week, eta, review, progress, roadmap]'],
+    ['./achievements/page.tsx', '[rewards, streak]'],
+    ['./planner/page.tsx', '[today, eta, plan, review, week, weekPlan]'],
+    ['./settings/page.tsx', '[saved, notifications, community, releases]'],
+  ] as const) {
+    const page = read(path);
+    assert.equal(
+      page.split(`retry={someFailed(${reads})}`).length - 1,
+      1,
+      `${path}: retry={someFailed(${reads})}`,
+    );
+  }
+});
+
+// --- C3: the gates -------------------------------------------------------------------
+
+const wakingFiles = [
+  'achievements/page.tsx',
+  'assignments/[id]/page.tsx',
+  'certificate/page.tsx',
+  'dashboard/dashboard-waking.tsx',
+  'learn/[lesson]/lesson-view.tsx',
+  'placement/[stage]/page.tsx',
+  'planner/page.tsx',
+  'profile/page.tsx',
+  'progress/page.tsx',
+  'settings/page.tsx',
+];
+
+test('C3: ServerWaking renders only in the ten files', () => {
+  assert.deepEqual(
+    appSources()
+      .filter(([, s]) => renders(s, 'ServerWaking'))
+      .map(([p]) => p),
+    wakingFiles,
+  );
+});
+
+/** The `if (…)` that guards the first `<name` in the page. */
+function guardOf(page: string, name: string) {
+  const at = page.indexOf(`<${name}`);
+  assert.ok(at >= 0, `<${name}`);
+  const conditions = [
+    ...page
+      .slice(0, at)
+      .matchAll(/\bif \(((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\)/g),
+  ];
+  const guard = conditions.at(-1);
+  assert.ok(guard, 'an if before it');
+  return { at, condition: guard[1]! };
+}
+
+test('C3: each page renders the panel once, after its sign-in check, in a branch whose condition is allUnavailable(...)', () => {
+  for (const [path, gate, condition] of [
+    [
+      './planner/page.tsx',
+      /if \(!signedIn\) return\b/,
+      /^allUnavailable\(\[today, eta, plan, review, week, saved, weekPlan\]\)$/,
+    ],
+    [
+      './settings/page.tsx',
+      /if \(!signedIn\) return\b/,
+      /^allUnavailable\(\[saved, notifications, community, releases\]\)$/,
+    ],
+    [
+      './certificate/page.tsx',
+      /if \(!signedIn\)/,
+      /^allUnavailable\(\[result\]\)$/,
+    ],
+    [
+      './placement/[stage]/page.tsx',
+      /if \(scope === null\)/,
+      /^allUnavailable\(reads\)$/,
+    ],
+    [
+      './assignments/[id]/page.tsx',
+      /if \(scope === null\)/,
+      /^allUnavailable\(\[result, saved\]\) && draft\.status === 'unavailable'$/,
+    ],
+  ] as const) {
+    const page = read(path);
+    assert.equal(page.split('<ServerWaking').length - 1, 1, `${path}: once`);
+    const signIn = page.search(gate);
+    assert.ok(signIn >= 0, `${path}: the sign-in check`);
+    const guard = guardOf(page, 'ServerWaking');
+    assert.ok(guard.at > signIn, `${path}: after the sign-in check`);
+    assert.match(guard.condition, condition, `${path}: the reads`);
+  }
+  // /placement counts the attempt reads only when it makes them.
+  has(
+    read('./placement/[stage]/page.tsx'),
+    /const reads = \[roadmap, saved, attempt, questions\]\.filter\(\s*\(read\) => read !== null,?\s*\);/,
+    'the reads made',
+  );
+});
+
+// --- C4: the banner gap on grid pages -----------------------------------------------
+
+const profileGap = `/* The partial-failure banner: the page's 1.25rem grid gap already spaces it
+   from the header, so the wrapper's own top margin is dropped. */
+.profile-page > .dashboard-retry {
+  margin-block-start: 0;
+}
+
+`;
+const gapPages = ['achievements-page', 'planner-page', 'settings-page'];
+
+test('C4: styles.css is the stylesheet as it was, apart from the profile rule and the new last section', () => {
+  const styles = read('./styles.css');
+  assert.equal(styles.split(profileGap).length - 1, 1, 'the profile rule once');
+  const base = styles.replace(profileGap, '');
+  const at = base.lastIndexOf('\n/*');
+  assert.ok(at > 0);
+  assert.equal(
+    sha(base.slice(0, at).trimEnd()),
+    pagesWake.stylesBefore183c,
+    'nothing else above the section changes',
+  );
+});
+
+test('C4: the profile rule closes the 85d section, right before the #179 section', () => {
+  const styles = read('./styles.css');
+  const at = styles.indexOf(profileGap);
+  assert.ok(at > styles.indexOf('/* Private profile (85d of #85)'));
+  assert.ok(
+    styles
+      .slice(at + profileGap.length)
+      .startsWith('/* Dashboard refinements (#179)'),
+  );
+});
+
+test('C4: the stylesheet ends with one section, its header without an issue number, with one rule per grid page that drops the banner\u2019s top margin', () => {
+  const styles = read('./styles.css');
+  const at = styles.lastIndexOf('\n/*');
+  const section = styles.slice(at + 1);
+  const close = section.indexOf('*/');
+  assert.ok(close > 0, 'a header comment');
+  const header = section.slice(0, close + 2);
+  assert.doesNotMatch(header, /\(#/, 'no (#n) in the header');
+  const rules = section.slice(close + 2).trim();
+  assert.equal(
+    rules,
+    gapPages
+      .map(
+        (page) =>
+          `.page-content.${page} > .dashboard-retry {\n  margin-block-start: 0;\n}`,
+      )
+      .join('\n'),
+    'one rule per page, one declaration each',
+  );
+  assert.ok(styles.endsWith('}\n'), 'ends with a newline');
+});
+
+test('C4: each of those pages is a grid with a 1.25rem gap, so the gap alone spaces header and banner', () => {
+  const styles = read('./styles.css');
+  for (const page of ['profile-page', ...gapPages]) {
+    const rule = new RegExp(
+      `\\n\\.(?:page-content\\.)?${page} \\{([^}]*)\\}`,
+    ).exec(styles);
+    assert.ok(rule, page);
+    assert.match(rule[1]!, /display: grid;/, `${page}: grid`);
+    assert.match(rule[1]!, /gap: 1\.25rem;/, `${page}: 1.25rem gap`);
+  }
+  // Only the #179 rule and these four set the banner wrapper's margin.
+  const margins = [
+    ...styles.matchAll(/([^{}]*\.dashboard-retry[^{}]*)\{([^}]*)\}/g),
+  ].filter((m) => /margin/.test(m[2]!));
+  assert.equal(margins.length, 5, 'the #179 rule and four zero margins');
+  // /progress is not a grid: its banner keeps the 1.25rem margin.
+  assert.doesNotMatch(styles, /progress-page > \.dashboard-retry/);
+});
+
+// --- C5: unchanged pieces ----------------------------------------------------------
+
+test('C5: the shared waking pieces and the dashboard are byte-identical (the #183 pins, unedited)', () => {
+  for (const path of [
+    './server-waking.tsx',
+    './api-reachability.ts',
+    './waking-copy.ts',
+    './api-client.ts',
+    './supabase-server.ts',
+    './dashboard/retry-button.tsx',
+    './page-content.tsx',
+  ] as const)
+    assert.equal(fileSha(path), fileBytes[path], path);
+  assert.equal(treeDigest('./dashboard/'), pagesWake.trees['./dashboard/']);
+  assert.equal(treeDigest('./profile/'), pagesWake.trees['./profile/']);
+});

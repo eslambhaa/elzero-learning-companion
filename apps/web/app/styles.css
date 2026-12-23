@@ -8737,6 +8737,12 @@ html[data-reduced-motion='true'] .mascot-launcher .ui-mascot {
   }
 }
 
+/* The partial-failure banner: the page's 1.25rem grid gap already spaces it
+   from the header, so the wrapper's own top margin is dropped. */
+.profile-page > .dashboard-retry {
+  margin-block-start: 0;
+}
+
 /* Dashboard refinements (#179): the page uses the whole main width, tighter
    insets and less space above the header on phones, two columns from 720 to
    1099px (owner, Q1), the partial-failure notice and the waking panel (busy
@@ -9468,4 +9474,16 @@ html[data-reduced-motion='true'] .mascot-launcher .ui-mascot {
   .friend-challenge-picker .ui-button {
     min-block-size: 44px;
   }
+}
+/* Partial-failure banner on the other grid pages: as on the profile, the
+   page's own 1.25rem gap spaces it from the header, so the wrapper's top
+   margin would double it. */
+.page-content.achievements-page > .dashboard-retry {
+  margin-block-start: 0;
+}
+.page-content.planner-page > .dashboard-retry {
+  margin-block-start: 0;
+}
+.page-content.settings-page > .dashboard-retry {
+  margin-block-start: 0;
 }

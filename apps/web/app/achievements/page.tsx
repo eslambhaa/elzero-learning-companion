@@ -5,7 +5,7 @@ import {
   getSavedPreferences,
   getStreak,
 } from '../api-client';
-import { allUnavailable } from '../api-reachability';
+import { allUnavailable, someFailed } from '../api-reachability';
 import { stageTitle } from '../roadmap/stage-model';
 import { getPreferences } from '../server-preferences';
 import { ServerWaking } from '../server-waking';
@@ -75,6 +75,7 @@ export default async function Achievements() {
       timeZone={saved.ok ? saved.data.timeZone : null}
       timeZoneFailed={!saved.ok}
       stageNames={stageNames}
+      retry={someFailed([rewards, streak])}
     />
   );
 }
