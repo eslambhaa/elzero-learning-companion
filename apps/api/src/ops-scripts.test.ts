@@ -1,0 +1,758 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+// #42 42b and 42c: the owner's backup, the local restore drill and the
+// uptime check are plain Node scripts in scripts/ops/ (no dependency). These
+// tests cover what can run without a database or Docker: the argument
+// handling, the connection string kept to the environment (never argv,
+// never printed), the refusal of any non-local drill target, the commands
+// the scripts would run, the row-count report, and the uptime check against
+// servers on 127.0.0.1 only (the CI dry run: no real host is called).
+const root = resolve(import.meta.dirname, '../../..');
+const ops = join(root, 'scripts/ops');
+const read = (name: string) => readFileSync(join(ops, name), 'utf8');
+
+type Connection = {
+  host: string;
+  port: string;
+  database: string;
+  user: string;
+  local: boolean;
+  pgEnv: Record<string, string>;
+  secrets: string[];
+};
+type Command = { cmd: string; args: string[] };
+type Lib = {
+  BACKUP_URL_ENV: string;
+  DRILL_URL_ENV: string;
+  OpsError: new (message: string) => Error;
+  parseBackupArgs(argv: string[]): {
+    out: string | null;
+    encryption: 'openssl' | 'age' | null;
+    passphraseEnv: string | null;
+    help: boolean;
+  };
+  parseDrillArgs(argv: string[]): {
+    backup: string | null;
+    resetLocal: boolean;
+    passphraseEnv: string | null;
+    help: boolean;
+  };
+  connectionFromEnv(
+    env: Record<string, string | undefined>,
+    name: string,
+  ): Connection;
+  isLocalHost(host: string): boolean;
+  assertLocalTarget(url: string, label: string): void;
+  chooseEncryption(
+    requested: 'openssl' | 'age' | null,
+    tools: { ageInstalled: boolean },
+  ): 'openssl' | 'age';
+  encryptCommand(
+    method: string,
+    file: string,
+    passphraseEnv: string | null,
+  ): Command;
+  decryptCommand(
+    method: string,
+    file: string,
+    passphraseEnv: string | null,
+  ): Command;
+  pgDumpArgs(): string[];
+  SUPABASE_SCHEMAS: readonly string[];
+  AUTH_TABLES_RESTORED: readonly string[];
+  appSchemasFrom(names: string[]): string[];
+  pgRestoreAuthArgs(): string[];
+  pgRestoreAppArgs(schemas: string[]): string[];
+  rowCountSql(schemas: string[]): string;
+  parseRowCounts(text: string): Record<string, number>;
+  compareCounts(
+    expected: Record<string, number>,
+    actual: Record<string, number>,
+  ): {
+    ok: boolean;
+    rows: {
+      table: string;
+      expected: number | null;
+      actual: number | null;
+      ok: boolean;
+    }[];
+  };
+  redact(text: string, secrets: string[]): string;
+  backupName(date: Date): string;
+  assertOutsideRepo(dir: string, repoRoot: string): void;
+  validateManifest(value: unknown): { ok: true } | { ok: false; error: string };
+};
+type Uptime = {
+  checkUrl(
+    name: string,
+    value: string | undefined,
+    required: boolean,
+  ): URL | null;
+  runChecks(
+    env: Record<string, string | undefined>,
+  ): Promise<{ exitCode: number; lines: string[]; report: string }>;
+};
+
+const lib = async () =>
+  (await import(pathToFileURL(join(ops, 'lib.mjs')).href)) as Lib;
+const uptime = async () =>
+  (await import(pathToFileURL(join(ops, 'uptime-check.mjs')).href)) as Uptime;
+
+const ownerUrl =
+  'postgresql://postgres.abcdefghij:Sup3r-Secret-Pass@aws-0-eu-central-1.pooler.supabase.com:5432/postgres';
+
+// --- 42b: arguments ----------------------------------------------------------
+
+test('42b: backup arguments: --out, --encryption, --passphrase-env and --help, nothing else', async () => {
+  const { parseBackupArgs } = await lib();
+  assert.deepEqual(parseBackupArgs([]), {
+    out: null,
+    encryption: null,
+    passphraseEnv: null,
+    help: false,
+  });
+  assert.deepEqual(
+    parseBackupArgs([
+      '--out',
+      '/Users/me/backups',
+      '--encryption',
+      'age',
+      '--passphrase-env',
+      'MY_PASS',
+    ]),
+    {
+      out: '/Users/me/backups',
+      encryption: 'age',
+      passphraseEnv: 'MY_PASS',
+      help: false,
+    },
+  );
+  assert.equal(parseBackupArgs(['--help']).help, true);
+  for (const bad of [
+    ['--url', 'x'],
+    ['--out'],
+    ['--encryption', 'gpg'],
+    ['--passphrase-env', 'lower-case'],
+    ['extra'],
+  ])
+    assert.throws(
+      () => parseBackupArgs(bad),
+      /usage|unknown|expects|must/i,
+      bad.join(' '),
+    );
+});
+
+test('42b: a connection string on the command line is refused, and the refusal never repeats it', async () => {
+  const { parseBackupArgs, parseDrillArgs } = await lib();
+  for (const parse of [parseBackupArgs, parseDrillArgs])
+    for (const argv of [
+      [ownerUrl],
+      ['--out', ownerUrl],
+      ['postgres://u:p@localhost/db'],
+      ['host=db.example password=x'],
+    ]) {
+      let message = '';
+      try {
+        parse(argv);
+      } catch (error) {
+        message = (error as Error).message;
+      }
+      assert.match(message, /environment/i, argv.join(' '));
+      assert.equal(message.includes('Sup3r-Secret-Pass'), false);
+      assert.equal(message.includes('pooler.supabase.com'), false);
+    }
+});
+
+test('42b: drill arguments: one backup folder, --reset-local, --passphrase-env', async () => {
+  const { parseDrillArgs } = await lib();
+  assert.deepEqual(parseDrillArgs(['/tmp/elzero-backup-x']), {
+    backup: '/tmp/elzero-backup-x',
+    resetLocal: false,
+    passphraseEnv: null,
+    help: false,
+  });
+  assert.deepEqual(
+    parseDrillArgs(['--reset-local', '/tmp/b', '--passphrase-env', 'P']),
+    { backup: '/tmp/b', resetLocal: true, passphraseEnv: 'P', help: false },
+  );
+  assert.equal(parseDrillArgs(['--help']).help, true);
+  for (const bad of [[], ['a', 'b'], ['--target', 'x', '/tmp/b'], ['--host']])
+    assert.throws(
+      () => parseDrillArgs(bad),
+      /usage|unknown|expects|one backup/i,
+      bad.join(' '),
+    );
+});
+
+// --- 42b: the connection string stays in the environment --------------------
+
+test('42b: the owner connection string is read from ELZERO_BACKUP_DATABASE_URL and handed to pg_dump as PG* variables', async () => {
+  const { connectionFromEnv, BACKUP_URL_ENV } = await lib();
+  assert.equal(BACKUP_URL_ENV, 'ELZERO_BACKUP_DATABASE_URL');
+  const c = connectionFromEnv({ [BACKUP_URL_ENV]: ownerUrl }, BACKUP_URL_ENV);
+  assert.equal(c.host, 'aws-0-eu-central-1.pooler.supabase.com');
+  assert.equal(c.port, '5432');
+  assert.equal(c.database, 'postgres');
+  assert.equal(c.user, 'postgres.abcdefghij');
+  assert.equal(c.local, false);
+  assert.deepEqual(c.pgEnv, {
+    PGHOST: 'aws-0-eu-central-1.pooler.supabase.com',
+    PGPORT: '5432',
+    PGDATABASE: 'postgres',
+    PGUSER: 'postgres.abcdefghij',
+    PGPASSWORD: 'Sup3r-Secret-Pass',
+    // A remote database is always reached over TLS.
+    PGSSLMODE: 'require',
+  });
+  assert.ok(c.secrets.includes('Sup3r-Secret-Pass'));
+  assert.ok(c.secrets.includes(ownerUrl));
+  // Percent-encoded passwords are decoded once.
+  const encoded = connectionFromEnv(
+    { [BACKUP_URL_ENV]: 'postgres://u:p%40ss%2Fw@127.0.0.1:54332/postgres' },
+    BACKUP_URL_ENV,
+  );
+  assert.equal(encoded.pgEnv.PGPASSWORD, 'p@ss/w');
+  assert.equal(encoded.local, true);
+  assert.equal(encoded.pgEnv.PGSSLMODE, 'disable');
+  // sslmode in the URL wins.
+  assert.equal(
+    connectionFromEnv(
+      { [BACKUP_URL_ENV]: `${ownerUrl}?sslmode=verify-full` },
+      BACKUP_URL_ENV,
+    ).pgEnv.PGSSLMODE,
+    'verify-full',
+  );
+});
+
+test('42b: a missing or unreadable connection string is refused by variable name only', async () => {
+  const { connectionFromEnv, BACKUP_URL_ENV } = await lib();
+  for (const value of [
+    undefined,
+    '',
+    'not a url Sup3r-Secret-Pass',
+    'mysql://u:Sup3r-Secret-Pass@h/db',
+    'postgres://u:Sup3r-Secret-Pass@/db',
+  ]) {
+    let message = '';
+    try {
+      connectionFromEnv({ [BACKUP_URL_ENV]: value }, BACKUP_URL_ENV);
+    } catch (error) {
+      message = (error as Error).message;
+    }
+    assert.match(message, /ELZERO_BACKUP_DATABASE_URL/, String(value));
+    assert.equal(message.includes('Sup3r-Secret-Pass'), false, String(value));
+  }
+});
+
+test('42b: redact removes every secret from a message', async () => {
+  const { redact } = await lib();
+  assert.equal(
+    redact(
+      `pg_dump: error: connection to ${ownerUrl} failed (Sup3r-Secret-Pass)`,
+      [ownerUrl, 'Sup3r-Secret-Pass'],
+    ),
+    'pg_dump: error: connection to [redacted] failed ([redacted])',
+  );
+  assert.equal(redact('nothing here', ['', 'x'.repeat(0)]), 'nothing here');
+});
+
+// --- 42b: the drill only ever touches a local database -----------------------
+
+test('42b: the drill target must be this machine: 127.0.0.1, localhost or ::1', async () => {
+  const { isLocalHost, assertLocalTarget, connectionFromEnv, DRILL_URL_ENV } =
+    await lib();
+  assert.equal(DRILL_URL_ENV, 'ELZERO_DRILL_DATABASE_URL');
+  for (const host of ['127.0.0.1', 'localhost', '::1', '[::1]', 'LOCALHOST'])
+    assert.equal(isLocalHost(host), true, host);
+  for (const host of [
+    'db.abcdefghij.supabase.co',
+    'aws-0-eu-central-1.pooler.supabase.com',
+    '127.0.0.1.nip.io',
+    'localhost.example.com',
+    '0.0.0.0',
+    '10.0.0.5',
+    '192.168.1.10',
+    '127.0.0.2',
+    '',
+  ])
+    assert.equal(isLocalHost(host), false, host);
+  assert.doesNotThrow(() =>
+    assertLocalTarget(
+      'postgresql://postgres:postgres@127.0.0.1:54332/postgres',
+      'x',
+    ),
+  );
+  for (const url of [
+    ownerUrl,
+    'postgresql://postgres:pw@db.abcdefghij.supabase.co:5432/postgres',
+    'postgresql://postgres:pw@127.0.0.1.nip.io:5432/postgres',
+    'not a url',
+  ]) {
+    let message = '';
+    try {
+      assertLocalTarget(url, 'the drill target');
+    } catch (error) {
+      message = (error as Error).message;
+    }
+    assert.match(message, /local/i, url);
+    assert.equal(message.includes('Sup3r-Secret-Pass'), false);
+    assert.equal(message.includes('pw@'), false);
+  }
+  const local = connectionFromEnv(
+    {
+      [DRILL_URL_ENV]:
+        'postgresql://postgres:postgres@localhost:54332/postgres',
+    },
+    DRILL_URL_ENV,
+  );
+  assert.equal(local.local, true);
+});
+
+test('42b: restore-drill.mjs checks the target is local before it runs anything', () => {
+  const drill = read('restore-drill.mjs');
+  const body = drill.slice(drill.lastIndexOf('\nimport '));
+  const check = body.indexOf('assertLocalTarget(');
+  assert.ok(check > 0, 'assertLocalTarget is called');
+  for (const call of ['run(', 'pipe(', 'spawnSync(', 'spawn(', 'psql('])
+    if (body.includes(call))
+      assert.ok(
+        body.indexOf(call) > check,
+        `${call} only after the local check`,
+      );
+  assert.match(
+    drill,
+    /localStack\(\)/,
+    'the target comes from supabase status',
+  );
+  assert.doesNotMatch(
+    drill,
+    /ELZERO_BACKUP_DATABASE_URL|BACKUP_URL_ENV/,
+    'never the owner URL',
+  );
+});
+
+// --- 42b: what the scripts run ------------------------------------------------
+
+test('42b: encryption: openssl by default, age only when it is installed', async () => {
+  const { chooseEncryption } = await lib();
+  assert.equal(chooseEncryption(null, { ageInstalled: false }), 'openssl');
+  assert.equal(chooseEncryption(null, { ageInstalled: true }), 'openssl');
+  assert.equal(chooseEncryption('openssl', { ageInstalled: true }), 'openssl');
+  assert.equal(chooseEncryption('age', { ageInstalled: true }), 'age');
+  assert.throws(
+    () => chooseEncryption('age', { ageInstalled: false }),
+    /age is not installed/,
+  );
+});
+
+test('42b: openssl and age prompt for the passphrase themselves; the script never sees it', async () => {
+  const { encryptCommand, decryptCommand } = await lib();
+  const enc = encryptCommand('openssl', '/b/database.dump.enc', null);
+  assert.equal(enc.cmd, 'openssl');
+  assert.deepEqual(enc.args, [
+    'enc',
+    '-aes-256-cbc',
+    '-salt',
+    '-pbkdf2',
+    '-iter',
+    '600000',
+    '-out',
+    '/b/database.dump.enc',
+  ]);
+  const dec = decryptCommand('openssl', '/b/database.dump.enc', null);
+  assert.deepEqual(dec.args, [
+    'enc',
+    '-d',
+    '-aes-256-cbc',
+    '-pbkdf2',
+    '-iter',
+    '600000',
+    '-in',
+    '/b/database.dump.enc',
+  ]);
+  // A non-interactive drill names a variable; openssl reads it, not the script.
+  assert.deepEqual(
+    encryptCommand('openssl', '/b/x', 'DRILL_PASS').args.slice(-2),
+    ['-pass', 'env:DRILL_PASS'],
+  );
+  assert.deepEqual(encryptCommand('age', '/b/x', null), {
+    cmd: 'age',
+    args: ['--encrypt', '--passphrase', '--output', '/b/x'],
+  });
+  assert.deepEqual(decryptCommand('age', '/b/x', null), {
+    cmd: 'age',
+    args: ['--decrypt', '/b/x'],
+  });
+  assert.throws(() => encryptCommand('age', '/b/x', 'P'), /age.*prompt/i);
+  assert.throws(() => encryptCommand('gpg', '/b/x', null), /unknown/i);
+});
+
+test('42b: pg_dump: custom format, no connection string, Supabase internals and auth secrets left out', async () => {
+  const { pgDumpArgs, SUPABASE_SCHEMAS } = await lib();
+  const args = pgDumpArgs();
+  assert.ok(args.includes('--format=custom'));
+  assert.ok(args.includes('--no-password'), 'never prompts: PGPASSWORD only');
+  assert.equal(
+    args.some((a) => /postgres(ql)?:\/\/|password=|^--dbname/i.test(a)),
+    false,
+  );
+  for (const schema of ['storage', 'realtime', 'vault', 'supabase_functions'])
+    assert.ok(SUPABASE_SCHEMAS.includes(schema), schema);
+  for (const schema of SUPABASE_SCHEMAS)
+    assert.ok(args.includes(`--exclude-schema=${schema}`), schema);
+  assert.equal(SUPABASE_SCHEMAS.includes('auth'), false, 'auth.users is kept');
+  // Sessions, refresh tokens and one-time tokens are never in a backup.
+  for (const table of [
+    'auth.sessions',
+    'auth.refresh_tokens',
+    'auth.one_time_tokens',
+    'auth.mfa_factors',
+    'auth.audit_log_entries',
+    'auth.flow_state',
+  ])
+    assert.ok(args.includes(`--exclude-table-data=${table}`), table);
+});
+
+test('42b: pg_restore: auth users and identities as data, then the app schemas', async () => {
+  const {
+    pgRestoreAuthArgs,
+    pgRestoreAppArgs,
+    AUTH_TABLES_RESTORED,
+    appSchemasFrom,
+  } = await lib();
+  assert.deepEqual([...AUTH_TABLES_RESTORED], ['users', 'identities']);
+  assert.deepEqual(pgRestoreAuthArgs(), [
+    '--data-only',
+    '--no-password',
+    '--schema=auth',
+    '--table=users',
+    '--table=identities',
+  ]);
+  const schemas = appSchemasFrom([
+    'public',
+    'auth',
+    'storage',
+    'drizzle',
+    'xp_private',
+    'pg_toast',
+    'pg_catalog',
+    'information_schema',
+    'extensions',
+    'graphql_public',
+  ]);
+  assert.deepEqual(schemas, ['drizzle', 'public', 'xp_private']);
+  const args = pgRestoreAppArgs(schemas);
+  assert.ok(args.includes('--no-password'));
+  assert.ok(args.includes('--exit-on-error'));
+  for (const schema of schemas) assert.ok(args.includes(`--schema=${schema}`));
+  assert.equal(
+    args.some((a) => /auth/.test(a)),
+    false,
+  );
+});
+
+test('42b: row counts: one SQL for the app tables and auth users, parsed and compared table by table', async () => {
+  const { rowCountSql, parseRowCounts, compareCounts } = await lib();
+  const sql = rowCountSql(['public', 'xp_private']);
+  assert.match(sql, /'public'/);
+  assert.match(sql, /'xp_private'/);
+  assert.match(sql, /auth/);
+  assert.match(sql, /count\(\*\)/);
+  // Schema names are only ever the restorer's own list, but quote anyway.
+  assert.throws(
+    () => rowCountSql(["public'; drop table x; --"]),
+    /schema name/,
+  );
+  assert.deepEqual(
+    parseRowCounts('public.profiles|2\nauth.users|2\n\nxp_private.ledger|0\n'),
+    { 'public.profiles': 2, 'auth.users': 2, 'xp_private.ledger': 0 },
+  );
+  const same = compareCounts(
+    { 'public.profiles': 2, 'auth.users': 2 },
+    { 'auth.users': 2, 'public.profiles': 2 },
+  );
+  assert.equal(same.ok, true);
+  assert.deepEqual(
+    same.rows.map((r) => r.table),
+    ['auth.users', 'public.profiles'],
+  );
+  const off = compareCounts(
+    { 'public.profiles': 2, 'public.gone': 1 },
+    { 'public.profiles': 1, 'public.new': 0 },
+  );
+  assert.equal(off.ok, false);
+  assert.deepEqual(off.rows, [
+    { table: 'public.gone', expected: 1, actual: null, ok: false },
+    { table: 'public.new', expected: null, actual: 0, ok: false },
+    { table: 'public.profiles', expected: 2, actual: 1, ok: false },
+  ]);
+});
+
+test('42b: the backup goes to its own dated folder outside the repository', async () => {
+  const { backupName, assertOutsideRepo } = await lib();
+  assert.equal(
+    backupName(new Date('2026-12-23T09:05:07.123Z')),
+    'elzero-backup-20261223T090507Z',
+  );
+  assert.throws(() => assertOutsideRepo(root, root), /outside the repository/);
+  assert.throws(
+    () => assertOutsideRepo(join(root, 'backups'), root),
+    /outside the repository/,
+  );
+  assert.doesNotThrow(() => assertOutsideRepo(join(tmpdir(), 'b'), root));
+  assert.doesNotThrow(() => assertOutsideRepo(`${root}-backups`, root));
+});
+
+test('42b: a manifest names the encrypted file, its sha256, the method and the row counts, and nothing secret', async () => {
+  const { validateManifest } = await lib();
+  const good = {
+    format: 'elzero-backup-v1',
+    createdAt: '2026-12-23T09:05:07.000Z',
+    encryption: 'openssl',
+    file: 'database.dump.enc',
+    sha256: 'a'.repeat(64),
+    pgDump: 'pg_dump (PostgreSQL) 17.2',
+    host: 'remote',
+    schemas: ['drizzle', 'public'],
+    rowCounts: { 'public.profiles': 2 },
+  };
+  assert.deepEqual(validateManifest(good), { ok: true });
+  for (const [change, label] of [
+    [{ format: 'v0' }, 'format'],
+    [{ file: '../x' }, 'file'],
+    [{ sha256: 'abc' }, 'sha256'],
+    [{ encryption: 'none' }, 'encryption'],
+    [{ host: 'db.example.com' }, 'host'],
+    [{ rowCounts: { 'public.x': -1 } }, 'rowCounts'],
+    [{ password: 'x' }, 'unknown'],
+  ] as const) {
+    const result = validateManifest({ ...good, ...change });
+    assert.equal(result.ok, false, label);
+  }
+});
+
+test('42b: the scripts never print, store or pass on the connection string', () => {
+  for (const name of ['backup.mjs', 'restore-drill.mjs', 'lib.mjs']) {
+    const source = read(name);
+    assert.doesNotMatch(
+      source,
+      /console\.(log|error|info|warn)\([^)]*(?:PGPASSWORD|DATABASE_URL\]|\burl\b|connectionString)/i,
+      `${name}: no log of the URL or password`,
+    );
+    assert.doesNotMatch(
+      source,
+      /writeFileSync\([^)]*(?:url|PGPASSWORD)/i,
+      name,
+    );
+    assert.doesNotMatch(source, /--dbname/, `${name}: no URL on argv`);
+    assert.doesNotMatch(source, /process\.argv[^\n]*DATABASE_URL/, name);
+  }
+  const backup = read('backup.mjs');
+  assert.match(backup, /connectionFromEnv\(process\.env, BACKUP_URL_ENV\)/);
+  assert.match(backup, /redact\(/, 'errors are redacted');
+  assert.match(backup, /mode: 0o700|0o700/, 'the folder is private');
+});
+
+// --- 42c: the uptime check, against 127.0.0.1 only ---------------------------
+
+async function listen(handler: Parameters<typeof createServer>[0]) {
+  const server: Server = createServer(handler);
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  const { port } = server.address() as AddressInfo;
+  return { server, url: `http://127.0.0.1:${port}` };
+}
+const close = (server: Server) =>
+  new Promise<void>((done) => server.close(() => done()));
+const json =
+  (status: number, body: unknown) =>
+  (_req: unknown, res: import('node:http').ServerResponse) => {
+    res.writeHead(status, { 'content-type': 'application/json' });
+    res.end(JSON.stringify(body));
+  };
+
+test('42c: uptime URLs: https, or http on this machine; no credentials, query or fragment', async () => {
+  const { checkUrl } = await uptime();
+  assert.equal(
+    checkUrl('UPTIME_API_URL', 'https://api.example.onrender.com', true)
+      ?.origin,
+    'https://api.example.onrender.com',
+  );
+  assert.equal(checkUrl('UPTIME_WEB_URL', undefined, false), null);
+  assert.equal(checkUrl('UPTIME_WEB_URL', '', false), null);
+  assert.ok(checkUrl('UPTIME_API_URL', 'http://127.0.0.1:3001', true));
+  for (const value of [
+    undefined,
+    '',
+    'http://api.example.com',
+    'https://user:pw@api.example.com',
+    'https://api.example.com/?token=x',
+    'https://api.example.com/#x',
+    'ftp://api.example.com',
+    'not a url',
+  ]) {
+    let message = '';
+    try {
+      checkUrl('UPTIME_API_URL', value, true);
+    } catch (error) {
+      message = (error as Error).message;
+    }
+    assert.match(message, /UPTIME_API_URL/, String(value));
+    assert.equal(message.includes('pw@'), false);
+    assert.equal(message.includes('token=x'), false);
+  }
+});
+
+test('42c: dry run: every check passes against healthy local servers, and nothing names a host', async () => {
+  const { runChecks } = await uptime();
+  const seen: string[] = [];
+  const api = await listen((req, res) => {
+    seen.push(String(req.url));
+    json(200, { status: 'ok' })(req, res);
+  });
+  const web = await listen((req, res) => {
+    seen.push(`web ${req.url}`);
+    res.writeHead(200, { 'content-type': 'text/html' });
+    res.end('<!doctype html>');
+  });
+  try {
+    const result = await runChecks({
+      UPTIME_API_URL: api.url,
+      UPTIME_WEB_URL: web.url,
+    });
+    assert.equal(result.exitCode, 0, result.lines.join('\n'));
+    assert.deepEqual(result.lines, [
+      'API /health: ok (HTTP 200)',
+      'API /health/db: ok (HTTP 200)',
+      'Web /: ok (HTTP 200)',
+    ]);
+    assert.deepEqual(seen, ['/health', '/health/db', 'web /']);
+    assert.equal(
+      `${result.lines.join('')}${result.report}`.includes('127.0.0.1'),
+      false,
+    );
+  } finally {
+    await close(api.server);
+    await close(web.server);
+  }
+});
+
+test('42c: dry run: a 503, a wrong body, a redirect and a timeout each fail, with a report and no host', async () => {
+  const { runChecks } = await uptime();
+  const api = await listen((req, res) => {
+    if (req.url === '/health')
+      return json(200, { status: 'starting' })(req, res);
+    return json(503, { status: 'unavailable' })(req, res);
+  });
+  const web = await listen((_req, res) => {
+    res.writeHead(302, { location: 'https://elsewhere.example/' });
+    res.end();
+  });
+  try {
+    const result = await runChecks({
+      UPTIME_API_URL: api.url,
+      UPTIME_WEB_URL: web.url,
+      GITHUB_SERVER_URL: 'https://github.com',
+      GITHUB_REPOSITORY: 'owner/repo',
+      GITHUB_RUN_ID: '42',
+    });
+    assert.equal(result.exitCode, 1);
+    assert.deepEqual(result.lines, [
+      'API /health: failed (HTTP 200, unexpected answer)',
+      'API /health/db: failed (HTTP 503)',
+      'Web /: failed (HTTP 302)',
+    ]);
+    assert.match(result.report, /^## Uptime check failed/m);
+    assert.match(result.report, /API \/health\/db: failed \(HTTP 503\)/);
+    assert.match(
+      result.report,
+      /https:\/\/github\.com\/owner\/repo\/actions\/runs\/42/,
+    );
+    assert.equal(result.report.includes('127.0.0.1'), false);
+    assert.equal(result.report.includes('elsewhere.example'), false);
+  } finally {
+    await close(api.server);
+    await close(web.server);
+  }
+  const slow = await listen(() => undefined);
+  try {
+    const result = await runChecks({
+      UPTIME_API_URL: slow.url,
+      UPTIME_TIMEOUT_MS: '50',
+    });
+    assert.equal(result.exitCode, 1);
+    assert.deepEqual(result.lines, [
+      'API /health: failed (no answer within 0.05 s)',
+      'API /health/db: failed (no answer within 0.05 s)',
+    ]);
+  } finally {
+    slow.server.closeAllConnections();
+    await close(slow.server);
+  }
+});
+
+test('42c: dry run: a refused connection fails, and a missing variable is a configuration failure', async () => {
+  const { runChecks } = await uptime();
+  const gone = await listen(() => undefined);
+  const url = gone.url;
+  await close(gone.server);
+  const refused = await runChecks({ UPTIME_API_URL: url });
+  assert.equal(refused.exitCode, 1);
+  assert.deepEqual(refused.lines, [
+    'API /health: failed (network error)',
+    'API /health/db: failed (network error)',
+  ]);
+  const missing = await runChecks({});
+  assert.equal(missing.exitCode, 2);
+  assert.match(missing.lines.join('\n'), /UPTIME_API_URL is not set/);
+  assert.match(missing.report, /UPTIME_API_URL is not set/);
+});
+
+test('42c: the CLI writes the report file and failed=true|false to GITHUB_OUTPUT, and exits 0 or 1', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'uptime-'));
+  const api = await listen(json(200, { status: 'ok' }));
+  const run = (env: Record<string, string>) =>
+    new Promise<{ code: number; stdout: string }>((done) => {
+      execFile(
+        process.execPath,
+        [join(ops, 'uptime-check.mjs')],
+        { env: { PATH: process.env.PATH ?? '', ...env } },
+        (error, stdout) =>
+          done({ code: error ? Number(error.code ?? 1) : 0, stdout }),
+      );
+    });
+  try {
+    const output = join(dir, 'out');
+    writeFileSync(output, '');
+    const okRun = await run({
+      UPTIME_API_URL: api.url,
+      UPTIME_REPORT_FILE: join(dir, 'report.md'),
+      GITHUB_OUTPUT: output,
+    });
+    assert.equal(okRun.code, 0, okRun.stdout);
+    assert.match(readFileSync(output, 'utf8'), /^failed=false$/m);
+    assert.match(
+      readFileSync(join(dir, 'report.md'), 'utf8'),
+      /Uptime check passed/,
+    );
+    assert.equal(okRun.stdout.includes('127.0.0.1'), false);
+    writeFileSync(output, '');
+    const badRun = await run({
+      UPTIME_API_URL: 'http://api.example.com',
+      UPTIME_REPORT_FILE: join(dir, 'report.md'),
+      GITHUB_OUTPUT: output,
+    });
+    assert.equal(badRun.code, 2);
+    assert.match(readFileSync(output, 'utf8'), /^failed=true$/m);
+  } finally {
+    await close(api.server);
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
