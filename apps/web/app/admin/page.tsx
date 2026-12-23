@@ -8,11 +8,12 @@ import {
   getAdminMe,
   getContentAdmin,
   getContentDraft,
-  type AdminError,
+  type AdminReadError,
 } from '../api-client';
 import type { Locale } from '../preferences';
 import { getPreferences } from '../server-preferences';
 import { AdminActionForm } from './action-form';
+import { adminWaking } from './admin-waking';
 import { AdminNav } from './admin-nav';
 import { changeDraft, removeContent } from './actions';
 import { ImportForm } from './import-form';
@@ -31,7 +32,10 @@ export async function generateMetadata() {
   return { title: adminCopy[locale].title };
 }
 
-function ErrorMessage({ error, t }: { error: AdminError; t: Copy }) {
+// A read that did not reach the API, while another read did (so no waking
+// panel), says what a failed read says (183d).
+function ErrorMessage({ error: read, t }: { error: AdminReadError; t: Copy }) {
+  const error = read === 'unavailable' ? 'failed' : read;
   return (
     <p className="alert" role="alert">
       {t.errors[error]}{' '}
@@ -306,6 +310,8 @@ export default async function Admin({
     getAdminMe(),
   ]);
   const t = adminCopy[locale];
+  const waking = await adminWaking(locale, t.title, [result, me]);
+  if (waking) return waking;
   const selected = contentAdminTargetSchema.safeParse({ id: draft });
   const detail =
     result.ok && selected.success

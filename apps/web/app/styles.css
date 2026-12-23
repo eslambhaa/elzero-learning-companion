@@ -9666,3 +9666,9 @@ html[data-reduced-motion='true'] .mascot-launcher .ui-mascot {
 .page-content.settings-page > .dashboard-retry {
   margin-block-start: 0;
 }
+
+/* The JavaScript check's console output: a pre keeps the browser's own
+   block margin, which would sit inside the output box, so it is dropped. */
+.js-console-output {
+  margin: 0;
+}

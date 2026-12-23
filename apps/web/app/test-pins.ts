@@ -90,9 +90,9 @@ export const fileText = {
     '0a9070f0ed5a6c3e7fbcd8615050339d448b6d703b4d301fd88d4a2f8e03023d',
   './admin/roles/actions.ts':
     '091300acb1ec0202e27342277b684da42d93623cf8ad01d6b5343a39a567d2dd',
-  // re-taken for #117 117b: the placement practical client calls
+  // re-taken for 183d: contentAdminRequest tells unavailable from failed
   './api-client.ts':
-    'bb2d69b26efe2688b17b459c6708028fc008d5d1aad50a6e32d335248ae2b271',
+    'c0ab507956c5b95da7a1bf7065698fdab25c44b0189d21b6b420650533104321',
   './api-preferences.ts':
     '5407e12530ceb8300bfcbc7077c9919886794446d4331939f3f6a223257e043a',
   './certificate/actions.ts':
@@ -162,9 +162,9 @@ export const fileBytes = {
     '3df760325f275a846b7420c9efea21dc11993c21bcaa86d71cb93c1eccecf21d',
   './achievements/loading.tsx':
     '124831b460e2ab6fb5511741a297f177774af140cfacf5e43a2affcfaa3d097e',
-  // re-taken for #117 117b: the placement practical client calls
+  // re-taken for 183d: contentAdminRequest tells unavailable from failed
   './api-client.ts':
-    'bb2d69b26efe2688b17b459c6708028fc008d5d1aad50a6e32d335248ae2b271',
+    'c0ab507956c5b95da7a1bf7065698fdab25c44b0189d21b6b420650533104321',
   './api-preferences.ts':
     '5407e12530ceb8300bfcbc7077c9919886794446d4331939f3f6a223257e043a',
   './api-reachability.ts':
@@ -215,9 +215,10 @@ export const fileBytes = {
   './shell.tsx':
     'b634963a35aa13f4d68cb9286c3ba4912a1a96b1f94b7cee368924ce4e51b46a',
   // re-taken for 183c, then for #117 117b after merging #204 (the placement
-  // practical section, before the 183c section)
+  // practical section, before the 183c section), then for 183d (the console
+  // output section, last)
   './styles.css':
-    '21be4a0bf59541b3165f03dad25cde888dfce24539da2fb0f362e2794330df86',
+    'a5a77dd2e754dce24a1421eb24ffada1cdfb1b75faef8820d052d596343cc33e',
   './supabase-server.ts':
     '674fba0ae24ebfb1f0b8b1bbc3638d68bb5d3f97339497564117330804ec4cc2',
   './track-cards.tsx':
@@ -409,8 +410,10 @@ export const communityRestyle = {
 /** dashboard-wake.test.ts */
 export const dashboardWake = {
   /** JSON of every other api-client.ts declaration */
+  // re-taken for 183d: AdminResult takes the read error, contentAdminRequest
+  // gains its overloads
   apiClientDeclarations:
-    '39e01a5a0bea44b821139925fb9d31346c029d50315176209e1ab150f53663af',
+    'ecd449d28593a54f9837484fbe74d444c5761cfe0470a1c5a842c60e373fd984',
   /** JSON of the api-client.ts import names */
   apiClientImports:
     '3aae38b98afca1abe104de201a6944fe7e8fa860f5939d089f07a8e5f6e6a7a5',
@@ -515,8 +518,9 @@ export const pagesWake = {
    */
   // re-taken for 183c, then for 187c after merging #204, then for #117 117b
   // after merging #204 and #206 (the placement practical web files), then for
-  // #125 125a after merging #203 (js-case-reason.tsx added)
-  webTree: 'a0027fea83baff0b6b30a3e1d9d0b3051fa2e757f415d738ba0506624c639c7a',
+  // #125 125a after merging #203 (js-case-reason.tsx added), then for 183d
+  // (the community and admin waking files, the nits)
+  webTree: 'c2598b3da667227a7877c8bbb2534bd364c9fb0678b78c9211a2facb8f6ab8d3',
 } as const;
 
 /** planner-view.test.ts */
@@ -536,8 +540,9 @@ export const profileView = {
     // re-taken for 183c
     './certificate/':
       '7477dcd02506bca4bbe97ea66c641018d83cb4315780cbf610eb977dc5e0cb2d',
+    // re-taken for 183d (the waking gate and community/waking-copy.ts)
     './community/':
-      'fb21e1e5f4fadb0dc887b24a1424a97c7376209268d18fab8d1c1feb58281116',
+      '302bc2917b307d506fdf426ecd28f3d0cfaafc30890417f210fb619ac190f107',
     // re-taken for 183c
     './progress/':
       '7d920480793ed7b8cd18c14e3e56f576780cc3bf9002ee786a5acb55c126862a',
@@ -562,9 +567,10 @@ export const profileWake = {
     '1caf7df589924a53b8ceb81064f4db11bf3a8f81d1d9ba96ae7870e9a3c53fc2',
   /** treeDigest(path): every git-tracked file under the folder, by relative path and bytes */
   trees: {
-    // re-taken for #117 117b: the placement practicals list and review page
+    // re-taken for #117 117b: the placement practicals list and review page,
+    // then for 183d (admin-waking.tsx, waking-copy.ts and the page gates)
     './admin/':
-      '42a20099ff63fcd61699b3cb360c48b8eeb6a3172be7995f560d9e8a4b13f6b4',
+      'e0a3c51c6e79ac88b27da73e415f66f95488a755c92246c8da9a1c4fc006ad85',
     './learn/':
       'd0fe9dd91ed1912344508cc7ae9d4fee96acde94611952e3165276fb0a9c3ce9',
     './onboarding/':
