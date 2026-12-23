@@ -417,6 +417,9 @@ export const pagesWake = {
   /** JSON of the en and ar achievements entries without the added keys */
   achievementsText:
     '0d4d1ff44f4221c1626ac8b7c68ba0370c86a739797bf891d3cc4d4ad8066b74',
+  /** styles.css before the 183c section, trailing whitespace trimmed (taken on c25bf99) */
+  stylesBefore183c:
+    '4564591597d7b515a63f50858ed1d76c898498e81540fdaaa4357fd87fc80b6e',
   /** gateShape(): the page source before and after its waking gate */
   gate: {
     achievements: {
