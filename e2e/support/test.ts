@@ -5,7 +5,7 @@ import {
   type Locator,
   type Page,
 } from '@playwright/test';
-import { account, statePath, type Account } from './env';
+import { account, setting, statePath, type Account } from './env';
 
 const localHosts = new Set(['localhost', '127.0.0.1', '[::1]']);
 
@@ -21,10 +21,133 @@ export async function blockThirdParties(context: BrowserContext) {
   });
 }
 
+// Diagnostics (temporary): every server action and RSC request of the test,
+// printed with its timings only when the test fails, followed by timed
+// probes of the web server, the API and Auth (/user with the context's own
+// session), to show which one was slow.
+type Seen = {
+  at: number;
+  kind: string;
+  path: string;
+  status?: number;
+  headersAt?: number;
+  doneAt?: number;
+  failed?: string;
+};
+async function timed(label: string, run: () => Promise<Response>) {
+  const start = Date.now();
+  try {
+    const res = await run();
+    await res.text();
+    return `${label}: ${res.status} in ${Date.now() - start} ms`;
+  } catch (error) {
+    return `${label}: ${(error as Error).name} after ${Date.now() - start} ms`;
+  }
+}
+async function probes(context: BrowserContext, baseURL: string) {
+  const supabase = setting('E2E_SUPABASE_URL');
+  const key = setting('E2E_SUPABASE_PUBLISHABLE_KEY');
+  const cookie = (await context.cookies()).find((c) =>
+    /^sb-.*-auth-token(\.0)?$/.test(c.name),
+  );
+  let access: string | undefined;
+  try {
+    const raw = cookie?.value.startsWith('base64-')
+      ? Buffer.from(cookie.value.slice(7), 'base64url').toString('utf8')
+      : decodeURIComponent(cookie?.value ?? '');
+    access = (JSON.parse(raw) as { access_token?: string }).access_token;
+  } catch {
+    access = undefined;
+  }
+  const limit = () => AbortSignal.timeout(10_000);
+  return Promise.all([
+    timed('web /login', () => fetch(`${baseURL}/login`, { signal: limit() })),
+    timed('api /health', () =>
+      fetch(`${setting('E2E_API_URL')}/health`, { signal: limit() }),
+    ),
+    timed('auth /health', () =>
+      fetch(`${supabase}/auth/v1/health`, {
+        headers: { apikey: key },
+        signal: limit(),
+      }),
+    ),
+    access
+      ? timed('auth /user (this session)', () =>
+          fetch(`${supabase}/auth/v1/user`, {
+            headers: { apikey: key, Authorization: `Bearer ${access}` },
+            signal: limit(),
+          }),
+        )
+      : Promise.resolve('auth /user: no session cookie'),
+  ]);
+}
+
 export const test = base.extend({
-  context: async ({ context }, use) => {
+  context: async ({ context, baseURL }, use, testInfo) => {
     await blockThirdParties(context);
+    const start = Date.now();
+    const seen = new Map<object, Seen>();
+    const notes: string[] = [];
+    const kindOf = (headers: Record<string, string>) =>
+      'next-action' in headers
+        ? 'action'
+        : headers.rsc === '1'
+          ? headers['next-router-prefetch']
+            ? 'prefetch'
+            : 'rsc'
+          : null;
+    context.on('request', (r) => {
+      const kind = kindOf(r.headers());
+      if (kind)
+        seen.set(r, {
+          at: Date.now() - start,
+          kind,
+          path: new URL(r.url()).pathname,
+        });
+    });
+    context.on('response', (r) => {
+      const entry = seen.get(r.request());
+      if (entry) {
+        entry.status = r.status();
+        entry.headersAt = Date.now() - start;
+      }
+    });
+    context.on('requestfinished', (r) => {
+      const entry = seen.get(r);
+      if (entry) entry.doneAt = Date.now() - start;
+    });
+    context.on('requestfailed', (r) => {
+      const entry = seen.get(r);
+      if (entry) entry.failed = r.failure()?.errorText ?? 'failed';
+    });
+    context.on('page', (page) => {
+      page.on('console', (m) => {
+        if (m.type() === 'error')
+          notes.push(
+            `+${Date.now() - start} console: ${m.text().slice(0, 200)}`,
+          );
+      });
+      page.on('pageerror', (e) =>
+        notes.push(
+          `+${Date.now() - start} pageerror: ${e.message.slice(0, 200)}`,
+        ),
+      );
+    });
     await use(context);
+    if (testInfo.status === testInfo.expectedStatus) return;
+    const lines = [...seen.values()].map(
+      (s) =>
+        `+${s.at} ${s.kind} ${s.path} -> ${s.status ?? '-'} headers +${s.headersAt ?? '-'} done +${s.doneAt ?? (s.failed ? `failed ${s.failed}` : 'never')}`,
+    );
+    const probed = baseURL ? await probes(context, baseURL) : [];
+    console.log(
+      [
+        `${testInfo.title} (try ${testInfo.retry + 1}, +${Date.now() - start} ms)`,
+      ]
+        .concat(lines, notes, probed)
+        .map((line) => `[diag] ${line}`)
+        .join('\n'),
+    );
   },
 });
 export { expect };

@@ -28,6 +28,7 @@ export type Account =
   | 'LEARNER_A'
   | 'LEARNER_B'
   | 'NEW'
+  | 'NEW_2'
   | 'BELOW'
   | 'HALF'
   | 'FULL'
