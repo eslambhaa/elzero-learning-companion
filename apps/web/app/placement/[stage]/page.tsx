@@ -8,10 +8,16 @@ import {
   getRoadmap,
   getSavedPreferences,
 } from '../../api-client';
+import { readPractical } from '../../_placement-practical/practical-read';
+import { submitPracticalAction } from '../../_placement-practical/practical-actions';
+import { allUnavailable } from '../../api-reachability';
 import { getPreferences } from '../../server-preferences';
 import { stageTitle as titleOf } from '../../roadmap/stage-model';
+import { ServerWaking } from '../../server-waking';
 import { getSignedInUserId } from '../../supabase-server';
+import { wakingText } from '../../waking-copy';
 import { startAttempt, submitAnswers } from './actions';
+import { placementText } from './placement-copy';
 import {
   PlacementSignedOut,
   PlacementView,
@@ -53,7 +59,11 @@ export default async function Placement({
       stageTitle={stageTitle}
       timeZone={timeZone}
       state={state}
-      actions={{ start: startAttempt, submit: submitAnswers }}
+      actions={{
+        start: startAttempt,
+        submit: submitAnswers,
+        submitPractical: submitPracticalAction,
+      }}
     />
   );
   if (!placementStageKeySchema.safeParse(stageKey).success)
@@ -71,14 +81,41 @@ export default async function Placement({
       ? null
       : placementAttemptIdSchema.safeParse(attemptParam);
   const attemptId = parsedId?.success ? parsedId.data : null;
-  // One round of reads, no waterfall: the attempt and its questions only
-  // when the link names a well-formed attempt.
-  const [roadmap, saved, attempt, questions] = await Promise.all([
+  // One round of reads, no waterfall: the attempt, its questions and its
+  // practical part (issue 117) only when the link names a well-formed attempt.
+  const [roadmap, saved, attempt, questions, practical] = await Promise.all([
     getRoadmap(),
     getSavedPreferences(),
     attemptId === null ? null : getPlacementAttempt(attemptId),
     attemptId === null ? null : getPlacementQuestions(attemptId),
+    attemptId === null ? null : readPractical(attemptId),
   ]);
+  // Every read made failed as unavailable (the free API is usually
+  // starting): the shared waking panel (183c) under the page title, as the
+  // plain views show it.
+  const reads = [roadmap, saved, attempt, questions].filter(
+    (read) => read !== null,
+  );
+  if (allUnavailable(reads))
+    return (
+      <ServerWaking
+        pageClassName="page-content placement-page"
+        header={
+          <h1 className="placement-title">{placementText[locale].title}</h1>
+        }
+        text={{
+          wakingTitle: wakingText[locale].wakingTitle,
+          wakingBody: wakingText[locale].wakingBody,
+          wakingAction: wakingText[locale].wakingAction,
+          gaveUpTitle: wakingText[locale].gaveUpTitle,
+          gaveUpBody: wakingText[locale].gaveUpBody,
+          gaveUpAction: wakingText[locale].gaveUpAction,
+          loadFailedTitle: placementText[locale].loadFailedTitle,
+          loadFailedBody: placementText[locale].loadFailedBody,
+        }}
+        layout={{}}
+      />
+    );
   // The roadmap is the stage list; when it cannot load, the page goes on
   // without the stage's name.
   const found = roadmap.ok
@@ -93,7 +130,7 @@ export default async function Placement({
   if (attempt.ok && attempt.data.stageKey !== stageKey)
     return view({ kind: 'attemptNotFound' }, title, timeZone);
   return view(
-    { kind: 'attempt', attemptId, attempt, questions },
+    { kind: 'attempt', attemptId, attempt, questions, practical },
     title,
     timeZone,
   );

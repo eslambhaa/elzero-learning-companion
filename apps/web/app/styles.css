@@ -8737,6 +8737,12 @@ html[data-reduced-motion='true'] .mascot-launcher .ui-mascot {
   }
 }
 
+/* The partial-failure banner: the page's 1.25rem grid gap already spaces it
+   from the header, so the wrapper's own top margin is dropped. */
+.profile-page > .dashboard-retry {
+  margin-block-start: 0;
+}
+
 /* Dashboard refinements (#179): the page uses the whole main width, tighter
    insets and less space above the header on phones, two columns from 720 to
    1099px (owner, Q1), the partial-failure notice and the waking panel (busy
@@ -9468,4 +9474,195 @@ html[data-reduced-motion='true'] .mascot-launcher .ui-mascot {
   .friend-challenge-picker .ui-button {
     min-block-size: 44px;
   }
+}
+
+/* Placement practical review, issue 117 (part 117b): the learner's practical
+   tasks after the theory result, the waiting and feedback cards, and the
+   reviewer's placement list and review page. Prompts, answers and feedback
+   keep their line breaks; answers are monospace, left to right and isolated
+   from the page's direction, and a hidden bidi or invisible character shows
+   as a bordered mark. Existing variables, scale radii and logical
+   properties only. */
+.placement-practical-part {
+  display: grid;
+  gap: 1rem;
+  min-inline-size: 0;
+}
+.placement-practical-part > h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+.placement-practical-form,
+.placement-practical-tasks {
+  display: grid;
+  gap: 1rem;
+  min-inline-size: 0;
+}
+.placement-practical-tasks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.placement-practical-task {
+  display: grid;
+  gap: 0.5rem;
+  min-inline-size: 0;
+}
+.placement-practical-task h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+.placement-practical-prompt,
+.placement-practical-feedback-text,
+.placement-review-prompt {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.placement-practical-label {
+  font-weight: 600;
+}
+.placement-practical-answer {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-block-size: 12rem;
+  padding-block: 0.5rem;
+  padding-inline: 0.75rem;
+  border: 1px solid var(--outline);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  tab-size: 2;
+  resize: vertical;
+}
+.placement-practical-answer:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+.placement-practical-count {
+  margin: 0;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+.placement-practical-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+.placement-practical-actions p {
+  margin: 0;
+}
+.placement-page .placement-practical-send[disabled] {
+  cursor: not-allowed;
+}
+.placement-practical-failed a {
+  justify-self: start;
+}
+.placement-practical-waiting,
+.placement-practical-feedback {
+  display: grid;
+  gap: 0.5rem;
+  min-inline-size: 0;
+}
+.placement-practical-waiting p,
+.placement-practical-feedback p {
+  margin: 0;
+}
+.placement-review-task {
+  display: grid;
+  gap: 0.5rem;
+  min-inline-size: 0;
+}
+.placement-review-task h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+.placement-review-answer {
+  box-sizing: border-box;
+  margin: 0;
+  max-block-size: 32rem;
+  overflow: auto;
+  padding-block: 0.75rem;
+  padding-inline: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-container-low);
+  color: var(--text);
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  tab-size: 2;
+  white-space: pre;
+  unicode-bidi: isolate;
+  text-align: start;
+}
+.placement-review-answer:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+.placement-review-hidden {
+  padding-inline: 0.125rem;
+  border: 1px solid var(--warning);
+  border-radius: 8px;
+  background: var(--warning-soft);
+  color: var(--text);
+  font-weight: 600;
+}
+.placement-review-hidden-note {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.placement-review-criteria {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding-block: 0.5rem 0.75rem;
+  padding-inline: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.placement-review-criteria legend {
+  padding-inline: 0.25rem;
+  font-weight: 600;
+}
+.placement-review-criterion {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+.placement-review-criterion input {
+  flex: none;
+  margin-block-start: 0.25rem;
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+}
+.placement-review-criterion input:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+.placement-review-criterion label {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 920px) {
+  .placement-practical-send,
+  .placement-review-queue .ui-button,
+  .placement-review-form .ui-button {
+    min-block-size: 44px;
+  }
+}
+
+/* Partial-failure banner on the other grid pages: as on the profile, the
+   page's own 1.25rem gap spaces it from the header, so the wrapper's top
+   margin would double it. */
+.page-content.achievements-page > .dashboard-retry {
+  margin-block-start: 0;
+}
+.page-content.planner-page > .dashboard-retry {
+  margin-block-start: 0;
+}
+.page-content.settings-page > .dashboard-retry {
+  margin-block-start: 0;
 }

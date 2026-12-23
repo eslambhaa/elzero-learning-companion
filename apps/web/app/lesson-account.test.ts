@@ -375,7 +375,8 @@ test('AC10: actions.ts checks the mark through account-mark and still names no u
   );
   assert.match(
     source,
-    /export async function markLessonComplete\(\s*lessonKey:\s*unknown,\s*attempt:\s*unknown,\s*account\?:\s*unknown,?\s*\)/,
+    // 187c adds the lesson instance as a fourth optional argument.
+    /export async function markLessonComplete\(\s*lessonKey:\s*unknown,\s*attempt:\s*unknown,\s*account\?:\s*unknown,\s*instance\?:\s*unknown,?\s*\)/,
   );
   assert.match(source, /'accountChanged'/);
   assert.doesNotMatch(source, /userId|user_id|getSignedInUserId/);
@@ -448,7 +449,8 @@ test('AC8 and AC9: the view threads account from LessonView to the workspace and
   assert.match(create, /\baccount\b/, 'createCompletion gets account');
   assert.match(
     code,
-    /export type CompleteAction = \(\s*lessonKey: unknown,\s*attempt: unknown,\s*account\?: unknown,?\s*\)/,
+    // 187c adds the lesson instance as a fourth optional argument.
+    /export type CompleteAction = \(\s*lessonKey: unknown,\s*attempt: unknown,\s*account\?: unknown,\s*instance\?: unknown,?\s*\)/,
   );
   // The controller passes its current account as the third argument.
   const controller = code.slice(

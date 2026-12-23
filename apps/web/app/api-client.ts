@@ -33,6 +33,17 @@ import {
   type PlacementAttemptResponse,
   type PlacementQuestionsResponse,
   type PlacementSubmit,
+  placementPracticalResponseSchema,
+  placementPracticalSubmitResponseSchema,
+  placementReviewDetailSchema,
+  placementReviewQueueSchema,
+  placementReviewStateResponseSchema,
+  placementReviewVerdictResponseSchema,
+  type PlacementPracticalResponse,
+  type PlacementPracticalSubmit,
+  type PlacementReviewDetail,
+  type PlacementReviewFinalize,
+  type PlacementReviewQueue,
   checkJobResponseSchema,
   studySessionResponseSchema,
   studyTodayResponseSchema,
@@ -254,6 +265,7 @@ export type LessonCompletionError =
   | 'locked'
   | 'notFound'
   | 'conflict'
+  | 'lessonChanged'
   | 'rateLimited'
   | 'unavailable'
   | 'failed';
@@ -263,10 +275,14 @@ export type LessonCompletionResult =
 
 // Records the learner's self-reported completion of a lesson, by its key.
 // The same idempotency key replays the stored record; it is never verified
-// and earns no XP. Only a locked stage is refused (403).
+// and earns no XP. Only a locked stage is refused (403). `instance` is the one
+// the lesson read gave; it is sent only when there is one, so an API from
+// before #187 item 3 gets the body it knows. A 409 lesson_changed means the
+// key now names another publication of the lesson.
 export async function recordLessonCompletion(
   key: string,
   idempotencyKey: string,
+  instance?: string,
 ): Promise<LessonCompletionResult> {
   const base = process.env.NEXT_PUBLIC_API_URL;
   if (!base) return { ok: false, error: 'unavailable' };
@@ -282,7 +298,11 @@ export async function recordLessonCompletion(
           'content-type': 'application/json',
           'idempotency-key': idempotencyKey,
         },
-        body: JSON.stringify({ status: 'completed' }),
+        body: JSON.stringify(
+          instance === undefined
+            ? { status: 'completed' }
+            : { status: 'completed', instance },
+        ),
         cache: 'no-store',
         signal: AbortSignal.timeout(timeoutMs),
       },
@@ -291,7 +311,16 @@ export async function recordLessonCompletion(
     if (response.status === 401) return { ok: false, error: 'unauthenticated' };
     if (response.status === 403) return { ok: false, error: 'locked' };
     if (response.status === 404) return { ok: false, error: 'notFound' };
-    if (response.status === 409) return { ok: false, error: 'conflict' };
+    if (response.status === 409) {
+      const code = await response
+        .json()
+        .then((body: unknown) => (body as { code?: unknown } | null)?.code)
+        .catch(() => undefined);
+      return {
+        ok: false,
+        error: code === 'lesson_changed' ? 'lessonChanged' : 'conflict',
+      };
+    }
     if (response.status === 429) return { ok: false, error: 'rateLimited' };
     if (response.status === 503) return { ok: false, error: 'unavailable' };
     if (!response.ok) return { ok: false, error: 'failed' };
@@ -591,6 +620,108 @@ export async function submitPlacementAnswers(
     return data ? { ok: true, data } : { ok: false, error: 'failed' };
   } catch {
     return { ok: false, error: 'unavailable' };
+  }
+}
+
+// The practical part of an attempt (#117): its prompts (never the rubric),
+// whether the answers were sent and the review as the learner may see it.
+// Someone else's attempt reads as not found.
+export async function getPlacementPractical(
+  id: string,
+): Promise<PlacementReadResult<PlacementPracticalResponse>> {
+  const base = process.env.NEXT_PUBLIC_API_URL;
+  if (!base) return { ok: false, error: 'unavailable' };
+  const token = await sessionToken();
+  if (!token) return { ok: false, error: 'unauthenticated' };
+  try {
+    const response = await fetch(
+      new URL(
+        `/v1/placement/attempts/${encodeURIComponent(id)}/practical`,
+        base,
+      ),
+      {
+        headers: { authorization: `Bearer ${token}` },
+        cache: 'no-store',
+        signal: AbortSignal.timeout(timeoutMs),
+      },
+    );
+    if (response.status === 404) return { ok: false, error: 'notFound' };
+    if (response.status === 401) return { ok: false, error: 'unauthenticated' };
+    if (response.status === 503) return { ok: false, error: 'unavailable' };
+    if (!response.ok) return { ok: false, error: 'failed' };
+    const data = placementPracticalResponseSchema.safeParse(
+      await response.json().catch(() => null),
+    ).data;
+    return data ? { ok: true, data } : { ok: false, error: 'failed' };
+  } catch {
+    return { ok: false, error: 'unavailable' };
+  }
+}
+
+export type PlacementPracticalSubmitError =
+  | 'unauthenticated'
+  | 'invalid'
+  | 'notFound'
+  | 'notOpen'
+  | 'practicalUnavailable'
+  | 'rateLimited'
+  | 'unavailable'
+  | 'failed';
+export type PlacementPracticalSubmitResult =
+  { ok: true } | { ok: false; error: PlacementPracticalSubmitError };
+
+// Sends every practical answer once (#117). The database takes them only
+// once, so a repeat answers 409 practical_not_open and the stored answers
+// stay; a revision without practical questions answers 409
+// practical_unavailable.
+export async function submitPlacementPractical(
+  id: string,
+  body: PlacementPracticalSubmit,
+): Promise<PlacementPracticalSubmitResult> {
+  const fail = (
+    error: PlacementPracticalSubmitError,
+  ): PlacementPracticalSubmitResult => ({ ok: false, error });
+  const base = process.env.NEXT_PUBLIC_API_URL;
+  if (!base) return fail('unavailable');
+  const token = await sessionToken();
+  if (!token) return fail('unauthenticated');
+  try {
+    const response = await fetch(
+      new URL(
+        `/v1/placement/attempts/${encodeURIComponent(id)}/practical`,
+        base,
+      ),
+      {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${token}`,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify(body),
+        cache: 'no-store',
+        signal: AbortSignal.timeout(timeoutMs),
+      },
+    );
+    if (response.status === 400) return fail('invalid');
+    if (response.status === 401) return fail('unauthenticated');
+    if (response.status === 404) return fail('notFound');
+    if (response.status === 409) {
+      const code = problemDetailsSchema.safeParse(
+        await response.json().catch(() => null),
+      ).data?.code;
+      return fail(
+        code === 'practical_unavailable' ? 'practicalUnavailable' : 'notOpen',
+      );
+    }
+    if (response.status === 429) return fail('rateLimited');
+    if (response.status === 503) return fail('unavailable');
+    if (response.status !== 201) return fail('failed');
+    const sent = placementPracticalSubmitResponseSchema.safeParse(
+      await response.json().catch(() => null),
+    ).success;
+    return sent ? { ok: true } : fail('failed');
+  } catch {
+    return fail('unavailable');
   }
 }
 
@@ -1177,6 +1308,50 @@ export const finalizeReview = (reviewId: string) =>
       `/v1/manual-reviews/${id}/finalize`,
       manualReviewReviewerSchema,
       { method: 'POST' },
+    ),
+  );
+
+// Placement practical reviews (#117), on the grading queue's request and
+// error codes: the API decides the reviewer from the session token and the
+// database checks the permission, the claim and the state again. No answer
+// names the learner; an attempt id goes into a path only as a UUID.
+export const getPlacementReviews = () =>
+  reviewRequest<PlacementReviewQueue>(
+    '/v1/placement-reviews',
+    placementReviewQueueSchema,
+  );
+export const getPlacementReview = (attemptId: string) =>
+  withReviewId(attemptId, (id) =>
+    reviewRequest<PlacementReviewDetail>(
+      `/v1/placement-reviews/${id}`,
+      placementReviewDetailSchema,
+    ),
+  );
+export const claimPlacementReview = (attemptId: string) =>
+  withReviewId(attemptId, (id) =>
+    reviewRequest<{ state: 'review_needed' | 'claimed' }>(
+      `/v1/placement-reviews/${id}/claim`,
+      placementReviewStateResponseSchema,
+      { method: 'POST' },
+    ),
+  );
+export const releasePlacementReview = (attemptId: string) =>
+  withReviewId(attemptId, (id) =>
+    reviewRequest<{ state: 'review_needed' | 'claimed' }>(
+      `/v1/placement-reviews/${id}/release`,
+      placementReviewStateResponseSchema,
+      { method: 'POST' },
+    ),
+  );
+export const finalizePlacementReview = (
+  attemptId: string,
+  body: PlacementReviewFinalize,
+) =>
+  withReviewId(attemptId, (id) =>
+    reviewRequest<{ verdict: 'pass' | 'fail' }>(
+      `/v1/placement-reviews/${id}/finalize`,
+      placementReviewVerdictResponseSchema,
+      { method: 'POST', body },
     ),
   );
 

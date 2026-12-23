@@ -80,6 +80,10 @@ export const assignmentText = {
         'Could not reach the service. Check your connection, then try again. Your link is not saved yet.',
       failed: 'Something went wrong. Try again.',
     },
+    // The waking panel's "couldn't load" line (183c).
+    loadFailedTitle: "This assignment couldn't load",
+    loadFailedBody:
+      'The server answered, but this assignment could not be loaded. Try again in a moment.',
   },
   ar: {
     title: 'التكليف',
@@ -143,6 +147,9 @@ export const assignmentText = {
         'تعذّر الوصول إلى الخدمة. تحقّق من اتصالك ثم حاول مرة أخرى. لم يُحفظ رابطك بعد.',
       failed: 'حدث خطأ ما. حاول مرة أخرى.',
     },
+    loadFailedTitle: 'تعذّر تحميل هذا التكليف',
+    loadFailedBody:
+      'استجاب الخادم، لكن تعذّر تحميل هذا التكليف. حاول مرة أخرى بعد قليل.',
   },
 } satisfies Record<Locale, unknown>;
 

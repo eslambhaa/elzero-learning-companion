@@ -32,12 +32,14 @@ export default async function Lesson({
   const group = result.ok
     ? lessonGroup(result.data.course.key, result.data.lesson.number)
     : null;
-  // The key remounts the view, so Focus Mode ends when the lesson changes.
+  // The key remounts the view, so Focus Mode ends when the lesson changes,
+  // and a new publication of the same key (a new instance, #187) starts over.
   // The scope keeps each learner's local note drafts apart; the account mark
   // lets the completion action refuse once the browser is someone else's.
+  const instance = result.ok ? result.data.lesson.instance : undefined;
   return (
     <LessonView
-      key={key}
+      key={instance ? `${key}:${instance}` : key}
       locale={locale}
       result={result}
       note={note}

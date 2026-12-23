@@ -1467,7 +1467,7 @@ test('AC10: the step indicator marks the real step and holds nothing interactive
 const policy = {
   en: [
     'Theory part: written questions you answer here; the server scores them.',
-    'Practical part: not available yet, because it needs an isolated grading service that is not ready. So the final result cannot be decided for now.',
+    'Practical part: tasks that a person reviews against set criteria, when this stage has them. Nothing you write is run. You wait for that review before the final result is decided.',
     'The pass marks are shown when the attempt starts, as the server sets them.',
     'The server sets no time limit for this test, so no timer is shown.',
     'An open attempt is resumed, not restarted, but answers are not saved until you submit.',
@@ -1475,7 +1475,7 @@ const policy = {
   ],
   ar: [
     'الجزء النظري: أسئلة مكتوبة تجيب عنها هنا، ويصححها الخادم.',
-    'الجزء العملي: غير متاح بعد، لأنه يحتاج خدمة تصحيح معزولة لم تجهز. لذلك لا تُحسم النتيجة النهائية الآن.',
+    'الجزء العملي: مهام يراجعها شخص وفق معايير محددة، إن كانت لهذه المرحلة مهام عملية. لا يُشغَّل أي شيء تكتبه. تنتظر هذه المراجعة قبل أن تُحسم النتيجة النهائية.',
     'حدود النجاح تظهر عند بدء المحاولة، كما يحددها الخادم.',
     'لا يفرض الخادم مدة لهذا الاختبار، لذلك لا يظهر مؤقت.',
     'المحاولة المفتوحة تُستأنف ولا تُعاد من البداية، لكن الإجابات لا تُحفظ قبل التسليم.',
@@ -1570,8 +1570,8 @@ test('AC12: the start button opens a confirm dialog; the dialog copy and the pen
   for (const line of [
     'If you have an open attempt for this stage it is resumed; otherwise a new attempt starts.',
     'إن كانت لديك محاولة مفتوحة لهذه المرحلة فستُستأنف، وإلا تبدأ محاولة جديدة.',
-    'The practical part is not available yet: after you submit your theory answers the result stays pending, and you cannot start another attempt for this stage until it is decided.',
-    'الجزء العملي غير متاح بعد: بعد تسليم إجاباتك النظرية تبقى النتيجة معلّقة، ولا يمكنك بدء محاولة أخرى لهذه المرحلة حتى تُحسم.',
+    'After you submit your theory answers, the result stays pending while a person reviews the practical part. You cannot start another attempt for this stage until that review is done.',
+    'بعد تسليم إجاباتك النظرية تبقى النتيجة معلّقة إلى أن يراجع شخص الجزء العملي، ولا يمكنك بدء محاولة أخرى لهذه المرحلة قبل انتهاء المراجعة.',
     'Start the test',
     'ابدأ الاختبار',
     'Cancel',
@@ -1582,8 +1582,8 @@ test('AC12: the start button opens a confirm dialog; the dialog copy and the pen
 
 const startLines = {
   pending: [
-    'Your last attempt for this stage is waiting for its result, so a new one cannot start. The result needs the practical part, which is not available yet.',
-    'محاولتك السابقة لهذه المرحلة بانتظار نتيجتها، لذلك لا تبدأ محاولة جديدة. النتيجة تحتاج الجزء العملي غير المتاح بعد.',
+    'Your last attempt for this stage is waiting for a person to review its practical part, so a new one cannot start until that review is done.',
+    'محاولتك السابقة لهذه المرحلة تنتظر أن يراجع شخص جزأها العملي، لذلك لا تبدأ محاولة جديدة قبل انتهاء المراجعة.',
   ],
   notFound: [
     'There is no placement test for this stage yet.',
@@ -1771,13 +1771,13 @@ test('AC14: the practical card says not available yet and holds no control', asy
       'en',
       'Practical part',
       'Not available yet',
-      'The practical part needs an isolated grading service that is not ready yet. No code is run here.',
+      'This stage has no practical tasks yet, so the result cannot be decided for now. Practical tasks are reviewed by a person, and you wait for that review. No code is run here.',
     ],
     [
       'ar',
       'الجزء العملي',
       'غير متاح بعد',
-      'يحتاج الجزء العملي خدمة تصحيح معزولة لم تجهز بعد. لا يُشغَّل أي كود هنا.',
+      'لا توجد مهام عملية لهذه المرحلة بعد، لذلك لا تُحسم النتيجة الآن. يراجع المهام العملية شخص، وتنتظر هذه المراجعة. لا يُشغَّل أي كود هنا.',
     ],
   ] as const) {
     const practical = card(await render({ locale, state: open() }), title);
