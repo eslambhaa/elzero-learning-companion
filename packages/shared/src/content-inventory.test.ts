@@ -188,24 +188,152 @@ test('the committed Reactjs course has its pinned item counts', () => {
   const data = JSON.parse(readFileSync(file, 'utf8')) as {
     courses: {
       courseKey: string;
+      lessonCount: number;
+      assignmentCount: number;
       assignmentGroups: { firstLesson: number; lastLesson: number }[];
       items: { kind: string; itemKey: string }[];
     }[];
   };
   const re = data.courses.find((course) => course.courseKey === 'reactjs')!;
-  assert.equal(re.items.filter((i) => i.kind === 'lesson').length, 20);
+  // 84 lessons from the official playlist (2026-12-23); the 8 assignments
+  // and 2 groups are the 2026-11-21 elzero.org snapshot.
+  assert.equal(re.lessonCount, 84);
+  assert.equal(re.assignmentCount, 8);
+  assert.equal(re.items.filter((i) => i.kind === 'lesson').length, 84);
   assert.equal(re.items.filter((i) => i.kind === 'assignment').length, 8);
   assert.equal(re.assignmentGroups.length, 2);
   const first = re.assignmentGroups[0]!;
   const last = re.assignmentGroups[1]!;
   assert.deepEqual([first.firstLesson, first.lastLesson], [1, 6]);
   assert.deepEqual([last.firstLesson, last.lastLesson], [7, 10]);
-  for (let order = 11; order <= 20; order += 1) {
+  for (let order = 11; order <= 84; order += 1) {
     assert.ok(
       re.assignmentGroups.every(
         (g) => order < g.firstLesson || order > g.lastLesson,
       ),
     );
+  }
+});
+
+// #41: the Reactjs course from Elzero Web School's YouTube playlist "Learn
+// Reactjs" (PLOORLoXkJA58, 84 videos, read 2026-12-23). Lessons 1-20 keep
+// their elzero.org links; 21-84 link the official video on that playlist.
+test('the committed Reactjs course follows the official playlist', () => {
+  const data = JSON.parse(readFileSync(file, 'utf8')) as {
+    courses: {
+      courseKey: string;
+      sources: { url: string; sourceName: string; retrievedOn: string }[];
+      items: (Record<string, unknown> & {
+        itemKey: string;
+        kind: string;
+        position: number;
+        titleAr: string | null;
+        titleEn: string | null;
+        sources: { url: string; sourceName: string; retrievedOn: string }[];
+      })[];
+    }[];
+  };
+  const re = data.courses.find((course) => course.courseKey === 'reactjs')!;
+  const playlist = 'https://www.youtube.com/playlist?list=PLOORLoXkJA58';
+  assert.deepEqual(
+    re.sources.map((source) => [
+      source.url,
+      source.sourceName,
+      source.retrievedOn,
+    ]),
+    [
+      ['https://elzero.org/courses/reactjs', 'Elzero Web School', '2026-11-21'],
+      [playlist, 'YouTube', '2026-12-23'],
+    ],
+  );
+  // Lessons in position order are reactjs.lesson-01..84.
+  const lessons = re.items
+    .filter((item) => item.kind === 'lesson')
+    .sort((a, b) => a.position - b.position);
+  assert.deepEqual(
+    lessons.map((item) => item.itemKey),
+    Array.from(
+      { length: 84 },
+      (_, index) => `reactjs.lesson-${String(index + 1).padStart(2, '0')}`,
+    ),
+  );
+  // Lessons 21-84 come after lesson 20 and every assignment, in playlist
+  // order.
+  const lastAssignment = Math.max(
+    ...re.items
+      .filter((item) => item.kind === 'assignment')
+      .map((item) => item.position),
+  );
+  const lesson20 = lessons[19]!.position;
+  assert.equal(
+    Math.max(...re.items.map((item) => item.position)),
+    lesson20 + 64,
+  );
+  const videoIds = new Set<string>();
+  for (const [index, item] of lessons.slice(20).entries()) {
+    assert.ok(item.position > lastAssignment, item.itemKey);
+    assert.equal(item.position, lesson20 + index + 1, item.itemKey);
+    assert.equal(item.sources.length, 1, item.itemKey);
+    const [source] = item.sources;
+    assert.equal(source!.sourceName, 'YouTube', item.itemKey);
+    assert.equal(source!.retrievedOn, '2026-12-23', item.itemKey);
+    const match =
+      /^https:\/\/www\.youtube\.com\/watch\?v=([A-Za-z0-9_-]{11})&list=PLOORLoXkJA58$/.exec(
+        source!.url,
+      );
+    assert.ok(match, `${item.itemKey}: ${source!.url}`);
+    assert.ok(!videoIds.has(match[1]!), `${item.itemKey}: repeated video`);
+    videoIds.add(match[1]!);
+    // One title, without the playlist's "Learn Reactjs" prefix.
+    assert.ok(item.titleAr !== null || item.titleEn !== null, item.itemKey);
+    for (const title of [item.titleAr, item.titleEn])
+      assert.ok(
+        title === null || !/Reactjs (?:#|الدرس)\s*\d/.test(title),
+        `${item.itemKey}: ${title}`,
+      );
+  }
+  assert.equal(videoIds.size, 64);
+  // Lessons 1-20 keep their elzero.org lesson pages.
+  for (const item of lessons.slice(0, 20))
+    assert.match(
+      item.sources[0]!.url,
+      /^https:\/\/elzero\.org\/courses\/reactjs\//,
+      item.itemKey,
+    );
+  // Titles, kinds, order and links only: no description-like fields.
+  const allowed = new Set([
+    'itemKey',
+    'kind',
+    'position',
+    'titleAr',
+    'titleEn',
+    'sources',
+    'assignmentGroupKey',
+  ]);
+  const allowedSource = new Set([
+    'url',
+    'sourceName',
+    'retrievedOn',
+    'attributionNote',
+  ]);
+  for (const item of re.items) {
+    assert.deepEqual(
+      Object.keys(item).filter((key) => !allowed.has(key)),
+      [],
+      item.itemKey,
+    );
+    for (const source of item.sources) {
+      assert.deepEqual(
+        Object.keys(source).filter((key) => !allowedSource.has(key)),
+        [],
+        item.itemKey,
+      );
+      assert.equal(
+        (source as { attributionNote?: unknown }).attributionNote,
+        null,
+        item.itemKey,
+      );
+    }
   }
 });
 

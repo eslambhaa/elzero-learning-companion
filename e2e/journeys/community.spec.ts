@@ -3,7 +3,8 @@ import { blockThirdParties, expect, test } from '../support/test';
 
 // AC-22: at 49.9 % Full Track there is no community invitation; at 50 % the
 // invitation shows, and nobody is joined automatically. The seed records
-// 381 and 382 of the 763 items (self-reported lessons first).
+// one item short of half the items and half of them rounded up (413 and 414
+// of the 827 items, self-reported lessons first).
 test('AC-22 no invitation at 49.9 % Full Track, the invitation only at 50 %', async ({
   browser,
 }) => {

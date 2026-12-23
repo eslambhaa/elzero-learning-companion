@@ -223,7 +223,7 @@ test('AC5: cards show the skill colour, Main/Extra badge, description and stated
   const react = card(html, 'reactjs');
   assert.match(react, /var\(--skill-react\)/);
   assert.match(textOf(react), /\bMain\b/);
-  assert.match(textOf(react), new RegExp(`20 lessons ${BULLET} 8 assignments`));
+  assert.match(textOf(react), new RegExp(`84 lessons ${BULLET} 8 assignments`));
   const cli = card(html, 'command-line');
   assert.match(cli, /var\(--skill-cli\)/);
   assert.match(textOf(cli), /\bExtra\b/);

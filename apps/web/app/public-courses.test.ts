@@ -22,5 +22,5 @@ test('public preview follows the approved grouping and includes the full invento
     new Set([...main, ...extra].map((course) => course.courseKey)).size,
     inventory.courses.length,
   );
-  assert.equal(main[3].lessonCount, 20);
+  assert.equal(main[3].lessonCount, 84);
 });

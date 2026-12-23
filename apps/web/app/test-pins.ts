@@ -532,9 +532,10 @@ export const pagesWake = {
     // the health store and the /health/db response schema); again for the
     // #40 round-3 fix (export membership left to each community read) after
     // merging #212; again for #112 112d (drizzle-orm ^0.45.2 in
-    // packages/database) after merging #213
+    // packages/database) after merging #213; again for #41 (the Reactjs
+    // playlist tests in content-inventory.test.ts)
     '../../../packages/':
-      '4430700dbe9903c5b1c520c29123d78c20975163d5ea6fb503b6828d36e92aca',
+      '9bb20ba858903b9ed54f7de71fa9c4036366361b1f8c5d8bfb4739a4fb6d143b',
     '../../../supabase/':
       '4bcc8e6cb20c752fa28e514617aac75b35f1084f64650eeb07d6c9c6b3c155c2',
     // apps/api/ re-taken for #112 112a + 112b (security hooks, log safety,
@@ -551,9 +552,10 @@ export const pagesWake = {
     // (acceptance-map test: E2E spec evidence); again for #112 112e + #42
     // 42f (security-report-docs.test.ts: the report and release gate test);
     // again for its review round 1 (docs test link pattern and reviewed-list
-    // check, planner.test.ts log check on learner fields only)
+    // check, planner.test.ts log check on learner fields only); again for
+    // #41 (the Reactjs playlist in lesson-videos.ts and its lesson test)
     '../../api/':
-      '7890897dde15c3731dee46079ab1fe8543fb0cc2f5a3484bd4fccd92b075e740',
+      'f6d159bccfffbf0fec817582862da118081afabfdbb267ac93147330350e4a72',
     './dashboard/':
       '9a27a2ae201c54854e3af981780b245bd3fbc9d536e726c57dccbc8b3bfa4c87',
     './profile/':
@@ -577,8 +579,9 @@ export const pagesWake = {
   // fix (the export button keeps focus and shows failures as alerts)
   // re-taken for #40 40c (shell.tsx, styles.css, and the lesson and
   // assignment segment layouts that give those pages a title), again for
-  // the 40c phone scroll padding in styles.css, again after merging #213
-  webTree: '9d0c9157de1497e6774ba975f09bda0586b3019b4c99e4a1eaedaee737f23197',
+  // the 40c phone scroll padding in styles.css, again after merging #213;
+  // again for #41 (page.tsx reads the lesson total from the inventory)
+  webTree: '5f7ee6dae08461a08983715c0af043fdf3b4d657af014f731ad56e7a0524d6f0',
 } as const;
 
 /** planner-view.test.ts */

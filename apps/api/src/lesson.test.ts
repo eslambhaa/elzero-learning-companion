@@ -231,12 +231,21 @@ test('previousKey is null on the first lesson', async () => {
   assert.equal(body.nextKey, 'html.lesson-02');
 });
 
-test('no video for command-line and reactjs lessons', async () => {
-  for (const key of ['command-line.lesson-01', 'reactjs.lesson-01']) {
-    const response = await get(key);
-    assert.equal(response.statusCode, 200, key);
-    assert.equal(lessonResponseSchema.parse(response.json()).video, null);
-  }
+test('no video for command-line lessons', async () => {
+  const response = await get('command-line.lesson-01');
+  assert.equal(response.statusCode, 200);
+  assert.equal(lessonResponseSchema.parse(response.json()).video, null);
+});
+
+// #41: Reactjs plays Elzero Web School's "Learn Reactjs" playlist, by lesson
+// number like the other courses.
+test('reactjs lessons play the official Learn Reactjs playlist', async () => {
+  const response = await get('reactjs.lesson-01');
+  assert.equal(response.statusCode, 200, response.body);
+  assert.deepEqual(lessonResponseSchema.parse(response.json()).video, {
+    playlistId: 'PLOORLoXkJA58',
+    index: 1,
+  });
 });
 
 // --- #81b AC8: the learner's completion in the lesson read ---------------------

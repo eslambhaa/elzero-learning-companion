@@ -6,14 +6,14 @@ Inventory taken from the code on 2026-12-23 (branch `abdy/release`).
 
 ## What the app shows from Elzero Web School
 
-| What                    | Where it comes from                                                                                                                            | Where it shows                                                                                        |
-| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| Course titles and order | `content/front-end-development.inventory.json` (8 courses of the Front-End roadmap, snapshot of 2026-11-21), published through `/admin`        | Home page, roadmap, stage pages, dashboard, progress                                                  |
-| Lesson titles and order | Same inventory (437 lessons), published content versions                                                                                       | Stage pages, lesson pages, search                                                                     |
-| Assignment titles       | Same inventory: only the number the page shows ("Assignment 1") and the group's lesson range; no task text                                     | Stage pages, `/assignments/[id]`, the review queue                                                    |
-| Links                   | elzero.org course, lesson, assignment and roadmap pages, and YouTube playlist links, stored with each item                                     | "Open on Elzero Web School" links, the lesson footer, the assessment page                             |
-| Lesson videos           | The official YouTube playlist of each course (`apps/api/src/lesson-videos.ts`), embedded by playlist position with YouTube's IFrame Player API | The lesson page's player (HTML, CSS, JavaScript, SASS, TypeScript, Jest; not Command Line or Reactjs) |
-| Official quiz facts     | Reviewed facts on whether Elzero publishes a test for a stage (#83c); the app links to it and never copies questions                           | `/assessments/[id]`, the stage page                                                                   |
+| What                    | Where it comes from                                                                                                                            | Where it shows                                                                                      |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| Course titles and order | `content/front-end-development.inventory.json` (8 courses of the Front-End roadmap, snapshot of 2026-11-21), published through `/admin`        | Home page, roadmap, stage pages, dashboard, progress                                                |
+| Lesson titles and order | Same inventory (501 lessons), published content versions                                                                                       | Stage pages, lesson pages, search                                                                   |
+| Assignment titles       | Same inventory: only the number the page shows ("Assignment 1") and the group's lesson range; no task text                                     | Stage pages, `/assignments/[id]`, the review queue                                                  |
+| Links                   | elzero.org course, lesson, assignment and roadmap pages, and YouTube playlist links, stored with each item                                     | "Open on Elzero Web School" links, the lesson footer, the assessment page                           |
+| Lesson videos           | The official YouTube playlist of each course (`apps/api/src/lesson-videos.ts`), embedded by playlist position with YouTube's IFrame Player API | The lesson page's player (HTML, CSS, JavaScript, SASS, TypeScript, Jest, Reactjs; not Command Line) |
+| Official quiz facts     | Reviewed facts on whether Elzero publishes a test for a stage (#83c); the app links to it and never copies questions                           | `/assessments/[id]`, the stage page                                                                 |
 
 ## What the repository stores
 
@@ -49,7 +49,7 @@ The lesson page embeds the course's official playlist at the lesson's position w
 
 - YouTube's Terms of Service and the YouTube API Services Terms of Service (with their Developer Policies) allow embedding a video through the embedded player when the uploader has not turned embedding off. The app does not check each video's embed setting ahead of time; a video that refuses embedding shows the unavailable state with the links.
 - The YouTube embed sets YouTube's own cookies on the lesson page (the privacy notice must say so; `www.youtube-nocookie.com` is a possible change).
-- Command Line has no embedded video until its playlist ID is confirmed, and Reactjs has no playlist.
+- Command Line has no embedded video until its playlist ID is confirmed. Reactjs plays Elzero Web School's "Learn Reactjs" playlist (84 videos), which the owner sent on 2026-12-23.
 
 The team read these terms from memory of their usual content, not a fresh copy: the owner (or a lawyer) should read the current versions before a public launch.
 
