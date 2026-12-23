@@ -3,3 +3,17 @@ packages:
   - packages/*
 allowBuilds:
   esbuild: true
+# #112 112d: next 15.5 pins postcss 8.4.31, which has high-severity advisories
+# (GHSA-6g55-p6wh-862q, GHSA-r28c-9q8g-f849) and moderate ones; 8.5.23 is the
+# lowest release that fixes all of them. Remove once next ships a fixed postcss.
+overrides:
+  next>postcss: 8.5.23
+# #40 round 3: `pnpm audit --prod --audit-level high` runs in CI (ci.yml).
+# Exactly one advisory is ignored, the owner-visible exception in
+# docs/security-report.md: zod 3.25.76 (@elzero/shared), GHSA-mrhx-c7xc-m3w5,
+# fixed only in zod 4 (a major upgrade of every shared schema). Request bodies
+# are capped by Fastify's body limit first. Remove this entry with the zod 4
+# upgrade.
+audit:
+  ignore:
+    - GHSA-mrhx-c7xc-m3w5

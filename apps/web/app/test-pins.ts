@@ -128,8 +128,9 @@ export const fileText = {
     'c2421567df90d8e17aba48050564e6f87ff8ec8968ac161398b67c73983c600c',
   './server-preferences.ts':
     'fb04fd4c06b2865c9a7d7537d20ffc5c535856b36c40724667095c6aab8c6631',
+  // re-taken for #40 40c (language buttons named from their visible text)
   './shell.tsx':
-    'b634963a35aa13f4d68cb9286c3ba4912a1a96b1f94b7cee368924ce4e51b46a',
+    '041b0c40c72652ab202ecd109027c73faaea8ca5047c64c39ee17df331cde246',
   './supabase-server.ts':
     '674fba0ae24ebfb1f0b8b1bbc3638d68bb5d3f97339497564117330804ec4cc2',
   './track-cards.tsx':
@@ -143,13 +144,17 @@ export const fileText = {
  * hashes a Buffer, not decoded text; for valid UTF-8 the two values agree.
  */
 export const fileBytes = {
+  // re-taken for #40 40b-40d (@playwright/test, @axe-core/playwright and
+  // autocannon, the approved devDependencies; test:e2e and load:local)
   '../../../package.json':
-    'c20dbf57a589e665b3876a128ab38e08bd553eb3d6ee612a3cc0a8ebeeae4595',
+    'cfba5f9dd4e849130d1e1a39fca5835a55a575ccaa7e57a2f7359f9394c84a0b',
   '../../../packages/database/.env.example':
     '4977fb45040767d0eb79584c57854a96447c7608bb4ca7879c5a20b1617ee064',
   // re-taken for #125 125b: sucrase (the one approved new dependency)
+  // re-taken for #40 40b-40d (the three approved devDependencies) and #112
+  // 112d (drizzle-orm 0.45.2, the postcss override)
   '../../../pnpm-lock.yaml':
-    '6b59087e6042b4e481ed97dd2601ec35994368fb36809e79232535c19067886d',
+    'effd57385b8f25fa6a94569fe455791064f0d29a0b67ec7d8ced123268fa451b',
   '../../api/.env.example':
     '15f6fce8ea52742e2c553fcf708f73d19b662d10b458f38ad160ed81f34fbd1e',
   '../.env.example':
@@ -217,14 +222,17 @@ export const fileBytes = {
     'fb04fd4c06b2865c9a7d7537d20ffc5c535856b36c40724667095c6aab8c6631',
   './server-waking.tsx':
     '24742434dfadfdbd7ba3840a3e28141ec67f7f907243e36cbda7a59bd3c5e001',
+  // re-taken for #40 40c (language buttons named from their visible text)
   './shell.tsx':
-    'b634963a35aa13f4d68cb9286c3ba4912a1a96b1f94b7cee368924ce4e51b46a',
+    '041b0c40c72652ab202ecd109027c73faaea8ca5047c64c39ee17df331cde246',
   // re-taken for 183c, then for #117 117b after merging #204 (the placement
   // practical section, before the 183c section), then for 183d (the console
   // output section, last)
   // re-taken for #41 41b (check and review results) after merging #207
+  // re-taken for #40 40c (the accessibility section, last), again for its
+  // phone scroll padding below the sticky top bar (2.4.11, Shift+Tab)
   './styles.css':
-    '25f24e975c54643c976ebae672ef7cbf73d0b913d2c4e8dc2f26192e20bd30ec',
+    '084e77c51c1c0708af3b0e1c3058ad580d480a784ab4198200f3fb67e47165b3',
   './supabase-server.ts':
     '674fba0ae24ebfb1f0b8b1bbc3638d68bb5d3f97339497564117330804ec4cc2',
   './track-cards.tsx':
@@ -500,10 +508,14 @@ export const pagesWake = {
    * aside), by relative path and bytes
    */
   trees: {
-    // re-taken for #42 42c + 42e (uptime.yml, beta-report.md issue template),
-    // again for the #42 round-2 fix (uptime.yml actions pinned to commit SHAs)
+    // re-taken for #40 40b/40c (the new e2e workflow), again for its round-2
+    // step that prints the failed tests' page snapshots, and again for its
+    // actions pinned to commit SHAs; re-taken for #42 42c + 42e (uptime.yml,
+    // beta-report.md issue template), again for the #42 round-2 fix
+    // (uptime.yml actions pinned to commit SHAs); again for #40 round 3
+    // (both merged, and the checks workflow's pnpm audit step)
     '../../../.github/':
-      'b64c0164e7faf4b9e962929507c88475ce7061b6341878f9b4a4d7ac9fe36c68',
+      '09407ef3181fb5ba4ec24100753d3d7e755d39af9eb24094882d7b011b270142',
     // packages/ and apps/api/ re-taken for #187 187c (lesson instance);
     // packages/ again for the 187c review fix (stage check first); both
     // again for #125 125a (JavaScript exercises, 0041) after merging #206.
@@ -518,9 +530,10 @@ export const pagesWake = {
     // again for #42 42a + 42c (official-claim check in the content inventory,
     // the health store and the /health/db response schema); again for the
     // #40 round-3 fix (export membership left to each community read) after
-    // merging #212
+    // merging #212; again for #112 112d (drizzle-orm ^0.45.2 in
+    // packages/database) after merging #213
     '../../../packages/':
-      '5f09638f250e740c64d4a8a1c44125837648acd1bf622c180377fcc0f7cdb7d8',
+      '4430700dbe9903c5b1c520c29123d78c20975163d5ea6fb503b6828d36e92aca',
     '../../../supabase/':
       '4bcc8e6cb20c752fa28e514617aac75b35f1084f64650eeb07d6c9c6b3c155c2',
     // apps/api/ re-taken for #112 112a + 112b (security hooks, log safety,
@@ -533,9 +546,10 @@ export const pagesWake = {
     // for #42 42b + 42c (GET /health/db and the ops script and docs tests);
     // again for the #42 round-2 fix (child environment, cleanup and SHA-pin
     // tests); again after merging #212 into #40 (both app.ts options,
-    // GET /health/db in the route authz matrix)
+    // GET /health/db in the route authz matrix); again for #40 round 3
+    // (acceptance-map test: E2E spec evidence)
     '../../api/':
-      'f7645dec6578a524c499a1077c09aba23030669b749ac5c5a73702affa887237',
+      'e33ddd48de84cdfdb12b360b35be6fbfbcadbb06141743ec2706e73d689c2224',
     './dashboard/':
       '9a27a2ae201c54854e3af981780b245bd3fbc9d536e726c57dccbc8b3bfa4c87',
     './profile/':
@@ -557,7 +571,10 @@ export const pagesWake = {
   // React path), then for #40 40f (data-export.ts, data-export-button.tsx,
   // data-export/route.ts and the settings export row), then for its round-2
   // fix (the export button keeps focus and shows failures as alerts)
-  webTree: '4816bc4a0d07674bfbce6ff7c66a9641f515d9e4105c0a2953c5be85fe710593',
+  // re-taken for #40 40c (shell.tsx, styles.css, and the lesson and
+  // assignment segment layouts that give those pages a title), again for
+  // the 40c phone scroll padding in styles.css, again after merging #213
+  webTree: '9d0c9157de1497e6774ba975f09bda0586b3019b4c99e4a1eaedaee737f23197',
 } as const;
 
 /** planner-view.test.ts */
@@ -610,8 +627,9 @@ export const profileWake = {
     // re-taken for #41 41b (check and review results) after merging #207
     './admin/':
       'b3a6271ddd37df5741152a188e13c9b765ec46dc3967af30ab35231e587be385',
+    // re-taken for #40 40c (learn/[lesson]/layout.tsx, the page title)
     './learn/':
-      'd0fe9dd91ed1912344508cc7ae9d4fee96acde94611952e3165276fb0a9c3ce9',
+      '757477080fb3b36d655c476240faf029bb6b1b8d86da869a4d42d612e03b5c17',
     './onboarding/':
       '5b36f5e48a510d0254fe703d4a5c5835f309ccc3d2d35fcd31f3c102f2f57f26',
     // re-taken for 183c

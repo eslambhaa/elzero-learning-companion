@@ -46,7 +46,11 @@ test('40a: every evidence file exists and holds the quoted test name', () => {
     const items = row.evidence.split('<br>').map((item) => item.trim());
     assert.ok(items.length > 0 && items[0] !== '', `${row.id} has evidence`);
     for (const item of items) {
-      const match = /^`([^`]+\.test\.ts)` — "(.+)"$/.exec(item);
+      // A unit or integration test (`.test.ts`), or, from #40 round 3, an
+      // E2E journey or check of the Playwright job (`.spec.ts` under e2e/).
+      const match = /^`((?:e2e\/[^`]+\.spec|[^`]+\.test)\.ts)` — "(.+)"$/.exec(
+        item,
+      );
       assert.ok(match, `${row.id}: "${item}" is \`file\` — "name"`);
       const [, file, name] = match;
       assert.ok(existsSync(new URL(file, root)), `${row.id}: ${file} exists`);
@@ -72,6 +76,21 @@ test('40a: a status is covered, or partial / GAP naming an open issue', () => {
   }
   const gaps = rows.filter((row) => row.status !== 'covered');
   assert.ok(gaps.length < rows.length / 2, 'most criteria are covered');
+});
+
+test('40 round 3: the E2E journeys back their criteria, and an e2e/ file is a spec', () => {
+  const e2e = rows.filter((row) => row.evidence.includes('`e2e/'));
+  for (const id of ['AC-01', 'AC-03', 'AC-12', 'AC-17', 'AC-27'])
+    assert.ok(
+      e2e.some((row) => row.id === id),
+      `${id} names an E2E journey`,
+    );
+  for (const row of e2e)
+    for (const [, file] of row.evidence.matchAll(/`(e2e\/[^`]+)`/g))
+      assert.match(file, /^e2e\/(journeys|a11y)\/[a-z0-9-]+\.spec\.ts$/);
+  // A browser journey proves its criterion only with a real test in it:
+  // the not-seedable fixme journeys are never evidence.
+  assert.ok(!e2e.some((row) => row.evidence.includes('not-seedable')));
 });
 
 test('40a: AC-16 points at the deletion procedure, which exists', () => {

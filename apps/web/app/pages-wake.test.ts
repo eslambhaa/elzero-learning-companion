@@ -2860,6 +2860,10 @@ const profileGap = `/* The partial-failure banner: the page's 1.25rem grid gap a
 
 `;
 const gapPages = ['achievements-page', 'planner-page', 'settings-page'];
+const header183d =
+  "/* The JavaScript check's console output: a pre keeps the browser's own";
+const header40c =
+  '/* Accessibility checks, part 40c of issue 40 (WCAG 2.2 AA and the phone';
 const header183c = '\n/* Partial-failure banner on the other grid pages';
 
 test('C4: styles.css is the stylesheet as it was, apart from the profile rule and the new last section', () => {
@@ -2889,11 +2893,16 @@ test('C4: the profile rule closes the 85d section, right before the #179 section
 
 test('C4: the 183c section (last but for 183d\u2019s), its header without an issue number, has one rule per grid page that drops the banner\u2019s top margin', () => {
   const styles = read('./styles.css');
-  // 183d appends its own section after this one (D5), so this one ends there.
+  // 183d appends its own section after this one (D5), so this one ends there
+  // (and #40 40c's comes after 183d's).
   const at = styles.indexOf(header183c);
   assert.ok(at > 0 && styles.indexOf(header183c, at + 1) < 0, 'once');
-  const end = styles.lastIndexOf('\n/*');
+  const end = styles.indexOf('\n/*', at + 1);
   assert.ok(end > at, 'the 183d section follows');
+  assert.ok(
+    styles.slice(end + 1).startsWith(header183d),
+    'the next section is 183d\u2019s',
+  );
   const section = styles.slice(at + 1, end + 1);
   const close = section.indexOf('*/');
   assert.ok(close > 0, 'a header comment');
@@ -3543,13 +3552,24 @@ test('D5: the JavaScript check revokes its blob URL on the timeout path too (125
   assert.equal(src.split('URL.revokeObjectURL(url)').length - 1, 2, 'twice');
 });
 
-const header183d =
-  "/* The JavaScript check's console output: a pre keeps the browser's own";
-test('D5: the stylesheet ends with one 183d section, its header without an issue number, holding only the console output margin', () => {
+test('D5: the 183d section, its header without an issue number, holding only the console output margin, is followed only by #40 40c\u2019s', () => {
   const styles = read('./styles.css');
-  const at = styles.lastIndexOf('\n/*');
-  const section = styles.slice(at + 1);
-  assert.ok(section.startsWith(header183d), 'the 183d section is last');
+  // #40 40c appends its own section right after this one, so this one ends
+  // at the next header and that header is 40c's.
+  const at = styles.indexOf(header183d) - 1;
+  assert.ok(at > 0 && styles[at] === '\n', 'the 183d section starts a line');
+  const next = styles.indexOf('\n/*', at + 1);
+  assert.ok(next > at, 'a section follows');
+  assert.ok(
+    styles.slice(next + 1).startsWith(header40c),
+    'the 40c section follows',
+  );
+  assert.equal(
+    styles.lastIndexOf('\n/*'),
+    next,
+    'the 40c section is the last one',
+  );
+  const section = styles.slice(at + 1, next + 1);
   assert.equal(styles.split(header183d).length - 1, 1, 'once');
   const close = section.indexOf('*/');
   assert.doesNotMatch(section.slice(0, close), /\(#/, 'no (#n) in the header');
