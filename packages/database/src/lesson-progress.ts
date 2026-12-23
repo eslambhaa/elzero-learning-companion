@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import type { Database } from './index.js';
+import { lessonInstance, lessonInstancePattern } from './lesson-instance.js';
 import { evaluateStageAccess } from './stage-access.js';
 
 export type LessonCompletion = {
@@ -14,7 +15,7 @@ export type LessonProgressResult =
       record: LessonCompletion;
       stageAccess: 'available' | 'unknown';
     }
-  | { outcome: 'not_found' | 'locked' | 'key_conflict' };
+  | { outcome: 'not_found' | 'locked' | 'key_conflict' | 'lesson_changed' };
 
 type Recorded =
   | { outcome: 'not_found' | 'key_conflict' }
@@ -39,15 +40,24 @@ export function createLessonProgressStore(db: Database) {
     // learner; only the recorder runs as the API role. Only a locked stage is
     // refused: a stage with no reviewed rule (unknown) is recorded, as the
     // lesson read, notes and code drafts allow it. The item id stays here.
+    // `instance`, when given, is the one the lesson read handed out: if the
+    // key now names another published item, nothing is checked or written
+    // and the caller is told the lesson changed (#187 item 3).
     async complete(
       userId: string,
       lessonKey: string,
       idempotencyKey: string,
+      instance?: string,
     ): Promise<LessonProgressResult> {
       if (typeof userId !== 'string' || !uuid.test(userId))
         throw new Error('Invalid learner id.');
       if (typeof idempotencyKey !== 'string' || !key.test(idempotencyKey))
         throw new Error('Invalid idempotency key.');
+      if (
+        instance !== undefined &&
+        (typeof instance !== 'string' || !lessonInstancePattern.test(instance))
+      )
+        throw new Error('Invalid lesson instance.');
       if (
         typeof lessonKey !== 'string' ||
         lessonKey.length > 100 ||
@@ -65,6 +75,8 @@ export function createLessonProgressStore(db: Database) {
           );
         const lesson = resolved?.result;
         if (!lesson) return { outcome: 'not_found' };
+        if (instance !== undefined && instance !== lessonInstance(lesson.id))
+          return { outcome: 'lesson_changed' };
 
         const claims = JSON.stringify({ sub: userId, role: 'authenticated' });
         await tx.execute(sql`set local role authenticated`);

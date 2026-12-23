@@ -5,7 +5,6 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { createElement, type FC, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { AppRouterContext } from 'next/dist/shared/lib/app-router-context.shared-runtime';
 
 // #187 item 3 (job 187c). Spec: .abdy/jobs/81/spec-final.md L1; test list in
 // .abdy/jobs/187c/tests.md. Contract:
@@ -20,12 +19,13 @@ import { AppRouterContext } from 'next/dist/shared/lib/app-router-context.shared
 //   complete(lessonKey, attempt, account, instance) with an instance and with
 //   exactly three arguments without one.
 // - completeErrors.lessonChanged in en and ar; CompletionMessage({ locale,
-//   state, reload? }) shows the `reload` node inside its message only for
-//   lessonChanged.
-// - learn/[lesson]/lesson-reload.tsx exports LessonReload({ locale }): one
-//   <button type="button"> that calls router.refresh().
-// - page.tsx keys LessonView by the lesson key and its instance, and passes
-//   reloadLesson={<LessonReload locale={locale} />}.
+//   state }) shows, only for lessonChanged, one <button type="button"
+//   class="lesson-button"> after the copy that reloads the page
+//   (window.location.reload()); text.reloadPage in en and ar.
+//   lesson-view.tsx and page.tsx keep their import sets (pinned elsewhere),
+//   so the reload is a full page load rather than router.refresh().
+// - page.tsx keys LessonView by the lesson key and its instance, so a read
+//   of a new publication starts the view over.
 
 const read = (path: string) =>
   readFileSync(new URL(path, import.meta.url), 'utf8');
@@ -314,11 +314,11 @@ const changedCopy = {
   en: 'This lesson was updated since you opened it. Reload the page, then mark it again. Nothing was recorded.',
   ar: 'تم تحديث هذا الدرس بعد فتحه. أعد تحميل الصفحة ثم علّمه مرة أخرى. لم يُسجَّل شيء.',
 } as const;
-const reloadStub = createElement(
-  'button',
-  { type: 'button', className: 'reload-stub' },
-  'Reload stub',
-);
+const reloadLabel = {
+  en: 'Reload the page',
+  ar: 'أعد تحميل الصفحة',
+} as const;
+const buttonsIn = (html: string) => html.match(/<button\b[^>]*>/g) ?? [];
 
 test('187c AC2: the controller sends its instance as the fourth argument, and exactly three without one', async () => {
   const create = await exported<Create>(VIEW, 'createCompletion');
@@ -352,7 +352,7 @@ test('187c AC2: the controller sends its instance as the fourth argument, and ex
   }
 });
 
-test('187c AC5: lessonChanged keeps the button idle, announces nothing and shows its copy with the reload control, in both languages', async () => {
+test('187c AC5: lessonChanged keeps the button idle, announces nothing and shows its copy with a Reload button, in both languages', async () => {
   const create = await exported<Create>(VIEW, 'createCompletion');
   const Button = await exported<Component>(VIEW, 'CompletionButton');
   const Message = await exported<Component>(VIEW, 'CompletionMessage');
@@ -381,114 +381,77 @@ test('187c AC5: lessonChanged keeps the button idle, announces nothing and shows
         button,
       );
     assert.equal(announced?.[1], '', 'nothing is announced as recorded');
-    const message = renderPart(Message, { locale, state, reload: reloadStub });
+    const message = renderPart(Message, { locale, state });
     const region =
       /<div class="lesson-complete-message" role="status">([\s\S]*)<\/div>$/.exec(
         message,
       );
     assert.ok(region, 'one message region');
-    assert.ok(
-      textOf(region[1]!).startsWith(changedCopy[locale]),
-      `${locale}: ${textOf(region[1]!)}`,
+    assert.equal(
+      textOf(region[1]!),
+      `${changedCopy[locale]} ${reloadLabel[locale]}`,
+      locale,
     );
-    assert.match(region[1]!, /<button type="button" class="reload-stub">/);
+    const buttons = buttonsIn(region[1]!);
+    assert.equal(buttons.length, 1, 'one Reload button');
+    assert.match(buttons[0]!, /type="button"/);
+    assert.match(buttons[0]!, /class="lesson-button"/);
+    assert.doesNotMatch(buttons[0]!, /\bdisabled\b|aria-disabled/);
+    const label = /<button\b[^>]*>([\s\S]*?)<\/button>/.exec(region[1]!);
+    assert.equal(textOf(label?.[1] ?? ''), reloadLabel[locale]);
     assert.match(region[1]!, /<svg\b[^>]*aria-hidden="true"/);
     assert.doesNotMatch(region[1]!, /<a\b/, 'no link');
   }
 });
 
-test('187c AC5: the reload control shows only for lessonChanged, and the message holds without one', async () => {
+test('187c AC5: the Reload button shows only for lessonChanged', async () => {
   const Message = await exported<Component>(VIEW, 'CompletionMessage');
-  for (const error of [
-    null,
-    'failed',
-    'conflict',
-    'accountChanged',
-    'unauthenticated',
-  ]) {
-    const html = renderPart(Message, {
-      locale: 'en',
-      state: { status: 'idle', error, announce: false },
-      reload: reloadStub,
-    });
-    assert.doesNotMatch(html, /reload-stub/, String(error));
-  }
-  const bare = renderPart(Message, {
-    locale: 'en',
-    state: { status: 'idle', error: 'lessonChanged', announce: false },
-  });
-  assert.equal(textOf(bare), changedCopy.en);
+  for (const locale of ['en', 'ar'] as const)
+    for (const error of [
+      null,
+      'failed',
+      'conflict',
+      'locked',
+      'notFound',
+      'rateLimited',
+      'accountChanged',
+      'unauthenticated',
+    ]) {
+      const html = renderPart(Message, {
+        locale,
+        state: { status: 'idle', error, announce: false },
+      });
+      assert.equal(buttonsIn(html).length, 0, `${locale} ${String(error)}`);
+      assert.ok(!html.includes(reloadLabel[locale]));
+    }
 });
 
-test('187c AC5: completeErrors.lessonChanged is the spec copy in en and ar', () => {
+test('187c AC5: the Reload button reloads the page, from the press alone', () => {
+  const code = read('./learn/[lesson]/lesson-view.tsx');
+  const message = code.slice(
+    code.indexOf('export function CompletionMessage('),
+    code.indexOf('const noCompletion'),
+  );
+  assert.match(message, /onClick=\{\(\)\s*=>\s*window\.location\.reload\(\)\}/);
+  assert.equal(
+    [...code.matchAll(/location\.reload\(/g)].length,
+    1,
+    'reloaded only from the button',
+  );
+  assert.match(message, /\{t\.reloadPage\}/);
+});
+
+test('187c AC5: completeErrors.lessonChanged is the spec copy and reloadPage the label, in en and ar', () => {
   const view = read('./learn/[lesson]/lesson-view.tsx');
   const block = /\nconst text = \{[\s\S]*?\n\};\n/.exec(view)?.[0] ?? '';
-  const values = [
-    ...block.matchAll(/\n\s*lessonChanged:\s*\n?\s*(?:'([^']*)'|"([^"]*)")/g),
-  ].map((match) => match[1] ?? match[2]);
-  assert.deepEqual(values, [changedCopy.en, changedCopy.ar]);
-});
-
-// --- the reload control --------------------------------------------------------------
-
-const router = {
-  back: () => undefined,
-  forward: () => undefined,
-  refresh: () => undefined,
-  push: () => undefined,
-  replace: () => undefined,
-  prefetch: () => undefined,
-};
-
-test('187c AC5: LessonReload is one labelled button in each language that refreshes the route', async () => {
-  const LessonReload = await exported<Component>(
-    './learn/[lesson]/lesson-reload',
-    'LessonReload',
-  );
-  const labels = new Set<string>();
-  for (const locale of ['en', 'ar'] as const) {
-    const html = clean(
-      renderToStaticMarkup(
-        createElement(
-          AppRouterContext.Provider,
-          { value: router as never },
-          createElement(LessonReload as FC<Record<string, unknown>>, {
-            locale,
-          }),
-        ),
+  const values = (name: string) =>
+    [
+      ...block.matchAll(
+        new RegExp(`\\n\\s*${name}:\\s*\\n?\\s*(?:'([^']*)'|"([^"]*)")`, 'g'),
       ),
-    );
-    const buttons = html.match(/<button\b[^>]*>/g) ?? [];
-    assert.equal(buttons.length, 1, html);
-    assert.match(buttons[0]!, /type="button"/);
-    assert.doesNotMatch(buttons[0]!, /\bdisabled\b/);
-    const label = textOf(html);
-    assert.ok(label.length > 0, `${locale}: a visible label`);
-    labels.add(label);
-  }
-  assert.equal(labels.size, 2, 'the label is translated');
-  const source = read('./learn/[lesson]/lesson-reload.tsx');
-  assert.match(source, /^\s*['"]use client['"]/);
-  assert.match(
-    source,
-    /import\s*\{[^}]*\buseRouter\b[^}]*\}\s*from\s*'next\/navigation'/,
-  );
-  assert.match(source, /router\.refresh\(\)/);
-  assert.doesNotMatch(source, /location\.reload|\bfetch\(|console\./);
-});
-
-test('187c AC5: the reload button inside the message is styled like its link, with the shared focus ring', () => {
-  const css = read('./styles.css');
-  const rule = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].find(([, selector]) =>
-    selector!
-      .split(',')
-      .some((one) => one.trim() === '.lesson-complete-message button'),
-  );
-  assert.ok(rule, 'a .lesson-complete-message button rule');
-  assert.match(rule[2]!, /color:\s*inherit/);
-  assert.match(rule[2]!, /font-weight:\s*600/);
-  assert.doesNotMatch(rule[2]!, /#[0-9a-f]{3,8}\b/i, 'no hex colour');
-  assert.doesNotMatch(rule[2]!, /outline:\s*(none|0)/, 'the focus ring stays');
+    ].map((match) => match[1] ?? match[2]);
+  assert.deepEqual(values('lessonChanged'), [changedCopy.en, changedCopy.ar]);
+  assert.deepEqual(values('reloadPage'), [reloadLabel.en, reloadLabel.ar]);
 });
 
 // --- the page and the workspace wiring ---------------------------------------------
@@ -502,16 +465,10 @@ test('187c: the workspace gives createCompletion the lesson instance', () => {
   const create = workspace.match(/createCompletion\(\{[\s\S]*?\}\)/)?.[0] ?? '';
   assert.match(create, /\binstance\b/);
   assert.match(workspace, /lesson\.lesson\.instance/);
-  assert.match(workspace, /<CompletionMessage\b[^>]*\breload=\{reloadLesson\}/);
 });
 
-test('187c: page.tsx keys the view by the lesson key and instance, and passes the reload control', () => {
+test('187c: page.tsx keys the view by the lesson key and instance', () => {
   const page = read('./learn/[lesson]/page.tsx');
-  assert.match(
-    page,
-    /import\s*\{\s*LessonReload\s*\}\s*from\s*'\.\/lesson-reload'/,
-  );
-  assert.match(page, /reloadLesson=\{<LessonReload locale=\{locale\} \/>\}/);
   assert.match(page, /\.lesson\.instance/);
   // The key still starts from the lesson key, so another lesson remounts too.
   assert.match(page, /\bkey=\{[^}]*\bkey\b/);
@@ -563,7 +520,6 @@ test('187c: a republished lesson (new instance) renders a fresh, idle button', a
             complete: stub.complete,
           },
           group: null,
-          reloadLesson: reloadStub,
         }),
       ),
     );
@@ -571,10 +527,9 @@ test('187c: a republished lesson (new instance) renders a fresh, idle button', a
       html,
       /class="lesson-button lesson-complete"[^>]*data-status="idle"/,
     );
-    assert.doesNotMatch(
-      html,
-      /reload-stub/,
-      'no reload control before an error',
+    assert.ok(
+      !html.includes(reloadLabel[locale]),
+      'no Reload button before an error',
     );
     assert.ok(!html.includes(INSTANCE), 'the instance is not in the markup');
   }

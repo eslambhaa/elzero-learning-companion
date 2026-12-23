@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import type { Database } from './index.js';
+import { lessonInstance } from './lesson-instance.js';
 import { evaluateStageAccess } from './stage-access.js';
 
 type Titles = { titleAr: string | null; titleEn: string | null };
@@ -12,6 +13,8 @@ export type LessonRead = {
   };
   course: Titles & { key: string };
   outline: (Titles & { key: string; completed: boolean })[];
+  /** The opaque mark of the published item (#187 item 3); never an id. */
+  instance: string;
 };
 export type LessonReadResult =
   { outcome: 'ok'; lesson: LessonRead } | { outcome: 'not_found' | 'locked' };
@@ -104,6 +107,7 @@ export function createLessonStore(db: Database) {
               titleEn: item.titleEn,
               completed: completedAt.has(item.id),
             })),
+            instance: lessonInstance(found.lesson.id),
           },
         };
       });
