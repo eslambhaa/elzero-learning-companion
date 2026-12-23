@@ -2285,16 +2285,17 @@ const unchanged: Record<string, string> = {
     'beb0f4140bd9537fe209816488fef77859ac9988fce7ae288b39c19cb67ab06a',
   './admin/reason-field.tsx':
     '6252fcc4e5609fce75c6d9569121b922a5fdb22d2b7a1ed325828b6f1e4d343a',
+  // re-taken for #124
   './admin/admin-nav.tsx':
-    '67f55726e6414ecf3e50af1656a66be11ebffd761fb9eac2486e6d5a4731208d',
+    '4de034cbe14f08a5633c74756ebe206f821c003b736632383f934bcdf32eb3c4',
   // re-taken for admin-unpublish
   './admin/copy.ts':
     'e72eadbddfa718a00780f75add6d2c6071dd07f4a37622fe78a8ff3f0a1c7925',
   './admin/reviews-copy.ts':
     'bae7ff5ac69031e77fb1e88ed542208b580ad3315008005ed8d4c808ecd707a9',
-  // re-taken for admin-unpublish and #123 web, then for #84c (planner web)
+  // re-taken for admin-unpublish and #123 web, then for #84c (planner web) and #124
   './api-client.ts':
-    'e63e6fd357d87e18d60af021c902255fb0797c93740426e64575182152dd43a4',
+    'c1f67283d9cd00cca201435ac9786380a74ede03e96cc9b20d75e9b7171c2080',
   './supabase-server.ts':
     '674fba0ae24ebfb1f0b8b1bbc3638d68bb5d3f97339497564117330804ec4cc2',
   './server-preferences.ts':

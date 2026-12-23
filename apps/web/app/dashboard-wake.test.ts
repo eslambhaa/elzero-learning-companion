@@ -519,7 +519,8 @@ test('AC2: api-client.ts changes only by wakeProbeTimeoutMs, probeApi and the he
   assert.ok(decls.has('removeContentVersion'), 'removeContentVersion');
   decls.delete('removeContentVersion');
   // #84c Part B adds the planner reads and writes and their two parsers.
-  // #123 Part B adds the five friend challenge calls and their path helper.
+  // #123 Part B adds the five friend challenge calls and their path helper;
+  // #124 Part B adds the showcase and moderation functions and their types.
   for (const name of [
     'getWeek',
     'getReviewSchedule',
@@ -534,6 +535,23 @@ test('AC2: api-client.ts changes only by wakeProbeTimeoutMs, probeApi and the he
     'acceptFriendChallenge',
     'declineFriendChallenge',
     'cancelFriendChallenge',
+    'showcasePageSize',
+    'getShowcase',
+    'getMyShowcase',
+    'publishShowcase',
+    'unpublishShowcase',
+    'reportShowcaseEntry',
+    'ModerationError',
+    'ModerationResult',
+    'moderationCodes',
+    'moderationRequest',
+    'withModerationId',
+    'moderationPageSize',
+    'getModerationQueue',
+    'moderateReport',
+    'getModerationHolds',
+    'restoreEntry',
+    'liftSuspension',
   ]) {
     assert.ok(decls.has(name), `${name} is declared`);
     decls.delete(name);
@@ -543,8 +561,9 @@ test('AC2: api-client.ts changes only by wakeProbeTimeoutMs, probeApi and the he
   assert.equal(entries.length, 141, 'no declaration added or removed');
   assert.equal(
     sha(JSON.stringify(entries)),
-    // re-taken for #123 (friend challenges web)
-    'aa094c9095d0164ec1d52a0fdeb008181d0219c37ea70200c3f069f8b6852d2a',
+    // re-taken for #123 (friend challenges web) and #124: CommunityError and
+    // communityCodes gain the challenge and showcase codes.
+    '39e01a5a0bea44b821139925fb9d31346c029d50315176209e1ab150f53663af',
     'every other declaration is byte for byte the main one',
   );
   const names = imports(client).filter(
@@ -563,6 +582,18 @@ test('AC2: api-client.ts changes only by wakeProbeTimeoutMs, probeApi and the he
         '@elzero/shared:friendChallengeCreatedSchema',
         '@elzero/shared:friendChallengesResponseSchema',
         '@elzero/shared:type FriendChallengesResponse',
+        // #124 Part B
+        '@elzero/shared:showcaseListResponseSchema',
+        '@elzero/shared:showcaseMineResponseSchema',
+        '@elzero/shared:showcasePublishResponseSchema',
+        '@elzero/shared:type ShowcaseListResponse',
+        '@elzero/shared:type ShowcaseMineResponse',
+        '@elzero/shared:moderationActionResponseSchema',
+        '@elzero/shared:moderationHoldsResponseSchema',
+        '@elzero/shared:moderationQueueResponseSchema',
+        '@elzero/shared:type ModerationAction',
+        '@elzero/shared:type ModerationHoldsResponse',
+        '@elzero/shared:type ModerationQueueResponse',
       ].includes(pair),
   );
   assert.equal(

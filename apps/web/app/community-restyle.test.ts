@@ -569,6 +569,30 @@ test('AC25: every existing key keeps its value (the copy change is additive only
   for (const locale of locales) {
     for (const key of topKeys) delete before[locale][key];
     delete before[locale].friends.scopeNote;
+    // Re-taken for #124: the showcase keys are additive too; the hash below
+    // is unchanged.
+    const added = before[locale] as unknown as Record<
+      string,
+      Record<string, string>
+    >;
+    for (const key of ['showcase', 'myShowcase', 'suspended'])
+      delete added[key];
+    for (const key of [
+      'showcasePublished',
+      'showcaseUnpublished',
+      'showcaseReported',
+    ])
+      delete added.notices![key];
+    for (const key of [
+      'community_not_joined',
+      'community_suspended',
+      'showcase_not_eligible',
+      'showcase_entry_not_found',
+      'showcase_removed',
+      'showcase_hidden',
+      'showcase_on_hold',
+    ])
+      delete added.errors![key];
     // #123 Part B: the challenge copy is new too.
     const added123 = before[locale] as unknown as Record<string, unknown> & {
       notices: Record<string, string>;
@@ -617,10 +641,11 @@ test('AC1: the page source keeps its reads, branches, actions and friends wiring
     page,
     /if \(!status\.data\.invitation_eligible && !status\.data\.joined\)/,
   );
+  // Re-taken for #124: the showcase and the mine list join the members' reads.
   assert.match(
     page,
     // #123 Part B: the challenges read joins the same batch.
-    /Promise\.all\(\[\s*getLeaderboard\(\),\s*status\.data\.joined \? getFriends\(\) : Promise\.resolve\(null\),\s*status\.data\.joined \? getFriendChallenges\(\) : Promise\.resolve\(null\),?\s*\]\)/,
+    /Promise\.all\(\[\s*getLeaderboard\(\),\s*status\.data\.joined \? getFriends\(\) : Promise\.resolve\(null\),\s*status\.data\.joined \? getFriendChallenges\(\) : Promise\.resolve\(null\),\s*status\.data\.joined \? getShowcase\(offset\) : Promise\.resolve\(null\),\s*status\.data\.joined \? getMyShowcase\(\) : Promise\.resolve\(null\),?\s*\]\)/,
   );
   for (const [key, action] of [
     ['join', 'joinAction'],
@@ -636,6 +661,10 @@ test('AC1: the page source keeps its reads, branches, actions and friends wiring
     ['block', 'blockAction'],
     ['unblock', 'unblockAction'],
     ['report', 'reportAction'],
+    // #124
+    ['publishShowcase', 'publishShowcaseAction'],
+    ['unpublishShowcase', 'unpublishShowcaseAction'],
+    ['reportShowcase', 'reportShowcaseAction'],
     // #123 Part B.
     ['loadChallenges', 'loadChallengesAction'],
     ['challenge', 'challengeAction'],
@@ -664,12 +693,15 @@ test('AC1: signed in, the page reads the status, then the leaderboard and (membe
   const cases: [Api, string[]][] = [
     [
       { status: member },
+      // Re-taken for #124: members also read the showcase and the mine list.
       [
         'GET /v1/community',
         // #123 Part B.
         'GET /v1/community/challenges',
         'GET /v1/community/friends',
         'GET /v1/community/leaderboard',
+        'GET /v1/community/showcase',
+        'GET /v1/community/showcase/mine',
       ],
     ],
     [
@@ -1296,7 +1328,8 @@ test('AC2: the views keep their props, run/act logic, focus effect and alias fie
     view,
     // #123 Part B adds challenges (no default: left out, no Challenges
     // section, so the #34 renders without it stay as they were).
-    /export function CommunityView\(\{\s*locale,\s*status,\s*rows,\s*actions,\s*friends = null,\s*challenges,?\s*\}/,
+    // Re-taken for #124: the showcase props follow challenges.
+    /export function CommunityView\(\{\s*locale,\s*status,\s*rows,\s*actions,\s*friends = null,\s*challenges,\s*showcase,\s*showcaseOffset = 0,\s*myShowcase,?\s*\}/,
   );
   assert.match(
     view,
@@ -1360,7 +1393,9 @@ test('AC28: one h1, an h2 per card, no skipped heading level, every icon hidden,
     assert.doesNotMatch(html, /\btabindex="[1-9]/i, `${locale} ${name}`);
   }
   const h2s = (html: string) => headings(html).filter((l) => l === 2).length;
-  assert.equal(h2s((await renderPage('en', { status: member })).result), 4);
+  // Re-taken for #124: a member page adds the showcase and the
+  // your-projects cards.
+  assert.equal(h2s((await renderPage('en', { status: member })).result), 6);
   assert.equal(h2s((await renderPage('en', { status: invited })).result), 2);
   assert.equal(
     h2s((await renderPage('en', { status: lockedStatus })).result),
@@ -1480,12 +1515,12 @@ test('AC26: aliases stay in a classless <bdi dir="ltr">, numbers keep Intl witho
 
 // Digests of files AC 2 and AC 31 keep unedited, as on abdy/85b (4eaabc5).
 const unchanged: Record<string, string> = {
-  // re-taken for #123 (friend challenges web)
+  // re-taken for #123 (friend challenges web) and #124
   './community/actions.ts':
-    '3dd379af4386b81c5257ec19d5cb61e03f67050746a2e49ce377732c22224d6d',
-  // re-taken for admin-unpublish and #123 web, then for #84c (planner web)
+    'ca20ad2b5933f24eb53bc762c8bcf295a69ef8ecf120e7572925462853b57a28',
+  // re-taken for admin-unpublish and #123 web, then for #84c (planner web) and #124
   './api-client.ts':
-    'e63e6fd357d87e18d60af021c902255fb0797c93740426e64575182152dd43a4',
+    'c1f67283d9cd00cca201435ac9786380a74ede03e96cc9b20d75e9b7171c2080',
   './content.ts':
     '8950b6dd696c31c172e303e9fb14814669f2c7b94f7c9483988909ea94f945c0',
   './page-content.tsx':
@@ -1517,10 +1552,16 @@ test('AC31: actions.ts keeps its 13 actions plus the 5 #123 challenge actions, a
       'joinAction',
       'loadChallengesAction',
       'loadFriendsAction',
+      // #124
+      'publishShowcaseAction',
       'removeFriendAction',
       'reportAction',
+      // #124
+      'reportShowcaseAction',
       'requestFriendAction',
       'unblockAction',
+      // #124
+      'unpublishShowcaseAction',
       'withdrawAction',
     ],
   );
@@ -1549,12 +1590,22 @@ test('AC31: actions.ts keeps its 13 actions plus the 5 #123 challenge actions, a
       'getFriendChallenges',
       'getFriends',
       'getLeaderboard',
+      // #124
+      'getMyShowcase',
+      // #124
+      'getShowcase',
       'joinCommunity',
+      // #124
+      'publishShowcase',
       'removeFriend',
       'reportMember',
+      // #124
+      'reportShowcaseEntry',
       'sendFriendChallenge',
       'sendFriendRequest',
       'unblockMember',
+      // #124
+      'unpublishShowcase',
       'withdrawCommunity',
     ],
   );

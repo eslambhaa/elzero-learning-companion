@@ -8,6 +8,8 @@ import type {
   FriendChallengesResponse,
   FriendsResponse,
   LeaderboardResponse,
+  ShowcaseListResponse,
+  ShowcaseMineResponse,
 } from '@elzero/shared';
 import type { Locale } from '../preferences';
 import { communityText } from './community-text';
@@ -16,14 +18,23 @@ import {
   type FriendNotice,
   type FriendsActions,
 } from './friends-card';
+import { MyShowcaseCard, type MyShowcaseActions } from './my-showcase-card';
+import {
+  ShowcaseCard,
+  type ShowcaseActions,
+  type ShowcaseNotice,
+} from './showcase-card';
 
 type Action = (alias?: unknown) => Promise<string | null>;
-type Notice = 'joined' | 'left' | 'aliasChanged' | FriendNotice;
+type Notice =
+  'joined' | 'left' | 'aliasChanged' | FriendNotice | ShowcaseNotice;
 export type CommunityActions = {
   join: (alias: unknown) => Promise<string | null>;
   alias: (alias: unknown) => Promise<string | null>;
   withdraw: () => Promise<string | null>;
-} & FriendsActions;
+} & FriendsActions &
+  ShowcaseActions &
+  MyShowcaseActions;
 
 export function CommunityView({
   locale,
@@ -32,6 +43,9 @@ export function CommunityView({
   actions,
   friends = null,
   challenges,
+  showcase,
+  showcaseOffset = 0,
+  myShowcase,
 }: {
   locale: Locale;
   status: CommunityStatus;
@@ -43,6 +57,11 @@ export function CommunityView({
   // Left out (undefined), the Challenges section is not shown: the friends
   // card then renders as it did before #123.
   challenges?: FriendChallengesResponse | null;
+  // The project showcase (#124) and the learner's own projects: null when
+  // that read failed; left out when it was not read, and then no card shows.
+  showcase?: ShowcaseListResponse | null;
+  showcaseOffset?: number;
+  myShowcase?: ShowcaseMineResponse | null;
 }) {
   const t = communityText[locale];
   const router = useRouter();
@@ -67,7 +86,7 @@ export function CommunityView({
     });
   const friendOutcome = (
     result: string | null,
-    done: FriendNotice | null,
+    done: FriendNotice | ShowcaseNotice | null,
     refresh: boolean,
   ) => {
     setError(result);
@@ -165,17 +184,69 @@ export function CommunityView({
     </Card>
   );
 
+  const messageRegion = (
+    <div className="community-messages" ref={messages} tabIndex={-1}>
+      {error ? (
+        <div id={`${id}-error`}>
+          <Banner tone="danger">{t.errors[error] ?? t.errors.failed}</Banner>
+        </div>
+      ) : (
+        notice && <Banner tone="success">{t.notices[notice]}</Banner>
+      )}
+    </div>
+  );
+  // A moderator paused this learner's access (#124): one calm sentence and
+  // no other community content, except a way to remove their own shared
+  // projects, which always works (owner Q3).
+  if (status.suspended)
+    return (
+      <>
+        {messageRegion}
+        <Card
+          className="community-card community-suspended"
+          aria-labelledby={`${id}-suspended`}
+        >
+          <div className="community-card-head">
+            <span className="community-icon-tile">
+              <AppIcon name="lock" />
+            </span>
+            <h2 id={`${id}-suspended`}>{t.suspended}</h2>
+          </div>
+          {myShowcase && (
+            <MyShowcaseCard
+              locale={locale}
+              mine={myShowcase}
+              actions={actions}
+              onOutcome={friendOutcome}
+              suspended
+            />
+          )}
+        </Card>
+      </>
+    );
+  const showcaseCards = showcase !== undefined && (
+    <>
+      <ShowcaseCard
+        locale={locale}
+        showcase={showcase}
+        offset={showcaseOffset}
+        actions={actions}
+        onOutcome={friendOutcome}
+      />
+      {myShowcase !== undefined && (
+        <MyShowcaseCard
+          locale={locale}
+          mine={myShowcase}
+          actions={actions}
+          onOutcome={friendOutcome}
+        />
+      )}
+    </>
+  );
+
   return (
     <>
-      <div className="community-messages" ref={messages} tabIndex={-1}>
-        {error ? (
-          <div id={`${id}-error`}>
-            <Banner tone="danger">{t.errors[error] ?? t.errors.failed}</Banner>
-          </div>
-        ) : (
-          notice && <Banner tone="success">{t.notices[notice]}</Banner>
-        )}
-      </div>
+      {messageRegion}
       {status.joined ? (
         <div className="community-layout">
           <Card
@@ -203,7 +274,10 @@ export function CommunityView({
             </Button>
           </Card>
           <div className="community-columns">
-            <div className="community-main">{board}</div>
+            <div className="community-main">
+              {board}
+              {showcaseCards}
+            </div>
             <div className="community-side">
               <FriendsCard
                 locale={locale}

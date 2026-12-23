@@ -3,6 +3,7 @@ import type { AdminMeResponse } from '@elzero/shared';
 import type { Locale } from '../preferences';
 import { adminActionsCopy } from './actions-copy';
 import { adminAnalyticsCopy } from './analytics-copy';
+import { adminModerationCopy } from './moderation-copy';
 import { adminReviewsCopy } from './reviews-copy';
 import { adminRolesCopy } from './roles-copy';
 
@@ -14,7 +15,8 @@ export type AdminSection =
   | 'certificates'
   | 'rubrics'
   | 'analytics'
-  | 'reviews';
+  | 'reviews'
+  | 'moderation';
 type Roles = AdminMeResponse['roles'];
 
 const order: (keyof Roles)[] = [
@@ -28,7 +30,7 @@ const order: (keyof Roles)[] = [
 // Admin sub-navigation (#37, 37a): Content for editors and publishers, Roles
 // and Audit log for admins, then Rewards, Certificates and Rubrics (37c)
 // and Analytics (#39),
-// Grading queue for reviewers (37b), from
+// Grading queue for reviewers (37b), Moderation for moderators (#124), from
 // GET /v1/admin/me, plus a badge per held role. It only hides what the API
 // would refuse anyway.
 export function AdminNav({
@@ -66,6 +68,12 @@ export function AdminNav({
       section: 'reviews',
       href: '/admin/reviews',
       label: adminReviewsCopy[locale].title,
+    });
+  if (roles.moderator)
+    tabs.push({
+      section: 'moderation',
+      href: '/admin/moderation',
+      label: adminModerationCopy[locale].title,
     });
   const held = order.filter((role) => roles[role]);
   return (

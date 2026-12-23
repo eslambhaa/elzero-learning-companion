@@ -9137,6 +9137,223 @@ html[data-reduced-motion='true'] .mascot-launcher .ui-mascot {
   outline-offset: 3px;
 }
 
+/* Project showcase and moderation, issue 124: the showcase and "your
+   projects" cards on /community, the suspended card, and /admin/moderation.
+   They reuse the community and admin card language; no Figma frame exists
+   for them. Status is always a word in a chip, never colour alone. */
+.showcase-card,
+.my-showcase-card {
+  display: grid;
+  gap: 0.75rem;
+  min-inline-size: 0;
+}
+.showcase-lead {
+  margin: 0;
+}
+.showcase-list,
+.my-showcase-list,
+.moderation-list {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.showcase-item,
+.my-showcase-item,
+.moderation-item,
+.moderation-hold {
+  display: grid;
+  gap: 0.5rem;
+  min-inline-size: 0;
+  padding-block: 0.875rem;
+  padding-inline: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+.showcase-title,
+.moderation-item-head h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+}
+.showcase-meta,
+.moderation-meta,
+.moderation-alias,
+.moderation-count,
+.moderation-entry-title,
+.my-showcase-note {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.moderation-entry-title {
+  color: var(--text);
+  font-weight: 600;
+}
+.showcase-actions,
+.my-showcase-actions,
+.moderation-actions,
+.moderation-confirm-actions,
+.showcase-paging,
+.moderation-paging {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+}
+.showcase-link,
+.moderation-link {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 44px;
+  padding-inline: 0.875rem;
+  border: 1px solid var(--border);
+  border-radius: 9999px;
+  background: var(--surface);
+  color: var(--accent);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.showcase-link:hover,
+.moderation-link:hover {
+  border-color: var(--accent);
+}
+.showcase-link:focus-visible,
+.moderation-link:focus-visible,
+.moderation-paging a:focus-visible,
+.moderation-messages:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+.showcase-yours,
+.showcase-chip,
+.moderation-chip,
+.moderation-kind {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 0.25rem;
+  margin-inline-start: 0;
+  padding-block: 0.25rem;
+  padding-inline: 0.625rem;
+  border-radius: 8px;
+  background: var(--surface-container-high);
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.showcase-chip svg,
+.moderation-effect svg {
+  flex: none;
+  inline-size: 1rem;
+  block-size: 1rem;
+}
+.showcase-yours {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+.showcase-chip-warning,
+.moderation-chip-warning,
+.moderation-chip-suspended {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+.my-showcase-item {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+.my-showcase-who {
+  display: grid;
+  gap: 0.375rem;
+  min-inline-size: 0;
+}
+.my-showcase-suspended {
+  display: grid;
+  gap: 0.5rem;
+}
+.my-showcase-suspended h3,
+.moderation-holds h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+.community-suspended {
+  max-inline-size: 42rem;
+}
+.moderation-messages:empty {
+  display: none;
+}
+.moderation-notice {
+  margin: 0;
+  padding-block: 0.75rem;
+  padding-inline: 1rem;
+  border-radius: 12px;
+  background: var(--success-soft);
+  color: var(--success);
+}
+.moderation-queue,
+.moderation-holds {
+  display: grid;
+  gap: 0.75rem;
+}
+.moderation-item-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.moderation-details {
+  margin: 0;
+  padding-block: 0.5rem;
+  padding-inline: 0.75rem;
+  border-inline-start: 3px solid var(--border);
+  background: var(--surface-container-low);
+  color: var(--text);
+  white-space: pre-wrap;
+}
+.moderation-entry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.moderation-confirm {
+  display: grid;
+  gap: 0.75rem;
+  padding-block: 0.75rem;
+  padding-inline: 0.75rem;
+  border-radius: 12px;
+  background: var(--surface-container);
+}
+.moderation-effect {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin: 0;
+  color: var(--warning);
+  font-weight: 600;
+}
+@media (max-width: 920px) {
+  .showcase-actions .ui-button,
+  .my-showcase-actions .ui-button,
+  .moderation-actions .ui-button,
+  .moderation-confirm-actions .ui-button,
+  .showcase-paging a,
+  .moderation-paging a {
+    min-block-size: 44px;
+  }
+  .my-showcase-item {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 /* Friend challenges (issue 123): the Challenges section inside the Friends
    card, between Requests and Your friends. Each item follows the dashboard
    challenge item (a title and state chip, then a progress row and bar per

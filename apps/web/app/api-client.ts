@@ -63,6 +63,17 @@ import {
   type FriendsResponse,
   type MemberSearchResponse,
   type ReportReason,
+  showcaseListResponseSchema,
+  showcaseMineResponseSchema,
+  showcasePublishResponseSchema,
+  type ShowcaseListResponse,
+  type ShowcaseMineResponse,
+  moderationActionResponseSchema,
+  moderationHoldsResponseSchema,
+  moderationQueueResponseSchema,
+  type ModerationAction,
+  type ModerationHoldsResponse,
+  type ModerationQueueResponse,
   certificateIssueResponseSchema,
   certificateMeResponseSchema,
   certificateShareResponseSchema,
@@ -1169,6 +1180,114 @@ export const finalizeReview = (reviewId: string) =>
     ),
   );
 
+// The moderation queue (#124, owner Q4). The API decides the moderator from
+// the session token and the database checks the role (admin alone is not
+// enough), the report state and every rule again; a failure maps to a fixed
+// key of the moderation copy. No answer carries a reporter or a user id.
+// Writes wait as long as the other admin writes.
+export type ModerationError =
+  | 'unauthenticated'
+  | 'moderation_forbidden'
+  | 'moderation_self'
+  | 'moderation_not_found'
+  | 'moderation_resolved'
+  | 'moderation_not_applicable'
+  | 'invalid_request'
+  | 'rate_limited'
+  | 'unavailable';
+export type ModerationResult<T> =
+  { ok: true; data: T } | { ok: false; error: ModerationError };
+const moderationCodes: ModerationError[] = [
+  'moderation_forbidden',
+  'moderation_self',
+  'moderation_not_found',
+  'moderation_resolved',
+  'moderation_not_applicable',
+  'invalid_request',
+  'rate_limited',
+];
+
+async function moderationRequest<T>(
+  path: string,
+  schema: { safeParse(value: unknown): { success: boolean; data?: T } } | null,
+  body?: object,
+): Promise<ModerationResult<T | null>> {
+  const base = process.env.NEXT_PUBLIC_API_URL;
+  if (!base) return { ok: false, error: 'unavailable' };
+  const token = await sessionToken();
+  if (!token) return { ok: false, error: 'unauthenticated' };
+  try {
+    const response = await fetch(new URL(path, base), {
+      method: body ? 'POST' : 'GET',
+      headers: {
+        authorization: `Bearer ${token}`,
+        ...(body && { 'content-type': 'application/json' }),
+      },
+      ...(body && { body: JSON.stringify(body) }),
+      cache: 'no-store',
+      signal: AbortSignal.timeout(body ? adminWriteTimeoutMs : timeoutMs),
+    });
+    if (!response.ok) {
+      if (adminErrors[response.status] === 'unauthenticated')
+        return { ok: false, error: 'unauthenticated' };
+      const code = problemDetailsSchema.safeParse(
+        await response.json().catch(() => null),
+      ).data?.code;
+      const known = moderationCodes.find((c) => c === code);
+      return { ok: false, error: known ?? 'unavailable' };
+    }
+    if (!schema) return { ok: true, data: null };
+    const result = schema.safeParse(await response.json().catch(() => null));
+    return result.success && result.data !== undefined
+      ? { ok: true, data: result.data }
+      : { ok: false, error: 'unavailable' };
+  } catch {
+    return { ok: false, error: 'unavailable' };
+  }
+}
+// An id goes into a path only when it looks like a UUID.
+const withModerationId = <T>(
+  id: string,
+  run: (id: string) => Promise<ModerationResult<T>>,
+): Promise<ModerationResult<T>> =>
+  reviewIdPattern.test(id)
+    ? run(id.toLowerCase())
+    : Promise.resolve({ ok: false, error: 'moderation_not_found' });
+const moderationPageSize = 20;
+export const getModerationQueue = (offset = 0) =>
+  moderationRequest<ModerationQueueResponse>(
+    `/v1/admin/moderation/queue?limit=${moderationPageSize}&offset=${offset}`,
+    moderationQueueResponseSchema,
+  );
+export const moderateReport = (
+  reportId: string,
+  action: ModerationAction,
+  reason: string,
+) =>
+  withModerationId(reportId, (id) =>
+    moderationRequest(
+      `/v1/admin/moderation/reports/${id}`,
+      moderationActionResponseSchema,
+      { action, reason },
+    ),
+  );
+export const getModerationHolds = () =>
+  moderationRequest<ModerationHoldsResponse>(
+    '/v1/admin/moderation/holds',
+    moderationHoldsResponseSchema,
+  );
+export const restoreEntry = (entryId: string, reason: string) =>
+  withModerationId(entryId, (id) =>
+    moderationRequest(`/v1/admin/moderation/entries/${id}/restore`, null, {
+      reason,
+    }),
+  );
+export const liftSuspension = (alias: string, reason: string) =>
+  moderationRequest('/v1/admin/moderation/suspensions/lift', null, {
+    alias,
+    reason,
+  });
+
 type HistoryResult<T> =
   | { ok: true; data: T }
   | { ok: false; error: 'unauthenticated' | 'stale' | 'unavailable' };
@@ -1415,7 +1534,14 @@ export type CommunityError =
   | 'incoming_challenge_exists'
   | 'challenge_limit'
   | 'challenge_not_found'
-  | 'rate_limited';
+  | 'rate_limited'
+  | 'community_not_joined'
+  | 'community_suspended'
+  | 'showcase_not_eligible'
+  | 'showcase_entry_not_found'
+  | 'showcase_removed'
+  | 'showcase_hidden'
+  | 'showcase_on_hold';
 export type CommunityResult<T> =
   { ok: true; data: T } | { ok: false; error: CommunityError };
 const communityCodes: CommunityError[] = [
@@ -1436,6 +1562,13 @@ const communityCodes: CommunityError[] = [
   'challenge_limit',
   'challenge_not_found',
   'rate_limited',
+  'community_not_joined',
+  'community_suspended',
+  'showcase_not_eligible',
+  'showcase_entry_not_found',
+  'showcase_removed',
+  'showcase_hidden',
+  'showcase_on_hold',
 ];
 
 async function communityRequest<T>(
@@ -1574,6 +1707,42 @@ export const declineFriendChallenge = (id: string) =>
   communityRequest(`${challengePath(id)}/decline`, { method: 'POST' });
 export const cancelFriendChallenge = (id: string) =>
   communityRequest(challengePath(id), { method: 'DELETE' });
+
+// Project showcase (#124): one function per route. The API decides who the
+// learner is and whether the project passed review; the client sends only
+// the submission or entry the learner picked, path-encoded.
+const showcasePageSize = 20;
+export const getShowcase = (offset = 0) =>
+  communityRequest<ShowcaseListResponse>(
+    `/v1/community/showcase?limit=${showcasePageSize}&offset=${offset}`,
+    { method: 'GET' },
+    showcaseListResponseSchema,
+  );
+export const getMyShowcase = () =>
+  communityRequest<ShowcaseMineResponse>(
+    '/v1/community/showcase/mine',
+    { method: 'GET' },
+    showcaseMineResponseSchema,
+  );
+export const publishShowcase = (submissionId: string) =>
+  communityRequest(
+    '/v1/community/showcase',
+    { method: 'POST', body: { submissionId } },
+    showcasePublishResponseSchema,
+  );
+export const unpublishShowcase = (entryId: string) =>
+  communityRequest(`/v1/community/showcase/${encodeURIComponent(entryId)}`, {
+    method: 'DELETE',
+  });
+export const reportShowcaseEntry = (
+  entryId: string,
+  reason: ReportReason,
+  details?: string,
+) =>
+  communityRequest(
+    `/v1/community/showcase/${encodeURIComponent(entryId)}/report`,
+    { method: 'POST', body: { reason, ...(details && { details }) } },
+  );
 
 // In-app notifications (#38, 38b): the five 38a routes. The API decides the
 // learner from the token; the client sends only the switch that changed or

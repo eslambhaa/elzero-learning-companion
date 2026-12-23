@@ -742,8 +742,8 @@ const unchanged: [string, string][] = [
   ],
   [
     './api-client.ts',
-    // re-taken for admin-unpublish and #123 web, then for #84c (planner web)
-    'e63e6fd357d87e18d60af021c902255fb0797c93740426e64575182152dd43a4',
+    // re-taken for admin-unpublish and #123 web, then for #84c (planner web) and #124
+    'c1f67283d9cd00cca201435ac9786380a74ede03e96cc9b20d75e9b7171c2080',
   ],
   [
     './track-cards.tsx',
@@ -751,8 +751,8 @@ const unchanged: [string, string][] = [
   ],
   [
     './styles.css',
-    // re-taken for #123 (friend challenges web), then for #84c (planner web)
-    'a733c06a6942dd76e531eebabaf44bd0d928364112c3bedf77f2a2610575fc40',
+    // re-taken for #123 (friend challenges web), then for #84c (planner web) and #124
+    '9b9c53b830c7ef4c4fe7a6899705f2af19e6598a72c766effa26bf3ee6e7d036',
   ],
   [
     './layout.tsx',
@@ -871,7 +871,8 @@ const unchangedTrees: [string, string][] = [
   [
     './admin/',
     // re-taken for admin-unpublish and assignments-live (#41)
-    '1dad7e525359a07449d8bc5e0175e4d9bcaa0ef4aae62df014022ca99fde1d6c',
+    // re-taken for #124 (/admin/moderation, committed tree; round 3 double-click guard)
+    '55ae9d6677da5118441ee613c7d15ef11232dca0012b08814fc77babd39140cc',
   ],
   [
     './onboarding/',
