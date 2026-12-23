@@ -1969,6 +1969,8 @@ test('AC5/AC32: the changed sources log nothing, fetch nothing, use no storage o
     [queuePageSrc]: [
       '../../api-client',
       '../../server-preferences',
+      // 183d: the waking panel on a cold start.
+      '../admin-waking',
       '../admin-nav',
       '../reviews-copy',
       '../copy',
@@ -1992,6 +1994,8 @@ test('AC5/AC32: the changed sources log nothing, fetch nothing, use no storage o
     './admin/reviews/placement/[attemptId]/page.tsx': [
       '../../../../api-client',
       '../../../../server-preferences',
+      // 183d: the waking panel on a cold start.
+      '../../../admin-waking',
       '../../../admin-nav',
       '../../../copy',
       '../../../placement-reviews-copy',
@@ -2020,6 +2024,8 @@ test('AC5/AC32: the changed sources log nothing, fetch nothing, use no storage o
       // #41: the task link's URL from the server-only catalog.
       '../../../roadmap/stage-catalog',
       '../../../server-preferences',
+      // 183d: the waking panel on a cold start.
+      '../../admin-waking',
       '../../admin-nav',
       '../../reviews-copy',
       '../../copy',

@@ -2387,6 +2387,8 @@ test('AC32/AC38: the changed sources log nothing, fetch nothing, use no storage,
     '../../server-preferences',
     '../actions-copy',
     '../actions-refusal',
+    // 183d: the waking panel on a cold start.
+    '../admin-waking',
     '../admin-nav',
     '../copy',
     view,

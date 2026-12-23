@@ -2037,6 +2037,8 @@ test('AC33: the changed sources log nothing, fetch nothing, use no storage, inli
     [rolesPageSrc]: [
       '../../api-client',
       '../../server-preferences',
+      // 183d: the waking panel on a cold start.
+      '../admin-waking',
       '../admin-nav',
       '../copy',
       '../roles-copy',
@@ -2048,6 +2050,8 @@ test('AC33: the changed sources log nothing, fetch nothing, use no storage, inli
     [auditPageSrc]: [
       '../../api-client',
       '../../server-preferences',
+      // 183d: the waking panel on a cold start.
+      '../admin-waking',
       '../admin-nav',
       '../copy',
       '../roles-copy',

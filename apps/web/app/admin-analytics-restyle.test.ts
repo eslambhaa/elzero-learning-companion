@@ -2058,6 +2058,8 @@ test('AC37: the changed sources log nothing, fetch nothing, use no storage, inli
       '../../api-client',
       '../../server-preferences',
       '../actions-refusal',
+      // 183d: the waking panel on a cold start.
+      '../admin-waking',
       '../admin-nav',
       '../analytics-copy',
       '../copy',

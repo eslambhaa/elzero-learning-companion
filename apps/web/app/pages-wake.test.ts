@@ -1892,15 +1892,19 @@ const renders = (source: string, name: string) =>
 const appSources = () =>
   sources(fileURLToPath(new URL('.', import.meta.url)).replace(/\/$/, ''));
 
-test('AC16: ServerWaking renders only in the listed files (five in #183b, ten with 183c), and LessonWaking only in the lesson page', () => {
+test('AC16: ServerWaking renders only in the listed files (five in #183b, ten with 183c, twelve with 183d), and LessonWaking only in the lesson page', () => {
   const all = appSources();
   assert.deepEqual(
     all.filter(([, s]) => renders(s, 'ServerWaking')).map(([p]) => p),
     // 183c adds the five files of its pages (C3 below).
     [
       'achievements/page.tsx',
+      // 183d
+      'admin/admin-waking.tsx',
       'assignments/[id]/page.tsx',
       'certificate/page.tsx',
+      // 183d
+      'community/page.tsx',
       'dashboard/dashboard-waking.tsx',
       'learn/[lesson]/lesson-view.tsx',
       'placement/[stage]/page.tsx',
@@ -2515,14 +2519,15 @@ test('C1: /certificate with its one read failing 500 keeps today\u2019s view, no
   }
 });
 
-test('C1: /community and /admin pages keep today\u2019s view on a cold start (not part of this change)', async () => {
+// 183d turns this one round: /community and /admin/* now wake too (D1, D2).
+test('C1: /community and /admin pages show the panel on a cold start (183d)', async () => {
   for (const [path, props] of [
     ['./community/page', { searchParams: Promise.resolve({}) }],
     ['./admin/page', { searchParams: Promise.resolve({}) }],
     ['./admin/roles/page', undefined],
   ] as const) {
     const { html } = await runFull(path, props, timeout, 'en');
-    assert.ok(!hasWaking(html), path);
+    assert.ok(hasWaking(html), path);
   }
 });
 
@@ -2763,8 +2768,12 @@ test('C2: each page asks for the banner over its visible reads', () => {
 
 const wakingFiles = [
   'achievements/page.tsx',
+  // 183d
+  'admin/admin-waking.tsx',
   'assignments/[id]/page.tsx',
   'certificate/page.tsx',
+  // 183d
+  'community/page.tsx',
   'dashboard/dashboard-waking.tsx',
   'learn/[lesson]/lesson-view.tsx',
   'placement/[stage]/page.tsx',
@@ -2774,7 +2783,7 @@ const wakingFiles = [
   'settings/page.tsx',
 ];
 
-test('C3: ServerWaking renders only in the ten files', () => {
+test('C3: ServerWaking renders only in the twelve files (183d adds two)', () => {
   assert.deepEqual(
     appSources()
       .filter(([, s]) => renders(s, 'ServerWaking'))
@@ -2851,12 +2860,14 @@ const profileGap = `/* The partial-failure banner: the page's 1.25rem grid gap a
 
 `;
 const gapPages = ['achievements-page', 'planner-page', 'settings-page'];
+const header183c = '\n/* Partial-failure banner on the other grid pages';
 
 test('C4: styles.css is the stylesheet as it was, apart from the profile rule and the new last section', () => {
   const styles = read('./styles.css');
   assert.equal(styles.split(profileGap).length - 1, 1, 'the profile rule once');
   const base = styles.replace(profileGap, '');
-  const at = base.lastIndexOf('\n/*');
+  // 183d appends its own section after this one, so find it by its header.
+  const at = base.indexOf(header183c);
   assert.ok(at > 0);
   assert.equal(
     sha(base.slice(0, at).trimEnd()),
@@ -2876,10 +2887,14 @@ test('C4: the profile rule closes the 85d section, right before the #179 section
   );
 });
 
-test('C4: the stylesheet ends with one section, its header without an issue number, with one rule per grid page that drops the banner\u2019s top margin', () => {
+test('C4: the 183c section (last but for 183d\u2019s), its header without an issue number, has one rule per grid page that drops the banner\u2019s top margin', () => {
   const styles = read('./styles.css');
-  const at = styles.lastIndexOf('\n/*');
-  const section = styles.slice(at + 1);
+  // 183d appends its own section after this one (D5), so this one ends there.
+  const at = styles.indexOf(header183c);
+  assert.ok(at > 0 && styles.indexOf(header183c, at + 1) < 0, 'once');
+  const end = styles.lastIndexOf('\n/*');
+  assert.ok(end > at, 'the 183d section follows');
+  const section = styles.slice(at + 1, end + 1);
   const close = section.indexOf('*/');
   assert.ok(close > 0, 'a header comment');
   const header = section.slice(0, close + 2);
@@ -2932,4 +2947,619 @@ test('C5: the shared waking pieces and the dashboard are byte-identical (the #18
     assert.equal(fileSha(path), fileBytes[path], path);
   assert.equal(treeDigest('./dashboard/'), pagesWake.trees['./dashboard/']);
   assert.equal(treeDigest('./profile/'), pagesWake.trees['./profile/']);
+});
+
+// =====================================================================================
+// 183d: the waking panel on /community and /admin/*, and contentAdminRequest telling
+// a cold start ("unavailable") from a failure ("failed"). Contract the tests read:
+//
+// - community/page.tsx: right after `const status = await getCommunity();` (so
+//   after the signed-out branch), `if (allUnavailable([status]))` returns
+//   <ServerWaking pageClassName="dashboard-waking-alone" header={null} …
+//   layout={{}} /> as the body, inside PageContent, so the page's own eyebrow,
+//   h1 and lead stay above it and the attribution stays last.
+//   community/waking-copy.ts holds communityWakingText (the two keys only).
+// - admin/admin-waking.tsx: `export async function adminWaking(locale, title,
+//   reads)` returns null unless allUnavailable(reads) and getSignedIn() (the
+//   admin reads answer "unavailable" without an API URL even when signed out),
+//   else <ServerWaking pageClassName="admin-page admin-content" header={the
+//   admin header: eyebrow, h1} … layout={{}} />. admin/waking-copy.ts holds
+//   adminWakingText (the two keys only).
+// - each admin page, right after its one Promise.all and its `t`:
+//   `const waking = await adminWaking(locale, <its h1 title>, [<every read>]);`
+//   `if (waking) return waking;`.
+// - api-client.ts contentAdminRequest: a read (no payload) answers
+//   "unavailable" with no API URL, on a network error, a timeout or a 503; a
+//   write keeps "failed" for those; a 500 or a body that does not parse stays
+//   "failed".
+// Class names read: admin-page, admin-content, admin-header, eyebrow,
+// admin-subnav, admin-header-intro, admin-card, ui-card, page-content,
+// community-attribution, community-signed-out, dashboard-waking-alone,
+// dashboard-waking, ui-banner.
+
+const escapeRe = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const d183Load = {
+  admin: loadCopy(
+    ["This admin page couldn't load", later.en('this admin page')],
+    ['تعذّر تحميل صفحة الإدارة', later.ar('صفحة الإدارة هذه')],
+  ),
+  community: loadCopy(
+    ["The community couldn't load", later.en('the community')],
+    ['تعذّر تحميل المجتمع', later.ar('المجتمع')],
+  ),
+} as const;
+const d183Modules = {
+  admin: ['./admin/waking-copy', 'adminWakingText'],
+  community: ['./community/waking-copy', 'communityWakingText'],
+} as const;
+
+test('D-copy: the admin and community waking copy hold exactly the two keys, in both languages, Arabic letters and no digits', async () => {
+  for (const name of ['admin', 'community'] as const) {
+    const copy = await exported<Copy>(...d183Modules[name]);
+    for (const locale of locales) {
+      assert.deepEqual(
+        copy[locale],
+        d183Load[name][locale],
+        `${name} ${locale}`,
+      );
+      for (const value of Object.values(copy[locale]!) as string[])
+        assert.doesNotMatch(value, /[0-9\u0660-\u0669]/, `${name}: no digits`);
+    }
+    for (const value of Object.values(copy.ar!) as string[])
+      assert.match(value, /[\u0621-\u064a]/, `${name}: Arabic letters`);
+  }
+});
+
+// --- D1: /community ----------------------------------------------------------------
+
+const COMMUNITY = './community/page';
+const communityProps = () => ({ searchParams: Promise.resolve({}) });
+const runCommunity = (respond: Respond, locale: Locale, s?: Session) =>
+  runFull(COMMUNITY, communityProps(), respond, locale, s);
+/** The first element of `type` in a (not expanded) tree, or null. */
+function findElement(node: unknown, type: unknown): ReactElement | null {
+  if (Array.isArray(node)) {
+    for (const item of node) {
+      const found = findElement(item, type);
+      if (found) return found;
+    }
+    return null;
+  }
+  if (!isValidElement(node)) return null;
+  if (node.type === type) return node;
+  return findElement((node.props as { children?: unknown }).children, type);
+}
+
+/** PageContent's eyebrow, h1 and lead, then the panel section, then the note. */
+function assertCommunityWaking(html: string, locale: Locale) {
+  const page = outer(html, 0);
+  assert.equal(page, html, `${locale}: one root`);
+  assert.deepEqual(classes(page), ['page-content'], `${locale}: PageContent`);
+  const items = children(page);
+  assert.equal(items.length, 5, `${locale}: eyebrow, h1, lead, panel, note`);
+  assert.deepEqual(classes(items[0]!), ['eyebrow']);
+  assert.ok(items[1]!.startsWith('<h1'), `${locale}: the h1`);
+  assert.ok(items[2]!.startsWith('<p'), `${locale}: the lead`);
+  const section = items[3]!;
+  assert.ok(section.startsWith('<section'), `${locale}: the panel section`);
+  assert.deepEqual(classes(section), ['dashboard-waking-alone']);
+  const inner = children(section);
+  assert.equal(inner.length, 1, `${locale}: no header of its own`);
+  assert.doesNotMatch(openTag(inner[0]!), /\bclass=/, `${locale}: no class`);
+  assertPanel(inner[0]!, locale);
+  assert.deepEqual(classes(items[4]!), ['hint', 'community-attribution']);
+  assertNone(
+    html,
+    ['ui-banner', 'community-card', 'community-signed-out', 'ui-card'],
+    locale,
+  );
+}
+
+test('D1: /community with the status read timing out: the panel under the page heading, the attribution last, one GET', async () => {
+  for (const locale of locales) {
+    const { html, calls } = await runCommunity(timeout, locale);
+    assertCommunityWaking(html, locale);
+    assert.deepEqual(
+      calls.map((c) => `${c.method} ${pathOf(c)}`),
+      ['GET /v1/community'],
+      `${locale}: the status read once, no /health`,
+    );
+  }
+});
+
+test('D1: /community with a 503, or no API URL while signed in, shows the panel too', async () => {
+  const busy = await runCommunity(() => error(503), 'en');
+  assertCommunityWaking(busy.html, 'en');
+  const none = await runCommunity(answeringAll(), 'ar', { base: null });
+  assertCommunityWaking(none.html, 'ar');
+  assert.equal(none.calls.length, 0, 'no fetch');
+});
+
+test('D1: the community panel carries the community couldn\u2019t-load copy and no placeholders', async () => {
+  const { ServerWaking } = await load('./server-waking');
+  for (const locale of locales) {
+    const { element } = await runCommunity(timeout, locale);
+    const panel = findElement(element, ServerWaking);
+    assert.ok(panel, `${locale}: a ServerWaking element`);
+    const props = panel.props as Record<string, unknown>;
+    assert.deepEqual(props.text, expectedText(locale, d183Load.community));
+    assert.equal(props.placeholders, undefined);
+    assert.equal(props.header, null);
+    assert.deepEqual(props.layout, {});
+  }
+});
+
+test('D1: /community keeps today\u2019s views: a 500 shows the one warning banner, signed out shows the sign-in block with no fetch', async () => {
+  for (const locale of locales) {
+    const failed = await runCommunity(() => error(500), locale);
+    assert.ok(!hasWaking(failed.html), `${locale}: no panel on a 500`);
+    assert.equal(
+      (failed.html.match(/ui-banner ui-tone-warning/g) ?? []).length,
+      1,
+      `${locale}: one banner`,
+    );
+    for (const session of [
+      signedOut,
+      { ...signedOut, base: null },
+      { token: true, user: false },
+    ]) {
+      const { html, calls } = await runCommunity(timeout, locale, session);
+      assert.ok(!hasWaking(html), `${locale}: no panel`);
+      assert.ok(hasClass(html, 'community-signed-out'), `${locale}: sign in`);
+      assert.equal(calls.length, 0, `${locale}: no fetch`);
+    }
+  }
+});
+
+test('D1: community/page.tsx checks allUnavailable([status]) right after the status read and before its failure banner', () => {
+  const page = read('./community/page.tsx');
+  const signedOutAt = page.search(/if \(!signedIn\)/);
+  const readAt = page.indexOf('const status = await getCommunity();');
+  assert.ok(readAt > signedOutAt && signedOutAt >= 0, 'read after sign-in');
+  const guard = guardOf(page, 'ServerWaking');
+  assert.ok(guard.at > readAt, 'after the read');
+  assert.equal(guard.condition, 'allUnavailable([status])');
+  assert.ok(
+    guard.at < page.indexOf('if (!status.ok || !status.data)'),
+    'before the failure banner',
+  );
+  assert.equal(page.split('<ServerWaking').length - 1, 1, 'once');
+});
+
+// --- D2: /admin/* -------------------------------------------------------------------
+
+const REVIEW_ID = '7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d';
+type AdminPage = {
+  label: string;
+  path: string;
+  props: () => unknown;
+  /** Fetches when every read times out. */
+  reads: number;
+  /** The Promise.all names the gate passes, in order. */
+  gate: string;
+};
+const search = () => ({ searchParams: Promise.resolve({}) });
+const adminPages: AdminPage[] = [
+  {
+    label: '/admin',
+    path: './admin/page',
+    props: search,
+    reads: 2,
+    gate: '[result, me]',
+  },
+  {
+    label: '/admin/analytics',
+    path: './admin/analytics/page',
+    props: search,
+    reads: 2,
+    gate: '[me, result]',
+  },
+  {
+    label: '/admin/audit',
+    path: './admin/audit/page',
+    props: search,
+    reads: 2,
+    gate: '[me, result]',
+  },
+  {
+    label: '/admin/certificates',
+    path: './admin/certificates/page',
+    props: noProps,
+    reads: 1,
+    gate: '[me]',
+  },
+  {
+    label: '/admin/moderation',
+    path: './admin/moderation/page',
+    props: search,
+    reads: 3,
+    gate: '[me, queue, holds]',
+  },
+  {
+    label: '/admin/reviews',
+    path: './admin/reviews/page',
+    props: noProps,
+    reads: 3,
+    gate: '[me, result, placement]',
+  },
+  {
+    label: '/admin/reviews/[id]',
+    path: './admin/reviews/[id]/page',
+    props: () => ({ params: Promise.resolve({ id: REVIEW_ID }) }),
+    reads: 2,
+    gate: '[me, result]',
+  },
+  {
+    label: '/admin/reviews/placement/[attemptId]',
+    path: './admin/reviews/placement/[attemptId]/page',
+    props: () => ({ params: Promise.resolve({ attemptId: REVIEW_ID }) }),
+    reads: 2,
+    gate: '[me, result]',
+  },
+  {
+    label: '/admin/rewards',
+    path: './admin/rewards/page',
+    props: noProps,
+    reads: 2,
+    gate: '[me, config]',
+  },
+  {
+    label: '/admin/roles',
+    path: './admin/roles/page',
+    props: noProps,
+    reads: 2,
+    gate: '[me, result]',
+  },
+  {
+    label: '/admin/rubrics',
+    path: './admin/rubrics/page',
+    props: noProps,
+    reads: 2,
+    gate: '[me, rubrics]',
+  },
+];
+const runAdmin = (
+  page: AdminPage,
+  respond: Respond,
+  locale: Locale,
+  s?: Session,
+) => runFull(page.path, page.props(), respond, locale, s);
+
+/** The admin root as a section, its header (eyebrow, h1), the busy div. */
+function assertAdminWaking(html: string, page: AdminPage, locale: Locale) {
+  const label = `${page.label} ${locale}`;
+  assert.ok(html.startsWith('<section'), `${label}: a section`);
+  const section = outer(html, 0);
+  assert.equal(section, html, `${label}: one section`);
+  assert.deepEqual(classes(section), ['admin-page', 'admin-content'], label);
+  const items = children(section);
+  assert.equal(items.length, 2, `${label}: the header, then the busy div`);
+  assert.ok(items[0]!.startsWith('<header'), `${label}: the header`);
+  assert.deepEqual(classes(items[0]!), ['admin-header'], label);
+  const head = children(items[0]!);
+  assert.equal(head.length, 2, `${label}: eyebrow and h1 only`);
+  assert.deepEqual(classes(head[0]!), ['eyebrow'], label);
+  assert.ok(head[1]!.startsWith('<h1'), `${label}: the h1`);
+  assert.doesNotMatch(openTag(items[1]!), /\bclass=/, `${label}: no class`);
+  assertPanel(items[1]!, locale);
+  assertNone(
+    html,
+    [
+      'admin-subnav',
+      'admin-header-intro',
+      'admin-card',
+      'ui-card',
+      'ui-banner',
+    ],
+    label,
+  );
+}
+
+test('D2: every admin read times out: each admin page renders the shared panel under its own header, each read once, no /health', async () => {
+  for (const page of adminPages)
+    for (const locale of locales) {
+      const { html, calls } = await runAdmin(page, timeout, locale);
+      assertAdminWaking(html, page, locale);
+      assert.equal(calls.length, page.reads, `${page.label}: each read once`);
+      assert.ok(
+        calls.every((c) => c.method === 'GET'),
+        page.label,
+      );
+      assert.ok(!calls.some((c) => pathOf(c) === '/health'), page.label);
+    }
+});
+
+test('D2: a 503 on every read, or no API URL while signed in, shows the panel too', async () => {
+  for (const page of adminPages) {
+    const busy = await runAdmin(page, () => error(503), 'en');
+    assertAdminWaking(busy.html, page, 'en');
+    const none = await runAdmin(page, answeringAll(), 'ar', { base: null });
+    assertAdminWaking(none.html, page, 'ar');
+    assert.equal(none.calls.length, 0, `${page.label}: no fetch`);
+  }
+});
+
+test('D2: the admin panel h1 is the one the page shows today when every read returns 401', async () => {
+  for (const page of adminPages)
+    for (const locale of locales) {
+      const waking = await runAdmin(page, timeout, locale);
+      const today = await runAdmin(page, () => error(401), locale);
+      assert.ok(!hasWaking(today.html), `${page.label}: no panel on 401`);
+      assert.deepEqual(h1s(waking.html), h1s(today.html), page.label);
+      assert.equal(h1s(waking.html).length, 1, page.label);
+    }
+});
+
+test('D2: the admin panel carries the admin couldn\u2019t-load copy and no placeholders', async () => {
+  for (const page of adminPages)
+    for (const locale of locales) {
+      const { element } = await runAdmin(page, timeout, locale);
+      const props = (element as ReactElement<Record<string, unknown>>).props;
+      assert.deepEqual(
+        props.text,
+        expectedText(locale, d183Load.admin),
+        `${page.label} ${locale}`,
+      );
+      assert.equal(props.placeholders, undefined);
+      assert.deepEqual(props.layout, {});
+    }
+});
+
+test('D2: no panel signed out, signed out with no API URL, or with a stale cookie (no reload loop)', async () => {
+  for (const page of adminPages)
+    for (const session of [
+      signedOut,
+      { ...signedOut, base: null },
+      { token: true, user: false },
+    ]) {
+      const { html } = await runAdmin(page, timeout, 'en', session);
+      assert.ok(!hasWaking(html), `${page.label}: no panel`);
+    }
+});
+
+test('D2: one admin read answering keeps today\u2019s page, with no panel', async () => {
+  const roles = {
+    admin: true,
+    editor: true,
+    publisher: true,
+    reviewer: true,
+    moderator: true,
+  };
+  for (const page of adminPages) {
+    const { html } = await runAdmin(
+      page,
+      timingOut({ '/v1/admin/me': () => json(200, { roles }) }),
+      'en',
+    );
+    assert.ok(!hasWaking(html), `${page.label}: no panel`);
+    assert.ok(hasClass(html, 'admin-subnav'), `${page.label}: the nav`);
+  }
+});
+
+test('D2: /admin with its catalog failing 500 (the roles read timing out) keeps today\u2019s alert', async () => {
+  for (const locale of locales) {
+    const { html } = await runAdmin(
+      adminPages[0]!,
+      timingOut({ '/v1/admin/content-versions': () => error(500) }),
+      locale,
+    );
+    assert.ok(!hasWaking(html), locale);
+    assert.match(html, /role="alert"/, `${locale}: the alert`);
+  }
+});
+
+test('D2: each admin page passes every read to adminWaking right after its Promise.all, and returns before its own header', () => {
+  for (const page of adminPages) {
+    const src = read(`${page.path}.tsx`);
+    const all = src.indexOf('Promise.all(');
+    const gate = new RegExp(
+      `const waking = await adminWaking\\(\\s*locale,\\s*[^;]+,\\s*${escapeRe(page.gate)},?\\s*\\);\\s*if \\(waking\\) return waking;`,
+    ).exec(src);
+    assert.ok(gate, `${page.label}: the gate`);
+    assert.ok(all >= 0 && gate.index > all, `${page.label}: after the reads`);
+    assert.ok(
+      gate.index < src.indexOf('<header className="admin-header">'),
+      `${page.label}: before the header`,
+    );
+    assert.equal(src.split('adminWaking(').length - 1, 1, page.label);
+    assert.match(
+      src,
+      /^import \{ adminWaking \} from '(\.\.\/)+admin-waking';$/m,
+      page.label,
+    );
+  }
+});
+
+test('D2: admin-waking.tsx checks allUnavailable first, then the session, and renders ServerWaking once', () => {
+  const src = read('./admin/admin-waking.tsx');
+  const check = src.indexOf('if (!allUnavailable(reads)) return null;');
+  const session = src.indexOf('if (!(await getSignedIn())) return null;');
+  assert.ok(check >= 0 && session > check, 'reads, then the session');
+  assert.ok(src.indexOf('<ServerWaking') > session, 'then the panel');
+  assert.equal(src.split('<ServerWaking').length - 1, 1, 'once');
+  assert.match(src, /pageClassName="admin-page admin-content"/);
+  assert.match(src, /layout=\{\{\}\}/);
+  assert.doesNotMatch(src, /'use client'|placeholders=/);
+});
+
+// --- D3: contentAdminRequest ----------------------------------------------------------
+
+async function callApi<T>(
+  respond: Respond,
+  run: () => Promise<T>,
+  { token = true, base = 'http://api.test' }: Session = {},
+) {
+  const calls: Call[] = [];
+  globalThis.fetch = ((url: string | URL, init: RequestInit = {}) => {
+    calls.push({
+      url: String(url),
+      method: (init.method ?? 'GET').toUpperCase(),
+    });
+    return respond(calls.at(-1)!);
+  }) as typeof fetch;
+  const before = process.env.NEXT_PUBLIC_API_URL;
+  if (base === null) delete process.env.NEXT_PUBLIC_API_URL;
+  else process.env.NEXT_PUBLIC_API_URL = base;
+  state.token = token;
+  try {
+    return { result: await run(), calls };
+  } finally {
+    globalThis.fetch = realFetch;
+    if (before === undefined) delete process.env.NEXT_PUBLIC_API_URL;
+    else process.env.NEXT_PUBLIC_API_URL = before;
+    state.token = true;
+  }
+}
+const networkError = async (): Promise<Response> => {
+  throw new TypeError('fetch failed');
+};
+
+test('D3: a content admin read that never reached the API answers unavailable; a 500 or a bad body stays failed', async () => {
+  type Read = () => Promise<unknown>;
+  const getCatalog = await exported<Read>('./api-client', 'getContentAdmin');
+  const getDraftOf = await exported<(id: string) => Promise<unknown>>(
+    './api-client',
+    'getContentDraft',
+  );
+  for (const read of [getCatalog, () => getDraftOf(REVIEW_ID)]) {
+    for (const [respond, want] of [
+      [timeout, 'unavailable'],
+      [networkError, 'unavailable'],
+      [() => error(503), 'unavailable'],
+      [() => error(500), 'failed'],
+      [() => json(200, { nope: true }), 'failed'],
+      [() => error(401), 'unauthenticated'],
+      [() => error(403), 'denied'],
+    ] as [Respond, string][]) {
+      const { result, calls } = await callApi(respond, read);
+      assert.deepEqual(result, { ok: false, error: want }, want);
+      assert.equal(calls.length, 1, want);
+    }
+    const none = await callApi(timeout, read, { base: null });
+    assert.deepEqual(none.result, { ok: false, error: 'unavailable' });
+    assert.equal(none.calls.length, 0, 'no API URL: no fetch');
+    const out = await callApi(timeout, read, { token: false, base: null });
+    assert.deepEqual(out.result, { ok: false, error: 'unauthenticated' });
+  }
+});
+
+test('D3: a content admin write keeps failed for a timeout, a network error, a 503 and no API URL', async () => {
+  type Write = () => Promise<unknown>;
+  const importDraft = await exported<(p: object) => Promise<unknown>>(
+    './api-client',
+    'importContentDraft',
+  );
+  const transition = await exported<
+    (id: string, action: 'review', payload: object) => Promise<unknown>
+  >('./api-client', 'transitionContentDraft');
+  const remove = await exported<
+    (id: string, action: 'withdraw') => Promise<unknown>
+  >('./api-client', 'removeContentVersion');
+  const writes: Write[] = [
+    () => importDraft({}),
+    () => transition(REVIEW_ID, 'review', {}),
+    () => remove(REVIEW_ID, 'withdraw'),
+  ];
+  for (const write of writes) {
+    for (const respond of [timeout, networkError, () => error(503)]) {
+      const { result, calls } = await callApi(respond, write);
+      assert.deepEqual(result, { ok: false, error: 'failed' });
+      assert.equal(calls[0]?.method, 'POST');
+    }
+    const none = await callApi(timeout, write, { base: null });
+    assert.deepEqual(none.result, { ok: false, error: 'failed' });
+  }
+});
+
+test('D3: the admin page shows a lone unavailable read with the failed alert and its reload link (no new copy key)', async () => {
+  const roles = {
+    admin: false,
+    editor: true,
+    publisher: false,
+    reviewer: false,
+    moderator: false,
+  };
+  for (const locale of locales) {
+    const { html } = await runAdmin(
+      adminPages[0]!,
+      timingOut({ '/v1/admin/me': () => json(200, { roles }) }),
+      locale,
+    );
+    const alert = /<p class="alert" role="alert">([\s\S]*?)<\/p>/.exec(html);
+    assert.ok(alert, `${locale}: one alert`);
+    const { adminCopy } = await load('./admin/copy');
+    const t = (
+      adminCopy as Record<
+        Locale,
+        { errors: Record<string, string>; reload: string }
+      >
+    )[locale];
+    assert.ok(textOf(alert[1]!).startsWith(t.errors.failed!), locale);
+    assert.match(alert[1]!, new RegExp(`<a href="">${escapeRe(t.reload)}</a>`));
+    assert.equal(t.errors.unavailable, undefined, 'no new key');
+  }
+});
+
+// --- D4: the gates and the boundaries --------------------------------------------------
+
+test('D4: adminWaking is called by the eleven admin pages and nowhere else', () => {
+  assert.deepEqual(
+    appSources()
+      .filter(([, s]) => /\badminWaking\(/.test(s))
+      .map(([p]) => p)
+      .filter((p) => p !== 'admin/admin-waking.tsx'),
+    adminPages.map((p) => `${p.path.slice(2)}.tsx`).sort(),
+  );
+});
+
+test('D4: contentAdminRequest keeps its 10 s timeout and sends one request', () => {
+  const client = read('./api-client.ts');
+  const start = client.indexOf('async function contentAdminRequest');
+  const end = client.indexOf('export const getContentAdmin');
+  assert.ok(start > 0 && end > start);
+  const body = client.slice(start, end);
+  assert.equal(body.split('fetch(').length - 1, 1, 'one fetch');
+  assert.match(body, /AbortSignal\.timeout\(adminWriteTimeoutMs\)/);
+});
+
+// --- D5: the nits folded in ------------------------------------------------------------
+
+test('D5: the placement practical line reads "يراجع شخصٌ المهام العملية" (117 round 2 nit)', async () => {
+  const { placementText } = await load('./placement/[stage]/placement-copy');
+  const line = (
+    placementText as Record<Locale, { practical: { line: string } }>
+  ).ar.practical.line;
+  assert.ok(line.includes('يراجع شخصٌ المهام العملية،'), line);
+  assert.ok(!line.includes('يراجع المهام العملية شخص'), line);
+});
+
+test('D5: the JavaScript check revokes its blob URL on the timeout path too (125 round 1 nit)', () => {
+  const src = read('./js-check.ts');
+  assert.match(
+    src,
+    /var timer = setTimeout\(function \(\) \{\s*worker\.terminate\(\);\s*try \{ URL\.revokeObjectURL\(url\); \} catch \(e\) \{\}\s*send\(\{ type: 'elzero-js-check', status: 'timeout' \}\);/,
+  );
+  assert.equal(src.split('URL.revokeObjectURL(url)').length - 1, 2, 'twice');
+});
+
+const header183d =
+  "/* The JavaScript check's console output: a pre keeps the browser's own";
+test('D5: the stylesheet ends with one 183d section, its header without an issue number, holding only the console output margin', () => {
+  const styles = read('./styles.css');
+  const at = styles.lastIndexOf('\n/*');
+  const section = styles.slice(at + 1);
+  assert.ok(section.startsWith(header183d), 'the 183d section is last');
+  assert.equal(styles.split(header183d).length - 1, 1, 'once');
+  const close = section.indexOf('*/');
+  assert.doesNotMatch(section.slice(0, close), /\(#/, 'no (#n) in the header');
+  assert.equal(
+    section.slice(close + 2).trim(),
+    '.js-console-output {\n  margin: 0;\n}',
+  );
+  assert.ok(styles.endsWith('}\n'));
+  // The pre the rule targets is the check runner's console output.
+  assert.match(
+    read('./assignments/[id]/check-runner.tsx'),
+    /<pre className="js-console-output">/,
+  );
 });
