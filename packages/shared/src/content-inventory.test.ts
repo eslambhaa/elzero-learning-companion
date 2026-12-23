@@ -257,16 +257,22 @@ test('the committed Reactjs course follows the official playlist', () => {
       (_, index) => `reactjs.lesson-${String(index + 1).padStart(2, '0')}`,
     ),
   );
-  // Lessons 21-84 come after every assignment, in playlist order.
+  // Lessons 21-84 come after lesson 20 and every assignment, in playlist
+  // order.
   const lastAssignment = Math.max(
     ...re.items
       .filter((item) => item.kind === 'assignment')
       .map((item) => item.position),
   );
+  const lesson20 = lessons[19]!.position;
+  assert.equal(
+    Math.max(...re.items.map((item) => item.position)),
+    lesson20 + 64,
+  );
   const videoIds = new Set<string>();
   for (const [index, item] of lessons.slice(20).entries()) {
     assert.ok(item.position > lastAssignment, item.itemKey);
-    assert.equal(item.position, lastAssignment + index + 1, item.itemKey);
+    assert.equal(item.position, lesson20 + index + 1, item.itemKey);
     assert.equal(item.sources.length, 1, item.itemKey);
     const [source] = item.sources;
     assert.equal(source!.sourceName, 'YouTube', item.itemKey);

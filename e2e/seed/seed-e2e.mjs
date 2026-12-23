@@ -13,8 +13,10 @@
 //    tables directly;
 // 3. records Full Track progress for three learners with the same rows a
 //    learner's own "mark complete" and "submit link" create (self-reported
-//    lessons, unverified link submissions): 381 of 763 items (49.9 %), 382
-//    (50.1 %) and all 763 (100 %), checked with community_private.full_track_pct.
+//    lessons, unverified link submissions): one item short of half the items
+//    (just under 50 %), half of them rounded up (just over 50 %) and all of
+//    them (100 %), checked with community_private.full_track_pct. With the
+//    827 items of the inventory that is 413 (49.9 %), 414 (50.1 %) and 827.
 //
 // The learners with progress, the two new learners and the two AC-05
 // learners are deleted and created again on every run (their rows cascade), so a
@@ -225,7 +227,7 @@ try {
   }
 
   // Full Track progress, item by item in roadmap order: lessons first, then
-  // assignments, so 381 items are all lessons.
+  // assignments, so the first half of the items are all lessons.
   const [version] = await sql`select v.id
     from public.content_versions v join public.tracks t on t.id = v.track_id
     where t.key = 'front-end' and v.status = 'published'`;
@@ -236,7 +238,8 @@ try {
     where i.content_version_id = ${version.id}
       and i.kind in ('lesson', 'assignment')
     order by (i.kind = 'assignment'), s.position, i.position`;
-  const wanted = { BELOW: 381, HALF: 382, FULL: items.length };
+  const half = Math.ceil(items.length / 2);
+  const wanted = { BELOW: half - 1, HALF: half, FULL: items.length };
   for (const [label, count] of Object.entries(wanted)) {
     const user = ids[label];
     for (const item of items.slice(0, count)) {

@@ -135,7 +135,7 @@ export default async function Home() {
           {ar ? 'كورسات' : 'courses'}
         </div>
         <div>
-          <strong>437</strong>
+          <strong>{inventory.snapshot.lessonCount}</strong>
           {ar ? 'درس' : 'lessons'}
         </div>
         <div>
