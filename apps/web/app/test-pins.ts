@@ -89,8 +89,9 @@ export const fileText = {
     '0a9070f0ed5a6c3e7fbcd8615050339d448b6d703b4d301fd88d4a2f8e03023d',
   './admin/roles/actions.ts':
     '091300acb1ec0202e27342277b684da42d93623cf8ad01d6b5343a39a567d2dd',
+  // re-taken for #117 117b: the placement practical client calls
   './api-client.ts':
-    '1b22747085aef421810878d3804f6405cffe60fdb195bf7de899d9538f810b89',
+    'bb2d69b26efe2688b17b459c6708028fc008d5d1aad50a6e32d335248ae2b271',
   './api-preferences.ts':
     '5407e12530ceb8300bfcbc7077c9919886794446d4331939f3f6a223257e043a',
   './certificate/actions.ts':
@@ -159,8 +160,9 @@ export const fileBytes = {
     '3df760325f275a846b7420c9efea21dc11993c21bcaa86d71cb93c1eccecf21d',
   './achievements/loading.tsx':
     '124831b460e2ab6fb5511741a297f177774af140cfacf5e43a2affcfaa3d097e',
+  // re-taken for #117 117b: the placement practical client calls
   './api-client.ts':
-    '1b22747085aef421810878d3804f6405cffe60fdb195bf7de899d9538f810b89',
+    'bb2d69b26efe2688b17b459c6708028fc008d5d1aad50a6e32d335248ae2b271',
   './api-preferences.ts':
     '5407e12530ceb8300bfcbc7077c9919886794446d4331939f3f6a223257e043a',
   './api-reachability.ts':
@@ -210,9 +212,10 @@ export const fileBytes = {
     '24742434dfadfdbd7ba3840a3e28141ec67f7f907243e36cbda7a59bd3c5e001',
   './shell.tsx':
     'b634963a35aa13f4d68cb9286c3ba4912a1a96b1f94b7cee368924ce4e51b46a',
-  // re-taken for 183c
+  // re-taken for 183c, then for #117 117b after merging #204 (the placement
+  // practical section, before the 183c section)
   './styles.css':
-    'b01d6cbfc9da78435de5ad65d3d132498114f6f1a8e7c9494aa251733e2edada',
+    '21be4a0bf59541b3165f03dad25cde888dfce24539da2fb0f362e2794330df86',
   './supabase-server.ts':
     '674fba0ae24ebfb1f0b8b1bbc3638d68bb5d3f97339497564117330804ec4cc2',
   './track-cards.tsx':
@@ -248,9 +251,11 @@ export const adminReviewsRestyle = {
   /** sha of each between() slice, after its normal(), in table order */
   pieces: [
     // queue page: metadata, the one Promise.all, the reviewer check
-    '03554abfe7b00680339ce2d53ac7e1691c1431d84d111a14e869df5134c73e79',
+    // re-taken for #117 117b: the placement practicals read
+    '8e24f8847bcd3a56b26a9a82bed8b43e5a05ffd813b122ce6d9a575091812bf6',
     // queue page: sub-nav, refusal mapping and next, the view and its props
-    'a93017f5871efe6f7384edae80fe67f84628c4159f5e36498f13447e70e1f102',
+    // re-taken for #117 117b: the placement practicals list
+    '00ae9d8285f99643147d91e01dd1488cc14226f8cc605fdbf86288b07654f198',
     // review page: reviewPath, metadata, params, the one Promise.all, the reviewer check
     '8abf25613ac23565712bad22f8ed8e0f3f694b31db290f608820cd7c86d1b809',
     // review page: sub-nav, refusal mapping and next, the view and its props
@@ -422,8 +427,9 @@ export const pagesWake = {
   achievementsText:
     '0d4d1ff44f4221c1626ac8b7c68ba0370c86a739797bf891d3cc4d4ad8066b74',
   /** styles.css before the 183c section, trailing whitespace trimmed (taken on c25bf99) */
+  // re-taken for #117 117b after merging #204: the 117b section sits above it
   stylesBefore183c:
-    '4564591597d7b515a63f50858ed1d76c898498e81540fdaaa4357fd87fc80b6e',
+    '49e1cac5cefcbc2d4826ae17a50abcaf664d95aa5b012484c65cfabeebcac6b8',
   /** gateShape(): the page source before and after its waking gate */
   gate: {
     achievements: {
@@ -501,8 +507,9 @@ export const pagesWake = {
    * changedFiles and this file (test-pins.ts is test data, kept out like the
    * tests, so a pin change never re-takes this digest)
    */
-  // re-taken for 183c, then for 187c after merging #204
-  webTree: '5aa089ed7135666b351121b7e0df81575bd6c31e30979544c59809f1f1b74efb',
+  // re-taken for 183c, then for 187c after merging #204, then for #117 117b
+  // after merging #204 and #206 (the placement practical web files)
+  webTree: 'ff9238f1f61d7eb7ba9bd084299bf8bcc1f863efd26d00447047d5b3f66e97d0',
 } as const;
 
 /** planner-view.test.ts */
@@ -548,8 +555,9 @@ export const profileWake = {
     '1caf7df589924a53b8ceb81064f4db11bf3a8f81d1d9ba96ae7870e9a3c53fc2',
   /** treeDigest(path): every git-tracked file under the folder, by relative path and bytes */
   trees: {
+    // re-taken for #117 117b: the placement practicals list and review page
     './admin/':
-      '55ae9d6677da5118441ee613c7d15ef11232dca0012b08814fc77babd39140cc',
+      '42a20099ff63fcd61699b3cb360c48b8eeb6a3172be7995f560d9e8a4b13f6b4',
     './learn/':
       'd0fe9dd91ed1912344508cc7ae9d4fee96acde94611952e3165276fb0a9c3ce9',
     './onboarding/':

@@ -4,10 +4,22 @@ import { Banner, Card, StatusBadge } from '@elzero/ui';
 import {
   placementAttemptIdSchema,
   type PlacementAttemptResponse,
+  type PlacementPracticalResponse,
   type PlacementQuestionsResponse,
 } from '@elzero/shared';
 import type { PlacementReadResult } from '../../api-client';
 import type { Locale } from '../../preferences';
+import {
+  PracticalBeforeTheory,
+  PracticalFeedback,
+  PracticalLoadFailed,
+  PracticalWaiting,
+} from '../../_placement-practical/practical-blocks';
+import {
+  practicalText,
+  type PracticalSubmitState,
+} from '../../_placement-practical/practical-copy';
+import { PracticalForm } from '../../_placement-practical/practical-form';
 import { ChecklistIcon } from '../../roadmap/roadmap-icons';
 import { CardHead } from '../../track-cards';
 import { AnswersForm } from './answers-form';
@@ -22,10 +34,13 @@ import {
 import { StartForm } from './start-form';
 
 // The placement page (#83b, Figma Placement frames, step 1 only). A server
-// module: it shows only what the placement routes return. The practical
-// part has no contract yet, so it is a "not available" card with no control;
-// a null verdict is never shown as a pass or a fail; no timer, XP, weights
-// or sample numbers are shown.
+// module: it shows only what the placement routes return. A null verdict is
+// never shown as a pass or a fail; no timer, XP, weights or sample numbers
+// are shown. The practical part (issue 117, part 117b) is reviewed by people: when the
+// attempt's revision has practical tasks, the learner sends one plain-text
+// answer per task after the theory part, then waits for the review; without
+// practical tasks (or without a practical read) the page is the 83b page,
+// with its "not available" card and no control.
 
 export type PlacementState =
   | { kind: 'notFound' }
@@ -36,6 +51,8 @@ export type PlacementState =
       attemptId: string;
       attempt: PlacementReadResult<PlacementAttemptResponse>;
       questions: PlacementReadResult<PlacementQuestionsResponse>;
+      /** GET …/practical; missing or null reads as no practical tasks. */
+      practical?: PlacementReadResult<PlacementPracticalResponse> | null;
     };
 
 export type PlacementActions = {
@@ -50,10 +67,47 @@ export type PlacementActions = {
     previous: SubmitState,
     form: FormData,
   ) => Promise<SubmitState>;
+  submitPractical?: (
+    attemptId: unknown,
+    answers: unknown,
+  ) => Promise<PracticalSubmitState>;
 };
 
 type Text = PlacementText;
 type Attempt = PlacementAttemptResponse;
+type Practical = PlacementPracticalResponse;
+
+/** The 83b copy with the lines that said "not available yet" replaced, for
+ *  an attempt whose practical part is reviewed by people. */
+function withPractical(t: Text, locale: Locale, sent: boolean): Text {
+  const p = practicalText[locale];
+  const when = sent ? 'sent' : 'open';
+  return {
+    ...t,
+    thresholds: t.thresholds.map((entry, i) =>
+      i === 2 ? { ...entry, note: p.thresholdNote } : entry,
+    ),
+    result: {
+      ...t.result,
+      practicalMissing: p.practicalMissing[when],
+      waitingLines: p.waitingLines[when],
+    },
+  };
+}
+
+/** The practical part, when the read worked and the revision has tasks. */
+const practicalOf = (
+  state: Extract<PlacementState, { kind: 'attempt' }>,
+): Practical | null =>
+  state.practical?.ok && state.practical.data.questions.length > 0
+    ? state.practical.data
+    : null;
+const practicalFailed = (state: Extract<PlacementState, { kind: 'attempt' }>) =>
+  state.practical !== undefined &&
+  state.practical !== null &&
+  !state.practical.ok &&
+  (state.practical.error === 'unavailable' ||
+    state.practical.error === 'failed');
 
 const stagePath = (stageKey: string) =>
   `/placement/${encodeURIComponent(stageKey)}`;
@@ -433,6 +487,7 @@ export function PlacementView({
   }
   // The page has checked that the attempt belongs to this stage.
   const data = attempt.data;
+  const practical = practicalOf(state);
   if (data.submittedAt === null) {
     if (!questions.ok && questions.error === 'unauthenticated')
       return (
@@ -461,10 +516,17 @@ export function PlacementView({
         ) : (
           <Failure line={t.attemptUnavailable} />
         )}
-        <PracticalCard t={t} />
+        {practical ? (
+          <PracticalBeforeTheory locale={locale} />
+        ) : (
+          <PracticalCard t={t} />
+        )}
       </section>
     );
   }
+  const sent = practical?.submitted === true;
+  const shown = practical ? withPractical(t, locale, sent) : t;
+  const submitPractical = actions.submitPractical;
   return (
     <section className="page-content placement-page">
       <Header t={t} stageTitle={stageTitle} step={2} />
@@ -479,14 +541,38 @@ export function PlacementView({
           timeZone={timeZone}
         />
       </p>
-      <Thresholds t={t} locale={locale} attempt={data} />
+      <Thresholds t={shown} locale={locale} attempt={data} />
       <Result
-        t={t}
+        t={shown}
         locale={locale}
         attempt={data}
         stageKey={stageKey}
         timeZone={timeZone}
       />
+      {practical &&
+        !sent &&
+        data.verdict === null &&
+        (submitPractical ? (
+          <PracticalForm
+            locale={locale}
+            questions={practical.questions}
+            submit={submitPractical.bind(null, attemptId)}
+          />
+        ) : (
+          <PracticalLoadFailed locale={locale} />
+        ))}
+      {practical && sent && practical.review?.state !== 'finalized' && (
+        <PracticalWaiting locale={locale} />
+      )}
+      {practical?.review?.state === 'finalized' && (
+        <PracticalFeedback
+          locale={locale}
+          feedback={practical.review.feedback}
+        />
+      )}
+      {!practical && data.verdict === null && practicalFailed(state) && (
+        <PracticalLoadFailed locale={locale} />
+      )}
     </section>
   );
 }

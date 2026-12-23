@@ -521,7 +521,8 @@ test('AC2: api-client.ts changes only by wakeProbeTimeoutMs, probeApi and the he
   decls.delete('removeContentVersion');
   // #84c Part B adds the planner reads and writes and their two parsers.
   // #123 Part B adds the five friend challenge calls and their path helper;
-  // #124 Part B adds the showcase and moderation functions and their types.
+  // #124 Part B adds the showcase and moderation functions and their types;
+  // issue 117 (117b) adds the placement practical calls and their types.
   for (const name of [
     'getWeek',
     'getReviewSchedule',
@@ -553,6 +554,15 @@ test('AC2: api-client.ts changes only by wakeProbeTimeoutMs, probeApi and the he
     'getModerationHolds',
     'restoreEntry',
     'liftSuspension',
+    'getPlacementPractical',
+    'PlacementPracticalSubmitError',
+    'PlacementPracticalSubmitResult',
+    'submitPlacementPractical',
+    'getPlacementReviews',
+    'getPlacementReview',
+    'claimPlacementReview',
+    'releasePlacementReview',
+    'finalizePlacementReview',
   ]) {
     assert.ok(decls.has(name), `${name} is declared`);
     decls.delete(name);
@@ -595,6 +605,18 @@ test('AC2: api-client.ts changes only by wakeProbeTimeoutMs, probeApi and the he
         '@elzero/shared:type ModerationAction',
         '@elzero/shared:type ModerationHoldsResponse',
         '@elzero/shared:type ModerationQueueResponse',
+        // Issue 117 (117b)
+        '@elzero/shared:placementPracticalResponseSchema',
+        '@elzero/shared:placementPracticalSubmitResponseSchema',
+        '@elzero/shared:placementReviewDetailSchema',
+        '@elzero/shared:placementReviewQueueSchema',
+        '@elzero/shared:placementReviewStateResponseSchema',
+        '@elzero/shared:placementReviewVerdictResponseSchema',
+        '@elzero/shared:type PlacementPracticalResponse',
+        '@elzero/shared:type PlacementPracticalSubmit',
+        '@elzero/shared:type PlacementReviewDetail',
+        '@elzero/shared:type PlacementReviewFinalize',
+        '@elzero/shared:type PlacementReviewQueue',
       ].includes(pair),
   );
   assert.equal(

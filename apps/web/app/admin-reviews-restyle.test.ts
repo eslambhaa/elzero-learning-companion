@@ -450,6 +450,8 @@ type Api = {
   queue?: Answer;
   /** The /v1/review-queue/reviews/:id body, or a status / problem. */
   work?: Answer;
+  /** The /v1/placement-reviews body (issue 117); an empty list if unset. */
+  placement?: Answer;
   signedOut?: boolean;
 };
 type Call = { url: string; method: string };
@@ -500,6 +502,8 @@ async function renderWith(
     if (pathname === '/v1/review-queue') return answer(api.queue);
     if (pathname.startsWith('/v1/review-queue/reviews/'))
       return answer(api.work);
+    if (pathname === '/v1/placement-reviews')
+      return answer(api.placement ?? { reviews: [] });
     return json(404, { code: 'not_found', message: 'x', requestId: 'r' });
   }) as typeof fetch;
   process.env.NEXT_PUBLIC_API_URL = 'http://api.test';
@@ -914,10 +918,11 @@ test('AC1/AC2: generateMetadata keeps the queue and review titles', async () => 
   }
 });
 
-test('AC1/AC2: the queue reads /v1/admin/me and /v1/review-queue; the review reads /v1/admin/me and its review, and no review for a bad id', async () => {
+test('AC1/AC2: the queue reads /v1/admin/me, /v1/review-queue and (issue 117) /v1/placement-reviews; the review reads /v1/admin/me and its review, and no review for a bad id', async () => {
   const q = await renderQueue('en', queueApi(fullQueue()));
   assert.deepEqual(callsOf(q.calls), [
     'GET /v1/admin/me',
+    'GET /v1/placement-reviews',
     'GET /v1/review-queue',
   ]);
   const r = await renderReview('en', workApi(claimedWork()));
@@ -1237,7 +1242,7 @@ async function checkCard(
   return { card, head, body: inner.slice(head.length) };
 }
 
-test('AC10/AC12: the queue shows two labelled Cards, Reviews (user icon) then Checks (warn icon), with their content in the same order', async () => {
+test('AC10/AC12: the queue shows two labelled Cards, Reviews (user icon) then Checks (warn icon), with their content in the same order, then (issue 117) the placement practicals card', async () => {
   for (const locale of locales) {
     const t = await copy(locale);
     const html = await queuePage(
@@ -1262,10 +1267,15 @@ test('AC10/AC12: the queue shows two labelled Cards, Reviews (user icon) then Ch
       html.indexOf(reviews.card) < html.indexOf(checks.card),
       'reviews first',
     );
-    assert.equal(
-      allByClass(html, 'admin-card').length,
-      2,
-      `${locale}: two cards`,
+    // Issue 117: the placement practicals card follows the two queue cards.
+    const cards = allByClass(html, 'admin-card');
+    assert.equal(cards.length, 3, `${locale}: two cards, then placement`);
+    assert.equal(cards[0], reviews.card, `${locale}: reviews first`);
+    assert.equal(cards[1], checks.card, `${locale}: checks second`);
+    assert.match(
+      cards[2]!,
+      /^<section\b[^>]*class="ui-card ui-card-surface admin-card admin-queue-card placement-review-queue"/,
+      `${locale}: the placement practicals card last`,
     );
     for (const [card, caption] of [
       [reviews, t.queue.reviewsCaption],
@@ -1965,6 +1975,40 @@ test('AC5/AC32: the changed sources log nothing, fetch nothing, use no storage o
       './actions',
       './refusal',
       './queue-view',
+      // Issue 117 (117b): the placement practicals list and its actions.
+      './placement-actions',
+      './placement-queue',
+    ],
+    // Issue 117 (117b): the new placement practical sources meet the same
+    // rules, each with its own short import list.
+    './admin/reviews/placement-queue.tsx': [
+      '../../api-client',
+      '../../preferences',
+      '../placement-reviews-copy',
+      './placement-actions',
+    ],
+    './admin/reviews/placement-actions.ts': ['../../api-client', 'next/cache'],
+    './admin/reviews/placement/answer-text.tsx': [],
+    './admin/reviews/placement/[attemptId]/page.tsx': [
+      '../../../../api-client',
+      '../../../../server-preferences',
+      '../../../admin-nav',
+      '../../../copy',
+      '../../../placement-reviews-copy',
+      '../../placement-actions',
+      '../../refusal',
+      './placement-review-view',
+    ],
+    './admin/reviews/placement/[attemptId]/loading.tsx': [
+      '../../../../server-preferences',
+      '../../../reviews-copy',
+    ],
+    './admin/reviews/placement/[attemptId]/placement-review-view.tsx': [
+      '../../../../api-client',
+      '../../../../preferences',
+      '../../../placement-reviews-copy',
+      '../answer-text',
+      '../../placement-actions',
     ],
     './admin/reviews/loading.tsx': [
       '../../server-preferences',

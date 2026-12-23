@@ -2332,7 +2332,8 @@ const wakePages: WakePage[] = [
     copy: 'placement',
     section: ['page-content', 'placement-page'],
     alone: false,
-    reads: 4,
+    // the attempt, its questions and (#117 117b) its practical part
+    reads: 5,
     none: ['placement-header', 'placement-failure', 'placement-signed-out'],
   },
   {
