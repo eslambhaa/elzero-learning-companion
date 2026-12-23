@@ -375,7 +375,8 @@ test('AC10: actions.ts checks the mark through account-mark and still names no u
   );
   assert.match(
     source,
-    /export async function markLessonComplete\(\s*lessonKey:\s*unknown,\s*attempt:\s*unknown,\s*account\?:\s*unknown,?\s*\)/,
+    // 187c adds the lesson instance as a fourth optional argument.
+    /export async function markLessonComplete\(\s*lessonKey:\s*unknown,\s*attempt:\s*unknown,\s*account\?:\s*unknown,\s*instance\?:\s*unknown,?\s*\)/,
   );
   assert.match(source, /'accountChanged'/);
   assert.doesNotMatch(source, /userId|user_id|getSignedInUserId/);

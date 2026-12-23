@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { after, before, test } from 'node:test';
 import {
@@ -623,4 +623,213 @@ test('#81b AC10: the lesson routes in app.ts never reference XP, streak or stage
     /\brewards\b/i,
   ])
     assert.doesNotMatch(routes, name, String(name));
+});
+
+// --- #187 item 3 (job 187c): a lesson key reused by a new publication ----------
+// Spec .abdy/jobs/81/spec-final.md L1. The body may carry the `instance` the
+// lesson read gave; one that is not the published item's is refused as
+// 409 lesson_changed and nothing is written. Without it, nothing changes.
+
+const instanceOf = (itemId: string) =>
+  createHash('sha256')
+    .update(`elzero-lesson-instance:${itemId}`)
+    .digest('hex')
+    .slice(0, 32);
+const keyRows = (userId: string) =>
+  count('lesson_progress_private.idempotency_keys', userId);
+
+test('187c AC2: a matching instance records as today (200, one self-report, 0 XP, no streak)', async () => {
+  const user = await newUser();
+  const key = randomUUID();
+  const instance = instanceOf(current.items['lesson-one']);
+  const response = await put(user, 'lesson-one', {
+    key,
+    body: { status: 'completed', instance },
+  });
+  assert.equal(response.statusCode, 200, response.body);
+  const parsed = lessonProgressResponseSchema.parse(response.json());
+  assert.equal(parsed.lessonKey, 'lesson-one');
+  assert.equal(parsed.progress.evidenceSource, 'self_report');
+  assert.equal(parsed.progress.verificationStatus, 'unverified');
+  assert.deepEqual(parsed.stageAccess, { state: 'available' });
+  assert.ok(!response.body.includes(instance), 'the instance is not echoed');
+  assert.deepEqual(await tableCounts(user), {
+    progress: 1,
+    stageProgress: 0,
+    xp: 0,
+    streak: 0,
+  });
+  const replay = await put(user, 'lesson-one', {
+    key,
+    body: { status: 'completed', instance },
+  });
+  assert.equal(replay.body, response.body);
+});
+
+test('187c AC3: a stale instance answers 409 lesson_changed, writes nothing and leaves the key for a valid retry', async () => {
+  const user = await newUser();
+  const key = randomUUID();
+  logs.length = 0;
+  for (const stale of [
+    // The page was rendered from the archived publication of the same key.
+    instanceOf(archived.items['lesson-one']),
+    // Or it is another lesson's instance.
+    instanceOf(current.items['lesson-two']),
+  ]) {
+    const response = await put(user, 'lesson-one', {
+      key,
+      body: { status: 'completed', instance: stale },
+    });
+    const body = await expectProblem(response, 409, 'lesson_changed');
+    assert.equal(typeof body.message, 'string');
+    assert.ok(!response.body.includes(stale), 'the instance is not echoed');
+    for (const id of privateIds()) assert.ok(!response.body.includes(id), id);
+  }
+  assert.deepEqual(await tableCounts(user), {
+    progress: 0,
+    stageProgress: 0,
+    xp: 0,
+    streak: 0,
+  });
+  assert.equal(await keyRows(user), 0, 'no idempotency record is consumed');
+  const retried = await put(user, 'lesson-one', {
+    key,
+    body: {
+      status: 'completed',
+      instance: instanceOf(current.items['lesson-one']),
+    },
+  });
+  assert.equal(retried.statusCode, 200, retried.body);
+  assert.equal(await count('public.lesson_progress', user), 1);
+  // AC6: the key, instance and body stay out of the log.
+  const output = logs.join('');
+  assert.ok(!output.includes(key), 'idempotency key logged');
+  for (const stale of [
+    instanceOf(archived.items['lesson-one']),
+    instanceOf(current.items['lesson-two']),
+    instanceOf(current.items['lesson-one']),
+  ])
+    assert.ok(!output.includes(stale), 'instance logged');
+  assert.ok(!output.includes('"status":"completed"'), 'body logged');
+});
+
+test('187c AC4: without an instance the write behaves exactly as today', async () => {
+  const user = await newUser();
+  const key = randomUUID();
+  const response = await put(user, 'lesson-two', { key });
+  assert.equal(response.statusCode, 200, response.body);
+  assert.deepEqual(Object.keys(response.json()).sort(), [
+    'lessonKey',
+    'progress',
+    'stageAccess',
+  ]);
+  assert.equal(await count('public.lesson_progress', user), 1);
+  assert.equal(await keyRows(user), 1);
+  // A locked stage is still refused as before.
+  await expectProblem(
+    await put(user, 'lesson-three', { key: randomUUID() }),
+    403,
+    'stage_locked',
+  );
+});
+
+test('187c: a malformed instance is a 400 at body.instance, echoing nothing and storing nothing', async () => {
+  const user = await newUser();
+  const good = instanceOf(current.items['lesson-one']);
+  for (const instance of [
+    good.toUpperCase(),
+    good.slice(0, 31),
+    `${good}0`,
+    current.items['lesson-one'],
+    '',
+    42,
+    null,
+  ]) {
+    const response = await put(user, 'lesson-one', {
+      body: { status: 'completed', instance },
+    });
+    const body = await expectProblem(response, 400, 'invalid_request');
+    assert.ok(
+      body.details.some(
+        (detail: { path: string }) => detail.path === 'body.instance',
+      ),
+      response.body,
+    );
+    if (typeof instance === 'string' && instance.length > 0)
+      assert.ok(!response.body.includes(instance), response.body);
+  }
+  assert.equal(await count('public.lesson_progress', user), 0);
+  assert.equal(await keyRows(user), 0);
+});
+
+test('187c: the store gets the instance as its fourth argument, and undefined without one', async () => {
+  const calls: unknown[][] = [];
+  const recording = {
+    complete: async (...args: unknown[]) => {
+      calls.push(args);
+      return { outcome: 'lesson_changed' as const };
+    },
+  } as unknown as LessonProgressStore;
+  const stubbed = createApp({
+    auth,
+    lessonProgress: recording,
+    logStream: { write: () => undefined },
+  });
+  try {
+    const user = await newUser();
+    const instance = instanceOf(current.items['lesson-one']);
+    await expectProblem(
+      await put(
+        user,
+        'lesson-one',
+        { key: 'instance-key-1', body: { status: 'completed', instance } },
+        stubbed,
+      ),
+      409,
+      'lesson_changed',
+    );
+    await put(user, 'lesson-one', { key: 'instance-key-2' }, stubbed);
+    assert.equal(calls.length, 2);
+    assert.deepEqual(calls[0], [
+      user,
+      'lesson-one',
+      'instance-key-1',
+      instance,
+    ]);
+    assert.equal(calls[1]![3], undefined);
+  } finally {
+    await stubbed.close();
+  }
+});
+
+test('187c AC6: a storage failure with an instance logs neither the instance, key, body nor token', async () => {
+  const instance = instanceOf(current.items['lesson-one']);
+  const key = 'logged-key-with-instance';
+  const failing = {
+    complete: async (...args: unknown[]) => {
+      throw new Error(`failed with ${args.join(' ')}`);
+    },
+  } as unknown as LessonProgressStore;
+  const broken = createApp({
+    auth,
+    lessonProgress: failing,
+    logStream: { write: (line: string) => logs.push(line) },
+  });
+  try {
+    logs.length = 0;
+    const token = await sign(database.userA);
+    const response = await put(
+      database.userA,
+      'lesson-one',
+      { key, token, body: { status: 'completed', instance } },
+      broken,
+    );
+    await expectProblem(response, 500, 'internal_error');
+    const output = logs.join('');
+    assert.ok(output.includes('lesson_progress_failed'));
+    for (const value of [key, token, instance, '"status"'])
+      assert.ok(!output.includes(value), value);
+  } finally {
+    await broken.close();
+  }
 });
