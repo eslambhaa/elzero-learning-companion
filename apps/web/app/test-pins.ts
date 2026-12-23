@@ -91,7 +91,7 @@ export const fileText = {
     '091300acb1ec0202e27342277b684da42d93623cf8ad01d6b5343a39a567d2dd',
   // re-taken for #117 117b: the placement practical client calls
   './api-client.ts':
-    '22d80f0bf081ac994c0d184872516ffa8c380a0bd70521c60a4ae3b9bbaa195f',
+    'bb2d69b26efe2688b17b459c6708028fc008d5d1aad50a6e32d335248ae2b271',
   './api-preferences.ts':
     '5407e12530ceb8300bfcbc7077c9919886794446d4331939f3f6a223257e043a',
   './certificate/actions.ts':
@@ -155,13 +155,14 @@ export const fileBytes = {
     '06be79247af6b1b2a2306219b25e7ca338c7e9c8091de007019e3df12ccdce1b',
   '../package.json':
     'c88cb8c520f7d827d5e15b67e55a228713375f5f8823e6e4dbe1b91308042429',
+  // re-taken for 183c
   './achievements/achievements-view.tsx':
-    'bcd51206fee8c3d2c5c77562936d0fb937a600cfe3c91665e6b174a8fc534c87',
+    '3df760325f275a846b7420c9efea21dc11993c21bcaa86d71cb93c1eccecf21d',
   './achievements/loading.tsx':
     '124831b460e2ab6fb5511741a297f177774af140cfacf5e43a2affcfaa3d097e',
   // re-taken for #117 117b: the placement practical client calls
   './api-client.ts':
-    '22d80f0bf081ac994c0d184872516ffa8c380a0bd70521c60a4ae3b9bbaa195f',
+    'bb2d69b26efe2688b17b459c6708028fc008d5d1aad50a6e32d335248ae2b271',
   './api-preferences.ts':
     '5407e12530ceb8300bfcbc7077c9919886794446d4331939f3f6a223257e043a',
   './api-reachability.ts':
@@ -189,7 +190,7 @@ export const fileBytes = {
   './layout.tsx':
     '038e8fafa98f3d5d594e0675727c0383c2f8a3feef504b46acb39f6f946dbd07',
   './learn/[lesson]/actions.ts':
-    'fd5967cf95b5dec24fc61c0a2eeb2f7b9d7d236e4c72948e850a2822a3fce96c',
+    '774ef30c14cff8938e8b8b5b159748fe6e7457d31d6be23693fb4a34c047ec8a',
   './learn/[lesson]/lesson-notes.tsx':
     '3de1a702ac0a90a8a1f2a943b27791b434e2d061566aa18db21ded7239288f4d',
   './learn/[lesson]/loading.tsx':
@@ -202,17 +203,19 @@ export const fileBytes = {
     'dc30da77c4c521d4ba65c1f4592351c0010286366afdd97c5e480bb0dc0b4c67',
   './progress/loading.tsx':
     '6454cbb802f5090525bc66f262158a58bed32c0adfec02664e8bb02347853715',
+  // re-taken for 183c
   './progress/progress-view.tsx':
-    '2c7d9c84661b24c9590d4c9275fd81516ddf726677ead3c63bf9d7db8055770a',
+    '68715bb467f180a292c2c073cf7a798fe8ebdf4a90d000da94059212cfa8c83d',
   './server-preferences.ts':
     'fb04fd4c06b2865c9a7d7537d20ffc5c535856b36c40724667095c6aab8c6631',
   './server-waking.tsx':
     '24742434dfadfdbd7ba3840a3e28141ec67f7f907243e36cbda7a59bd3c5e001',
   './shell.tsx':
     'b634963a35aa13f4d68cb9286c3ba4912a1a96b1f94b7cee368924ce4e51b46a',
-  // re-taken for #117 117b: the appended placement practical section
+  // re-taken for 183c, then for #117 117b after merging #204 (the placement
+  // practical section, before the 183c section)
   './styles.css':
-    '80598c8a30fee6226b55df07e7d460d27a65662475a89f092fcccbd26af613a4',
+    '21be4a0bf59541b3165f03dad25cde888dfce24539da2fb0f362e2794330df86',
   './supabase-server.ts':
     '674fba0ae24ebfb1f0b8b1bbc3638d68bb5d3f97339497564117330804ec4cc2',
   './track-cards.tsx':
@@ -413,8 +416,9 @@ export const dashboardWake = {
   dashboardText:
     'd01098232d684f68acb1365a955639fffb8ddff4425653e73de15eb828b7baf7',
   /** styles.css before the appended section, trailing whitespace trimmed */
+  // re-taken for 183c
   stylesBeforeAppend:
-    'e483df7ff58c8a18aa6c7c1e56c25591dd8bd4e222a8cdae98367aaaca6e240c',
+    '384880c7cdff67e18c4e5de9a2851b7df185f77ba105ad04b288243b9dba3c8e',
 } as const;
 
 /** pages-wake.test.ts */
@@ -422,19 +426,25 @@ export const pagesWake = {
   /** JSON of the en and ar achievements entries without the added keys */
   achievementsText:
     '0d4d1ff44f4221c1626ac8b7c68ba0370c86a739797bf891d3cc4d4ad8066b74',
+  /** styles.css before the 183c section, trailing whitespace trimmed (taken on c25bf99) */
+  // re-taken for #117 117b after merging #204: the 117b section sits above it
+  stylesBefore183c:
+    '49e1cac5cefcbc2d4826ae17a50abcaf664d95aa5b012484c65cfabeebcac6b8',
   /** gateShape(): the page source before and after its waking gate */
   gate: {
     achievements: {
       head: '489cae0991e0362fe0400ec81452e02817fe156ecd232074f5fcfbb528c9a103',
-      tail: 'a21f5cd29cb5eafd4f26e284eaae75da273256d23854f83bf7de3f62de618d79',
+      // re-taken for 183c
+      tail: 'fdabcafdb07542ad27d9f169988bb0427bc9ea101f82959a8cd7f9f658c35d10',
     },
     lesson: {
       head: '504ff3c5bb3375ec0a39a7caff1efe58e6b1e0bacae2c9cbf05941a287e2864c',
-      tail: 'e32029bbd0155bfb093ac576db4e1ab01b4278c9669d63c1476962c70ffd4398',
+      tail: '4bf7cf4f2a16cf2e498fb74f745263089ef0ea190be9d6c696bd35ba9938a3e0',
     },
     progress: {
       head: 'd4554c309ac9d1e935c9c4957972f09c55c66b9406cec7ceae09c62722b4d907',
-      tail: '2db1e8225bfe52ce7c81307e909c4c82fd6779c2fcbd1e4dcd520cbe850e8cc4',
+      // re-taken for 183c
+      tail: '42f09a7d9a6234d80c2fc88552295f9a63d55fa0fcb972134e4d34ee30aa353a',
     },
   },
   /** LessonView rendered with the lesson-view.test.ts fixtures, ids normalised */
@@ -468,7 +478,7 @@ export const pagesWake = {
   },
   /** lesson-view.tsx's text block without loadFailed* and onElzero */
   lessonViewText:
-    '33e6d563097ade26b66e30534b987a7a7be637598071a39524b726235f9b4925',
+    '8cc484a6acf5effee11b63ffc361072d92d27529363a9f0d9466d410685aff1f',
   /** JSON of the en and ar progress entries without loadFailed* */
   progressText:
     'f23332e6e86e19668cbea68aa15e8a79a5bf80bdda6fd31354ef0e7ceba28d60',
@@ -479,13 +489,14 @@ export const pagesWake = {
   trees: {
     '../../../.github/':
       '766473b8f4cc4d45f71574e68ae0815aad2cd0956092b159a0fcc7cf84276c92',
-    // packages/ and apps/api/ re-taken for #117 117a (placement practical).
+    // packages/ and apps/api/ re-taken for #187 187c (lesson instance);
+    // packages/ again for the 187c review fix (stage check first).
     '../../../packages/':
-      'fc9d1ce8520f57968ab3064d278e3f4b2844239ec2a9d58f95f3ce7d22af80a4',
+      '31382445e2af802232e62b4b81933278469639cfb087b59a97b1178b623062b4',
     '../../../supabase/':
       '4bcc8e6cb20c752fa28e514617aac75b35f1084f64650eeb07d6c9c6b3c155c2',
     '../../api/':
-      '4ad31f2ab9fc502b40bb751b223ea6355f9798b7d40cfa2b95089b0e8a361474',
+      'e7dcad4e9f51a41cccb431d8870bc58c46a961fa4e04ed781036a52a691548b3',
     './dashboard/':
       '9a27a2ae201c54854e3af981780b245bd3fbc9d536e726c57dccbc8b3bfa4c87',
     './profile/':
@@ -496,8 +507,9 @@ export const pagesWake = {
    * changedFiles and this file (test-pins.ts is test data, kept out like the
    * tests, so a pin change never re-takes this digest)
    */
-  // re-taken for #117 117b: the placement practical web files
-  webTree: '9e86b3bf9e832eec26faecdf4d3d08c0e26c37fd102a51b63ea4347f8c729888',
+  // re-taken for 183c, then for 187c after merging #204, then for #117 117b
+  // after merging #204 and #206 (the placement practical web files)
+  webTree: 'ff9238f1f61d7eb7ba9bd084299bf8bcc1f863efd26d00447047d5b3f66e97d0',
 } as const;
 
 /** planner-view.test.ts */
@@ -511,16 +523,20 @@ export const plannerView = {
 export const profileView = {
   /** dirDigest(path): the tracked files directly in the folder, by name and bytes */
   dirs: {
+    // re-taken for 183c
     './achievements/':
-      '836889bfc445f8221816bcdd4bdf2ae8129a93d445b4aadddeb4c67ff2003c90',
+      'e84e2c64c7aad1cb72b33f743278aeea3c39b8a44e547893f392e139423ff60b',
+    // re-taken for 183c
     './certificate/':
-      'a86b390751f71be44c30cb200d9a132db61a99329a92f561b72540443e06be56',
+      '7477dcd02506bca4bbe97ea66c641018d83cb4315780cbf610eb977dc5e0cb2d',
     './community/':
       'fb21e1e5f4fadb0dc887b24a1424a97c7376209268d18fab8d1c1feb58281116',
+    // re-taken for 183c
     './progress/':
-      '5d47e7f9a36653294e0b8c2566884481eb82c62dff44ec4eaf8ce3b0e902ca15',
+      '7d920480793ed7b8cd18c14e3e56f576780cc3bf9002ee786a5acb55c126862a',
+    // re-taken for 183c
     './settings/':
-      '51436df1e29497f4576561197ff8a8e2f1d2f3f1c5c416642ebab14b1ea4a0a9',
+      'c3e8ca88e116fc50323f56e89088efc10a84725e3cf999146cba1bd49d38b56e',
   },
   /** styles.css up to '\nbody {' (:root and the dark tokens) */
   stylesTokens:
@@ -541,13 +557,14 @@ export const profileWake = {
   trees: {
     // re-taken for #117 117b: the placement practicals list and review page
     './admin/':
-      'eb193d24117da90a5021d5b441dc4da6bb5d6e330ce31f62e2689c0ac07d95f7',
+      '42a20099ff63fcd61699b3cb360c48b8eeb6a3172be7995f560d9e8a4b13f6b4',
     './learn/':
-      '16da04d18d7e640537c7b8cd85e20ba8bcd3cbde4b1e0ef214b86c47f8aa0f0c',
+      'd0fe9dd91ed1912344508cc7ae9d4fee96acde94611952e3165276fb0a9c3ce9',
     './onboarding/':
       '5b36f5e48a510d0254fe703d4a5c5835f309ccc3d2d35fcd31f3c102f2f57f26',
+    // re-taken for 183c
     './planner/':
-      'fcdb7c49ad5a1f275230c2f2f0126a68807ec048777d51e00f4d8ba3819fef2c',
+      'a43130d2c40c7e3644e610c43492c6b450af88bb4446094d91f644470fb5a8f8',
   },
   /** logic() of server-waking.tsx (code lines of the #179 waking logic) */
   wakingLogic:

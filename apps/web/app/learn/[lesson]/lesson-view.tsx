@@ -54,6 +54,7 @@ const text = {
     selfReported: '(self-reported)',
     completeAnnounce: 'Marked complete (self-reported)',
     markedSuffix: '(marked complete)',
+    reloadPage: 'Reload the page',
     completeErrors: {
       unauthenticated:
         'Your session ended. Sign in and try again. Nothing was recorded.',
@@ -64,6 +65,8 @@ const text = {
       failed: "Completion couldn't be recorded right now. Try again.",
       accountChanged:
         'This page was opened under a different account. Reload it and try again. Nothing was recorded.',
+      lessonChanged:
+        'This lesson was updated since you opened it. Reload the page, then mark it again. Nothing was recorded.',
     },
     unavailableTitle: 'Video unavailable here',
     unavailableFault: 'The video cannot be shown on this page right now.',
@@ -117,6 +120,7 @@ const text = {
     selfReported: '(إقرار ذاتي)',
     completeAnnounce: 'تم تسجيل الإكمال (إقرار ذاتي)',
     markedSuffix: '(مُعلن كمكتمل)',
+    reloadPage: 'أعد تحميل الصفحة',
     completeErrors: {
       unauthenticated: 'انتهت جلستك. سجّل الدخول ثم حاول مرة أخرى. لم يُسجَّل شيء.',
       locked: 'أكمل المراحل السابقة أولًا. لم يُسجَّل شيء.',
@@ -126,6 +130,8 @@ const text = {
       failed: 'تعذّر تسجيل الإكمال الآن. حاول مرة أخرى.',
       accountChanged:
         'فُتحت هذه الصفحة بحساب مختلف. أعد تحميلها ثم حاول مرة أخرى. لم يُسجَّل شيء.',
+      lessonChanged:
+        'تم تحديث هذا الدرس بعد فتحه. أعد تحميل الصفحة ثم علّمه مرة أخرى. لم يُسجَّل شيء.',
     },
     unavailableTitle: 'الفيديو غير متاح هنا',
     unavailableFault: 'تعذّر عرض الفيديو في هذه الصفحة الآن.',
@@ -340,6 +346,8 @@ function CheckIcon({ filled }: { filled?: boolean }) {
  * What the completion action answers; the server action sends no user id.
  * `account` is the opaque mark of the account the page was rendered for, so
  * the action can refuse once the browser is signed in as someone else.
+ * `instance` is the lesson read's opaque mark of the published item, so the
+ * API can refuse once the key names a new publication (#187 item 3).
  */
 export type CompletionOutcome =
   { ok: true; completedAt: string } | { ok: false; error: string };
@@ -347,6 +355,7 @@ export type CompleteAction = (
   lessonKey: unknown,
   attempt: unknown,
   account?: unknown,
+  instance?: unknown,
 ) => Promise<CompletionOutcome>;
 export type CompletionState = {
   status: 'idle' | 'saving' | 'done';
@@ -393,6 +402,11 @@ function newAttemptKey() {
  * stale read must not undo a mark this tab just made. Another account resets
  * the state to its read and drops the key. A sync while saving is kept (the
  * last one) and applied once the press settles.
+ *
+ * `instance` (#187 item 3) goes with every press when the read had one; a
+ * read without it (an older API) sends the three arguments as before. A new
+ * publication remounts the page (page.tsx keys it by the instance), so one
+ * controller keeps one instance.
  */
 export function createCompletion({
   lessonKey,
@@ -400,12 +414,14 @@ export function createCompletion({
   complete,
   onChange,
   account: initialAccount = null,
+  instance = null,
 }: {
   lessonKey: string;
   done: boolean;
   complete: CompleteAction;
   onChange?: (state: CompletionState) => void;
   account?: string | null;
+  instance?: string | null;
 }) {
   let attempt: string | null = null;
   let account: string | null = initialAccount;
@@ -452,7 +468,9 @@ export function createCompletion({
       let outcome: CompletionOutcome;
       try {
         attempt ??= newAttemptKey();
-        outcome = await complete(lessonKey, attempt, account);
+        outcome = instance
+          ? await complete(lessonKey, attempt, account, instance)
+          : await complete(lessonKey, attempt, account);
       } catch {
         outcome = { ok: false, error: 'failed' };
       }
@@ -537,7 +555,11 @@ export function CompletionButton({
   );
 }
 
-/** The error under the action row; empty until a try fails. */
+/**
+ * The error under the action row; empty until a try fails. When the lesson
+ * was republished (#187 item 3) it offers a reload: a fresh load reads the new
+ * publication, and page.tsx keys the view by it, so the view starts over.
+ */
 export function CompletionMessage({
   locale,
   state,
@@ -563,6 +585,15 @@ export function CompletionMessage({
               </>
             )}
           </span>
+          {error === 'lessonChanged' && (
+            <button
+              className="lesson-button"
+              type="button"
+              onClick={() => window.location.reload()}
+            >
+              {t.reloadPage}
+            </button>
+          )}
         </p>
       )}
     </div>
@@ -1000,6 +1031,7 @@ function LessonWorkspace({
       complete: actions.complete ?? noCompletion,
       onChange: setCompletion,
       account,
+      instance: lesson.lesson.instance ?? null,
     }),
   );
   React.useEffect(() => {

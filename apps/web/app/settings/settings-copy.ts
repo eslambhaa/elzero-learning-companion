@@ -76,6 +76,10 @@ export const settingsText = {
       unavailable: 'Saving is not available right now. Try again later.',
       failed: 'Could not save. Try again.',
     } satisfies Record<ApiErrorKind, string>,
+    // The waking panel's "couldn't load" line (183c).
+    loadFailedTitle: "Your settings couldn't load",
+    loadFailedBody:
+      'The server answered, but your settings could not be loaded. Try again in a moment.',
   },
   ar: {
     title: 'الإعدادات',
@@ -139,6 +143,9 @@ export const settingsText = {
       unavailable: 'الحفظ غير متاح الآن. حاول لاحقًا.',
       failed: 'تعذّر الحفظ. حاول مرة أخرى.',
     } satisfies Record<ApiErrorKind, string>,
+    loadFailedTitle: 'تعذّر تحميل إعداداتك',
+    loadFailedBody:
+      'استجاب الخادم، لكن تعذّر تحميل إعداداتك. حاول مرة أخرى بعد قليل.',
   },
 } as const;
 

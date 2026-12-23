@@ -265,6 +265,7 @@ export type LessonCompletionError =
   | 'locked'
   | 'notFound'
   | 'conflict'
+  | 'lessonChanged'
   | 'rateLimited'
   | 'unavailable'
   | 'failed';
@@ -274,10 +275,14 @@ export type LessonCompletionResult =
 
 // Records the learner's self-reported completion of a lesson, by its key.
 // The same idempotency key replays the stored record; it is never verified
-// and earns no XP. Only a locked stage is refused (403).
+// and earns no XP. Only a locked stage is refused (403). `instance` is the one
+// the lesson read gave; it is sent only when there is one, so an API from
+// before #187 item 3 gets the body it knows. A 409 lesson_changed means the
+// key now names another publication of the lesson.
 export async function recordLessonCompletion(
   key: string,
   idempotencyKey: string,
+  instance?: string,
 ): Promise<LessonCompletionResult> {
   const base = process.env.NEXT_PUBLIC_API_URL;
   if (!base) return { ok: false, error: 'unavailable' };
@@ -293,7 +298,11 @@ export async function recordLessonCompletion(
           'content-type': 'application/json',
           'idempotency-key': idempotencyKey,
         },
-        body: JSON.stringify({ status: 'completed' }),
+        body: JSON.stringify(
+          instance === undefined
+            ? { status: 'completed' }
+            : { status: 'completed', instance },
+        ),
         cache: 'no-store',
         signal: AbortSignal.timeout(timeoutMs),
       },
@@ -302,7 +311,16 @@ export async function recordLessonCompletion(
     if (response.status === 401) return { ok: false, error: 'unauthenticated' };
     if (response.status === 403) return { ok: false, error: 'locked' };
     if (response.status === 404) return { ok: false, error: 'notFound' };
-    if (response.status === 409) return { ok: false, error: 'conflict' };
+    if (response.status === 409) {
+      const code = await response
+        .json()
+        .then((body: unknown) => (body as { code?: unknown } | null)?.code)
+        .catch(() => undefined);
+      return {
+        ok: false,
+        error: code === 'lesson_changed' ? 'lessonChanged' : 'conflict',
+      };
+    }
     if (response.status === 429) return { ok: false, error: 'rateLimited' };
     if (response.status === 503) return { ok: false, error: 'unavailable' };
     if (!response.ok) return { ok: false, error: 'failed' };
