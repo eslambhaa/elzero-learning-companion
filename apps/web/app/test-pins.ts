@@ -59,8 +59,9 @@ export const fileText = {
     'bc44c87cfa2d1741422013ff683a8cc7edb64bf35842ac0433fdac1e399ea587',
   '../../api/src/review-queue.ts':
     'bc2bef6646279b67044ed03c1deef6e641631357c0b3a2615a2f3abb37d078f0',
+  // re-taken for #112 112a: security headers and the cross-site write check
   '../middleware.ts':
-    '7d910667cf994c6ca03d1a8eba3208897433c063d0fb15b8268787b5a5427d47',
+    'd857c8218ab7c3d6f94f4c67c42b2d3959bf4db8e11e9d86346d8a7c832a76be',
   './admin/actions-copy.ts':
     '8031560ec9ad7b7854d07b7ccd9fac0b45eab5981cdcbc2e976494ce38e2c843',
   './admin/actions-refusal.tsx':
@@ -149,8 +150,9 @@ export const fileBytes = {
     '15f6fce8ea52742e2c553fcf708f73d19b662d10b458f38ad160ed81f34fbd1e',
   '../.env.example':
     '17cd2ebe8194f0986195591c7e0c9a221af4f7fa7accdfc1b181e2c33437953e',
+  // re-taken for #112 112a: security headers and the cross-site write check
   '../middleware.ts':
-    '7d910667cf994c6ca03d1a8eba3208897433c063d0fb15b8268787b5a5427d47',
+    'd857c8218ab7c3d6f94f4c67c42b2d3959bf4db8e11e9d86346d8a7c832a76be',
   '../next.config.ts':
     '06be79247af6b1b2a2306219b25e7ca338c7e9c8091de007019e3df12ccdce1b',
   '../package.json':
@@ -499,8 +501,11 @@ export const pagesWake = {
       '50f2dd7d814f392978718dc4d3330226e3e6923dfee54a13de91693034b0b8fc',
     '../../../supabase/':
       '4bcc8e6cb20c752fa28e514617aac75b35f1084f64650eeb07d6c9c6b3c155c2',
+    // apps/api/ re-taken for #112 112a + 112b (security hooks, log safety,
+    // production env check), then for the 112ab review fix (safe failure
+    // logs, B8)
     '../../api/':
-      '27ada4fe82962feef51228a9d88f748dd0ae6ac1eaef3b52670eacbce0538c0e',
+      '8cd5a9ad6c48e1bb84432e6e4d7595df66a261a692e69aa83ba91db402db0ba3',
     './dashboard/':
       '9a27a2ae201c54854e3af981780b245bd3fbc9d536e726c57dccbc8b3bfa4c87',
     './profile/':

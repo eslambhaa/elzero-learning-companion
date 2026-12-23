@@ -162,7 +162,7 @@ Environment variables on the service:
 - Never set `MIGRATION_DATABASE_URL`, the database owner password or the Supabase secret key on Render.
 - The build command was checked on a Linux machine with Node 24 (`turbo run build --filter=@elzero/api`, then `node apps/api/dist/index.js` answered `/health`). It was not run on Render. If `corepack enable` fails there, use `npm install -g pnpm@11.25.0 && pnpm install --frozen-lockfile && pnpm exec turbo run build --filter=@elzero/api` instead.
 
-When it is live, open `https://<render-service>.onrender.com/health`. It should return `{"status":"ok"}`. The service log shows a warning if `SUPABASE_URL` or `DATABASE_URL` is missing.
+When it is live, open `https://<render-service>.onrender.com/health`. It should return `{"status":"ok"}`. On Render (which sets `RENDER=true`) or with `NODE_ENV=production`, the API refuses to start when `DATABASE_URL`, `SUPABASE_URL` or `HOST` is missing or invalid, and the deploy log names the variables (never their values); Render then keeps the previous deploy running. Elsewhere it starts and logs a warning instead. `LOG_LEVEL` is optional (default `info`; `debug` and `trace` are ignored in production). See docs/security-report.md.
 
 ## Step 6: Deploy the web app on Vercel
 
