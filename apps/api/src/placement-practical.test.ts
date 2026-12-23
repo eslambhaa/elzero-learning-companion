@@ -507,3 +507,73 @@ test('AC17: learner submits share the placement limit (10 a minute); reviewer wr
     'reads are not limited',
   );
 });
+
+// Round 3: PostgreSQL text and jsonb cannot hold NUL, and an unpaired UTF-16
+// surrogate cannot survive UTF-8, so the schemas refuse both as invalid input
+// (400), never a store failure (500).
+const unstorable = [
+  ['<main>a\u0000b</main>', 'NUL'],
+  ['<main>a\uD800</main>', 'lone high surrogate'],
+  ['<main>\uDC00a</main>', 'lone low surrogate'],
+] as const;
+
+test('AC15 round 3: an answer with NUL or an unpaired surrogate is 400 invalid_request with paths and codes only; nothing is stored', async () => {
+  const learner = await user();
+  const id = await attempt(learner);
+  for (const [text, why] of unstorable) {
+    const res = await call('POST', learner, practical(id), body(text));
+    assert.equal(res.statusCode, 400, `${why}: ${res.body}`);
+    const problem = JSON.parse(res.body);
+    assert.equal(problem.code, 'invalid_request');
+    assert.deepEqual(problem.details, [
+      { path: 'body.answers.0.text', code: 'custom' },
+    ]);
+    assert.ok(!res.body.includes('<main>'), 'input is never echoed');
+  }
+  const view = JSON.parse((await call('GET', learner, practical(id))).body);
+  assert.equal(view.submitted, false, 'nothing is stored');
+  assert.equal(view.review, null);
+  const { rows } = await database.client.query(
+    'select 1 from public.placement_practical_reviews where attempt_id = $1',
+    [id],
+  );
+  assert.equal(rows.length, 0, 'no review row');
+  const ok = await call('POST', learner, practical(id), body());
+  assert.equal(ok.statusCode, 201, 'the attempt still takes a valid answer');
+});
+
+test('AC15 round 3: feedback with NUL or an unpaired surrogate is 400 invalid_request; the review stays claimed', async () => {
+  const { id } = await sent();
+  const actor = await user(true);
+  assert.equal(
+    (await call('POST', actor, review(id, '/claim'))).statusCode,
+    200,
+  );
+  for (const [feedback, why] of unstorable) {
+    const res = await call('POST', actor, review(id, '/finalize'), {
+      criteria: all(3),
+      feedback,
+    });
+    assert.equal(res.statusCode, 400, `${why}: ${res.body}`);
+    const problem = JSON.parse(res.body);
+    assert.equal(problem.code, 'invalid_request');
+    assert.deepEqual(problem.details, [
+      { path: 'body.feedback', code: 'custom' },
+    ]);
+    assert.ok(!res.body.includes('<main>'), 'input is never echoed');
+  }
+  const queue = JSON.parse(
+    (await call('GET', actor, '/v1/placement-reviews')).body,
+  );
+  const entry = queue.reviews.find(
+    (r: { attemptId: string }) => r.attemptId === id,
+  );
+  assert.equal(entry.state, 'claimed');
+  assert.equal(entry.claimedByMe, true);
+  assert.equal((await call('GET', actor, review(id))).statusCode, 200);
+  const done = await call('POST', actor, review(id, '/finalize'), {
+    criteria: all(3),
+    feedback: 'ok',
+  });
+  assert.equal(done.statusCode, 200, 'the claim still takes a valid verdict');
+});

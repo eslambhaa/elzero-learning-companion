@@ -11,6 +11,18 @@ export const placementQuestionKeySchema = z
   .regex(/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/);
 export const PLACEMENT_ANSWER_MAX_LENGTH = 2000;
 export const PLACEMENT_ANSWERS_MAX = 100;
+// Answers and feedback are stored as PostgreSQL text or jsonb, which cannot
+// hold NUL, and an unpaired UTF-16 surrogate cannot survive UTF-8, so both
+// are refused here as invalid input (the same rule as code-drafts.ts).
+const loneSurrogate =
+  /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+const storableText = (text: z.ZodString) =>
+  text
+    .refine((value) => !value.includes('\u0000'), 'Text must not contain NUL')
+    .refine(
+      (value) => !loneSurrogate.test(value),
+      'Text must not contain an unpaired surrogate',
+    );
 
 // Theory answers only. Each question key appears at most once; the server
 // also rejects keys that are not theory questions of the pinned revision.
@@ -21,7 +33,7 @@ export const placementSubmitSchema = z
         z
           .object({
             questionKey: placementQuestionKeySchema,
-            answer: z.string().max(PLACEMENT_ANSWER_MAX_LENGTH),
+            answer: storableText(z.string().max(PLACEMENT_ANSWER_MAX_LENGTH)),
           })
           .strict(),
       )
@@ -101,7 +113,9 @@ export const placementPracticalSubmitSchema = z
         z
           .object({
             questionKey: placementQuestionKeySchema,
-            text: z.string().min(1).max(PLACEMENT_PRACTICAL_ANSWER_MAX_LENGTH),
+            text: storableText(
+              z.string().min(1).max(PLACEMENT_PRACTICAL_ANSWER_MAX_LENGTH),
+            ),
           })
           .strict(),
       )
@@ -212,7 +226,9 @@ export const placementReviewFinalizeSchema = z
       placementQuestionKeySchema,
       z.record(placementRubricKeySchema, z.boolean()),
     ),
-    feedback: z.string().max(PLACEMENT_REVIEW_FEEDBACK_MAX_LENGTH).nullable(),
+    feedback: storableText(
+      z.string().max(PLACEMENT_REVIEW_FEEDBACK_MAX_LENGTH),
+    ).nullable(),
   })
   .strict();
 export type PlacementReviewFinalize = z.infer<

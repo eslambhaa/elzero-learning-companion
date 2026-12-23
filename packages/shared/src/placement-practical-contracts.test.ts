@@ -211,6 +211,27 @@ test('#117 finalize body: criteria per question and criterion as booleans, feedb
   bad(name, { criteria: { 'Bad Key': { a: true } }, feedback: null }, 'key');
 });
 
+test('#117 round 3: answer text and feedback refuse NUL and unpaired surrogates (PostgreSQL text and jsonb cannot hold them)', () => {
+  const submit = 'placementPracticalSubmitSchema';
+  const finalize = 'placementReviewFinalizeSchema';
+  const criteria = { 'q-one': { a: true } };
+  // A valid surrogate pair (an emoji) and other control characters still pass.
+  ok(submit, {
+    answers: [{ questionKey: 'q-one', text: 'ok \u{1F600} \t\n' }],
+  });
+  ok(finalize, { criteria, feedback: 'ok \u{1F600}' });
+  for (const [text, why] of [
+    ['a\u0000b', 'NUL'],
+    ['a\uD800', 'lone high surrogate at the end'],
+    ['\uD800b', 'lone high surrogate before a letter'],
+    ['a\uDC00', 'lone low surrogate'],
+    ['\uDC00\uD800', 'reversed pair'],
+  ] as const) {
+    bad(submit, { answers: [{ questionKey: 'q-one', text }] }, `answer ${why}`);
+    bad(finalize, { criteria, feedback: text }, `feedback ${why}`);
+  }
+});
+
 test('#117 small responses: submit, claim/release state and finalize verdict', () => {
   ok('placementPracticalSubmitResponseSchema', { submitted: true });
   bad(
