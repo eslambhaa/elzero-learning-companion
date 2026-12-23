@@ -34,6 +34,83 @@ type Seen = {
   doneAt?: number;
   failed?: string;
 };
+// Runs in every page before its own scripts: records history calls,
+// popstate, pageshow, Navigation API navigations, script loads, uncaught
+// errors and fetches, with times from the page start (diagnostics).
+function pageProbe() {
+  const w = window as unknown as { __diag: string[] };
+  w.__diag = [];
+  const add = (line: string) =>
+    w.__diag.push(`+${Math.round(performance.now())} ${line}`);
+  for (const name of ['pushState', 'replaceState'] as const) {
+    const original = history[name];
+    history[name] = function (
+      this: History,
+      data: unknown,
+      unused: string,
+      url?: string | URL | null,
+    ) {
+      const internal =
+        !!data && typeof data === 'object' && ('__NA' in data || '_N' in data);
+      add(`${name} ${String(url ?? '')} internal=${internal}`);
+      return original.call(this, data, unused, url);
+    };
+  }
+  addEventListener('popstate', () => add('popstate'));
+  addEventListener('pageshow', (e) => add(`pageshow persisted=${e.persisted}`));
+  addEventListener('pagehide', () => add('pagehide'));
+  addEventListener('error', (e) => add(`error ${e.message}`));
+  addEventListener('unhandledrejection', (e) =>
+    add(`rejection ${String(e.reason).slice(0, 200)}`),
+  );
+  const nav = (window as unknown as { navigation?: EventTarget }).navigation;
+  nav?.addEventListener('navigate', (e) => {
+    const event = e as Event & {
+      navigationType?: string;
+      destination?: { url: string };
+      info?: unknown;
+    };
+    add(
+      `navigate ${event.navigationType} ${event.destination?.url} info=${String(event.info)}`,
+    );
+  });
+  new MutationObserver((records) => {
+    for (const record of records)
+      for (const node of record.addedNodes)
+        if (node instanceof HTMLScriptElement && node.src) {
+          const name = node.src.split('/').pop();
+          add(`script added ${name}`);
+          node.addEventListener('load', () => add(`script loaded ${name}`));
+          node.addEventListener('error', () => add(`script error ${name}`));
+        }
+  }).observe(document, { childList: true, subtree: true });
+  const originalFetch = window.fetch;
+  window.fetch = function (input: RequestInfo | URL, init?: RequestInit) {
+    const url =
+      typeof input === 'string'
+        ? input
+        : input instanceof URL
+          ? input.href
+          : input.url;
+    const headers = new Headers(init?.headers);
+    const kind = headers.get('next-action')
+      ? 'action'
+      : headers.get('rsc')
+        ? 'rsc'
+        : 'fetch';
+    add(`${kind} start ${url}`);
+    return originalFetch.call(window, input, init).then(
+      (res) => {
+        add(`${kind} answer ${res.status} ${url}`);
+        return res;
+      },
+      (error: unknown) => {
+        add(`${kind} error ${url} ${String(error)}`);
+        throw error;
+      },
+    );
+  } as typeof fetch;
+}
 async function timed(label: string, run: () => Promise<Response>) {
   const start = Date.now();
   try {
@@ -85,6 +162,7 @@ async function probes(context: BrowserContext, baseURL: string) {
 export const test = base.extend({
   context: async ({ context, baseURL }, use, testInfo) => {
     await blockThirdParties(context);
+    await context.addInitScript(pageProbe);
     const start = Date.now();
     const seen = new Map<object, Seen>();
     const notes: string[] = [];
@@ -140,6 +218,27 @@ export const test = base.extend({
         `+${s.at} ${s.kind} ${s.path} -> ${s.status ?? '-'} headers +${s.headersAt ?? '-'} done +${s.doneAt ?? (s.failed ? `failed ${s.failed}` : 'never')}`,
     );
     const probed = baseURL ? await probes(context, baseURL) : [];
+    for (const page of context.pages()) {
+      const inPage = await page
+        .evaluate(() => {
+          const w = window as unknown as { __diag?: string[] };
+          const loaded = new Set(
+            performance.getEntriesByType('resource').map((entry) => entry.name),
+          );
+          const pendingScripts = [
+            ...document.querySelectorAll<HTMLScriptElement>('script[src]'),
+          ]
+            .filter((el) => !loaded.has(el.src))
+            .map((el) => `script pending ${el.src.split('/').pop()}`);
+          return [
+            `at ${location.pathname} ready=${document.readyState} state=${Object.keys(history.state ?? {}).join(',')}`,
+            ...(w.__diag ?? []),
+            ...pendingScripts,
+          ];
+        })
+        .catch((error: Error) => [`page evaluate failed: ${error.message}`]);
+      notes.push(...inPage.map((line) => `page ${line}`));
+    }
     console.log(
       [
         `${testInfo.title} (try ${testInfo.retry + 1}, +${Date.now() - start} ms)`,
