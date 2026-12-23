@@ -19,6 +19,7 @@ import {
   analyticsConfig,
   analyticsResponseSchema,
 } from '@elzero/shared';
+import { adminAnalyticsRestyle, fileText } from './test-pins';
 
 // #86e: the admin-only analytics page /admin/analytics, restyled to the 86a
 // header and card language, the 86b table and note language and the 86d
@@ -747,6 +748,19 @@ const viewSrc = './admin/analytics/analytics-view.tsx';
 const loadingSrc = './admin/analytics/loading.tsx';
 const pageEdits: Edit[] = [
   edit("import { adminCopy } from '../copy';", '', 1, 'the ../copy import'),
+  // 183d: the waking gate right after the reads, and its import.
+  edit(
+    "import { adminWaking } from '../admin-waking';",
+    '',
+    1,
+    'the 183d ../admin-waking import',
+  ),
+  edit(
+    'const waking = await adminWaking(locale, t.title, [me, result]); if (waking) return waking;',
+    '',
+    1,
+    'the 183d waking gate',
+  ),
   edit(
     [
       '<div className="admin-page admin-content">',
@@ -810,12 +824,12 @@ const restored: { path: string; edits: Edit[]; digest: string }[] = [
   {
     path: pageSrc,
     edits: pageEdits,
-    digest: '64fbe46df9a5cb22a03f3dc2998f5624339a521d67baea58e0d80220206e19a0',
+    digest: adminAnalyticsRestyle.restored.page,
   },
   {
     path: viewSrc,
     edits: viewEdits,
-    digest: '6002d474918955b5f90d5cd008f9e6b3e76b241402bb9997c2047d805ae99401',
+    digest: adminAnalyticsRestyle.restored.view,
   },
 ];
 
@@ -1944,35 +1958,27 @@ test('AC32: no bidi or invisible character in the three changed sources, this te
 
 // sha256 on abdy/86d (07647d5) of the files 86e keeps unedited.
 const unchanged: Record<string, string> = {
-  './admin/analytics-copy.ts':
-    'a3775b10c7f91170a84a0c6b4b0b145e6b17a4a8a46c44a2acfdebdfb73dcbe5',
-  './admin/actions-copy.ts':
-    '8031560ec9ad7b7854d07b7ccd9fac0b45eab5981cdcbc2e976494ce38e2c843',
-  './admin/actions-refusal.tsx':
-    'beb0f4140bd9537fe209816488fef77859ac9988fce7ae288b39c19cb67ab06a',
-  './admin/admin-nav.tsx':
-    '67f55726e6414ecf3e50af1656a66be11ebffd761fb9eac2486e6d5a4731208d',
-  './admin/copy.ts':
-    '466d57aa7ef6832afde3bf09530652feb36015427c012af663376a9a8af020ab',
-  './api-client.ts':
-    '02caecdc9c093916956a4b4ae2a20f3b9ce738a88c593302b2a02f05ce088757',
-  './supabase-server.ts':
-    '674fba0ae24ebfb1f0b8b1bbc3638d68bb5d3f97339497564117330804ec4cc2',
-  './server-preferences.ts':
-    'fb04fd4c06b2865c9a7d7537d20ffc5c535856b36c40724667095c6aab8c6631',
-  './shell.tsx':
-    'b634963a35aa13f4d68cb9286c3ba4912a1a96b1f94b7cee368924ce4e51b46a',
+  './admin/analytics-copy.ts': fileText['./admin/analytics-copy.ts'],
+  './admin/actions-copy.ts': fileText['./admin/actions-copy.ts'],
+  './admin/actions-refusal.tsx': fileText['./admin/actions-refusal.tsx'],
+  // re-taken for #124
+  './admin/admin-nav.tsx': fileText['./admin/admin-nav.tsx'],
+  // re-taken for admin-unpublish
+  './admin/copy.ts': fileText['./admin/copy.ts'],
+  // re-taken for admin-unpublish and #123 web, then for #84c (planner web) and #124
+  './api-client.ts': fileText['./api-client.ts'],
+  './supabase-server.ts': fileText['./supabase-server.ts'],
+  './server-preferences.ts': fileText['./server-preferences.ts'],
+  './shell.tsx': fileText['./shell.tsx'],
 };
 // The server side that decides every permission and every suppression.
 const server: Record<string, string> = {
-  '../middleware.ts':
-    '7d910667cf994c6ca03d1a8eba3208897433c063d0fb15b8268787b5a5427d47',
-  '../../api/src/analytics.ts':
-    '5e6fe11368261725af3be727656e6065c07b988dac105a74264d7ff73f5ed403',
+  '../middleware.ts': fileText['../middleware.ts'],
+  '../../api/src/analytics.ts': fileText['../../api/src/analytics.ts'],
   '../../../packages/database/src/analytics.ts':
-    '1aabf61cf998348a199be11506bfb80d3919e84e31c518c19fd9647a245678ca',
+    fileText['../../../packages/database/src/analytics.ts'],
   '../../../packages/shared/src/analytics.ts':
-    '8570dd8f79213551d67fd4aa122a165512f687859152d9ba9dd8431a2516b237',
+    fileText['../../../packages/shared/src/analytics.ts'],
 };
 
 test('AC4/AC31: the analytics, actions and admin copy, the refusal, the sub-navigation, the API client, the Supabase and preferences helpers and the shell are unchanged', () => {
@@ -1996,12 +2002,20 @@ test('AC36: admin-restyle.test.ts no longer pins the three analytics route files
     './admin/analytics/page.tsx',
   ])
     assert.equal(block.includes(`'${path}'`), false, `${path} unpinned`);
-  for (const path of ['./admin/analytics-copy.ts', './admin/actions-copy.ts'])
+  for (const path of ['./admin/analytics-copy.ts', './admin/actions-copy.ts']) {
+    // The pin lives in test-pins.ts: admin-restyle maps the path to the
+    // shared fileText entry, which is the digest this test pins too.
     assert.match(
       block,
-      new RegExp(`'${escapeRe(path)}':\\s*'${unchanged[path]}'`),
+      new RegExp(`'${escapeRe(path)}':\\s*fileText\\['${escapeRe(path)}'\\]`),
       `${path} still pinned`,
     );
+    assert.equal(
+      fileText[path as keyof typeof fileText],
+      unchanged[path],
+      `${path} pinned at this test's digest`,
+    );
+  }
 });
 
 test('AC36: section85b(), section85c(), section86() and section86b() stop at the 86e header; section86c() and section86d() are left as they were', () => {
@@ -2057,6 +2071,8 @@ test('AC37: the changed sources log nothing, fetch nothing, use no storage, inli
       '../../api-client',
       '../../server-preferences',
       '../actions-refusal',
+      // 183d: the waking panel on a cold start.
+      '../admin-waking',
       '../admin-nav',
       '../analytics-copy',
       '../copy',
@@ -2099,6 +2115,7 @@ test('AC37: the changed sources log nothing, fetch nothing, use no storage, inli
     'next',
     'react',
     'react-dom',
+    'sucrase',
   ]);
   assert.deepEqual(Object.keys(pkg.devDependencies).sort(), [
     '@types/react',
@@ -2253,7 +2270,7 @@ test('AC22: styles.css before the 86e section is byte for byte the abdy/86d file
   // sha256 of styles.css on abdy/86d (07647d5), trailing whitespace trimmed.
   assert.equal(
     sha(all.slice(0, start).trimEnd()),
-    'c6f5a69202912dd19b11b418e1f557f6b252d9789bd2bd4d2ae0c8981f9b1274',
+    adminAnalyticsRestyle.stylesBefore86e,
   );
 });
 

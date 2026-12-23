@@ -1,0 +1,77 @@
+name: E2E
+# Browser journeys and accessibility checks (#40 40b, 40c) against a local
+# Supabase stack started on the runner: Docker, the Supabase CLI and
+# Playwright's Chromium, all free on a public repository. Seeded test
+# accounts only (@example.test); nothing here reaches a hosted project.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: e2e-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  e2e:
+    name: e2e
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24.24.0
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb # v1.7.3
+        with:
+          version: 3.8.0
+      - name: Start the local Supabase stack
+        run: |
+          printf '[]' > supabase/signing_keys.json
+          printf 'y\n' | supabase gen signing-key --algorithm ES256
+          chmod 600 supabase/signing_keys.json
+          node -e "const k = JSON.parse(require('fs').readFileSync('supabase/signing_keys.json', 'utf8')); if (!Array.isArray(k) || k.length < 1) { console.error('no signing key'); process.exit(1); }"
+          supabase start
+      - name: Point the web build at the local stack
+        # Browser-visible values only (NEXT_PUBLIC_*), inlined by next build.
+        run: node e2e/support/ci-env.mjs >> "$GITHUB_ENV"
+      - name: Build
+        run: |
+          pnpm exec turbo build --filter=./packages/* --filter=@elzero/api
+          pnpm --filter @elzero/web build
+      - run: pnpm local:migrate
+      - run: pnpm local:api-role
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm exec tsc -p e2e/tsconfig.json
+      - name: Browser journeys and accessibility checks
+        run: pnpm test:e2e
+        env:
+          E2E_START_SERVERS: '1'
+      - name: Show the pages of failed tests
+        # Playwright's snapshot of the page (its accessibility tree) for each
+        # failed test, so a failure can be read from the log alone. Seeded
+        # @example.test accounts only.
+        if: failure()
+        run: |
+          find test-results -name error-context.md -print0 2>/dev/null |
+            sort -z |
+            while IFS= read -r -d '' file; do
+              echo "::group::$file"
+              head -c 20000 "$file"
+              echo
+              echo '::endgroup::'
+            done
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: failure()
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+      - name: Stop the local Supabase stack
+        if: always()
+        run: supabase stop --no-backup

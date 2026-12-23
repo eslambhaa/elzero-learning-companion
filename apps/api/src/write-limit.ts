@@ -10,6 +10,9 @@ export const MANUAL_REVIEW_WRITES_PER_WINDOW = 30;
 // searches (a guard against alias enumeration).
 export const COMMUNITY_WRITES_PER_WINDOW = 30;
 export const COMMUNITY_SEARCHES_PER_WINDOW = 20;
+// Moderation actions by one moderator (#124); queue and hold reads are not
+// limited. Showcase writes use a separate COMMUNITY_WRITES_PER_WINDOW bucket.
+export const MODERATION_WRITES_PER_WINDOW = 30;
 // Role changes by one admin (#37, 37a); reads are not limited.
 export const ADMIN_ROLE_WRITES_PER_WINDOW = 30;
 // XP reversals and certificate revocations by one admin, one shared limit
@@ -22,6 +25,11 @@ export const NOTIFICATION_WRITES_PER_WINDOW = 30;
 export const ANALYTICS_READS_PER_WINDOW = 10;
 // Code editor draft saves (#126); draft reads are not limited.
 export const DRAFT_WRITES_PER_WINDOW = 30;
+// Planner week-plan saves and review-schedule moves (#84c), one shared limit;
+// reads are not limited.
+export const PLANNER_WRITES_PER_WINDOW = 30;
+// Data exports by one learner (#40 40f): each reads every own table.
+export const EXPORTS_PER_WINDOW = 5;
 export const WRITE_WINDOW_MS = 60_000;
 export const WRITE_MAX_IDENTITIES = 10_000;
 

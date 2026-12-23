@@ -1,12 +1,25 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
+import { crossSiteWrite, securityHeaders } from './security-headers';
 
-// Refreshes Supabase session cookies; never redirects or blocks a route.
+// Refreshes Supabase session cookies and sets the security headers (#112);
+// never redirects or blocks a route, except a cross-site write (403).
 export async function middleware(request: NextRequest) {
-  let response = NextResponse.next({ request });
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-  if (!url || !key) return response;
+  const security = securityHeaders({
+    supabaseUrl: url,
+    development: process.env.NODE_ENV === 'development',
+  });
+  const secure = (response: NextResponse) => {
+    for (const [name, value] of Object.entries(security))
+      response.headers.set(name, value);
+    return response;
+  };
+  if (crossSiteWrite(request))
+    return secure(new NextResponse('Forbidden', { status: 403 }));
+  let response = NextResponse.next({ request });
+  if (!url || !key) return secure(response);
   const supabase = createServerClient(url, key, {
     cookies: {
       getAll: () => request.cookies.getAll(),
@@ -25,7 +38,7 @@ export async function middleware(request: NextRequest) {
     },
   });
   await supabase.auth.getClaims();
-  return response;
+  return secure(response);
 }
 export const config = {
   matcher: [

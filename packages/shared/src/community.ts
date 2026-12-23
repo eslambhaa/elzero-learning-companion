@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { challengeSeeds } from './challenges.js';
 
 // Community gate and pseudonym rules (B033). Change a value only with a new
 // version. The 50% threshold is repeated in community_private.join
@@ -72,6 +73,8 @@ export const communityStatusSchema = z.object({
   joined: z.boolean(),
   alias: z.string().optional(),
   invitation_eligible: z.literal(true).optional(),
+  // Present only while a moderator has paused the learner's access (#124).
+  suspended: z.literal(true).optional(),
 });
 export type CommunityStatus = z.infer<typeof communityStatusSchema>;
 
@@ -173,3 +176,48 @@ export const friendsResponseSchema = z
   })
   .strict();
 export type FriendsResponse = z.infer<typeof friendsResponseSchema>;
+
+// Friend challenges (#123, 34b): a friend invited to one of the #28
+// challenges, both counted over the inviter's period, verified passes only.
+// Rows carry aliases, the challenge and capped progress; never a user id.
+export const friendChallengeKeys = [
+  ...new Set(challengeSeeds.map((seed) => seed.key)),
+] as [string, ...string[]];
+export const friendChallengeCreateSchema = z.object({
+  alias: aliasSchema,
+  key: z.enum(friendChallengeKeys),
+});
+export const friendChallengeCreatedSchema = z
+  .object({ challenge_id: z.string().uuid() })
+  .strict();
+export const friendChallengeSchema = z
+  .object({
+    challenge_id: z.string().uuid(),
+    role: z.enum(['sent', 'received']),
+    alias: z.string(),
+    key: z.enum(friendChallengeKeys),
+    kind: z.enum(['weekly', 'monthly']),
+    version: z.number().int().positive(),
+    target: z.number().int().positive(),
+    // Exclusive.
+    period_end: z.string().date(),
+    ends_at: z.string().datetime(),
+    state: z.enum(['pending', 'active', 'finished']),
+    my_progress: z.number().int().nonnegative(),
+    // The friend's progress is shared only once the invite is accepted.
+    friend_progress: z.number().int().nonnegative().nullable(),
+  })
+  .strict()
+  .refine(
+    (row) => (row.friend_progress === null) === (row.state === 'pending'),
+    {
+      message: 'friend_progress is null exactly while pending',
+      path: ['friend_progress'],
+    },
+  );
+export const friendChallengesResponseSchema = z
+  .object({ challenges: z.array(friendChallengeSchema) })
+  .strict();
+export type FriendChallengesResponse = z.infer<
+  typeof friendChallengesResponseSchema
+>;

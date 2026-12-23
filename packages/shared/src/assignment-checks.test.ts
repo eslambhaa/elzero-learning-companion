@@ -518,9 +518,34 @@ test('AC5: the inventory check itself tells keys apart (control)', () => {
 });
 
 test('AC5: every catalog key other than the example is an HTML or CSS assignment', () => {
-  const keys = assignmentCheckCatalog.definitions.map((d) => d.assignmentKey);
+  // #125 125a: a js definition belongs to a JavaScript assignment instead
+  // (checked below), and a react one (125b) to a Reactjs assignment
+  // (react-checks.test.ts); every html-css definition stays as before.
+  const keys = assignmentCheckCatalog.definitions
+    .filter(
+      (d) => ((d as { format?: string }).format ?? 'html-css') === 'html-css',
+    )
+    .map((d) => d.assignmentKey);
   assert.ok(keys.includes('local-smoke-assignment'));
   assert.deepEqual(outsideHtmlCss(keys), []);
+});
+
+test('#125 AC5: every js definition is a JavaScript assignment of the inventory', () => {
+  const jsAssignments = new Set(
+    inventory.courses
+      .filter((c) => c.courseKey === 'javascript')
+      .flatMap((c) => c.items)
+      .filter((i) => i.kind === 'assignment')
+      .map((i) => i.itemKey),
+  );
+  const keys = assignmentCheckCatalog.definitions
+    .filter((d) => (d as { format?: string }).format === 'js')
+    .map((d) => d.assignmentKey);
+  assert.ok(keys.length > 0);
+  assert.deepEqual(
+    keys.filter((key) => !jsAssignments.has(key)),
+    [],
+  );
 });
 
 // --- AC11: report validation ------------------------------------------------

@@ -15,6 +15,7 @@ import {
 import { renderToStaticMarkup } from 'react-dom/server';
 import { AppRouterContext } from 'next/dist/shared/lib/app-router-context.shared-runtime';
 import { habitsText } from './habits-view';
+import { dashboardWake, fileText } from './test-pins';
 
 // #179 (dashboard cold start and mobile layout), round 1. Spec:
 // .abdy/jobs/179/spec.md. Contract the tests read:
@@ -294,7 +295,7 @@ test('AC8: no existing dashboard string changes', async () => {
   // Digest of the en and ar entries on main (db0af52), in source order.
   assert.equal(
     sha(JSON.stringify([rest('en'), rest('ar')])),
-    'd01098232d684f68acb1365a955639fffb8ddff4425653e73de15eb828b7baf7',
+    dashboardWake.dashboardText,
   );
 });
 
@@ -491,7 +492,16 @@ function imports(source: string) {
 }
 
 test('AC2: api-client.ts changes only by wakeProbeTimeoutMs, probeApi and the healthResponseSchema import', () => {
-  const client = read('./api-client.ts');
+  const source = read('./api-client.ts');
+  // #84c Part B widens studyRequest's method to PUT (the week plan) and
+  // changes nothing else in it, so the check reads it as on main.
+  const widened =
+    "  init: {\n    method: 'GET' | 'POST' | 'PATCH' | 'PUT';\n    key?: string;\n    body?: object;\n  },";
+  assert.equal(source.split(widened).length - 1, 1, 'studyRequest takes PUT');
+  const client = source.replace(
+    widened,
+    "  init: { method: 'GET' | 'POST' | 'PATCH'; key?: string; body?: object },",
+  );
   const decls = declarations(client);
   assert.ok(decls.has('probeApi'), 'probeApi is declared');
   assert.ok(decls.has('wakeProbeTimeoutMs'), 'wakeProbeTimeoutMs is declared');
@@ -506,12 +516,76 @@ test('AC2: api-client.ts changes only by wakeProbeTimeoutMs, probeApi and the he
     assert.ok(decls.has(name), `${name} is declared`);
     decls.delete(name);
   }
+  // admin-unpublish adds removeContentVersion (withdraw or discard).
+  assert.ok(decls.has('removeContentVersion'), 'removeContentVersion');
+  decls.delete('removeContentVersion');
+  // #84c Part B adds the planner reads and writes and their two parsers.
+  // #123 Part B adds the five friend challenge calls and their path helper;
+  // #124 Part B adds the showcase and moderation functions and their types;
+  // issue 117 (117b) adds the placement practical calls and their types.
+  for (const name of [
+    'getWeek',
+    'getReviewSchedule',
+    'getMilestones',
+    'saveWeekPlan',
+    'saveReview',
+    'parseWeek',
+    'parseReviewItem',
+    'challengePath',
+    'getFriendChallenges',
+    'sendFriendChallenge',
+    'acceptFriendChallenge',
+    'declineFriendChallenge',
+    'cancelFriendChallenge',
+    'showcasePageSize',
+    'getShowcase',
+    'getMyShowcase',
+    'publishShowcase',
+    'unpublishShowcase',
+    'reportShowcaseEntry',
+    'ModerationError',
+    'ModerationResult',
+    'moderationCodes',
+    'moderationRequest',
+    'withModerationId',
+    'moderationPageSize',
+    'getModerationQueue',
+    'moderateReport',
+    'getModerationHolds',
+    'restoreEntry',
+    'liftSuspension',
+    'getPlacementPractical',
+    'PlacementPracticalSubmitError',
+    'PlacementPracticalSubmitResult',
+    'submitPlacementPractical',
+    'getPlacementReviews',
+    'getPlacementReview',
+    'claimPlacementReview',
+    'releasePlacementReview',
+    'finalizePlacementReview',
+  ]) {
+    assert.ok(decls.has(name), `${name} is declared`);
+    decls.delete(name);
+  }
+  // 183d: contentAdminRequest gains a read and a write overload, and reads
+  // answer AdminReadError (AdminResult and contentAdminRequest change too:
+  // the digest below is re-taken).
+  for (const name of [
+    'AdminReadError',
+    'contentAdminRequest#2',
+    'contentAdminRequest#3',
+  ]) {
+    assert.ok(decls.has(name), `${name} is declared`);
+    decls.delete(name);
+  }
   const entries = [...decls].sort(([a], [b]) => a.localeCompare(b));
   // Every other declaration as on main (db0af52): 141 of them.
   assert.equal(entries.length, 141, 'no declaration added or removed');
   assert.equal(
     sha(JSON.stringify(entries)),
-    '67912bab7ec1a7656c162c2c268910abad1d9c135e1c2e0912db7818836d7df8',
+    // re-taken for #123 (friend challenges web) and #124: CommunityError and
+    // communityCodes gain the challenge and showcase codes.
+    dashboardWake.apiClientDeclarations,
     'every other declaration is byte for byte the main one',
   );
   const names = imports(client).filter(
@@ -520,11 +594,45 @@ test('AC2: api-client.ts changes only by wakeProbeTimeoutMs, probeApi and the he
         '@elzero/shared:healthResponseSchema',
         '@elzero/shared:lessonProgressResponseSchema',
         '@elzero/shared:type LessonProgressResponse',
+        // #84c Part B.
+        '@elzero/shared:milestonesResponseSchema',
+        '@elzero/shared:reviewItemResponseSchema',
+        '@elzero/shared:reviewScheduleResponseSchema',
+        '@elzero/shared:weekResponseSchema',
+        '@elzero/shared:type ReviewAction',
+        // #123 Part B.
+        '@elzero/shared:friendChallengeCreatedSchema',
+        '@elzero/shared:friendChallengesResponseSchema',
+        '@elzero/shared:type FriendChallengesResponse',
+        // #124 Part B
+        '@elzero/shared:showcaseListResponseSchema',
+        '@elzero/shared:showcaseMineResponseSchema',
+        '@elzero/shared:showcasePublishResponseSchema',
+        '@elzero/shared:type ShowcaseListResponse',
+        '@elzero/shared:type ShowcaseMineResponse',
+        '@elzero/shared:moderationActionResponseSchema',
+        '@elzero/shared:moderationHoldsResponseSchema',
+        '@elzero/shared:moderationQueueResponseSchema',
+        '@elzero/shared:type ModerationAction',
+        '@elzero/shared:type ModerationHoldsResponse',
+        '@elzero/shared:type ModerationQueueResponse',
+        // Issue 117 (117b)
+        '@elzero/shared:placementPracticalResponseSchema',
+        '@elzero/shared:placementPracticalSubmitResponseSchema',
+        '@elzero/shared:placementReviewDetailSchema',
+        '@elzero/shared:placementReviewQueueSchema',
+        '@elzero/shared:placementReviewStateResponseSchema',
+        '@elzero/shared:placementReviewVerdictResponseSchema',
+        '@elzero/shared:type PlacementPracticalResponse',
+        '@elzero/shared:type PlacementPracticalSubmit',
+        '@elzero/shared:type PlacementReviewDetail',
+        '@elzero/shared:type PlacementReviewFinalize',
+        '@elzero/shared:type PlacementReviewQueue',
       ].includes(pair),
   );
   assert.equal(
     sha(JSON.stringify(names)),
-    '3aae38b98afca1abe104de201a6944fe7e8fa860f5939d089f07a8e5f6e6a7a5',
+    dashboardWake.apiClientImports,
     'imports as on main, plus healthResponseSchema',
   );
 });
@@ -1798,7 +1906,7 @@ test('AC9: the retry button refreshes the router in a transition and is busy whi
   assert.match(view, /\bpartialNotice\b/);
   assert.equal(
     sha(read('./track-cards.tsx')),
-    '190f622b25589d9ec1a134e83e3c1f19fec6054f4d6e7e9fb841af47d9280947',
+    fileText['./track-cards.tsx'],
     'track-cards.tsx is not edited',
   );
 });
@@ -1982,7 +2090,7 @@ test('AC11: one #179 section appended at the end, after 85d; everything before i
   // sha256 of styles.css on main (db0af52), trailing whitespace trimmed.
   assert.equal(
     sha(all.slice(0, start).trimEnd()),
-    'e483df7ff58c8a18aa6c7c1e56c25591dd8bd4e222a8cdae98367aaaca6e240c',
+    dashboardWake.stylesBeforeAppend,
     'only added lines, at EOF',
   );
 });

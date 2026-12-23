@@ -27,6 +27,7 @@ import {
 } from './certificate-text';
 import { certificateVerifyAddress, printCertificate } from './print';
 import {
+  answerApplies,
   certificateShareAddress,
   shareSwitchDisabled,
   shownShare,
@@ -49,6 +50,8 @@ const errorKeys: CertificateErrorKey[] = [
 ];
 const errorKeyOf = (value: string): CertificateErrorKey =>
   errorKeys.find((key) => key === value) ?? 'error';
+// Kinds an answer can carry ('unknown_unconfirmed' is only derived on the
+// page, see shownShareError).
 const shareErrorKeys: CertificateShareErrorKey[] = [
   'certificate_revoked',
   'certificate_not_issued',
@@ -65,15 +68,23 @@ const shareErrorKeyOf = (value: string): CertificateShareErrorKey =>
 // Round 6: 'unknown' (the answer was lost, so the change may or may not have
 // gone through) is a warning too and also loads a fresh /me. No state is
 // guessed.
+// #176: 'unknown_unconfirmed' (a fresh /me does not show the outcome of a
+// lost answer yet) is a warning too.
 const staleShareKeys: CertificateShareErrorKey[] = [
   'certificate_share_stale',
   'certificate_share_changed',
   'unknown',
+  'unknown_unconfirmed',
 ];
 const refreshShareKeys: CertificateShareErrorKey[] = [
   ...staleShareKeys,
   'certificate_not_issued',
 ];
+// #176: when the first fresh /me after a lost answer does not show the
+// outcome yet ('unknown_unconfirmed'), the page loads /me once more after
+// this delay. It is longer than the web timeout (3000 ms in api-client.ts),
+// so a write the API was still finishing has landed or been dropped by then.
+const SHARE_RECHECK_MS = 5000;
 
 // The learner's certificate (#36, 36a): locked below 100% Full Track, a name
 // form and a confirm step when eligible, and the issued summary. The API
@@ -156,6 +167,15 @@ export function CertificateView({
     focusShareNote.current = false;
     shareNote.current?.focus();
   }, [share]);
+  // #176: a lost answer the first fresh /me does not confirm gets one more
+  // fresh /me after SHARE_RECHECK_MS. The effect runs again only when the
+  // shown error changes (a new change resets it), so there is no loop; the
+  // timer is cleared on unmount and when the learner starts another change.
+  useEffect(() => {
+    if (shareError !== 'unknown_unconfirmed') return;
+    const timer = setTimeout(() => router.refresh(), SHARE_RECHECK_MS);
+    return () => clearTimeout(timer);
+  }, [shareError, router]);
   useEffect(() => {
     setVerifyAddress(certificateVerifyAddress(window.location.origin));
     setOrigin(window.location.origin);
@@ -442,16 +462,27 @@ export function CertificateView({
   );
   // The public link card (#128, 36c), only when /me carries `share`.
   const shareOn = share?.enabled === true;
-  const applyShare = (run: () => ReturnType<typeof setShareAction>) =>
+  const applyShare = (
+    intent: 'on' | 'off',
+    run: () => ReturnType<typeof setShareAction>,
+  ) =>
     startSharing(async () => {
       setShareError(null);
       setShareNotice(null);
       setLinkCopy(null);
+      // #176: the certificate and link this page showed when the request
+      // was sent. An answer applies only while the page still shows that
+      // certificate (answerApplies); a lost answer keeps the intent and the
+      // shown link, so a fresh /me can tell whether the change landed.
+      const sentCode = certificate.verificationCode;
+      const sentLink = share?.enabled ? share.shareCode : null;
       const showShareError = (kind: CertificateShareErrorKey) =>
         setShareError({
           me: shownMe.current,
           kind,
           refresh: refreshShareKeys.includes(kind),
+          intent,
+          shareCode: sentLink,
         });
       // A request whose answer never comes back rejects; show the Banner
       // instead of crashing the page. Round 6: it may still have reached
@@ -461,10 +492,15 @@ export function CertificateView({
         result = await run();
       } catch (error) {
         unstable_rethrow(error);
+        // #176: another account or certificate shows now: apply nothing.
+        if (!answerApplies(sentCode, shownMe.current)) return;
         showShareError('unknown');
         router.refresh();
         return;
       }
+      // #176: an answer for a certificate the page no longer shows (an
+      // in-place refresh brought another account's /me) applies nothing.
+      if (!answerApplies(sentCode, shownMe.current)) return;
       if (result.share) {
         focusShareNote.current = shareSwitchDisabled(active, result.share);
         setLocalShare({ me: shownMe.current, share: result.share });
@@ -482,11 +518,11 @@ export function CertificateView({
   // Round 5: every change names the certificate this page shows, and
   // turning off names the link it shows, so the API refuses a stale page.
   const shownCode = certificate.verificationCode;
-  const turnOn = () => applyShare(() => setShareAction(true, shownCode));
+  const turnOn = () => applyShare('on', () => setShareAction(true, shownCode));
   const turnOff = () => {
     setConfirmOff(false);
     const shownLink = share?.enabled ? share.shareCode : null;
-    applyShare(() => setShareAction(false, shownCode, shownLink));
+    applyShare('off', () => setShareAction(false, shownCode, shownLink));
   };
   const copyLink = async () => {
     if (!share?.enabled) return;

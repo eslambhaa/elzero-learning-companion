@@ -14,13 +14,18 @@ import {
   type SubmitState,
 } from './assignment-copy';
 import type { CodeDraftResult } from '../../code-draft-sync';
+import type { StageAssignment } from '../../roadmap/stage-model';
 import { CheckRunner, type CheckActions } from './check-runner';
+import { ResultsSection } from './results-view';
 import { SubmissionForm } from './submission-form';
 
 // The assignment page (#83a, Figma Assignment frames). A server module: it
-// shows only what GET /v1/assignments/:id returns. The assignment text stays
-// on its source; a submission is always shown as submitted and unverified;
-// no rubric, difficulty, XP, number, check or review outcome is shown.
+// shows what GET /v1/assignments/:id returns, plus the group's other
+// assignments from the server catalog (titles and keys only). The assignment
+// text stays on its source; a submission is always shown as submitted and
+// unverified; no difficulty, XP or number is shown. The learner's own check
+// and review results (#41 41b) show in the status card when the API sends
+// them: the check as unverified feedback, the review as the reviewer left it.
 
 export type AssignmentActions = CheckActions & {
   submit: (
@@ -128,11 +133,13 @@ function StatusCard({
   locale,
   t,
   timeZone,
+  hasBrowserCheck,
 }: {
   data: Data;
   locale: Locale;
   t: Text;
   timeZone: string | null;
+  hasBrowserCheck: boolean;
 }) {
   const latest = data.latestSubmission;
   return (
@@ -169,8 +176,69 @@ function StatusCard({
         <p>{t.card.empty}</p>
       )}
       <p className="hint">{t.card.notVerified}</p>
-      <p className="hint">{t.card.noResults}</p>
+      {/* An older API sends no results: the line of before #41 41b. */}
+      {data.results === undefined ? (
+        <p className="hint">{t.card.noResults}</p>
+      ) : (
+        <ResultsSection
+          results={data.results}
+          locale={locale}
+          timeZone={timeZone}
+          hasBrowserCheck={hasBrowserCheck}
+        />
+      )}
     </Card>
+  );
+}
+
+/** The human-review note that stands in for the check runner (#41, AC16). */
+function ReviewNote({ t }: { t: Text }) {
+  return (
+    <Card
+      className="habits-card assignment-review-note"
+      aria-labelledby="assignment-review-title"
+    >
+      <CardHead
+        id="assignment-review-title"
+        icon={<ChecklistIcon />}
+        title={t.review.title}
+      />
+      <p>{t.review.text}</p>
+    </Card>
+  );
+}
+
+/** The other assignments of the group, the current one marked (AC15). */
+function GroupNav({
+  t,
+  locale,
+  siblings,
+  assignmentKey,
+}: {
+  t: Text;
+  locale: Locale;
+  siblings: StageAssignment[];
+  assignmentKey: string;
+}) {
+  return (
+    <nav
+      className="assignment-group-nav"
+      aria-labelledby="assignment-group-title"
+    >
+      <h2 id="assignment-group-title">{t.group.title}</h2>
+      <ol>
+        {siblings.map((sibling) => (
+          <li key={sibling.key}>
+            <Link
+              href={`/assignments/${encodeURIComponent(sibling.key)}`}
+              aria-current={sibling.key === assignmentKey ? 'page' : undefined}
+            >
+              <bdi>{localizedTitle(sibling, locale)}</bdi>
+            </Link>
+          </li>
+        ))}
+      </ol>
+    </nav>
   );
 }
 
@@ -214,6 +282,8 @@ export function AssignmentView({
   assignmentKey,
   draft,
   actions,
+  siblings = [],
+  hasBrowserCheck = true,
 }: {
   locale: Locale;
   result: AssignmentResult;
@@ -223,6 +293,10 @@ export function AssignmentView({
   // The learner's draft in their account (#126), loaded with the page.
   draft?: CodeDraftResult;
   actions: AssignmentActions;
+  // The assignments of its group, from the server catalog (#41).
+  siblings?: StageAssignment[];
+  // False shows the human-review note in place of the check runner (#41).
+  hasBrowserCheck?: boolean;
 }) {
   const t = assignmentText[locale];
   if (!result.ok)
@@ -251,7 +325,13 @@ export function AssignmentView({
         <Source data={data} locale={locale} t={t} />
       </header>
       <div className="assignment-grid">
-        <StatusCard data={data} locale={locale} t={t} timeZone={timeZone} />
+        <StatusCard
+          data={data}
+          locale={locale}
+          t={t}
+          timeZone={timeZone}
+          hasBrowserCheck={hasBrowserCheck}
+        />
         <SubmissionForm
           locale={locale}
           submit={actions.submit.bind(null, assignmentKey)}
@@ -260,20 +340,32 @@ export function AssignmentView({
         {/* One editor per account and assignment (#126 round 4): another
             account remounts it with fresh state; a new submission keeps it
             and its unsent edits. */}
-        <CheckRunner
-          key={`${scope ?? ''}:${assignmentKey}`}
-          locale={locale}
-          submissionId={latestSubmission?.id ?? null}
-          assignmentKey={assignmentKey}
-          scope={scope}
-          draft={draft}
-          actions={{
-            start: actions.start,
-            report: actions.report,
-            loadDraft: actions.loadDraft,
-            saveDraft: actions.saveDraft,
-          }}
-        />
+        {hasBrowserCheck ? (
+          <CheckRunner
+            key={`${scope ?? ''}:${assignmentKey}`}
+            locale={locale}
+            submissionId={latestSubmission?.id ?? null}
+            assignmentKey={assignmentKey}
+            scope={scope}
+            draft={draft}
+            actions={{
+              start: actions.start,
+              report: actions.report,
+              loadDraft: actions.loadDraft,
+              saveDraft: actions.saveDraft,
+            }}
+          />
+        ) : (
+          <ReviewNote t={t} />
+        )}
+        {siblings.length >= 2 && (
+          <GroupNav
+            t={t}
+            locale={locale}
+            siblings={siblings}
+            assignmentKey={assignmentKey}
+          />
+        )}
       </div>
     </section>
   );

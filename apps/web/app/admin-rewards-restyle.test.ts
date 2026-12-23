@@ -21,6 +21,7 @@ import {
   rewardsConfigViewSchema,
   rubricVersionsResponseSchema,
 } from '@elzero/shared';
+import { adminRewardsRestyle, fileText } from './test-pins';
 
 // #86d: the admin-only action pages /admin/rewards, /admin/certificates and
 // /admin/rubrics, restyled to the 86a card language, the 86b table, tile
@@ -592,7 +593,12 @@ const refusalStates = (kind: Kind, ok: Api): PageState[] => [
   { name: `${kind} me forbidden`, kind, api: { ...ok, me: 403 } },
   { name: `${kind} me unauthenticated`, kind, api: { ...ok, me: 401 } },
   { name: `${kind} signed out`, kind, api: { ...ok, signedOut: true } },
-  { name: `${kind} me unavailable`, kind, api: { ...ok, me: 500 } },
+  // 183d: /v1/admin/me is the only read of /admin/certificates, so its
+  // failing there is a cold start: the waking panel (pages-wake.test.ts D2,
+  // and below), not a refusal.
+  ...(kind === 'certificates'
+    ? []
+    : [{ name: `${kind} me unavailable`, kind, api: { ...ok, me: 500 } }]),
 ];
 const rewardsOk: Api = { me: admin, config };
 const certificatesOk: Api = { me: admin };
@@ -816,8 +822,21 @@ const loadingSrc: Record<Kind, string> = {
   certificates: './admin/certificates/loading.tsx',
   rubrics: './admin/rubrics/loading.tsx',
 };
-const pageEdits = (intro: boolean): Edit[] => [
+const pageEdits = (intro: boolean, reads: string): Edit[] => [
   edit("import { adminCopy } from '../copy';", '', 1, 'the ../copy import'),
+  // 183d: the waking gate right after the reads, and its import.
+  edit(
+    "import { adminWaking } from '../admin-waking';",
+    '',
+    1,
+    'the 183d ../admin-waking import',
+  ),
+  edit(
+    `const waking = await adminWaking(locale, t.title, ${reads}); if (waking) return waking;`,
+    '',
+    1,
+    'the 183d waking gate',
+  ),
   edit(
     [
       '<div className="admin-page admin-content">',
@@ -856,18 +875,18 @@ const closeCards = (count: number) =>
 const restored: { path: string; edits: Edit[]; digest: string }[] = [
   {
     path: rewardsPageSrc,
-    edits: pageEdits(true),
-    digest: 'bc748bc294df76634a1bf2f2f3e1808d68f912a0735a94d3c4a779269749791f',
+    edits: pageEdits(true, '[me, config]'),
+    digest: adminRewardsRestyle.restored.rewardsPage,
   },
   {
     path: certificatesPageSrc,
-    edits: pageEdits(true),
-    digest: '3e0acf390a21ccdebf3d7bc3d361612a6cb9bfd7522562fa9df301cdcbe5c62a',
+    edits: pageEdits(true, '[me]'),
+    digest: adminRewardsRestyle.restored.certificatesPage,
   },
   {
     path: rubricsPageSrc,
-    edits: pageEdits(false),
-    digest: 'd7e4c1cbcc2fa7fa3904e7e11b4dbec6ea9bbb91b376d135a67feabacf3ce9a7',
+    edits: pageEdits(false, '[me, rubrics]'),
+    digest: adminRewardsRestyle.restored.rubricsPage,
   },
   {
     path: rewardsViewSrc,
@@ -906,7 +925,7 @@ const restored: { path: string; edits: Edit[]; digest: string }[] = [
       closeCards(2),
       factsTiles(1),
     ],
-    digest: '4ebb0e3d98a5404524696f116b098423f70912f00c84b236b8fed68020d39b5e',
+    digest: adminRewardsRestyle.restored.rewardsView,
   },
   {
     path: certificatesViewSrc,
@@ -948,7 +967,7 @@ const restored: { path: string; edits: Edit[]; digest: string }[] = [
       closeCards(2),
       factsTiles(1),
     ],
-    digest: '1557b48fb43173a9da501ff0ec66c72cdb35e6706fcf3b20162545d0202b5234',
+    digest: adminRewardsRestyle.restored.certificatesView,
   },
   {
     path: rubricsViewSrc,
@@ -976,7 +995,7 @@ const restored: { path: string; edits: Edit[]; digest: string }[] = [
       closeCards(1),
       factsTiles(1),
     ],
-    digest: '8fa96b4c709426fcac3afc3688b95399ad125112e641e60e3eecec99b8225263',
+    digest: adminRewardsRestyle.restored.rubricsView,
   },
 ];
 
@@ -1151,7 +1170,15 @@ test('AC1-AC3/AC36: a non-admin, a signed-out visitor and an unavailable /v1/adm
         [`${kind} me forbidden`, t.refusal.forbidden, null],
         [`${kind} me unauthenticated`, t.refusal.unauthenticated, login],
         [`${kind} signed out`, t.refusal.unauthenticated, login],
-        [`${kind} me unavailable`, t.refusal.unavailable, ''],
+        ...(kind === 'certificates'
+          ? []
+          : [
+              [`${kind} me unavailable`, t.refusal.unavailable, ''] as [
+                string,
+                string,
+                string,
+              ],
+            ]),
       ];
       for (const [name, text, href] of cases) {
         const html = await pageOf(locale, stateNamed(name));
@@ -1182,6 +1209,13 @@ test('AC1-AC3/AC36: a non-admin, a signed-out visitor and an unavailable /v1/adm
         );
       }
     }
+    // 183d: on /admin/certificates an unavailable /v1/admin/me is its only
+    // read failing, so the page shows the waking panel, with no alert.
+    const waking = (
+      await renderWith(locale, { ...certificatesOk, me: 500 }, 'certificates')
+    ).html;
+    assert.equal(alerts(waking).length, 0, `${locale}: no refusal`);
+    assert.ok(hasClass(waking, 'dashboard-waking'), `${locale}: the panel`);
   }
 });
 
@@ -2275,45 +2309,36 @@ test('AC33: no bidi or invisible character in the nine changed sources, this tes
 
 // sha256 on abdy/86c (0082aef) of the files 86d keeps unedited.
 const unchanged: Record<string, string> = {
-  './admin/rewards/actions.ts':
-    '3c2b3b618ab7fdca63f10a39acc9c6dc6394194eb1fc57d518c9c6675c1e9a0b',
+  './admin/rewards/actions.ts': fileText['./admin/rewards/actions.ts'],
   './admin/certificates/actions.ts':
-    '7ac3c35984d36f5c337939349c7acda49cb655f5ab256a98f33b1f3c3780c6b4',
-  './admin/actions-copy.ts':
-    '8031560ec9ad7b7854d07b7ccd9fac0b45eab5981cdcbc2e976494ce38e2c843',
-  './admin/actions-refusal.tsx':
-    'beb0f4140bd9537fe209816488fef77859ac9988fce7ae288b39c19cb67ab06a',
-  './admin/reason-field.tsx':
-    '6252fcc4e5609fce75c6d9569121b922a5fdb22d2b7a1ed325828b6f1e4d343a',
-  './admin/admin-nav.tsx':
-    '67f55726e6414ecf3e50af1656a66be11ebffd761fb9eac2486e6d5a4731208d',
-  './admin/copy.ts':
-    '466d57aa7ef6832afde3bf09530652feb36015427c012af663376a9a8af020ab',
-  './admin/reviews-copy.ts':
-    'c0523cb906974dcfd09f06e693ce0c78f51edc689bbf5a171e9d5704c3af30ca',
-  './api-client.ts':
-    '02caecdc9c093916956a4b4ae2a20f3b9ce738a88c593302b2a02f05ce088757',
-  './supabase-server.ts':
-    '674fba0ae24ebfb1f0b8b1bbc3638d68bb5d3f97339497564117330804ec4cc2',
-  './server-preferences.ts':
-    'fb04fd4c06b2865c9a7d7537d20ffc5c535856b36c40724667095c6aab8c6631',
-  './shell.tsx':
-    'b634963a35aa13f4d68cb9286c3ba4912a1a96b1f94b7cee368924ce4e51b46a',
+    fileText['./admin/certificates/actions.ts'],
+  './admin/actions-copy.ts': fileText['./admin/actions-copy.ts'],
+  './admin/actions-refusal.tsx': fileText['./admin/actions-refusal.tsx'],
+  './admin/reason-field.tsx': fileText['./admin/reason-field.tsx'],
+  // re-taken for #124
+  './admin/admin-nav.tsx': fileText['./admin/admin-nav.tsx'],
+  // re-taken for admin-unpublish
+  './admin/copy.ts': fileText['./admin/copy.ts'],
+  './admin/reviews-copy.ts': fileText['./admin/reviews-copy.ts'],
+  // re-taken for admin-unpublish and #123 web, then for #84c (planner web) and #124
+  './api-client.ts': fileText['./api-client.ts'],
+  './supabase-server.ts': fileText['./supabase-server.ts'],
+  './server-preferences.ts': fileText['./server-preferences.ts'],
+  './shell.tsx': fileText['./shell.tsx'],
 };
 // The server side that decides every permission and writes every audit row.
 const server: Record<string, string> = {
-  '../middleware.ts':
-    '7d910667cf994c6ca03d1a8eba3208897433c063d0fb15b8268787b5a5427d47',
-  '../../api/src/admin-actions.ts':
-    '778254438d6bc262a1dc5129447df4b1e7af5f8b3dd02b8cd6292dec63206d40',
+  '../middleware.ts': fileText['../middleware.ts'],
+  '../../api/src/admin-actions.ts': fileText['../../api/src/admin-actions.ts'],
   '../../../packages/database/src/admin-actions.ts':
-    '491a5fd3073d38cfcd31455cdc7513bcfa801cf7a4925b1079029a85b906dd9c',
+    fileText['../../../packages/database/src/admin-actions.ts'],
   '../../../packages/database/src/xp.ts':
-    '8c34cea2d81d0a3e05ddc66f4c55c8efb51eaed730170325976006d51d5d2ec6',
+    fileText['../../../packages/database/src/xp.ts'],
+  // #176: setShare runs set_share in a transaction with local timeouts.
   '../../../packages/database/src/certificates.ts':
-    '3e708d465227f36e16a0d5f320e973e09eaaf210fd5a6c0f6e54ad300e5c4529',
+    fileText['../../../packages/database/src/certificates.ts'],
   '../../../packages/shared/src/admin-actions.ts':
-    'e73f6ab02878077285b02c4c76f1a9ab8de81f31fb5a9f3d4b6f9e65e9a93539',
+    fileText['../../../packages/shared/src/admin-actions.ts'],
 };
 
 test('AC7/AC32: the server actions, the actions, admin and reviews copy, the sub-navigation and refusal, the reason field, the API client, the Supabase and preferences helpers and the shell are unchanged', () => {
@@ -2354,12 +2379,20 @@ test('AC37: admin-restyle.test.ts no longer pins the nine changed files and stil
     './admin/actions-copy.ts',
     './admin/certificates/actions.ts',
     './admin/rewards/actions.ts',
-  ])
+  ]) {
+    // The pin lives in test-pins.ts: admin-restyle maps the path to the
+    // shared fileText entry, which is the digest this test pins too.
     assert.match(
       block,
-      new RegExp(`'${escapeRe(path)}':\\s*'${unchanged[path]}'`),
+      new RegExp(`'${escapeRe(path)}':\\s*fileText\\['${escapeRe(path)}'\\]`),
       `${path} still pinned`,
     );
+    assert.equal(
+      fileText[path as keyof typeof fileText],
+      unchanged[path],
+      `${path} pinned at this test's digest`,
+    );
+  }
 });
 
 test('AC37: admin-roles-restyle.test.ts bounds its 86c section at the 86d header', () => {
@@ -2387,6 +2420,8 @@ test('AC32/AC38: the changed sources log nothing, fetch nothing, use no storage,
     '../../server-preferences',
     '../actions-copy',
     '../actions-refusal',
+    // 183d: the waking panel on a cold start.
+    '../admin-waking',
     '../admin-nav',
     '../copy',
     view,
@@ -2449,6 +2484,7 @@ test('AC32/AC38: the changed sources log nothing, fetch nothing, use no storage,
     'next',
     'react',
     'react-dom',
+    'sucrase',
   ]);
   assert.deepEqual(Object.keys(pkg.devDependencies).sort(), [
     '@types/react',
@@ -2596,7 +2632,7 @@ test('AC29: styles.css before the 86d section is byte for byte the abdy/86c file
   // sha256 of styles.css on abdy/86c (0082aef), trailing whitespace trimmed.
   assert.equal(
     sha(all.slice(0, start).trimEnd()),
-    'e6e04454631d8920272cdbd905b5666a91b76d9f17f9b62c6c20f43dd39801a6',
+    adminRewardsRestyle.stylesBefore86d,
   );
 });
 

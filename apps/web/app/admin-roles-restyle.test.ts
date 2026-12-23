@@ -19,6 +19,7 @@ import {
   auditFeedResponseSchema,
   roleHoldersResponseSchema,
 } from '@elzero/shared';
+import { adminRolesRestyle, fileText } from './test-pins';
 
 // #86c: the admin-only roles page /admin/roles and the admin-only audit
 // feed /admin/audit, restyled to the 86a card language and the 86b table
@@ -675,6 +676,14 @@ type Piece = {
   digest: string;
   what: string;
 };
+// 183d adds the waking gate right after the reads; the slice is compared
+// without it (exactly one gate).
+const withoutWaking = (text: string) => {
+  const gate =
+    /\n {2}const waking = await adminWaking\([^;]*\);\n {2}if \(waking\) return waking;/g;
+  assert.equal(text.match(gate)?.length, 1, 'the 183d waking gate, once');
+  return text.replace(gate, '');
+};
 const rolesPageSrc = './admin/roles/page.tsx';
 const auditPageSrc = './admin/audit/page.tsx';
 const rolesView = './admin/roles/roles-view.tsx';
@@ -698,14 +707,15 @@ const pieces: Piece[] = [
     from: 'export async function generateMetadata()',
     to: 'const holders = admin ? result : null;',
     inclusive: true,
-    digest: 'c8656b04d8bd82fb9a89e78fcbe281e5a4fb3f3086b6aabb579d5130ba1f9b68',
+    normal: withoutWaking,
+    digest: adminRolesRestyle.pieces[0],
   },
   {
     what: 'roles page: sub-nav, refusal mapping and next, the view and its props',
     path: rolesPageSrc,
     from: '{me.ok && (',
     to: pageEnd,
-    digest: 'dcf3a817ab4448cae3eabc39011873232f0b8722a7868875c3ed7e39be9c40cb',
+    digest: adminRolesRestyle.pieces[1],
   },
   {
     what: 'audit page: metadata, searchParams, cursor, the one Promise.all, admin, feed and expired',
@@ -713,7 +723,8 @@ const pieces: Piece[] = [
     from: 'export async function generateMetadata()',
     to: "cursor !== null && feed?.ok === false && feed.error === 'invalid_request';",
     inclusive: true,
-    digest: '69ae7983b05abe0d4b0ae26f97def6e7d057d1fb52e55a1a90e2c20f15e0ef4c',
+    normal: withoutWaking,
+    digest: adminRolesRestyle.pieces[2],
   },
   {
     what: 'audit page: sub-nav, refusal mapping and next, the view and its props',
@@ -721,7 +732,7 @@ const pieces: Piece[] = [
     from: '{me.ok && (',
     to: '{!feed?.ok && cursor !== null && !expired && (',
     inclusive: true,
-    digest: '8d977e945c9fdced9702abfd65b4668cbd65e6872e48e9dfef1b42f0798eb4fb',
+    digest: adminRolesRestyle.pieces[3],
   },
   {
     what: 'audit page: the page-level newest link (className aside) and the end',
@@ -729,14 +740,14 @@ const pieces: Piece[] = [
     from: '{!feed?.ok && cursor !== null && !expired && (',
     to: pageEnd,
     normal: withoutBack,
-    digest: '803cebcbf8589a4b9e0ace25b6cc15bacf8a3776064a4f3c80d12b0ddced0332',
+    digest: adminRolesRestyle.pieces[4],
   },
   {
     what: 'roles view: types, helpers, ReasonCounter, Unavailable, props, state, refs and effects',
     path: rolesView,
     from: 'export type RoleChangeResult',
     to: 'const dates = new Intl.DateTimeFormat(',
-    digest: 'dc73dca87afca2332a7bec641084affeb37894e6ff7dd476f0ff989b0546fb0d',
+    digest: adminRolesRestyle.pieces[5],
   },
   {
     what: 'roles view: the granted date formatter (long date aside)',
@@ -745,21 +756,21 @@ const pieces: Piece[] = [
     to: '});',
     inclusive: true,
     normal: longToMedium,
-    digest: 'b1b4b35c575e5f5519e32685f343d3b74b62c4d9b8c707557696e9890f720545',
+    digest: adminRolesRestyle.pieces[6],
   },
   {
     what: 'roles view: the unavailable branch, review, revokeFromRow, confirm, ids and closeDialog',
     path: rolesView,
     from: 'if (!holders) return <Unavailable t={t} />;',
     to: '\n  return (\n',
-    digest: '4e5e0e793a892db9fdec3e96272e601c56bf735ef10ce1851dd3937a68a49eb1',
+    digest: adminRolesRestyle.pieces[7],
   },
   {
     what: 'roles view: the holders table and empty text',
     path: rolesView,
     from: '{holders.length === 0 ? (',
     to: /\n {6}<\//,
-    digest: 'eb4f96a5b37a1e465007bec32ee254a3dcd1841069b93503ad920cbdbe9d0434',
+    digest: adminRolesRestyle.pieces[8],
   },
   {
     what: 'roles view: the change form',
@@ -767,7 +778,7 @@ const pieces: Piece[] = [
     from: '<form',
     to: '</form>',
     inclusive: true,
-    digest: '7827fdaa6d9c4dcc9f0ac5c8454643120527a249b1de75bc1d12b73668fe6d72',
+    digest: adminRolesRestyle.pieces[9],
   },
   {
     what: 'roles view: the result line',
@@ -775,7 +786,7 @@ const pieces: Piece[] = [
     from: 'ref={resultRef}',
     to: '</p>',
     inclusive: true,
-    digest: 'dc53948c28485da8a346fd194feb15e66c5f0341f3a600074f7200ecdca056a9',
+    digest: adminRolesRestyle.pieces[10],
   },
   {
     what: 'roles view: the ModalDialog subtree and the end',
@@ -783,14 +794,14 @@ const pieces: Piece[] = [
     from: '<ModalDialog',
     to: /\n\}\n?$/,
     inclusive: true,
-    digest: '54042a67aad1583ec64d0fd0f35da0137576e5cce54e402898b459bdd91c084d',
+    digest: adminRolesRestyle.pieces[11],
   },
   {
     what: 'audit view: props, the failed and expired alert',
     path: auditView,
     from: 'export function AuditView({',
     to: 'const times = new Intl.DateTimeFormat(',
-    digest: '931e74a7695c51a392fd5960318ede619963b658510a03c9a576e5b62e884c5f',
+    digest: adminRolesRestyle.pieces[12],
   },
   {
     what: 'audit view: the time formatter (long date aside)',
@@ -799,21 +810,21 @@ const pieces: Piece[] = [
     to: '});',
     inclusive: true,
     normal: longToMedium,
-    digest: '0f881e348e0bb30ac9a6aa18c6ec2a8d312822b917108d7f8f691192286ca73f',
+    digest: adminRolesRestyle.pieces[13],
   },
   {
     what: 'audit view: none, id, by, numbers, signed, short, details and review',
     path: auditView,
     from: 'const none = (',
     to: '\n  return (\n',
-    digest: 'ced89707dbf68e0323b141976bb70856aa43e693772c1c66b5def56c8311c096',
+    digest: adminRolesRestyle.pieces[14],
   },
   {
     what: 'audit view: the empty text and the table',
     path: auditView,
     from: '{feed.events.length === 0 ? (',
     to: '{(feed.nextCursor || older) && (',
-    digest: 'cafef2aef573c30d370f04db7b52e3532025cef8fbf4a80959087149a54ac121',
+    digest: adminRolesRestyle.pieces[15],
   },
   {
     what: 'audit view: the pager',
@@ -821,7 +832,7 @@ const pieces: Piece[] = [
     from: '{(feed.nextCursor || older) && (',
     to: '</p>\n      )}',
     inclusive: true,
-    digest: '6efd202ad708e6c01aff9c6976a6e0c19fa57d4dfc83b6b52886b1c8c48ea678',
+    digest: adminRolesRestyle.pieces[16],
   },
 ];
 
@@ -1961,34 +1972,30 @@ test('AC27/AC28: the eyebrow comes from adminCopy, every other string from admin
 // action, the roles and admin copy, the sub-navigation and refusal, the
 // reason field, the audit detail helper and the API client.
 const unchanged: Record<string, string> = {
-  './admin/roles/actions.ts':
-    '091300acb1ec0202e27342277b684da42d93623cf8ad01d6b5343a39a567d2dd',
-  './admin/roles-copy.ts':
-    '7c3ffac3a384d6f48f3a9da37aa48b014c9367e3ef0cafef44c92fbb3b697383',
-  './admin/copy.ts':
-    '466d57aa7ef6832afde3bf09530652feb36015427c012af663376a9a8af020ab',
-  './admin/admin-nav.tsx':
-    '67f55726e6414ecf3e50af1656a66be11ebffd761fb9eac2486e6d5a4731208d',
-  './admin/reason-field.tsx':
-    '6252fcc4e5609fce75c6d9569121b922a5fdb22d2b7a1ed325828b6f1e4d343a',
-  './admin/actions-copy.ts':
-    '8031560ec9ad7b7854d07b7ccd9fac0b45eab5981cdcbc2e976494ce38e2c843',
-  './api-client.ts':
-    '02caecdc9c093916956a4b4ae2a20f3b9ce738a88c593302b2a02f05ce088757',
+  './admin/roles/actions.ts': fileText['./admin/roles/actions.ts'],
+  // re-taken for admin-unpublish
+  './admin/roles-copy.ts': fileText['./admin/roles-copy.ts'],
+  // re-taken for admin-unpublish
+  './admin/copy.ts': fileText['./admin/copy.ts'],
+  // re-taken for #124
+  './admin/admin-nav.tsx': fileText['./admin/admin-nav.tsx'],
+  './admin/reason-field.tsx': fileText['./admin/reason-field.tsx'],
+  './admin/actions-copy.ts': fileText['./admin/actions-copy.ts'],
+  // re-taken for admin-unpublish and #123 web, then for #84c (planner web) and #124
+  './api-client.ts': fileText['./api-client.ts'],
 };
 // The server side that decides every permission and writes every audit row.
 const server: Record<string, string> = {
-  '../middleware.ts':
-    '7d910667cf994c6ca03d1a8eba3208897433c063d0fb15b8268787b5a5427d47',
-  '../../api/src/admin-roles.ts':
-    'b2e1193b5b51665fe0ab20321dc81ea9e5176d8e4b93eae0ba0daa0d6fc51d11',
+  '../middleware.ts': fileText['../middleware.ts'],
+  '../../api/src/admin-roles.ts': fileText['../../api/src/admin-roles.ts'],
   // Re-taken for #115 (uuid audit ids): the feed call casts the cursor id
   // to uuid.
   '../../../packages/database/src/admin-roles.ts':
-    '84ff5462e594f162566060f47ff25524330732a96419289892d8b424ca67e475',
+    fileText['../../../packages/database/src/admin-roles.ts'],
   // Re-taken for #115 (uuid audit ids): event and cursor ids are uuids.
+  // re-taken for admin-unpublish
   '../../../packages/shared/src/admin-roles.ts':
-    'c8fe79982d8124cb104ed66879a65b08695d7027703a852689138991b778998e',
+    fileText['../../../packages/shared/src/admin-roles.ts'],
 };
 
 test('AC5/AC27: the server action, the roles and admin copy, the sub-navigation and refusal, the reason field and the API client are unchanged', () => {
@@ -2019,12 +2026,20 @@ test('AC32: admin-restyle.test.ts no longer pins the six changed files and still
   );
   for (const path of changedSources.slice(0, 6))
     assert.equal(block.includes(`'${path}'`), false, `${path} unpinned`);
-  for (const path of ['./admin/roles/actions.ts', './admin/roles-copy.ts'])
+  for (const path of ['./admin/roles/actions.ts', './admin/roles-copy.ts']) {
+    // The pin lives in test-pins.ts: admin-restyle maps the path to the
+    // shared fileText entry, which is the digest this test pins too.
     assert.match(
       block,
-      new RegExp(`'${escapeRe(path)}':\\s*'${unchanged[path]}'`),
+      new RegExp(`'${escapeRe(path)}':\\s*fileText\\['${escapeRe(path)}'\\]`),
       `${path} still pinned`,
     );
+    assert.equal(
+      fileText[path as keyof typeof fileText],
+      unchanged[path],
+      `${path} pinned at this test's digest`,
+    );
+  }
 });
 
 test('AC33: the changed sources log nothing, fetch nothing, use no storage, inline style, hex colour or physical side, and import only the allowed modules; no dependency is added', () => {
@@ -2032,6 +2047,8 @@ test('AC33: the changed sources log nothing, fetch nothing, use no storage, inli
     [rolesPageSrc]: [
       '../../api-client',
       '../../server-preferences',
+      // 183d: the waking panel on a cold start.
+      '../admin-waking',
       '../admin-nav',
       '../copy',
       '../roles-copy',
@@ -2043,6 +2060,8 @@ test('AC33: the changed sources log nothing, fetch nothing, use no storage, inli
     [auditPageSrc]: [
       '../../api-client',
       '../../server-preferences',
+      // 183d: the waking panel on a cold start.
+      '../admin-waking',
       '../admin-nav',
       '../copy',
       '../roles-copy',
@@ -2086,6 +2105,7 @@ test('AC33: the changed sources log nothing, fetch nothing, use no storage, inli
     'next',
     'react',
     'react-dom',
+    'sucrase',
   ]);
   assert.deepEqual(Object.keys(pkg.devDependencies).sort(), [
     '@types/react',
@@ -2216,7 +2236,7 @@ test('AC24: styles.css before the 86c section is byte for byte the abdy/86b file
   // sha256 of styles.css on abdy/86b (80a6e09), trailing whitespace trimmed.
   assert.equal(
     sha(all.slice(0, start).trimEnd()),
-    'a58b45027283703d8a4ee5b43ff73eaafb0c901b334cef287a8485ec3807db6b',
+    adminRolesRestyle.stylesBefore86c,
   );
 });
 

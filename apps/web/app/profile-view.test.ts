@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import Module, { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import * as React from 'react';
@@ -19,6 +20,7 @@ import {
   type ProgressResponse,
   type RewardsResponse,
 } from '@elzero/shared';
+import { fileBytes, profileView } from './test-pins';
 
 // #85d: the private profile page /profile. Spec: .abdy/jobs/85d/spec.md.
 // Contract (beyond the spec text, which names the files):
@@ -2056,7 +2058,7 @@ test('AC29: :root and the dark tokens are unchanged, and links keep the 3px focu
   const all = css();
   assert.equal(
     sha(all.slice(0, all.indexOf('\nbody {'))),
-    '4761c4954ef3ff76238a2da581ee930dad4aa6080dce7b5502129d123f835cb5',
+    profileView.stylesTokens,
   );
   const focus = declsOf(parse(withoutComments(all))).filter(
     (d) =>
@@ -2318,14 +2320,52 @@ test('AC30: every pill link is at least 44px tall at 920px and below', () => {
 
 // --- AC 34: boundaries ---------------------------------------------------------------------
 
+/**
+ * The files git tracks under a folder, relative to it, in the order a sorted
+ * walk visits them (folder by folder), or null outside a git checkout.
+ * Untracked local files (a .env, .DS_Store) never count.
+ */
+function trackedFiles(root: string): string[] | null {
+  let out: string;
+  try {
+    out = execFileSync('git', ['ls-files', '-z', '--', '.'], {
+      cwd: root,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
+  } catch {
+    return null;
+  }
+  const order = (a: string, b: string) => {
+    const x = a.split('/');
+    const y = b.split('/');
+    for (let i = 0; i < Math.min(x.length, y.length); i++)
+      if (x[i] !== y[i]) return x[i]! < y[i]! ? -1 : 1;
+    return x.length - y.length;
+  };
+  return out
+    .split('\0')
+    .filter(Boolean)
+    .filter((rel) => {
+      const full = `${root}/${rel}`;
+      return existsSync(full) && statSync(full).isFile();
+    })
+    .sort(order);
+}
+/** The tracked files directly in a folder, by name and bytes. */
 const dirDigest = (path: string) => {
-  const dir = new URL(path, import.meta.url);
+  const root = fileURLToPath(new URL(path, import.meta.url)).replace(/\/$/, '');
   const hash = createHash('sha256');
-  for (const name of readdirSync(dir).sort()) {
-    const file = new URL(name, dir);
-    if (!statSync(file).isFile()) continue;
+  const names =
+    trackedFiles(root)?.filter((rel) => !rel.includes('/')) ??
+    readdirSync(root)
+      .sort()
+      .filter(
+        (name) => name !== '.DS_Store' && statSync(`${root}/${name}`).isFile(),
+      );
+  for (const name of names) {
     hash.update(`${name}\n`);
-    hash.update(readFileSync(file));
+    hash.update(readFileSync(`${root}/${name}`));
   }
   return hash.digest('hex');
 };
@@ -2333,58 +2373,37 @@ const dirDigest = (path: string) => {
 const unchangedFiles: [string, string][] = [
   [
     './api-client.ts',
-    '02caecdc9c093916956a4b4ae2a20f3b9ce738a88c593302b2a02f05ce088757',
+    // re-taken for admin-unpublish and #123 web, then for #84c (planner web) and #124
+    fileBytes['./api-client.ts'],
   ],
-  [
-    './content.ts',
-    '8950b6dd696c31c172e303e9fb14814669f2c7b94f7c9483988909ea94f945c0',
-  ],
-  [
-    './page-content.tsx',
-    'd32f1ae20873a0e5fd46d3e710dfa4ce9ea09a2d8060c6fc16a16225ca20be67',
-  ],
-  [
-    './api-preferences.ts',
-    '5407e12530ceb8300bfcbc7077c9919886794446d4331939f3f6a223257e043a',
-  ],
-  [
-    './server-preferences.ts',
-    'fb04fd4c06b2865c9a7d7537d20ffc5c535856b36c40724667095c6aab8c6631',
-  ],
-  [
-    './supabase-server.ts',
-    '674fba0ae24ebfb1f0b8b1bbc3638d68bb5d3f97339497564117330804ec4cc2',
-  ],
-  [
-    '../middleware.ts',
-    '7d910667cf994c6ca03d1a8eba3208897433c063d0fb15b8268787b5a5427d47',
-  ],
-  [
-    './preferences.ts',
-    'a341ed07b8a6f218795eb9a7194cc9fc78beda387805317d90f4cd75e68a119e',
-  ],
+  ['./content.ts', fileBytes['./content.ts']],
+  ['./page-content.tsx', fileBytes['./page-content.tsx']],
+  ['./api-preferences.ts', fileBytes['./api-preferences.ts']],
+  ['./server-preferences.ts', fileBytes['./server-preferences.ts']],
+  ['./supabase-server.ts', fileBytes['./supabase-server.ts']],
+  ['../middleware.ts', fileBytes['../middleware.ts']],
+  ['./preferences.ts', fileBytes['./preferences.ts']],
 ];
+// ./achievements/ and ./progress/ changed in #183b, through page.tsx and
+// the copy file only (pinned there file by file).
 const unchangedDirs: [string, string][] = [
   [
     './achievements/',
-    '5382be38a975ba864d9f83c13b654a26ad3e85647d21ce19b9238a2b2c467ba7',
+    // re-taken for #84c (the milestone and 7-day badge tiles)
+    profileView.dirs['./achievements/'],
   ],
-  [
-    './settings/',
-    '51436df1e29497f4576561197ff8a8e2f1d2f3f1c5c416642ebab14b1ea4a0a9',
-  ],
+  ['./settings/', profileView.dirs['./settings/']],
   [
     './community/',
-    '9016867868b22f2e65e59c8a13dcf5e9932966b1973338d00a884097c968a3db',
+    // re-taken for #123 (friend challenges web) and #124 (project showcase), committed tree
+    profileView.dirs['./community/'],
   ],
   [
+    // #176: the certificate share race cases changed this folder.
     './certificate/',
-    '4a9c0644f9fd3b544a7d7cbd5c3a101ca69f41371bd3b8e3b7288b2f684eaaf3',
+    profileView.dirs['./certificate/'],
   ],
-  [
-    './progress/',
-    '8bcb97961ddaa0026175c46a7721f613ca8db22f2abdc16fc85bb77f2f76cf20',
-  ],
+  ['./progress/', profileView.dirs['./progress/']],
 ];
 
 test('AC34: the reused web modules and the neighbouring page folders are unchanged', () => {
@@ -2480,6 +2499,7 @@ test('AC34: no dependency is added to apps/web', () => {
     'next',
     'react',
     'react-dom',
+    'sucrase',
   ]);
   assert.deepEqual(Object.keys(pkg.devDependencies).sort(), [
     '@types/react',

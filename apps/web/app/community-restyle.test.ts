@@ -14,6 +14,7 @@ import {
 } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { AppRouterContext } from 'next/dist/shared/lib/app-router-context.shared-runtime';
+import { communityRestyle, fileText } from './test-pins';
 
 // #85c: the community page /community restyled to the Figma Community frames.
 // Spec: .abdy/jobs/85c/spec.md. Behaviour does not change; these tests pin the
@@ -445,8 +446,12 @@ async function renderPage(locale: Locale, api: Api | null) {
   return withFetch(
     (call) => {
       const path = new URL(call.url).pathname;
+      // A failed status read is a 500 (183d: a 503 or a timeout is a cold
+      // start, which shows the waking panel; pages-wake.test.ts D1).
       if (path === '/v1/community')
-        return api?.status ? json(200, api.status) : down();
+        return api?.status
+          ? json(200, api.status)
+          : json(500, { code: 'internal' });
       if (path === '/v1/community/leaderboard')
         return api?.rows === null
           ? down()
@@ -569,11 +574,57 @@ test('AC25: every existing key keeps its value (the copy change is additive only
   for (const locale of locales) {
     for (const key of topKeys) delete before[locale][key];
     delete before[locale].friends.scopeNote;
+    // Re-taken for #124: the showcase keys are additive too; the hash below
+    // is unchanged.
+    const added = before[locale] as unknown as Record<
+      string,
+      Record<string, string>
+    >;
+    for (const key of ['showcase', 'myShowcase', 'suspended'])
+      delete added[key];
+    for (const key of [
+      'showcasePublished',
+      'showcaseUnpublished',
+      'showcaseReported',
+    ])
+      delete added.notices![key];
+    for (const key of [
+      'community_not_joined',
+      'community_suspended',
+      'showcase_not_eligible',
+      'showcase_entry_not_found',
+      'showcase_removed',
+      'showcase_hidden',
+      'showcase_on_hold',
+    ])
+      delete added.errors![key];
+    // #123 Part B: the challenge copy is new too.
+    const added123 = before[locale] as unknown as Record<string, unknown> & {
+      notices: Record<string, string>;
+      errors: Record<string, string>;
+    };
+    delete added123.challenges;
+    for (const key of [
+      'challengeSent',
+      'challengeAccepted',
+      'challengeDeclined',
+      'challengeCancelled',
+      'challengeLeft',
+    ])
+      delete added123.notices[key];
+    for (const key of [
+      'not_friends',
+      'challenge_exists',
+      'incoming_challenge_exists',
+      'challenge_limit',
+      'challenge_not_found',
+    ])
+      delete added123.errors[key];
   }
   // The canonical (sorted-key) JSON of communityText on abdy/85b (4eaabc5).
   assert.equal(
     sha(JSON.stringify(canon(before))),
-    '317c95ea87211abbfd0b7b24285130c6171f0f02903e8a3c69404938be5048c8',
+    communityRestyle.communityText,
   );
 });
 
@@ -595,9 +646,11 @@ test('AC1: the page source keeps its reads, branches, actions and friends wiring
     page,
     /if \(!status\.data\.invitation_eligible && !status\.data\.joined\)/,
   );
+  // Re-taken for #124: the showcase and the mine list join the members' reads.
   assert.match(
     page,
-    /Promise\.all\(\[\s*getLeaderboard\(\),\s*status\.data\.joined \? getFriends\(\) : Promise\.resolve\(null\),?\s*\]\)/,
+    // #123 Part B: the challenges read joins the same batch.
+    /Promise\.all\(\[\s*getLeaderboard\(\),\s*status\.data\.joined \? getFriends\(\) : Promise\.resolve\(null\),\s*status\.data\.joined \? getFriendChallenges\(\) : Promise\.resolve\(null\),\s*status\.data\.joined \? getShowcase\(offset\) : Promise\.resolve\(null\),\s*status\.data\.joined \? getMyShowcase\(\) : Promise\.resolve\(null\),?\s*\]\)/,
   );
   for (const [key, action] of [
     ['join', 'joinAction'],
@@ -613,6 +666,16 @@ test('AC1: the page source keeps its reads, branches, actions and friends wiring
     ['block', 'blockAction'],
     ['unblock', 'unblockAction'],
     ['report', 'reportAction'],
+    // #124
+    ['publishShowcase', 'publishShowcaseAction'],
+    ['unpublishShowcase', 'unpublishShowcaseAction'],
+    ['reportShowcase', 'reportShowcaseAction'],
+    // #123 Part B.
+    ['loadChallenges', 'loadChallengesAction'],
+    ['challenge', 'challengeAction'],
+    ['acceptChallenge', 'acceptChallengeAction'],
+    ['declineChallenge', 'declineChallengeAction'],
+    ['cancelChallenge', 'cancelChallengeAction'],
   ])
     assert.match(page, new RegExp(`\\b${key}: ${action},`), key);
   assert.match(
@@ -635,10 +698,15 @@ test('AC1: signed in, the page reads the status, then the leaderboard and (membe
   const cases: [Api, string[]][] = [
     [
       { status: member },
+      // Re-taken for #124: members also read the showcase and the mine list.
       [
         'GET /v1/community',
+        // #123 Part B.
+        'GET /v1/community/challenges',
         'GET /v1/community/friends',
         'GET /v1/community/leaderboard',
+        'GET /v1/community/showcase',
+        'GET /v1/community/showcase/mine',
       ],
     ],
     [
@@ -1263,7 +1331,10 @@ test('AC2: the views keep their props, run/act logic, focus effect and alias fie
   const view = read('./community/community-view.tsx');
   assert.match(
     view,
-    /export function CommunityView\(\{\s*locale,\s*status,\s*rows,\s*actions,\s*friends = null,?\s*\}/,
+    // #123 Part B adds challenges (no default: left out, no Challenges
+    // section, so the #34 renders without it stay as they were).
+    // Re-taken for #124: the showcase props follow challenges.
+    /export function CommunityView\(\{\s*locale,\s*status,\s*rows,\s*actions,\s*friends = null,\s*challenges,\s*showcase,\s*showcaseOffset = 0,\s*myShowcase,?\s*\}/,
   );
   assert.match(
     view,
@@ -1299,7 +1370,8 @@ test('AC2: the views keep their props, run/act logic, focus effect and alias fie
   const card = read('./community/friends-card.tsx');
   assert.match(
     card,
-    /export function FriendsCard\(\{\s*locale,\s*friends,\s*actions,\s*onOutcome,?\s*\}/,
+    // #123 Part B adds challenges.
+    /export function FriendsCard\(\{\s*locale,\s*friends,\s*challenges,\s*actions,\s*onOutcome,?\s*\}/,
   );
   for (const fact of [
     'const act = (',
@@ -1326,7 +1398,9 @@ test('AC28: one h1, an h2 per card, no skipped heading level, every icon hidden,
     assert.doesNotMatch(html, /\btabindex="[1-9]/i, `${locale} ${name}`);
   }
   const h2s = (html: string) => headings(html).filter((l) => l === 2).length;
-  assert.equal(h2s((await renderPage('en', { status: member })).result), 4);
+  // Re-taken for #124: a member page adds the showcase and the
+  // your-projects cards.
+  assert.equal(h2s((await renderPage('en', { status: member })).result), 6);
   assert.equal(h2s((await renderPage('en', { status: invited })).result), 2);
   assert.equal(
     h2s((await renderPage('en', { status: lockedStatus })).result),
@@ -1446,14 +1520,12 @@ test('AC26: aliases stay in a classless <bdi dir="ltr">, numbers keep Intl witho
 
 // Digests of files AC 2 and AC 31 keep unedited, as on abdy/85b (4eaabc5).
 const unchanged: Record<string, string> = {
-  './community/actions.ts':
-    '93770b31763b51cd915a6ff77aa27a306b57719e77679d7573a77799d8e504d2',
-  './api-client.ts':
-    '02caecdc9c093916956a4b4ae2a20f3b9ce738a88c593302b2a02f05ce088757',
-  './content.ts':
-    '8950b6dd696c31c172e303e9fb14814669f2c7b94f7c9483988909ea94f945c0',
-  './page-content.tsx':
-    'd32f1ae20873a0e5fd46d3e710dfa4ce9ea09a2d8060c6fc16a16225ca20be67',
+  // re-taken for #123 (friend challenges web) and #124
+  './community/actions.ts': fileText['./community/actions.ts'],
+  // re-taken for admin-unpublish and #123 web, then for #84c (planner web) and #124
+  './api-client.ts': fileText['./api-client.ts'],
+  './content.ts': fileText['./content.ts'],
+  './page-content.tsx': fileText['./page-content.tsx'],
 };
 
 test('AC31: actions.ts, api-client.ts, content.ts and page-content.tsx are unchanged', () => {
@@ -1461,25 +1533,36 @@ test('AC31: actions.ts, api-client.ts, content.ts and page-content.tsx are uncha
     assert.equal(sha(read(path)), digest, path);
 });
 
-test('AC31: actions.ts keeps its 13 actions, api-client has no new community function, and no dependency is added', () => {
+test('AC31: actions.ts keeps its 13 actions plus the 5 #123 challenge actions, api-client gains only the 5 challenge functions, and no dependency is added', () => {
   const acts = read('./community/actions.ts');
   assert.deepEqual(
     [...acts.matchAll(/^export async function (\w+)/gm)]
       .map((m) => m[1])
       .sort(),
     [
+      'acceptChallengeAction',
       'acceptRequestAction',
       'aliasAction',
       'blockAction',
+      'cancelChallengeAction',
       'cancelRequestAction',
+      'challengeAction',
+      'declineChallengeAction',
       'declineRequestAction',
       'findMemberAction',
       'joinAction',
+      'loadChallengesAction',
       'loadFriendsAction',
+      // #124
+      'publishShowcaseAction',
       'removeFriendAction',
       'reportAction',
+      // #124
+      'reportShowcaseAction',
       'requestFriendAction',
       'unblockAction',
+      // #124
+      'unpublishShowcaseAction',
       'withdrawAction',
     ],
   );
@@ -1496,19 +1579,34 @@ test('AC31: actions.ts keeps its 13 actions, api-client has no new community fun
       .map((m) => m[1])
       .sort(),
     [
+      'acceptFriendChallenge',
       'answerFriendRequest',
       'blockMember',
+      'cancelFriendChallenge',
       'cancelFriendRequest',
       'changeCommunityAlias',
+      'declineFriendChallenge',
       'findCommunityMember',
       'getCommunity',
+      'getFriendChallenges',
       'getFriends',
       'getLeaderboard',
+      // #124
+      'getMyShowcase',
+      // #124
+      'getShowcase',
       'joinCommunity',
+      // #124
+      'publishShowcase',
       'removeFriend',
       'reportMember',
+      // #124
+      'reportShowcaseEntry',
+      'sendFriendChallenge',
       'sendFriendRequest',
       'unblockMember',
+      // #124
+      'unpublishShowcase',
       'withdrawCommunity',
     ],
   );
@@ -1524,6 +1622,7 @@ test('AC31: actions.ts keeps its 13 actions, api-client has no new community fun
     'next',
     'react',
     'react-dom',
+    'sucrase',
   ]);
   assert.deepEqual(Object.keys(pkg.devDependencies).sort(), [
     '@types/react',
@@ -1545,7 +1644,8 @@ test('AC31: the changed sources log nothing, fetch nothing new, use no storage a
     for (const m of src.matchAll(/from '([^']+)'/g))
       assert.match(
         m[1]!,
-        /^(@elzero\/(ui|shared)|react|next\/navigation|\.\.\/(api-client|page-content|server-preferences|supabase-server|preferences)|\.\/[\w-]+)$/,
+        // 183d: the page also imports the shared waking pieces.
+        /^(@elzero\/(ui|shared)|react|next\/navigation|\.\.\/(api-client|page-content|server-preferences|supabase-server|preferences|api-reachability|server-waking|waking-copy)|\.\/[\w-]+)$/,
         `${path}: ${m[1]}`,
       );
   }
@@ -1758,10 +1858,8 @@ const regionStart =
 const regionEnd = '/* Companion mascot (F41)';
 // Digests on abdy/85b (4eaabc5): the file up to the region, the rest of the
 // file from the region's end (trimmed), and each region declaration.
-const prefixDigest =
-  '77833e32b484a82c526c52fa49bdf5bb6784eb09f4ee82af16a221fbebb8bb3f';
-const suffixDigest =
-  'f2dfaa3d36759d420a41aabb4aa3060874179ac83ec8b2afc9106cd870f8aa19';
+const prefixDigest = communityRestyle.stylesPrefix;
+const suffixDigest = communityRestyle.stylesSuffix;
 const regionDecls = new Set(
   `01d904fd9c 0240b4d42c 038b7dbd4c 05abb3752f 073d9b50e4 0c70bae1da 0ebdd19544
 0fcf34b270 11d023033f 1243aa7841 12a938862d 13f76581ea 14831af497 148ada5c12

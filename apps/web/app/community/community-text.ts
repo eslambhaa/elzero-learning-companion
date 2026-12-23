@@ -90,6 +90,82 @@ export const communityText = {
       submit: 'Send report',
       scopeNote: 'The community has no study groups or lesson comments.',
     },
+    showcase: {
+      title: 'Project showcase',
+      lead: 'Projects that passed review, shared by their owners by choice. Only community members see them.',
+      open: 'Open on GitHub',
+      newTab: '(opens in a new tab)',
+      report: 'Report',
+      reportTitle: 'Report this project',
+      yours: 'Yours',
+      more: 'Show more',
+      newest: 'Back to the newest',
+      empty: 'No projects shared yet.',
+      emptyPage:
+        'No more projects on this page. Newer ones are on the first page.',
+      loadError: 'The showcase could not be loaded.',
+      untitled: 'Project',
+      sharedOn: 'Shared on',
+    },
+    myShowcase: {
+      title: 'Your projects in the showcase',
+      lead: 'Only projects that passed review appear here. Sharing is your choice, and you can remove a project at any time.',
+      none: 'When a project passes review you can share it here.',
+      loadError: 'Your projects could not be loaded.',
+      reviewedOn: 'Passed review on',
+      publish: 'Share in showcase',
+      unpublish: 'Remove from showcase',
+      shared: 'In the showcase',
+      hidden: 'Hidden by a moderator',
+      removed: 'Removed by a moderator',
+      hiddenNote:
+        'Members cannot see it. It stays on hold until a moderator reviews and restores it, even if you remove it.',
+      removedNote:
+        'A moderator removed it from the showcase. It cannot be shared again.',
+      confirmTitle: 'Remove this project from the showcase?',
+      confirmBody:
+        'Members will no longer see it. You can share it again later.',
+      confirmHiddenBody:
+        'It leaves your list of shared projects, but the hold stays: you can share it again only after a moderator restores it.',
+      cancel: 'Cancel',
+      close: 'Close',
+      suspendedTitle: 'Your shared projects',
+      suspendedNote: 'You can still remove your projects from the showcase.',
+    },
+    suspended: 'A moderator has paused your community access.',
+    // Friend challenges (#123): a side-by-side view of the same #28
+    // challenge with a friend. No winner wording and no extra XP.
+    challenges: {
+      title: 'Challenges',
+      empty: 'No challenges yet. Challenge a friend from your friends list.',
+      loadError: 'Your challenges could not be loaded.',
+      challenge: 'Challenge',
+      dialogTitle: 'Challenge',
+      pickLegend: 'Choose a challenge',
+      verifiedOnly:
+        'Only verified passes count, for both of you, over the same period. No extra XP is given: you see your progress side by side.',
+      send: 'Send challenge',
+      sentTo: 'Sent to',
+      from: 'From',
+      you: 'You',
+      states: { pending: 'Invitation', active: 'Active', finished: 'Finished' },
+      completed: 'Completed',
+      accept: 'Accept',
+      decline: 'Decline',
+      cancel: 'Cancel',
+      leave: 'Leave',
+      leaveTitle: 'Leave this challenge?',
+      leaveBody:
+        'The challenge ends for both of you. You can challenge this friend again later.',
+      progressOf: 'Verified progress of {who}: {progress} of {target}',
+      lastDay: 'Last day:',
+      weeklyTitle: "This week's challenge",
+      weeklyDescription:
+        'Get {target} verified passes this week. Browser checks and lessons you mark complete do not count.',
+      monthlyTitle: 'Verified passes this month',
+      monthlyDescription:
+        'Get {target} verified passes this month. Browser checks and lessons you mark complete do not count.',
+    },
     notices: {
       joined: 'You joined the community.',
       left: 'You left the community and are hidden from the leaderboard.',
@@ -103,6 +179,15 @@ export const communityText = {
       unblocked: 'Member unblocked.',
       reported:
         'Report sent. Moderators will review it. The member is not told who reported them.',
+      showcasePublished: 'Your project is now in the showcase.',
+      showcaseUnpublished: 'Your project was removed from the showcase.',
+      showcaseReported: 'Thanks, the moderators will review it.',
+      challengeSent: 'Challenge sent.',
+      challengeAccepted:
+        "Challenge accepted. You now see each other's verified progress.",
+      challengeDeclined: 'Challenge declined.',
+      challengeCancelled: 'Challenge cancelled.',
+      challengeLeft: 'You left the challenge.',
     },
     errors: {
       invalid_alias: 'Choose another pseudonym that follows the rules.',
@@ -124,6 +209,24 @@ export const communityText = {
       request_not_found: 'This request is no longer available.',
       rate_limited:
         'Too many actions in a short time. Wait a minute and try again.',
+      community_not_joined: 'Join the community first to use the showcase.',
+      community_suspended: 'A moderator has paused your community access.',
+      showcase_not_eligible:
+        'Only a project that passed review can be shared in the showcase.',
+      showcase_entry_not_found: 'This project is no longer in the showcase.',
+      showcase_removed:
+        'A moderator removed this project from the showcase. It cannot be shared again.',
+      showcase_hidden:
+        'A moderator hid this project. It cannot be shared while it is hidden.',
+      showcase_on_hold:
+        'Your project is on hold until a moderator reviews and restores it. You can share it again after that.',
+      not_friends: 'You can challenge friends only.',
+      challenge_exists: 'You already have this challenge with this friend.',
+      incoming_challenge_exists:
+        'This friend already challenged you. Accept it under Challenges.',
+      challenge_limit:
+        'You have too many open challenges. Wait for answers or end some first.',
+      challenge_not_found: 'This challenge is no longer available.',
     } as Record<string, string>,
   },
   ar: {
@@ -214,6 +317,77 @@ export const communityText = {
       submit: 'إرسال البلاغ',
       scopeNote: 'لا يضم المجتمع مجموعات دراسة أو تعليقات على الدروس.',
     },
+    showcase: {
+      title: 'معرض المشاريع',
+      lead: 'مشاريع اجتازت المراجعة، ينشرها أصحابها باختيارهم. يراها أعضاء المجتمع فقط.',
+      open: 'افتح على GitHub',
+      newTab: '(يفتح في علامة تبويب جديدة)',
+      report: 'إبلاغ',
+      reportTitle: 'الإبلاغ عن هذا المشروع',
+      yours: 'مشروعك',
+      more: 'عرض المزيد',
+      newest: 'العودة إلى الأحدث',
+      empty: 'لا توجد مشاريع منشورة بعد.',
+      emptyPage: 'لا توجد مشاريع أخرى في هذه الصفحة. الأحدث في الصفحة الأولى.',
+      loadError: 'تعذّر تحميل معرض المشاريع.',
+      untitled: 'مشروع',
+      sharedOn: 'نُشر في',
+    },
+    myShowcase: {
+      title: 'مشاريعك في المعرض',
+      lead: 'تظهر هنا المشاريع التي اجتازت المراجعة فقط. النشر باختيارك، ويمكنك إزالة أي مشروع في أي وقت.',
+      none: 'عندما يجتاز مشروعك المراجعة يمكنك نشره هنا.',
+      loadError: 'تعذّر تحميل مشاريعك.',
+      reviewedOn: 'اجتاز المراجعة في',
+      publish: 'انشر في المعرض',
+      unpublish: 'إزالة من المعرض',
+      shared: 'منشور في المعرض',
+      hidden: 'أخفاه مشرف',
+      removed: 'أزاله مشرف',
+      hiddenNote:
+        'لا يراه الأعضاء. يبقى مشروعك متوقفًا حتى يراجعه المشرف ويعيده، حتى لو أزلته.',
+      removedNote: 'أزاله مشرف من المعرض، ولا يمكن نشره مرة أخرى.',
+      confirmTitle: 'هل تريد إزالة هذا المشروع من المعرض؟',
+      confirmBody: 'لن يراه الأعضاء بعد الآن، ويمكنك نشره مرة أخرى لاحقًا.',
+      confirmHiddenBody:
+        'سيختفي من قائمة مشاريعك المنشورة، لكنه يبقى متوقفًا: لا يمكنك نشره مرة أخرى إلا بعد أن يعيده المشرف.',
+      cancel: 'إلغاء',
+      close: 'إغلاق',
+      suspendedTitle: 'مشاريعك المنشورة',
+      suspendedNote: 'ما زال بإمكانك إزالة مشاريعك من المعرض.',
+    },
+    suspended: 'تم إيقاف وصولك إلى المجتمع من قبل المشرفين.',
+    challenges: {
+      title: 'التحديات',
+      empty: 'لا توجد تحديات بعد. تحدَّ صديقًا من قائمة أصدقائك.',
+      loadError: 'تعذّر تحميل تحدياتك.',
+      challenge: 'تحدٍّ',
+      dialogTitle: 'تحدٍّ مع',
+      pickLegend: 'اختر تحديًا',
+      verifiedOnly:
+        'تُحتسب النجاحات الموثّقة فقط، لكما أنتما الاثنين وفي الفترة نفسها. لا تُمنح نقاط خبرة إضافية: ترى تقدمكما جنبًا إلى جنب.',
+      send: 'إرسال التحدي',
+      sentTo: 'مُرسل إلى',
+      from: 'من',
+      you: 'أنت',
+      states: { pending: 'دعوة', active: 'جارٍ', finished: 'انتهى' },
+      completed: 'مكتمل',
+      accept: 'قبول',
+      decline: 'رفض',
+      cancel: 'إلغاء',
+      leave: 'مغادرة',
+      leaveTitle: 'هل تريد مغادرة هذا التحدي؟',
+      leaveBody:
+        'ينتهي التحدي لكما معًا، ويمكنك تحدّي هذا الصديق مرة أخرى لاحقًا.',
+      progressOf: 'التقدم الموثّق لـ {who}: {progress} من {target}',
+      lastDay: 'آخر يوم:',
+      weeklyTitle: 'تحدٍّ هذا الأسبوع',
+      weeklyDescription:
+        'حقّق {target} من النجاحات الموثّقة هذا الأسبوع. فحوص المتصفح والدروس التي تعلّمها مكتملة لا تُحتسب.',
+      monthlyTitle: 'النجاحات الموثّقة هذا الشهر',
+      monthlyDescription:
+        'حقّق {target} من النجاحات الموثّقة هذا الشهر. فحوص المتصفح والدروس التي تعلّمها مكتملة لا تُحتسب.',
+    },
     notices: {
       joined: 'انضممت إلى المجتمع.',
       left: 'غادرت المجتمع، وأصبحت مخفيًا من لوحة الصدارة.',
@@ -227,6 +401,14 @@ export const communityText = {
       unblocked: 'تم إلغاء حظر العضو.',
       reported:
         'تم إرسال البلاغ وسيراجعه المشرفون. لا يُخبَر العضو بمن أبلغ عنه.',
+      showcasePublished: 'أصبح مشروعك في المعرض.',
+      showcaseUnpublished: 'تمت إزالة مشروعك من المعرض.',
+      showcaseReported: 'شكرًا، وصل البلاغ للمشرفين.',
+      challengeSent: 'تم إرسال التحدي.',
+      challengeAccepted: 'تم قبول التحدي. يرى كلٌّ منكما الآن تقدم الآخر الموثّق.',
+      challengeDeclined: 'تم رفض التحدي.',
+      challengeCancelled: 'تم إلغاء التحدي.',
+      challengeLeft: 'غادرت التحدي.',
     },
     errors: {
       invalid_alias: 'اختر اسمًا مستعارًا آخر يتبع القواعد.',
@@ -245,6 +427,22 @@ export const communityText = {
       request_limit: 'لديك 50 طلبًا معلّقًا. انتظر الردود أو ألغِ بعضها أولًا.',
       request_not_found: 'هذا الطلب لم يعد متاحًا.',
       rate_limited: 'إجراءات كثيرة في وقت قصير. انتظر دقيقة ثم حاول مرة أخرى.',
+      community_not_joined: 'انضم إلى المجتمع أولًا لتستخدم معرض المشاريع.',
+      community_suspended: 'تم إيقاف وصولك إلى المجتمع من قبل المشرفين.',
+      showcase_not_eligible: 'يمكن نشر المشاريع التي اجتازت المراجعة فقط.',
+      showcase_entry_not_found: 'هذا المشروع لم يعد في المعرض.',
+      showcase_removed:
+        'أزال مشرف هذا المشروع من المعرض، ولا يمكن نشره مرة أخرى.',
+      showcase_hidden: 'أخفى مشرف هذا المشروع، ولا يمكن نشره وهو مخفي.',
+      showcase_on_hold:
+        'مشروعك متوقف حتى يراجعه المشرف ويعيده. يمكنك نشره مرة أخرى بعد ذلك.',
+      not_friends: 'يمكنك تحدّي أصدقائك فقط.',
+      challenge_exists: 'لديك هذا التحدي مع هذا الصديق بالفعل.',
+      incoming_challenge_exists:
+        'تحدّاك هذا الصديق بالفعل. اقبل التحدي من قسم التحديات.',
+      challenge_limit:
+        'لديك تحديات مفتوحة كثيرة. انتظر الردود أو أنهِ بعضها أولًا.',
+      challenge_not_found: 'هذا التحدي لم يعد متاحًا.',
     } as Record<string, string>,
   },
 } as const;

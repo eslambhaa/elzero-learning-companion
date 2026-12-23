@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { after, before, test } from 'node:test';
 import { createLessonStore, type LessonStore } from '@elzero/database';
 import { createTestDatabase } from '@elzero/database/testing';
@@ -230,12 +231,21 @@ test('previousKey is null on the first lesson', async () => {
   assert.equal(body.nextKey, 'html.lesson-02');
 });
 
-test('no video for command-line and reactjs lessons', async () => {
-  for (const key of ['command-line.lesson-01', 'reactjs.lesson-01']) {
-    const response = await get(key);
-    assert.equal(response.statusCode, 200, key);
-    assert.equal(lessonResponseSchema.parse(response.json()).video, null);
-  }
+test('no video for command-line lessons', async () => {
+  const response = await get('command-line.lesson-01');
+  assert.equal(response.statusCode, 200);
+  assert.equal(lessonResponseSchema.parse(response.json()).video, null);
+});
+
+// #41: Reactjs plays Elzero Web School's "Learn Reactjs" playlist, by lesson
+// number like the other courses.
+test('reactjs lessons play the official Learn Reactjs playlist', async () => {
+  const response = await get('reactjs.lesson-01');
+  assert.equal(response.statusCode, 200, response.body);
+  assert.deepEqual(lessonResponseSchema.parse(response.json()).video, {
+    playlistId: 'PLOORLoXkJA58',
+    index: 1,
+  });
 });
 
 // --- #81b AC8: the learner's completion in the lesson read ---------------------
@@ -427,5 +437,102 @@ test('#81b AC8: an id leaked by the store makes the route answer 500, not pass i
     assert.equal(response.statusCode, 500, response.body);
     assert.equal(response.json().code, 'internal_error');
     assert.ok(!response.body.includes(leaked));
+  }
+});
+
+// --- #187 item 3 (job 187c): the lesson instance --------------------------------
+// Spec .abdy/jobs/81/spec-final.md L1: lesson.instance is the first 32 hex of
+// sha256("elzero-lesson-instance:" + item id), so no id reaches the browser.
+
+const instanceOf = (itemId: string) =>
+  createHash('sha256')
+    .update(`elzero-lesson-instance:${itemId}`)
+    .digest('hex')
+    .slice(0, 32);
+const itemIdOf = (key: string) =>
+  asOwner(async () => {
+    const { rows } = await database.client.query<{ id: string }>(
+      'select id from public.content_items where item_key = $1',
+      [key],
+    );
+    assert.equal(rows.length, 1, key);
+    return rows[0].id;
+  });
+
+test('187c AC1: the lesson response carries the item instance, the same each read and different per lesson', async () => {
+  const first = await get('html.lesson-02');
+  assert.equal(first.statusCode, 200, first.body);
+  const raw = first.json() as { lesson: { instance?: unknown } };
+  assert.ok('instance' in raw.lesson, 'the API sends lesson.instance');
+  const body = lessonResponseSchema.parse(raw) as unknown as {
+    lesson: { instance: string };
+  };
+  assert.match(body.lesson.instance, /^[0-9a-f]{32}$/);
+  assert.equal(
+    body.lesson.instance,
+    instanceOf(await itemIdOf('html.lesson-02')),
+  );
+  const again = (await getAs(database.userB, 'html.lesson-02')).json() as {
+    lesson: { instance: string };
+  };
+  assert.equal(again.lesson.instance, body.lesson.instance);
+  const other = (await get('html.lesson-03')).json() as {
+    lesson: { instance: string };
+  };
+  assert.equal(
+    other.lesson.instance,
+    instanceOf(await itemIdOf('html.lesson-03')),
+  );
+  assert.notEqual(other.lesson.instance, body.lesson.instance);
+  // The outline entries carry no instance.
+  for (const item of (raw as unknown as { outline: object[] }).outline)
+    assert.ok(!('instance' in item));
+});
+
+test('187c AC1: the response with its instance still carries no UUID', async () => {
+  const response = await get('html.lesson-01');
+  assert.equal(response.statusCode, 200, response.body);
+  assert.doesNotMatch(
+    response.body,
+    /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i,
+  );
+  for (const id of await privateIds())
+    assert.ok(!response.body.includes(id), id);
+});
+
+test('187c compatibility: a store read without an instance is served without one', async () => {
+  const stubbed = createApp({
+    auth,
+    lessons: {
+      get: async () => ({
+        outcome: 'ok',
+        lesson: {
+          lesson: {
+            key: 'html.lesson-01',
+            titleAr: null,
+            titleEn: 'One',
+            sourceUrl: null,
+            completion: null,
+          },
+          course: { key: 'html', titleAr: 'HTML', titleEn: 'HTML' },
+          outline: [
+            {
+              key: 'html.lesson-01',
+              titleAr: null,
+              titleEn: 'One',
+              completed: false,
+            },
+          ],
+        },
+      }),
+    } as unknown as LessonStore,
+    logStream: { write: () => undefined },
+  });
+  try {
+    const response = await get('html.lesson-01', 'user', stubbed);
+    assert.equal(response.statusCode, 200, response.body);
+    assert.ok(!('instance' in response.json().lesson));
+  } finally {
+    await stubbed.close();
   }
 });

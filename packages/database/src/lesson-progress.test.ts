@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -529,4 +529,44 @@ test('#81b AC11: the progress read counts one self-reported lesson after a compl
   assert.equal(twice.evidence.bySource.selfReport, 2);
   assert.equal(twice.evidence.byVerification.verified, 0);
   assert.equal(twice.completion.full.lessons.completed, 2);
+});
+
+// #187 item 3, review 187c finding 1: the stage check comes before the
+// instance check, so a locked lesson answers locked (403) whatever instance
+// is sent, and a stale instance on an open lesson still answers lesson_changed.
+test('187c: a locked lesson answers locked before the instance is compared', async () => {
+  const instanceOf = (itemId: string) =>
+    createHash('sha256')
+      .update(`elzero-lesson-instance:${itemId}`)
+      .digest('hex')
+      .slice(0, 32);
+  const user = await newUser();
+  const key = randomUUID();
+  const store = () => createLessonProgressStore(database.db);
+  for (const instance of [
+    instanceOf(current.items['lesson-three']),
+    instanceOf(archived.items['lesson-three']),
+    '0'.repeat(32),
+  ])
+    assert.deepEqual(
+      await asApi(() => store().complete(user, 'lesson-three', key, instance)),
+      { outcome: 'locked' },
+      instance,
+    );
+  assert.deepEqual(
+    await asApi(() =>
+      store().complete(
+        user,
+        'lesson-one',
+        key,
+        instanceOf(archived.items['lesson-one']),
+      ),
+    ),
+    { outcome: 'lesson_changed' },
+  );
+  assert.equal(await count('public.lesson_progress', user), 0);
+  assert.equal(
+    await count('lesson_progress_private.idempotency_keys', user),
+    0,
+  );
 });

@@ -20,6 +20,8 @@ import {
   PlayIcon,
 } from '../../roadmap/roadmap-icons';
 import type { StageGroup } from '../../roadmap/stage-model';
+import { ServerWaking } from '../../server-waking';
+import { wakingText } from '../../waking-copy';
 import { LessonNotes, useLessonNote, type NoteActions } from './lesson-notes';
 
 const text = {
@@ -33,6 +35,7 @@ const text = {
     position: (k: number, n: number) => `Lesson ${k} of ${n}`,
     assignments: 'Assignments',
     opensElzero: '(opens Elzero Web School)',
+    onElzero: 'on Elzero Web School',
     lessonGroups: (course: React.ReactNode) => <>{course} lesson groups</>,
     focus: 'Focus mode',
     exitFocus: 'Exit focus mode',
@@ -51,6 +54,7 @@ const text = {
     selfReported: '(self-reported)',
     completeAnnounce: 'Marked complete (self-reported)',
     markedSuffix: '(marked complete)',
+    reloadPage: 'Reload the page',
     completeErrors: {
       unauthenticated:
         'Your session ended. Sign in and try again. Nothing was recorded.',
@@ -59,6 +63,10 @@ const text = {
       rateLimited: 'Too many requests right now. Try again shortly.',
       conflict: "It couldn't be recorded. Try again.",
       failed: "Completion couldn't be recorded right now. Try again.",
+      accountChanged:
+        'This page was opened under a different account. Reload it and try again. Nothing was recorded.',
+      lessonChanged:
+        'This lesson was updated since you opened it. Reload the page, then mark it again. Nothing was recorded.',
     },
     unavailableTitle: 'Video unavailable here',
     unavailableFault: 'The video cannot be shown on this page right now.',
@@ -79,6 +87,9 @@ const text = {
     unavailable: 'The lesson service is unavailable.',
     error: 'The lesson could not be loaded.',
     toRoadmap: 'Back to the roadmap',
+    loadFailedTitle: "This lesson couldn't load",
+    loadFailedBody:
+      'The server answered, but this lesson could not be loaded. Try again in a moment.',
   },
   ar: {
     roadmap: 'المسار',
@@ -90,6 +101,7 @@ const text = {
     position: (k: number, n: number) => `الدرس ${k} من ${n}`,
     assignments: 'تكليفات الدروس',
     opensElzero: '(يفتح موقع أكاديمية الزيرو)',
+    onElzero: 'على موقع أكاديمية الزيرو',
     lessonGroups: (course: React.ReactNode) => <>مجموعات دروس {course}</>,
     focus: 'وضع التركيز',
     exitFocus: 'إنهاء وضع التركيز',
@@ -108,6 +120,7 @@ const text = {
     selfReported: '(إقرار ذاتي)',
     completeAnnounce: 'تم تسجيل الإكمال (إقرار ذاتي)',
     markedSuffix: '(مُعلن كمكتمل)',
+    reloadPage: 'أعد تحميل الصفحة',
     completeErrors: {
       unauthenticated: 'انتهت جلستك. سجّل الدخول ثم حاول مرة أخرى. لم يُسجَّل شيء.',
       locked: 'أكمل المراحل السابقة أولًا. لم يُسجَّل شيء.',
@@ -115,6 +128,10 @@ const text = {
       rateLimited: 'طلبات كثيرة الآن. حاول بعد قليل.',
       conflict: 'تعذّر التسجيل. حاول مرة أخرى.',
       failed: 'تعذّر تسجيل الإكمال الآن. حاول مرة أخرى.',
+      accountChanged:
+        'فُتحت هذه الصفحة بحساب مختلف. أعد تحميلها ثم حاول مرة أخرى. لم يُسجَّل شيء.',
+      lessonChanged:
+        'تم تحديث هذا الدرس بعد فتحه. أعد تحميل الصفحة ثم علّمه مرة أخرى. لم يُسجَّل شيء.',
     },
     unavailableTitle: 'الفيديو غير متاح هنا',
     unavailableFault: 'تعذّر عرض الفيديو في هذه الصفحة الآن.',
@@ -134,6 +151,9 @@ const text = {
     unavailable: 'خدمة الدروس غير متاحة.',
     error: 'تعذّر تحميل الدرس.',
     toRoadmap: 'العودة إلى المسار',
+    loadFailedTitle: 'تعذّر تحميل هذا الدرس',
+    loadFailedBody:
+      'استجاب الخادم، لكن تعذّر تحميل هذا الدرس. حاول مرة أخرى بعد قليل.',
   },
 };
 type Text = (typeof text)['en'];
@@ -322,12 +342,20 @@ function CheckIcon({ filled }: { filled?: boolean }) {
 
 // --- Mark lesson complete (#81b) ---------------------------------------------
 
-/** What the completion action answers; the server action sends no user id. */
+/**
+ * What the completion action answers; the server action sends no user id.
+ * `account` is the opaque mark of the account the page was rendered for, so
+ * the action can refuse once the browser is signed in as someone else.
+ * `instance` is the lesson read's opaque mark of the published item, so the
+ * API can refuse once the key names a new publication (#187 item 3).
+ */
 export type CompletionOutcome =
   { ok: true; completedAt: string } | { ok: false; error: string };
 export type CompleteAction = (
   lessonKey: unknown,
   attempt: unknown,
+  account?: unknown,
+  instance?: unknown,
 ) => Promise<CompletionOutcome>;
 export type CompletionState = {
   status: 'idle' | 'saving' | 'done';
@@ -368,23 +396,63 @@ function newAttemptKey() {
  * landed is not stored twice; only a conflict makes a new key. The key is made
  * on the first press, never during render: `crypto.randomUUID` exists only on
  * secure origins. Nothing is shown as done until the server answers.
+ *
+ * `sync` applies a refreshed server read (#187): it never records and never
+ * announces. With the same account it only moves idle to done, because a
+ * stale read must not undo a mark this tab just made. Another account resets
+ * the state to its read and drops the key. A sync while saving is kept (the
+ * last one) and applied once the press settles.
+ *
+ * `instance` (#187 item 3) goes with every press when the read had one; a
+ * read without it (an older API) sends the three arguments as before. A new
+ * publication remounts the page (page.tsx keys it by the instance), so one
+ * controller keeps one instance.
  */
 export function createCompletion({
   lessonKey,
   done,
   complete,
   onChange,
+  account: initialAccount = null,
+  instance = null,
 }: {
   lessonKey: string;
   done: boolean;
   complete: CompleteAction;
   onChange?: (state: CompletionState) => void;
+  account?: string | null;
+  instance?: string | null;
 }) {
   let attempt: string | null = null;
+  let account: string | null = initialAccount;
   let state = initialCompletion(done);
+  let kept: { done: boolean; account?: string | null } | null = null;
   const set = (next: CompletionState) => {
     state = next;
     onChange?.(next);
+  };
+  /** Sets the state only when it changes, so a no-op sync renders nothing. */
+  const change = (next: CompletionState) => {
+    if (
+      next.status === state.status &&
+      next.error === state.error &&
+      next.announce === state.announce &&
+      next.holdWidth === state.holdWidth
+    )
+      return;
+    set(next);
+  };
+  const apply = (read: { done: boolean; account?: string | null }) => {
+    const next = read.account === undefined ? account : read.account;
+    if (next !== account) {
+      // Another account: its read replaces this tab's state and key.
+      account = next;
+      attempt = null;
+      change(initialCompletion(read.done));
+      return;
+    }
+    if (read.done && state.status === 'idle')
+      change({ status: 'done', error: null, announce: false });
   };
   return {
     get: () => state,
@@ -400,17 +468,29 @@ export function createCompletion({
       let outcome: CompletionOutcome;
       try {
         attempt ??= newAttemptKey();
-        outcome = await complete(lessonKey, attempt);
+        outcome = instance
+          ? await complete(lessonKey, attempt, account, instance)
+          : await complete(lessonKey, attempt, account);
       } catch {
         outcome = { ok: false, error: 'failed' };
       }
-      if (outcome.ok) {
-        set({ status: 'done', error: null, announce: true });
+      if (outcome.ok) set({ status: 'done', error: null, announce: true });
+      else {
+        // The next press makes a new key.
+        if (outcome.error === 'conflict') attempt = null;
+        set({ status: 'idle', error: outcome.error, announce: false });
+      }
+      const pending = kept;
+      kept = null;
+      if (pending) apply(pending);
+    },
+    /** Applies a refreshed server read; see above. */
+    sync(read: { done: boolean; account?: string | null }) {
+      if (state.status === 'saving') {
+        kept = read;
         return;
       }
-      // The next press makes a new key.
-      if (outcome.error === 'conflict') attempt = null;
-      set({ status: 'idle', error: outcome.error, announce: false });
+      apply(read);
     },
   };
 }
@@ -475,7 +555,11 @@ export function CompletionButton({
   );
 }
 
-/** The error under the action row; empty until a try fails. */
+/**
+ * The error under the action row; empty until a try fails. When the lesson
+ * was republished (#187 item 3) it offers a reload: a fresh load reads the new
+ * publication, and page.tsx keys the view by it, so the view starts over.
+ */
 export function CompletionMessage({
   locale,
   state,
@@ -501,6 +585,15 @@ export function CompletionMessage({
               </>
             )}
           </span>
+          {error === 'lessonChanged' && (
+            <button
+              className="lesson-button"
+              type="button"
+              onClick={() => window.location.reload()}
+            >
+              {t.reloadPage}
+            </button>
+          )}
         </p>
       )}
     </div>
@@ -749,8 +842,7 @@ function Outline({
       <span className="visually-hidden">{t.position(place, rows.length)}</span>
     </span>
   );
-  const assignments =
-    group && group.assignmentsUrl && group.assignmentCount > 0 ? group : null;
+  const assignments = group && group.assignments.length > 0 ? group : null;
 
   return (
     <nav className="lesson-outline" aria-labelledby={`${id}-title`}>
@@ -811,11 +903,9 @@ function Outline({
       </ol>
       <div className="lesson-outline-links">
         {assignments && (
-          <a
+          <Link
             className="lesson-outline-assignments"
-            href={assignments.assignmentsUrl!}
-            target="_blank"
-            rel="noopener noreferrer"
+            href={`/assignments/${encodeURIComponent(assignments.assignments[0]!.key)}`}
           >
             <Icon name="code" />
             <span>
@@ -825,6 +915,16 @@ function Outline({
               </bdi>{' '}
               {`(${countLabel(locale, 'assignment', assignments.assignmentCount)})`}
             </span>
+          </Link>
+        )}
+        {assignments && assignments.assignmentsUrl && (
+          <a
+            className="lesson-outline-elzero"
+            href={assignments.assignmentsUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {t.onElzero}
             <span className="visually-hidden"> {t.opensElzero}</span>
             <ExternalIcon />
           </a>
@@ -845,6 +945,7 @@ function LessonWorkspace({
   lesson,
   note: initialNote,
   scope,
+  account = null,
   actions,
   group,
 }: {
@@ -852,6 +953,7 @@ function LessonWorkspace({
   lesson: LessonResponse;
   note: NoteResult;
   scope: string | null;
+  account?: string | null;
   actions: LessonActions;
   group: StageGroup | null;
 }) {
@@ -915,7 +1017,9 @@ function LessonWorkspace({
     [],
   );
   // The completion state starts from the server's read (so a done lesson is
-  // done on first paint) and changes only through the button.
+  // done on first paint) and changes through the button. A same-lesson
+  // refresh keeps this tree, so the effect below hands each new read (and the
+  // account it was rendered for) to the controller, which never announces it.
   const lessonDone = Boolean(lesson.lesson.completion);
   const [completion, setCompletion] = React.useState(() =>
     initialCompletion(lessonDone),
@@ -926,8 +1030,13 @@ function LessonWorkspace({
       done: lessonDone,
       complete: actions.complete ?? noCompletion,
       onChange: setCompletion,
+      account,
+      instance: lesson.lesson.instance ?? null,
     }),
   );
+  React.useEffect(() => {
+    controller.sync({ done: lessonDone, account });
+  }, [controller, lessonDone, account]);
   const infoId = `${React.useId()}-info`;
   const endFocus = () => {
     setFocus(false);
@@ -1103,11 +1212,47 @@ function LessonWorkspace({
   );
 }
 
+// The page header that the error messages and the waking panel share.
+function LessonPageHeader({ t }: { t: Text }) {
+  return (
+    <div className="lesson-header">
+      <div className="lesson-heading">
+        <Breadcrumb t={t} />
+        <h1 className="lesson-title">{t.lesson}</h1>
+      </div>
+    </div>
+  );
+}
+
+// The shared waking panel (#183) for a signed-in learner whose lesson read
+// found the API asleep (#183b). It lives here because the lesson copy is in
+// this client module; the page renders it only after its sign-in check.
+export function LessonWaking({ locale }: { locale: Locale }) {
+  return (
+    <ServerWaking
+      pageClassName="lesson-page"
+      header={<LessonPageHeader t={text[locale]} />}
+      text={{
+        wakingTitle: wakingText[locale].wakingTitle,
+        wakingBody: wakingText[locale].wakingBody,
+        wakingAction: wakingText[locale].wakingAction,
+        gaveUpTitle: wakingText[locale].gaveUpTitle,
+        gaveUpBody: wakingText[locale].gaveUpBody,
+        gaveUpAction: wakingText[locale].gaveUpAction,
+        loadFailedTitle: text[locale].loadFailedTitle,
+        loadFailedBody: text[locale].loadFailedBody,
+      }}
+      layout={{}}
+    />
+  );
+}
+
 export function LessonView({
   locale,
   result,
   note,
   scope,
+  account = null,
   actions,
   group,
 }: {
@@ -1115,6 +1260,7 @@ export function LessonView({
   result: LessonResult;
   note: NoteResult;
   scope: string | null;
+  account?: string | null;
   actions: LessonActions;
   group: StageGroup | null;
 }) {
@@ -1126,6 +1272,7 @@ export function LessonView({
         lesson={result.data}
         note={note}
         scope={scope}
+        account={account}
         actions={actions}
         group={group}
       />
@@ -1139,12 +1286,7 @@ export function LessonView({
   }[result.error];
   return (
     <section className="lesson-page">
-      <div className="lesson-header">
-        <div className="lesson-heading">
-          <Breadcrumb t={t} />
-          <h1 className="lesson-title">{t.lesson}</h1>
-        </div>
-      </div>
+      <LessonPageHeader t={t} />
       <div className="lesson-message">
         <InfoIcon />
         <div className="lesson-message-body">

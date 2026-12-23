@@ -412,3 +412,141 @@ test('#109 r2: a stored job whose criterion id left the catalog still reads back
   assert.deepEqual(read.json().job.criteria, stored);
   assert.equal(read.json().job.verified, false);
 });
+
+// --- #125 125a: JavaScript exercise criteria (spec .abdy/jobs/125/spec.md AC7) ---
+// A browser JS check reports like an HTML/CSS one: catalog ids, catalog
+// labels, unverified, browser source, and nothing else changes.
+
+let jsLearner = '';
+const learnerJs = async () => {
+  if (jsLearner) return jsLearner;
+  jsLearner = randomUUID();
+  await database.client.query('insert into auth.users (id) values ($1)', [
+    jsLearner,
+  ]);
+  return jsLearner;
+};
+const jsIds = () =>
+  [
+    'javascript.assignment-001',
+    'javascript.assignment-002',
+    'javascript.assignment-003',
+  ].flatMap((key) => shared.checksFor(key).map((c) => c.id));
+
+test('#125 AC7: JavaScript criterion ids are accepted and stored with catalog labels', async () => {
+  await reset();
+  const ids = jsIds();
+  assert.ok(ids.length >= 3);
+  assert.ok(ids.every((id) => id.startsWith('js-')));
+  const user = await learnerJs();
+  const { job } = (await create(user)).json();
+  await report(user, job.id, { outcome: 'running' });
+  const res = await report(user, job.id, {
+    outcome: 'failed',
+    criteria: ids.map((id, i) => ({
+      id,
+      label: 'Client text',
+      passed: i > 0,
+    })),
+  });
+  assert.equal(res.statusCode, 200, res.body);
+  const expected = ids.map((id, i) => ({
+    id,
+    label: shared.checkCriterionById(id)?.en,
+    passed: i > 0,
+  }));
+  assert.ok(expected.every((c) => c.label && c.label !== 'Client text'));
+  assert.deepEqual(res.json().job.criteria, expected);
+  assert.deepEqual((await rows())[0].criteria, expected);
+});
+
+test('#125 AC7: a forged all-passed JavaScript report stays unverified browser feedback and changes nothing else', async () => {
+  await reset();
+  const user = await learnerJs();
+  const before = await database.client.query(
+    'select * from public.assignment_submissions order by id',
+  );
+  const { job } = (await create(user)).json();
+  await report(user, job.id, { outcome: 'running' });
+  const res = await report(user, job.id, {
+    outcome: 'passed',
+    criteria: jsIds().map((id) => ({ id, label: id, passed: true })),
+  });
+  assert.equal(res.statusCode, 200);
+  const body = res.json().job;
+  assert.equal(body.status, 'passed');
+  assert.equal(body.verified, false);
+  assert.equal(body.resultSource, 'browser');
+  assert.equal(body.verificationStatus, 'unverified');
+  const [row] = await rows();
+  assert.equal(row.result_source, 'browser');
+  assert.equal(row.verification_status, 'unverified');
+  const after = await database.client.query(
+    'select * from public.assignment_submissions order by id',
+  );
+  assert.deepEqual(after.rows, before.rows);
+  for (const table of [
+    'stage_progress',
+    'xp_events',
+    'xp_ledger',
+    'manual_reviews',
+    'streak_days',
+  ]) {
+    const exists = await database.client.query<{ n: string | null }>(
+      'select to_regclass($1)::text n',
+      [`public.${table}`],
+    );
+    if (!exists.rows[0].n) continue;
+    const c = await database.client.query<{ c: number }>(
+      `select count(*)::int c from public.${table}`,
+    );
+    assert.equal(c.rows[0].c, 0, `${table} untouched`);
+  }
+});
+
+test('#125 AC3: a timed-out JavaScript run (error report) is pending, error_retryable, never failed', async () => {
+  await reset();
+  const user = await learnerJs();
+  const { job } = (await create(user)).json();
+  await report(user, job.id, { outcome: 'running' });
+  const res = await report(user, job.id, { outcome: 'error' });
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.json().job.status, 'pending');
+  const [row] = await rows();
+  assert.equal(row.state, 'error_retryable');
+});
+
+// --- #125 125b: React exercise criteria (spec .abdy/jobs/125/spec.md AC7, AC18) ---
+// A browser React check reports like the others: catalog ids and labels,
+// unverified browser feedback.
+
+test('#125 125b: React criterion ids are accepted, stored with catalog labels and stay unverified', async () => {
+  await reset();
+  const ids = ['reactjs.assignment-05', 'reactjs.assignment-06'].flatMap(
+    (key) => shared.checksFor(key).map((c) => c.id),
+  );
+  assert.ok(ids.length >= 2);
+  assert.ok(ids.every((id) => id.startsWith('react-')));
+  const user = await learnerJs();
+  const { job } = (await create(user)).json();
+  await report(user, job.id, { outcome: 'running' });
+  const res = await report(user, job.id, {
+    outcome: 'passed',
+    criteria: ids.map((id) => ({ id, label: 'Client text', passed: true })),
+  });
+  assert.equal(res.statusCode, 200, res.body);
+  const body = res.json().job;
+  assert.deepEqual(
+    body.criteria,
+    ids.map((id) => ({
+      id,
+      label: shared.checkCriterionById(id)?.en,
+      passed: true,
+    })),
+  );
+  assert.equal(body.verified, false);
+  assert.equal(body.resultSource, 'browser');
+  assert.equal(body.verificationStatus, 'unverified');
+  const [row] = await rows();
+  assert.equal(row.verification_status, 'unverified');
+});

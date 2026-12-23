@@ -9,6 +9,7 @@ import type {
   CodeDraft,
   CodeDraftStore,
   ContentAdminStore,
+  DataExportStore,
   GradingJobStore,
   HabitsStore,
   LessonNote,
@@ -18,6 +19,7 @@ import type {
   ManualReviewStore,
   PlacementAttempt,
   PlacementAttemptStore,
+  PlacementPracticalStore,
   PreferenceStore,
   Preferences,
   ProfileStore,
@@ -29,12 +31,16 @@ import type {
   ChallengeStore,
   XpStore,
   CommunityStore,
+  ShowcaseStore,
   CertificateStore,
   AdminRoleStore,
   AdminActionStore,
   ReviewQueueStore,
   NotificationStore,
   AnalyticsStore,
+  PlannerStore,
+  MilestoneStore,
+  HealthStore,
 } from '@elzero/database';
 import {
   assignmentResponseSchema,
@@ -65,17 +71,23 @@ import {
   roadmapTrackKeySchema,
   submissionCreateSchema,
   submissionResponseSchema,
+  type AssignmentResults,
 } from '@elzero/shared';
 import { registerContentAdmin } from './content-admin.js';
+import { registerHealth } from './health.js';
 import { registerAdminRoles } from './admin-roles.js';
 import { registerAdminActions } from './admin-actions.js';
 import { registerAnalytics } from './analytics.js';
 import { authenticate, type AuthConfig } from './auth.js';
 import { createComparisonLimit } from './comparison-limit.js';
 import {
+  COMMUNITY_WRITES_PER_WINDOW,
   createWriteLimit,
   DRAFT_WRITES_PER_WINDOW,
+  EXPORTS_PER_WINDOW,
+  MODERATION_WRITES_PER_WINDOW,
   PLACEMENT_WRITES_PER_WINDOW,
+  PLANNER_WRITES_PER_WINDOW,
   PROGRESS_WRITES_PER_WINDOW,
   SUBMISSIONS_PER_WINDOW,
 } from './write-limit.js';
@@ -83,8 +95,14 @@ import { lessonVideo } from './lesson-videos.js';
 import { registerStudySessions } from './study-sessions.js';
 import { registerGradingJobs } from './grading-jobs.js';
 import { registerManualReviews } from './manual-review.js';
+import {
+  maskPlacementPracticalPath,
+  registerPlacementPractical,
+} from './placement-practical.js';
 import { maskReviewQueuePath, registerReviewQueue } from './review-queue.js';
 import { registerHabits } from './habits.js';
+import { registerPlanner } from './planner.js';
+import { recordMilestones, registerMilestones } from './milestones.js';
 import {
   maskNotificationPath,
   registerNotifications,
@@ -93,6 +111,9 @@ import { registerStreak } from './streak.js';
 import { registerChallenges } from './challenges.js';
 import { registerRewards } from './rewards.js';
 import { registerCommunity } from './community.js';
+import { registerShowcase } from './showcase.js';
+import { registerModeration } from './moderation.js';
+import { failure, redactedLogPaths, registerSecurity } from './security.js';
 import {
   certificatePublicPath,
   createCertificateSharing,
@@ -115,6 +136,7 @@ export type AppOptions = {
   assignments?: AssignmentStore | null;
   progress?: ProgressStore | null;
   placement?: PlacementAttemptStore | null;
+  placementPractical?: PlacementPracticalStore | null;
   studySessions?: StudySessionStore | null;
   gradingJobs?: GradingJobStore | null;
   manualReviews?: ManualReviewStore | null;
@@ -123,17 +145,27 @@ export type AppOptions = {
   challenges?: ChallengeStore | null;
   rewards?: XpStore | null;
   community?: CommunityStore | null;
+  showcase?: ShowcaseStore | null;
   certificates?: CertificateStore | null;
   adminRoles?: AdminRoleStore | null;
   adminActions?: AdminActionStore | null;
   gradingQueue?: ReviewQueueStore | null;
   notifications?: NotificationStore | null;
   analytics?: AnalyticsStore | null;
+  planner?: PlannerStore | null;
+  milestones?: MilestoneStore | null;
+  // #40 40f: the learner's own data export (GET /v1/me/export).
+  dataExport?: DataExportStore | null;
+  // GET /health/db (#42 42c); tests shorten its timeout.
+  health?: HealthStore | null;
+  healthTimeoutMs?: number;
   // Tests inject a fixed sequence to force a code collision.
   generateVerificationCode?: () => string;
   // Tests inject a fixed sequence to force a share code collision (#128).
   generateShareCode?: () => string;
   logStream?: FastifyLoggerOptions['stream'];
+  // index.ts passes logLevel(process.env) (env-check.ts); default info.
+  logLevel?: string;
 };
 
 function problem(
@@ -177,10 +209,12 @@ function noteResponse(note: LessonNote) {
   };
 }
 
+// A draft with no script (an HTML/CSS one) has no script key (#125).
 function draftResponse(draft: CodeDraft) {
   return {
     html: draft.html,
     css: draft.css,
+    ...(draft.script !== undefined && { script: draft.script }),
     version: draft.version,
     updatedAt: draft.updatedAt?.toISOString() ?? null,
   };
@@ -247,6 +281,7 @@ export function createApp({
   assignments = null,
   progress = null,
   placement = null,
+  placementPractical = null,
   studySessions = null,
   gradingJobs = null,
   manualReviews = null,
@@ -255,15 +290,22 @@ export function createApp({
   challenges = null,
   rewards = null,
   community = null,
+  showcase = null,
   certificates = null,
   adminRoles = null,
   adminActions = null,
   gradingQueue = null,
   notifications = null,
   analytics = null,
+  planner = null,
+  milestones = null,
+  dataExport = null,
+  health = null,
+  healthTimeoutMs,
   generateVerificationCode,
   generateShareCode,
   logStream,
+  logLevel = 'info',
 }: AppOptions = {}) {
   const certificateVerification = createCertificateVerification(certificates);
   const certificateSharing = createCertificateSharing(certificates);
@@ -281,19 +323,24 @@ export function createApp({
   };
   const app = Fastify({
     logger: {
-      redact: ['req.headers.authorization', 'headers.authorization'],
+      level: logLevel,
+      // #112 112b: secrets and personal fields are redacted wherever a log
+      // call puts them (the request serializer below logs no headers).
+      redact: redactedLogPaths,
       serializers: {
         req: (request: { method?: string; url?: string }) => ({
           method: request.method,
           // The query is dropped, a certificate code is cut to 4
-          // characters and grading queue, manual review and notification
-          // ids are masked.
+          // characters and grading queue, manual review, placement
+          // practical and notification ids are masked.
           url:
             request.url === undefined
               ? undefined
               : maskCertificatePath(
                   maskNotificationPath(
-                    maskReviewQueuePath(request.url.split('?')[0]),
+                    maskPlacementPracticalPath(
+                      maskReviewQueuePath(request.url.split('?')[0]),
+                    ),
                   ),
                 ),
         }),
@@ -332,6 +379,7 @@ export function createApp({
       );
     },
   });
+  registerSecurity(app);
   // Unmatched routes log nothing beyond the masked request line and never
   // echo the URL (Fastify's default handler logs and returns it, which
   // would carry a verification code from a URL the route does not match).
@@ -353,6 +401,18 @@ export function createApp({
   const draftLimit = createWriteLimit({
     maxPerWindow: DRAFT_WRITES_PER_WINDOW,
   });
+  // Showcase writes (#124): a bucket of their own, community-sized.
+  const showcaseLimit = createWriteLimit({
+    maxPerWindow: COMMUNITY_WRITES_PER_WINDOW,
+  });
+  const moderationLimit = createWriteLimit({
+    maxPerWindow: MODERATION_WRITES_PER_WINDOW,
+  });
+  const plannerLimit = createWriteLimit({
+    maxPerWindow: PLANNER_WRITES_PER_WINDOW,
+  });
+  // #40 40f: an export reads every own table, so it is limited like a write.
+  const exportLimit = createWriteLimit({ maxPerWindow: EXPORTS_PER_WINDOW });
   const admitWrite = (
     limit: ReturnType<typeof createWriteLimit>,
     request: FastifyRequest,
@@ -373,6 +433,7 @@ export function createApp({
   app.decorateRequest('userId', null);
   app.decorateRequest('identity', null);
   app.get('/health', async () => healthResponseSchema.parse({ status: 'ok' }));
+  registerHealth(app, health, healthTimeoutMs);
   app.register(
     async (v1) => {
       v1.addHook('onRequest', authenticate(auth));
@@ -385,13 +446,18 @@ export function createApp({
         admitWrite(submissionLimit, request, reply),
       );
       registerManualReviews(v1, manualReviews);
+      registerPlacementPractical(v1, placementPractical, placementLimit);
       registerReviewQueue(v1, gradingQueue);
       registerNotifications(v1, notifications);
-      registerHabits(v1, habits, preferences);
+      registerHabits(v1, habits, preferences, streak);
+      registerPlanner(v1, planner, preferences, plannerLimit);
       registerStreak(v1, streak, preferences);
       registerChallenges(v1, challenges, preferences);
       registerRewards(v1, rewards);
-      registerCommunity(v1, community);
+      registerMilestones(v1, milestones, progress, streak, preferences);
+      registerCommunity(v1, community, preferences);
+      registerShowcase(v1, showcase, showcaseLimit);
+      registerModeration(v1, showcase, moderationLimit);
       registerCertificates(
         v1,
         certificates,
@@ -547,7 +613,10 @@ export function createApp({
             await roadmap.get(request.userId, key.data),
           );
         } catch (error) {
-          request.log.error({ err: error }, 'roadmap lookup failed');
+          request.log.error(
+            { failure: failure(error) },
+            'roadmap lookup failed',
+          );
           return problem(
             request,
             reply,
@@ -570,9 +639,19 @@ export function createApp({
           );
         try {
           if (!request.userId) throw new Error('Unauthenticated request');
-          return progressResponseSchema.parse(
+          const body = progressResponseSchema.parse(
             await progress.get(request.userId),
           );
+          // Milestone badges are recorded from the server's own percentage,
+          // best-effort: the body and status never change (#84c, D7).
+          await recordMilestones(
+            milestones,
+            request.log,
+            request.userId,
+            body.version?.label,
+            body.completion.full.percent,
+          );
+          return body;
         } catch {
           request.log.error({ category: 'progress_failed' }, 'progress failed');
           return problem(
@@ -607,7 +686,55 @@ export function createApp({
             },
           });
         } catch (error) {
-          request.log.error({ err: error }, 'profile lookup failed');
+          request.log.error(
+            { failure: failure(error) },
+            'profile lookup failed',
+          );
+          return problem(
+            request,
+            reply,
+            500,
+            'internal_error',
+            'Something went wrong.',
+          );
+        }
+      });
+      // #40 40f (AC-16): the caller's own data as a JSON download, read as
+      // that learner only (the store takes the verified id, never a query,
+      // header or body value). Failures log a fixed category and the #208
+      // failure() shape (never the SQL or its parameters).
+      v1.get('/me/export', async (request, reply) => {
+        if (!dataExport)
+          return problem(
+            request,
+            reply,
+            503,
+            'service_unavailable',
+            'Data export is unavailable.',
+          );
+        const limited = admitWrite(exportLimit, request, reply);
+        if (limited) return limited;
+        try {
+          const userId = request.userId;
+          if (!userId) throw new Error('Unauthenticated export request.');
+          const data = await dataExport.export(userId);
+          reply
+            .header(
+              'content-disposition',
+              'attachment; filename="elzero-data-export.json"',
+            )
+            .header('cache-control', 'private, no-store');
+          return {
+            format: 'elzero-learning-companion-export',
+            version: 1,
+            exportedAt: new Date().toISOString(),
+            data,
+          };
+        } catch (error) {
+          request.log.error(
+            { category: 'data_export_failed', failure: failure(error) },
+            'data export failed',
+          );
           return problem(
             request,
             reply,
@@ -631,7 +758,10 @@ export function createApp({
         reply: FastifyReply,
         error: unknown,
       ) => {
-        request.log.error({ err: error }, 'preferences request failed');
+        request.log.error(
+          { failure: failure(error) },
+          'preferences request failed',
+        );
         return problem(
           request,
           reply,
@@ -742,6 +872,7 @@ export function createApp({
               userId,
               id.data,
               key.data,
+              body.data.instance,
             );
             switch (result.outcome) {
               case 'not_found':
@@ -767,6 +898,15 @@ export function createApp({
                   409,
                   'idempotency_key_reused',
                   'This idempotency key was used for another lesson.',
+                );
+              // The key now names another publication of the lesson (#187).
+              case 'lesson_changed':
+                return problem(
+                  request,
+                  reply,
+                  409,
+                  'lesson_changed',
+                  'This lesson was updated. Reload it, then mark it again.',
                 );
             }
             const { record } = result;
@@ -817,7 +957,7 @@ export function createApp({
                   'lesson_not_found',
                   'Lesson not found.',
                 );
-          const { lesson, course, outline } = result.lesson;
+          const { lesson, course, outline, instance } = result.lesson;
           const numbered = outline.map((item, index) => ({
             ...item,
             number: index + 1,
@@ -841,6 +981,8 @@ export function createApp({
                     ).toISOString(),
                   }
                 : null,
+              // The published item's opaque mark (#187 item 3), never its id.
+              ...(instance !== undefined && { instance }),
             },
             course,
             video: lessonVideo(course.key, current.number),
@@ -972,8 +1114,8 @@ export function createApp({
           }
         },
       });
-      // The verified token user's private HTML/CSS editor draft for an
-      // assignment (#126). Like notes, a locked stage is refused and an
+      // The verified token user's private editor draft for an assignment
+      // (#126): HTML and CSS, and the script of a JavaScript exercise (#125). Like notes, a locked stage is refused and an
       // unknown one is served. The draft is inert text: it is stored and
       // returned, never parsed, rendered or run, and never reaches a log.
       const draftFailed = (request: FastifyRequest, reply: FastifyReply) => {
@@ -1127,10 +1269,26 @@ export function createApp({
                   'Assignment not found.',
                 );
           const { latestSubmission, ...read } = result.assignment;
+          // #41 41b: the learner's check and review results for their
+          // latest submission (none without one). A failed lookup sends null
+          // and leaves the rest of the answer as it is.
+          let results: AssignmentResults | null | undefined;
+          if (latestSubmission && assignments.results)
+            try {
+              results = await assignments.results(userId, latestSubmission.id);
+            } catch {
+              // The key, user and token stay out of the log.
+              request.log.error(
+                { category: 'assignment_results_failed' },
+                'assignment results failed',
+              );
+              results = null;
+            }
           return assignmentResponseSchema.parse({
             ...read,
             latestSubmission:
               latestSubmission && submissionResponse(latestSubmission),
+            ...(results !== undefined && { results }),
           });
         } catch {
           // The key, user and token stay out of the log.
@@ -1148,7 +1306,7 @@ export function createApp({
         }
       });
       // A submitted, unverified GitHub link for the verified token's user,
-      // recorded only when the server finds the assignment's stage available.
+      // recorded unless the server finds the assignment's stage locked.
       const submissionFailed = (
         request: FastifyRequest,
         reply: FastifyReply,
@@ -1234,14 +1392,6 @@ export function createApp({
                   403,
                   'stage_locked',
                   'Complete the earlier stages first.',
-                );
-              case 'unknown':
-                return problem(
-                  request,
-                  reply,
-                  403,
-                  'stage_access_unknown',
-                  'This stage cannot accept submissions yet.',
                 );
               case 'key_conflict':
                 return problem(

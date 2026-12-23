@@ -1,23 +1,33 @@
 'use server';
 import {
   aliasSchema,
+  friendChallengeKeys,
   reportReasons,
+  type FriendChallengesResponse,
   type FriendsResponse,
   type MemberSearchResponse,
   type ReportReason,
 } from '@elzero/shared';
 import {
+  acceptFriendChallenge,
   answerFriendRequest,
   blockMember,
+  cancelFriendChallenge,
   cancelFriendRequest,
   changeCommunityAlias,
+  declineFriendChallenge,
   findCommunityMember,
+  getFriendChallenges,
   getFriends,
   joinCommunity,
+  publishShowcase,
   removeFriend,
   reportMember,
+  reportShowcaseEntry,
+  sendFriendChallenge,
   sendFriendRequest,
   unblockMember,
+  unpublishShowcase,
   withdrawCommunity,
 } from '../api-client';
 
@@ -106,9 +116,14 @@ export async function reportAction(
   const target = aliasOf(alias);
   if (!target) return 'member_not_found';
   if (!reportReasons.includes(reason as ReportReason)) return 'failed';
-  // Pasted text often holds tabs and invisible characters, which the API
-  // refuses: a tab becomes a space, and other control characters (except
-  // line breaks) and format characters (bidi, zero-width) are dropped.
+  return errorOf(
+    await reportMember(target, reason as ReportReason, noteOf(details)),
+  );
+}
+// Pasted text often holds tabs and invisible characters, which the API
+// refuses: a tab becomes a space, and other control characters (except line
+// breaks) and format characters (bidi, zero-width) are dropped.
+function noteOf(details: unknown) {
   const note =
     typeof details === 'string'
       ? details
@@ -116,7 +131,74 @@ export async function reportAction(
           .replace(/(?![\n\r])[\p{Cc}\p{Cf}]/gu, '')
           .trim()
       : '';
+  return note || undefined;
+}
+
+// Project showcase (#124). The API checks that the submission is the
+// learner's own passed project, and any hold or removal by a moderator; a
+// malformed id cannot name anything, so it is answered without a request.
+const uuidOf = (value: unknown) =>
+  typeof value === 'string' &&
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)
+    ? value.toLowerCase()
+    : null;
+export async function publishShowcaseAction(submissionId: unknown) {
+  const id = uuidOf(submissionId);
+  if (!id) return 'showcase_not_eligible';
+  return errorOf(await publishShowcase(id));
+}
+// Works in any state, also while suspended (owner Q3).
+export async function unpublishShowcaseAction(entryId: unknown) {
+  const id = uuidOf(entryId);
+  if (!id) return 'showcase_entry_not_found';
+  return errorOf(await unpublishShowcase(id));
+}
+export async function reportShowcaseAction(
+  entryId: unknown,
+  reason: unknown,
+  details: unknown,
+) {
+  const id = uuidOf(entryId);
+  if (!id) return 'showcase_entry_not_found';
+  if (!reportReasons.includes(reason as ReportReason)) return 'failed';
   return errorOf(
-    await reportMember(target, reason as ReportReason, note || undefined),
+    await reportShowcaseEntry(id, reason as ReportReason, noteOf(details)),
   );
+}
+
+// Friend challenges (#123). Only the friend's alias and a known challenge key
+// are sent; a challenge id that is not well formed cannot exist, so it is
+// answered like an unknown one, with no request.
+const challengeIdOf = (value: unknown) =>
+  typeof value === 'string' &&
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)
+    ? value
+    : null;
+// A fresh read of the challenges after an action; null when it fails (the
+// view then reloads the page).
+export async function loadChallengesAction(): Promise<FriendChallengesResponse | null> {
+  const result = await getFriendChallenges();
+  return result.ok && result.data ? result.data : null;
+}
+export async function challengeAction(alias: unknown, key: unknown) {
+  const target = aliasOf(alias);
+  if (!target) return 'member_not_found';
+  if (typeof key !== 'string' || !friendChallengeKeys.includes(key))
+    return 'failed';
+  return errorOf(await sendFriendChallenge(target, key));
+}
+export async function acceptChallengeAction(id: unknown) {
+  const challenge = challengeIdOf(id);
+  if (!challenge) return 'challenge_not_found';
+  return errorOf(await acceptFriendChallenge(challenge));
+}
+export async function declineChallengeAction(id: unknown) {
+  const challenge = challengeIdOf(id);
+  if (!challenge) return 'challenge_not_found';
+  return errorOf(await declineFriendChallenge(challenge));
+}
+export async function cancelChallengeAction(id: unknown) {
+  const challenge = challengeIdOf(id);
+  if (!challenge) return 'challenge_not_found';
+  return errorOf(await cancelFriendChallenge(challenge));
 }

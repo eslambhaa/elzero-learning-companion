@@ -78,11 +78,14 @@ export function ReviewWorkView({
   work,
   actions,
   error,
+  taskUrl = null,
 }: {
   locale: Locale;
   work: ReviewerWork | null;
   actions: ReviewWorkActions;
   error?: ReviewError;
+  /** The assignment's page on Elzero Web School, from the server catalog. */
+  taskUrl?: string | null;
 }) {
   const t = adminReviewsCopy[locale];
   const r = t.review;
@@ -357,6 +360,13 @@ export function ReviewWorkView({
           {r.github} <span className="visually-hidden">{r.newTab}</span>
         </a>
       </p>
+      {taskUrl && (
+        <p>
+          <a href={taskUrl} target="_blank" rel="noopener noreferrer">
+            {r.task} <span className="visually-hidden">{r.newTab}</span>
+          </a>
+        </p>
+      )}
       {review.reason === 'appeal' && (
         <div className="admin-note">
           <p>
@@ -367,7 +377,14 @@ export function ReviewWorkView({
       )}
       {work.check && (
         <div className="admin-note">
-          <p>{r.checkStopped(numbers.format(work.check.attemptCount))}</p>
+          <p>
+            {work.check.status === 'passed' || work.check.status === 'failed'
+              ? r.checkBrowser(
+                  work.check.status,
+                  numbers.format(work.check.attemptCount),
+                )
+              : r.checkStopped(numbers.format(work.check.attemptCount))}
+          </p>
           {work.check.criteria.length === 0 ? (
             <p className="hint">{r.checkNone}</p>
           ) : (

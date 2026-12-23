@@ -1,12 +1,19 @@
 import { createElement, Fragment, type ReactNode } from 'react';
-import { resolveTimeZone } from '@elzero/shared';
+import {
+  resolveTimeZone,
+  reviewScheduleConfig,
+  weekPlanConfig,
+  type WeekResponse,
+} from '@elzero/shared';
 import type { Locale } from '../preferences';
 
 // Copy and pure formatters for the planner page (#84b). Nothing here reads
 // the clock or the process time zone: flag dates are formatted in the
 // learner's saved zone (UTC when missing or invalid) and calendar dates from
 // their own parts. Numbers sit in <bdi> with the locale's digits; Arabic
-// counted nouns follow Intl.PluralRules. Safe to import from the timer island.
+// counted nouns follow Intl.PluralRules. Safe to import from the client
+// islands (the timer, the week plan form and the review actions). Weekday
+// names come from Intl, never from a literal here.
 
 export const plannerText = {
   en: {
@@ -37,8 +44,6 @@ export const plannerText = {
     defaultMinutesBefore:
       'Your daily minutes goal is not saved, so the plan assumes about ',
     defaultMinutesAfter: ' per task.',
-    weekly:
-      'A weekly schedule is not available yet; this plan is for today only.',
     openLesson: 'Open lesson',
     flagged: 'Flagged on ',
     limitBefore: 'Showing the newest ',
@@ -53,6 +58,48 @@ export const plannerText = {
       'Nothing here is verified: focus time is an estimate and both counts are your own records.',
     signedOut: 'Sign in to use the planner.',
     signIn: 'Sign in',
+    // #84c: the week plan card and its form.
+    weekPlanTitle: "This week's plan",
+    editWeek: 'Edit week plan',
+    todayTag: 'Today',
+    counted: 'Counted for your streak',
+    graceBefore: 'Counted with the ',
+    graceAfter: '-hour grace',
+    weekNote:
+      'Focus minutes are a timer estimate; done items include ones you marked yourself.',
+    dailyGoalNote: 'Every day follows your daily goal.',
+    nonePrompt:
+      'Set the minutes for each day with Edit week plan, or save a daily minutes goal.',
+    noPlanDay: 'No plan',
+    minuteUnit: ' min',
+    plannedBefore: 'Planned: ',
+    carriedBefore: 'Includes ',
+    carriedAfter: ' min carried over',
+    doneAfter: ' done',
+    save: 'Save',
+    useDaily: 'Use my daily goal',
+    cancel: 'Cancel',
+    fieldError: 'Enter a whole number from 0 to 480 in steps of 5.',
+    // #84c: spaced review.
+    reviewTitle: 'Spaced review',
+    overdue: 'Overdue',
+    dueToday: 'Due today',
+    tomorrow: 'Tomorrow',
+    markReviewed: 'Mark reviewed',
+    changeDate: 'Change date',
+    newDate: 'New review date',
+    changed: 'This item changed on another device; showing the latest.',
+    gone: 'This lesson is no longer in your review list.',
+    stepsBefore: 'Review gaps grow step by step: ',
+    reviewStepBefore: 'Review ',
+    // The timer island's texts for the same outcomes.
+    writeFailed: 'That did not work. Try again.',
+    writeRateLimited: 'Too many changes. Wait a moment and try again.',
+    writeUnavailable: 'The planner service is unavailable.',
+    // The waking panel's "couldn't load" line (183c).
+    loadFailedTitle: "Your study planner couldn't load",
+    loadFailedBody:
+      'The server answered, but your study planner could not be loaded. Try again in a moment.',
   },
   ar: {
     eyebrow: 'العادات ووقت التركيز',
@@ -81,7 +128,6 @@ export const plannerText = {
     defaultMinutesBefore:
       'هدف الدقائق اليومي غير محفوظ، لذا تفترض الخطة حوالي ',
     defaultMinutesAfter: ' لكل مهمة.',
-    weekly: 'جدول الأسبوع غير متاح بعد؛ هذه الخطة لليوم فقط.',
     openLesson: 'افتح الدرس',
     flagged: 'أُضيف للمراجعة في ',
     limitBefore: 'يظهر هنا آخر ',
@@ -95,6 +141,44 @@ export const plannerText = {
     honesty: 'لا شيء هنا موثّق: وقت التركيز تقديري، والعددان من تسجيلك أنت.',
     signedOut: 'سجّل الدخول لاستخدام المخطط.',
     signIn: 'تسجيل الدخول',
+    weekPlanTitle: 'خطة الأسبوع',
+    editWeek: 'تعديل خطة الأسبوع',
+    todayTag: 'اليوم',
+    counted: 'يوم محتسب في السلسلة',
+    graceBefore: 'محتسب بمهلة ',
+    graceAfter: '',
+    weekNote:
+      'دقائق التركيز تقدير من المؤقت، والمهام المكتملة تشمل ما علّمته بنفسك.',
+    dailyGoalNote: 'كل الأيام تتبع هدفك اليومي.',
+    nonePrompt:
+      'حدّد دقائق كل يوم من تعديل خطة الأسبوع، أو احفظ هدفًا يوميًا للدقائق.',
+    noPlanDay: 'لا خطة',
+    minuteUnit: ' د',
+    plannedBefore: 'المخطط: ',
+    carriedBefore: 'يشمل ',
+    carriedAfter: ' د مرحَّلة',
+    doneAfter: ' مكتملة',
+    save: 'حفظ',
+    useDaily: 'استخدم هدفي اليومي',
+    cancel: 'إلغاء',
+    fieldError: 'أدخل عددًا صحيحًا من ٠ إلى ٤٨٠ بخطوات من ٥.',
+    reviewTitle: 'المراجعة المتباعدة',
+    overdue: 'متأخرة',
+    dueToday: 'اليوم',
+    tomorrow: 'غدًا',
+    markReviewed: 'تمت المراجعة',
+    changeDate: 'تغيير الموعد',
+    newDate: 'موعد المراجعة الجديد',
+    changed: 'تغيّر هذا العنصر من جهاز آخر؛ تم عرض الأحدث.',
+    gone: 'لم يعد هذا الدرس في قائمة المراجعة.',
+    stepsBefore: 'تتباعد المراجعات خطوة بخطوة: ',
+    reviewStepBefore: 'المراجعة ',
+    writeFailed: 'لم تنجح العملية. حاول مرة أخرى.',
+    writeRateLimited: 'تغييرات كثيرة. انتظر لحظة ثم حاول مرة أخرى.',
+    writeUnavailable: 'خدمة المخطط غير متاحة.',
+    loadFailedTitle: 'تعذّر تحميل مخطط المذاكرة',
+    loadFailedBody:
+      'استجاب الخادم، لكن تعذّر تحميل مخطط المذاكرة. حاول مرة أخرى بعد قليل.',
   },
 } as const;
 
@@ -317,4 +401,243 @@ export function flaggedDateText(
   timeZone: string | null,
 ): string {
   return longDate(locale, resolveTimeZone(timeZone)).format(new Date(iso));
+}
+
+// --- #84c: the week plan and spaced review ------------------------------------
+
+const weekdayFormats = new Map<string, Intl.DateTimeFormat>();
+
+/** A calendar date's UTC midnight, from its own parts. */
+const utcDay = (date: string) => {
+  const [year, month, day] = date.split('-').map(Number);
+  return Date.UTC(year!, month! - 1, day!);
+};
+
+/** The weekday name of a 'YYYY-MM-DD' date from Intl, read in UTC. */
+export function weekdayText(
+  locale: Locale,
+  date: string,
+  form: 'short' | 'long',
+): string {
+  return cached(
+    weekdayFormats,
+    `${locale}|${form}`,
+    () =>
+      new Intl.DateTimeFormat(localeTag(locale), {
+        weekday: form,
+        timeZone: 'UTC',
+      }),
+  ).format(new Date(utcDay(date)));
+}
+
+/** The day of the month of a 'YYYY-MM-DD' date, in the locale's digits. */
+export const dayNumberText = (locale: Locale, date: string) =>
+  formatNumber(locale, Number(date.slice(8, 10)));
+
+const unit = (locale: Locale) => plannerText[locale].minuteUnit;
+
+/** "20/63 min" or "15 min" / "٢٠/٦٣ د": focus over the day's plan. */
+export function dayMinutesText(
+  locale: Locale,
+  focus: number,
+  planned: number | null,
+): ReactNode {
+  const value =
+    planned === null
+      ? formatNumber(locale, focus)
+      : `${formatNumber(locale, focus)}/${formatNumber(locale, planned)}`;
+  return join(bdi(value), unit(locale));
+}
+
+/** "Planned: 60 min" / "المخطط: ٦٠ د". */
+export const plannedText = (locale: Locale, minutes: number): ReactNode =>
+  join(
+    plannerText[locale].plannedBefore,
+    bdi(formatNumber(locale, minutes)),
+    unit(locale),
+  );
+
+/** "Includes 3 min carried over" / "يشمل ٣ د مرحَّلة". */
+export const carriedText = (locale: Locale, minutes: number): ReactNode =>
+  join(
+    plannerText[locale].carriedBefore,
+    bdi(formatNumber(locale, minutes)),
+    plannerText[locale].carriedAfter,
+  );
+
+/** "2 done" / "مهمتان مكتملتان", "٣ مهام مكتملة". */
+export function doneText(locale: Locale, n: number): ReactNode {
+  if (locale === 'en')
+    return join(bdi(formatNumber(locale, n)), plannerText.en.doneAfter);
+  return arabicPlural.select(n) === 'two'
+    ? 'مهمتان مكتملتان'
+    : join(arabicCount(n, arabicForms.tasks), plannerText.ar.doneAfter);
+}
+
+/** "Counted with the 12-hour grace" / "محتسب بمهلة ١٢ ساعة". */
+export function graceText(locale: Locale, hours: number): ReactNode {
+  const t = plannerText[locale];
+  return locale === 'en'
+    ? join(t.graceBefore, bdi(formatNumber(locale, hours)), t.graceAfter)
+    : join(t.graceBefore, arabicCount(hours, arabicForms.hours));
+}
+
+/** "Review 2" / "المراجعة ٢". */
+export const reviewStepText = (locale: Locale, step: number): ReactNode =>
+  join(plannerText[locale].reviewStepBefore, bdi(formatNumber(locale, step)));
+
+/** The review steps from the config: "1, 3, 7, 14, then every 30 days." */
+export function stepsText(locale: Locale): ReactNode {
+  const days = reviewScheduleConfig.intervalsDays;
+  const last = days[days.length - 1]!;
+  const parts: ReactNode[] = [plannerText[locale].stepsBefore];
+  days.slice(0, -1).forEach((n, i) => {
+    if (i > 0) parts.push(locale === 'en' ? ', ' : ' و');
+    parts.push(bdi(formatNumber(locale, n)));
+  });
+  if (locale === 'en')
+    parts.push(', then every ', bdi(formatNumber(locale, last)), ' days.');
+  else parts.push(' ثم كل ', arabicCount(last, arabicForms.days), '.');
+  return join(...parts);
+}
+
+// "بعد يومين" takes the genitive dual after بعد.
+const arabicAfterDays: Forms = { ...arabicForms.days, two: 'يومين' };
+
+/**
+ * The due label of a review item from the API's own dates: overdue, due
+ * today, tomorrow or in n days. Never reads the clock.
+ */
+export function dueText(
+  locale: Locale,
+  today: string,
+  dueOn: string,
+): { tone: 'warning' | 'info' | 'neutral'; text: ReactNode } {
+  const t = plannerText[locale];
+  const diff = Math.round((utcDay(dueOn) - utcDay(today)) / 86_400_000);
+  if (diff < 0) return { tone: 'warning', text: t.overdue };
+  if (diff === 0) return { tone: 'info', text: t.dueToday };
+  if (diff === 1) return { tone: 'neutral', text: t.tomorrow };
+  return {
+    tone: 'neutral',
+    text:
+      locale === 'en'
+        ? join('In ', bdi(formatNumber(locale, diff)), ' days')
+        : join('بعد ', arabicCount(diff, arabicAfterDays)),
+  };
+}
+
+/** A 'YYYY-MM-DD' date n days later, from its UTC parts. */
+export function addCalendarDays(date: string, n: number): string {
+  return new Date(utcDay(date) + n * 86_400_000).toISOString().slice(0, 10);
+}
+
+/** Minutes rounded to the form's step and kept within 0 to the day maximum. */
+function toMinuteStep(n: number): number {
+  const { minuteStep, maxDayMinutes } = weekPlanConfig;
+  return Math.min(
+    maxDayMinutes,
+    Math.max(0, Math.round(n / minuteStep) * minuteStep),
+  );
+}
+
+/**
+ * The week plan form's seven values in week order (empty means 0). Saved
+ * week minutes are already valid and stay as they are; a prefill from the
+ * daily goal (any whole number from 5 to 480) is rounded to the form's
+ * 5-minute step, so Save works without an edit.
+ */
+export function weekPlanValues(week: WeekResponse): string[] {
+  const minutes = week.plan === 'week_plan' ? week.minutes : null;
+  return week.days.map((day) => {
+    if (minutes) {
+      const value = minutes[day.weekday - 1];
+      return value === null || value === undefined ? '' : String(value);
+    }
+    const planned = day.plannedMinutes;
+    return planned === null || planned === undefined
+      ? ''
+      : String(toMinuteStep(planned));
+  });
+}
+
+/** The form's week-order values back in ISO order (weekday 1 first). */
+export function isoMinutes(week: WeekResponse, values: string[]): number[] {
+  const minutes: number[] = Array.from({ length: 7 }, () => 0);
+  week.days.forEach((day, i) => {
+    const value = (values[i] ?? '').trim();
+    minutes[day.weekday - 1] = value === '' ? 0 : Number(value);
+  });
+  return minutes;
+}
+
+/** Per field, as weekPlanPutSchema checks: whole, 0 to 480, steps of 5. */
+export function weekPlanErrors(values: string[]): ('invalid' | null)[] {
+  return values.map((raw) => {
+    const value = raw.trim();
+    if (value === '') return null;
+    if (!/^\d+$/.test(value)) return 'invalid';
+    const n = Number(value);
+    return n <= weekPlanConfig.maxDayMinutes &&
+      n % weekPlanConfig.minuteStep === 0
+      ? null
+      : 'invalid';
+  });
+}
+
+/** A failed write's text: the same texts the timer shows. */
+export function writeErrorText(locale: Locale, error: string): string {
+  const t = plannerText[locale];
+  if (error === 'rateLimited') return t.writeRateLimited;
+  if (error === 'unavailable') return t.writeUnavailable;
+  return t.writeFailed;
+}
+
+/**
+ * What a review action's result does on the page (A26). Success closes the
+ * date panel (focus back on its toggle after a new date) and refreshes. A
+ * 409 refreshes and keeps the notice on the item, which stays. A 404
+ * refreshes too, but the item leaves the list, so its notice goes to the
+ * card's status region. Any other error keeps the item and its Banner.
+ */
+export function reviewOutcome(
+  error: string | null,
+  action: 'reviewed' | 'reschedule',
+): {
+  cardGone: boolean;
+  refresh: boolean;
+  closePanel: boolean;
+  focusToggle: boolean;
+} {
+  return {
+    cardGone: error === 'notFound',
+    refresh: error === null || error === 'conflict' || error === 'notFound',
+    closePanel: error === null,
+    focusToggle: error === null && action === 'reschedule',
+  };
+}
+
+/**
+ * Moves focus to `target` once a request has ended (A26): only when
+ * `pending` is false, so the toggle is no longer disabled (focus() on a
+ * disabled button does nothing), and only once per request that asked for
+ * it. Returns whether it focused.
+ */
+export function focusWhenIdle(
+  pending: boolean,
+  wanted: { current: boolean },
+  target: { focus: () => void } | null,
+): boolean {
+  if (pending || !wanted.current || target === null) return false;
+  wanted.current = false;
+  target.focus();
+  return true;
+}
+
+/** A review action's notice: changed elsewhere, gone, or the write error. */
+export function reviewNoticeText(locale: Locale, error: string): string {
+  const t = plannerText[locale];
+  if (error === 'conflict') return t.changed;
+  if (error === 'notFound') return t.gone;
+  return writeErrorText(locale, error);
 }

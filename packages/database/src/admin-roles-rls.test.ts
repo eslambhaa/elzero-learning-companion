@@ -144,8 +144,8 @@ test('AC1: journal has idx 25 / 0025_admin_roles as the last entry, after 0024_c
   // 0026_review_queue (37b), 0027_admin_actions (37c), 0028_notifications
   // (38a), 0029_analytics (39a), 0030_audit_uuid_ids (#115),
   // 0031_idempotency_key_retention (#101), 0032_code_drafts (#126) and
-  // 0033_certificate_public_links (#128) may follow; nothing else comes
-  // before them.
+  // 0033_certificate_public_links (#128), 0034_lesson_read_ids (#81b) and
+  // 0037_friend_challenges (#123) may follow; nothing else comes before them.
   const later: Record<number, string> = {
     26: '0026_review_queue',
     27: '0027_admin_actions',
@@ -156,12 +156,21 @@ test('AC1: journal has idx 25 / 0025_admin_roles as the last entry, after 0024_c
     32: '0032_code_drafts',
     33: '0033_certificate_public_links',
     34: '0034_lesson_read_ids',
+    35: '0035_content_removal', // admin-unpublish
+    36: '0036_assignment_review',
+    37: '0037_friend_challenges',
+    38: '0038_planner_schedule',
+    39: '0039_project_showcase',
+    40: '0040_placement_practical',
+    41: '0041_code_drafts_script',
+    42: '0042_assignment_results',
+    43: '0043_public_sequence_grants',
   };
   assert.ok(
     journal.entries
       .filter((e) => e.idx > 25)
       .every((e) => later[e.idx] === e.tag),
-    'only 0026_review_queue, 0027_admin_actions, 0028_notifications, 0029_analytics, 0030_audit_uuid_ids, 0031_idempotency_key_retention, 0032_code_drafts, 0033_certificate_public_links and 0034_lesson_read_ids after 0025',
+    'only 0026_review_queue, 0027_admin_actions, 0028_notifications, 0029_analytics, 0030_audit_uuid_ids, 0031_idempotency_key_retention, 0032_code_drafts, 0033_certificate_public_links, 0034_lesson_read_ids, 0035_content_removal, 0036_assignment_review, 0037_friend_challenges, 0038_planner_schedule, 0039_project_showcase, 0040_placement_practical, 0041_code_drafts_script, 0042_assignment_results and 0043_public_sequence_grants after 0025',
   );
   assert.equal(
     journal.entries.filter((e) => e.idx === 25).length,

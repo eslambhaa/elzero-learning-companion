@@ -8,6 +8,7 @@ import * as React from 'react';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { AppRouterContext } from 'next/dist/shared/lib/app-router-context.shared-runtime';
+import { certificateShare } from './test-pins';
 
 // #128 (36c) AC21-AC25, AC28, AC30: the share card on /certificate, the
 // certificateShareAddress helper, setShareAction / setCertificateShare /
@@ -481,6 +482,36 @@ function withoutEffects(src: string): string {
   }
 }
 
+/** What lies between the bracket at `open` and its match (exclusive). */
+function balanced(src: string, open: number): string {
+  const pair: Record<string, string> = { '(': ')', '{': '}', '[': ']' };
+  const start = src[open]!;
+  const end = pair[start];
+  assert.ok(end, `no bracket at ${open}`);
+  let depth = 0;
+  for (let i = open; i < src.length; i++) {
+    if (src[i] === start) depth++;
+    else if (src[i] === end && --depth === 0) return src.slice(open + 1, i);
+  }
+  return src.slice(open + 1);
+}
+/** The body of the catch block around `await run()` in applyShare. */
+function catchBlock(view: string): string {
+  const at = view.indexOf('catch (error) {', view.indexOf('await run()'));
+  assert.ok(at > 0, 'catch (error) after await run()');
+  return balanced(view, view.indexOf('{', at));
+}
+/** The string items of `const <name>...= [ ... ];`. */
+function arrayOf(src: string, name: string): string[] {
+  const at = src.search(new RegExp(`const ${name}\\b[^=]*= \\[`));
+  assert.ok(at >= 0, `const ${name}`);
+  return [
+    ...balanced(src, src.indexOf('[', src.indexOf('=', at))).matchAll(
+      /'([^']+)'/g,
+    ),
+  ].map((m) => m[1]!);
+}
+
 test('AC23: turning off goes through a ModalDialog; turning on needs none; the switch is busy while saving', () => {
   const view = read('./certificate/certificate-view.tsx');
   // Round 5 (owner): the call also names the shown certificate (and, when
@@ -610,14 +641,18 @@ test('spec 7.1 (round 3, round 6): a share action that rejects shows the unknown
     /import \{[^}]*\bunstable_rethrow\b[^}]*\} from 'next\/navigation'/,
     'imports unstable_rethrow',
   );
-  has(
-    view,
-    /try \{\s*result = await run\(\);\s*\} catch \(error\) \{\s*unstable_rethrow\(error\);\s*showShareError\('unknown'\);\s*router\.refresh\(\);\s*return;\s*\}/,
-    'run() is wrapped: rethrow Next errors, else the unknown Banner and a fresh /me, no state change',
-  );
-  const caught = view.slice(view.indexOf('result = await run();'));
+  // #176: the catch may first check that the answer still applies (AC2) and
+  // records the intent with the unknown error (AC4), so only the order is
+  // pinned here: rethrow Next errors, else the unknown Banner and a fresh
+  // /me, no state change.
+  has(view, /try \{\s*result = await run\(\);\s*\} catch \(error\) \{/);
+  const caught = catchBlock(view);
+  has(caught, /^\s*unstable_rethrow\(error\);/, 'rethrow Next errors first');
+  has(caught, /'unknown'/, 'the unknown Banner');
+  has(caught, /router\.refresh\(\);/, 'a fresh /me');
+  has(caught, /return;\s*$/, 'and nothing else');
   lacks(
-    caught.slice(0, caught.indexOf('return;')),
+    caught,
     /setLocalShare/,
     'a rejected action does not change the switch',
   );
@@ -977,6 +1012,8 @@ test('AC28: share and shareErrors hold exactly the new keys, the same in both la
         'unavailable',
         // Round 6: a lost answer.
         'unknown',
+        // #176 AC6: a lost answer the fresh /me does not confirm yet.
+        'unknown_unconfirmed',
       ],
       `${locale} shareErrors`,
     );
@@ -1042,11 +1079,11 @@ const newTopKeys = new Set([
 const existingDigest: Record<Locale, { count: number; digest: string }> = {
   en: {
     count: 76,
-    digest: '352353e0ce2c17e0fc51d2f418510b4e6f6d6707eb37fbcc0247b40d3f1baf99',
+    digest: certificateShare.existingCopy.en,
   },
   ar: {
     count: 76,
-    digest: 'b9dc7acb560b63bea78272fdff687c63de8dad404c4acd44c85cab123ed631ce',
+    digest: certificateShare.existingCopy.ar,
   },
 };
 const pairs = (value: unknown, prefix = ''): [string, string][] =>
@@ -1163,6 +1200,7 @@ test('AC30: no new web dependency', () => {
     'next',
     'react',
     'react-dom',
+    'sucrase',
   ]);
   assert.deepEqual(Object.keys(pkg.devDependencies).sort(), [
     '@types/react',
@@ -1324,7 +1362,8 @@ test('round 6: shownShareError keeps a refresh warning while the refresh is pend
     'certificate_share_stale',
     'certificate_share_changed',
     'certificate_not_issued',
-    'unknown',
+    // #176 AC5: 'unknown' no longer drops on any fresh /me; its rules are in
+    // the #176 section below.
   ]) {
     const local = { me: shown, kind, refresh: true };
     // The page still shows the /me the error came back over: pending.
@@ -1385,15 +1424,23 @@ test('round 6: the view derives the Banner from shownShareError and ties each er
     'imports shownShareError',
   );
   has(view, /const shareError = shownShareError\(me, localShareError\);/);
+  // #176 AC4: an unknown error may carry more fields after these.
   has(
     view,
-    /setShareError\(\{\s*me: shownMe\.current,\s*kind,\s*refresh: refreshShareKeys\.includes\(kind\),\s*\}\)/,
+    /setShareError\(\{\s*me: shownMe\.current,\s*kind,\s*refresh: refreshShareKeys\.includes\(kind\),/,
     'an error records the /me it came back over and whether it refreshes',
   );
-  // The refresh kinds: stale, changed, not issued and unknown.
-  has(
-    view,
-    /const staleShareKeys: CertificateShareErrorKey\[\] = \[\s*'certificate_share_stale',\s*'certificate_share_changed',\s*'unknown',\s*\];/,
+  // The warning kinds: stale, changed, unknown and (#176 AC6) unknown but
+  // not yet confirmed.
+  assert.deepEqual(
+    arrayOf(view, 'staleShareKeys').sort(),
+    [
+      'certificate_share_changed',
+      'certificate_share_stale',
+      'unknown',
+      'unknown_unconfirmed',
+    ],
+    'staleShareKeys',
   );
   has(
     view,
@@ -1584,4 +1631,383 @@ test('round 6: the unknown message exists in both languages, says it refreshes a
     /[\u200b-\u200f\u202a-\u202e\u2066-\u2069]/,
     'no hidden characters',
   );
+});
+
+// --- #176: certificate share race cases -----------------------------------------
+// Spec: .abdy/jobs/176/spec.md, AC1-AC8 (web).
+// Contract (beyond the spec text):
+// - share.ts exports answerApplies(sentCode, me) -> boolean.
+// - The `unknown` LocalShareError carries `intent: 'on' | 'off'` and
+//   `shareCode: string | null` (the share code the page showed when the
+//   request was sent, or null). shownShareError keeps its (me, local)
+//   signature.
+// - The single recheck delay is a named constant whose name contains
+//   RECHECK (for example SHARE_RECHECK_MS), in certificate-view.tsx or
+//   share.ts.
+
+type AnswerApplies = (sentCode: unknown, me: unknown) => boolean;
+const otherCode = 'zyxwvtsrqpnmkjhgfedcba9876543210';
+// An issued /me for another certificate (another account, or a new one).
+const issuedOther = (share: Share = off) => {
+  const me = issued('active', share);
+  return {
+    ...me,
+    certificate: { ...me.certificate, verificationCode: otherCode },
+  };
+};
+/** applyShare's body (the startSharing callback). */
+function applyShareBody(view: string): string {
+  const at = view.indexOf('const applyShare =');
+  assert.ok(at >= 0, 'const applyShare');
+  return balanced(view, view.indexOf('(', view.indexOf('startSharing', at)));
+}
+
+test('#176 AC1: answerApplies is true only for an issued /me naming the sent certificate', async () => {
+  const answerApplies = await exported<AnswerApplies>(
+    './certificate/share',
+    'answerApplies',
+  );
+  assert.equal(answerApplies(sample, issued('active', off)), true, 'active');
+  assert.equal(answerApplies(sample, issued('active', on)), true, 'link on');
+  assert.equal(answerApplies(sample, issued('revoked', on)), true, 'revoked');
+  assert.equal(answerApplies(sample, issued('active')), true, 'no share');
+  assert.equal(answerApplies(sample, issuedOther()), false, 'another code');
+  assert.equal(answerApplies(otherCode, issued('active', off)), false);
+  assert.equal(
+    answerApplies(sample, { state: 'locked', fullTrackPercent: 10 }),
+    false,
+    'locked',
+  );
+  assert.equal(
+    answerApplies(sample, { state: 'eligible', suggestedName: 'Eslam' }),
+    false,
+    'eligible',
+  );
+  assert.equal(answerApplies(sample, null), false, '/me failed');
+  // Never matched loosely.
+  assert.equal(answerApplies(display, issued('active', off)), false, 'display');
+  assert.equal(
+    answerApplies(sample.toUpperCase(), issued('active', off)),
+    false,
+  );
+  assert.equal(answerApplies(undefined, issued('active', off)), false);
+  const src = read('./certificate/share.ts');
+  has(src, /export (?:function answerApplies\(|const answerApplies\b)/);
+});
+
+test('#176 AC2: applyShare checks the answer against the certificate it was sent for before it applies anything', () => {
+  const view = read('./certificate/certificate-view.tsx');
+  has(
+    view,
+    /import \{[^}]*\banswerApplies\b[^}]*\} from '\.\/share'/,
+    'imports answerApplies',
+  );
+  const body = applyShareBody(view);
+  const sent = body.indexOf('await run()');
+  assert.ok(sent > 0, 'await run() in applyShare');
+  // Checked against the /me shown when the answer comes back, with the code
+  // recorded when the request was sent (never the answer-time /me).
+  const calls = [
+    ...body.matchAll(/answerApplies\(\s*([\w.?]+)\s*,\s*([\w.?]+)\s*\)/g),
+  ];
+  assert.ok(calls.length > 0, 'answerApplies(sentCode, shownMe.current)');
+  for (const [, code, me] of calls) {
+    assert.equal(me, 'shownMe.current', 'checked against the shown /me');
+    assert.doesNotMatch(code!, /^shownMe\b/, 'the sent code, not the shown');
+  }
+  // A false check returns at once.
+  const guarded = (text: string) =>
+    /if \(\s*!answerApplies\([^)]*\)\s*\)\s*(?:\{\s*)?return;/.test(text) ||
+    [...text.matchAll(/const (\w+) = answerApplies\(/g)].some(([, name]) =>
+      new RegExp(`if \\(\\s*!${name}\\s*\\)\\s*(?:\\{\\s*)?return;`).test(text),
+    );
+  const effect =
+    /setLocalShare\(|setShareNotice\(|showShareError\(|setShareError\(|router\.refresh\(\)|focusShareNote\.current =/;
+  const first = (text: string, re: RegExp) => {
+    const m = re.exec(text);
+    return m ? m.index : -1;
+  };
+  // The rejection: nothing before the check (the unknown Banner, refresh).
+  const caught = catchBlock(body);
+  const caughtEffect = first(caught, effect);
+  if (caughtEffect >= 0) {
+    const before = caught.slice(0, caughtEffect);
+    assert.ok(guarded(before), 'a rejection is checked before it is shown');
+  }
+  // An answer ({ share } or { error }): nothing before the check.
+  const afterCatch = body.slice(body.indexOf(caught) + caught.length + 1);
+  const answerEffect = first(afterCatch, effect);
+  assert.ok(answerEffect > 0, 'the answer branches');
+  assert.ok(
+    guarded(afterCatch.slice(0, answerEffect)),
+    'an answer is checked before setLocalShare, the notice, the Banner, focus or refresh',
+  );
+  // The check comes before the success branch reads the answer.
+  const check = first(afterCatch, /answerApplies\(|if \(\s*!\w+\s*\)/);
+  assert.ok(
+    check >= 0 && check < afterCatch.indexOf('result.share'),
+    'checked before result.share is used',
+  );
+});
+
+test('#176 AC3: when the answer applies it is still tied to the /me shown when it came back', () => {
+  const view = read('./certificate/certificate-view.tsx');
+  const body = applyShareBody(view);
+  has(
+    body,
+    /setLocalShare\(\{ me: shownMe\.current, share: result\.share \}\)/,
+    'a change is tied to the shown /me',
+  );
+  has(body, /setShareError\(\{\s*me: shownMe\.current,/, 'an error too');
+  has(body, /setShareNotice\(result\.share\.enabled \? 'on' : 'off'\)/);
+  has(
+    body,
+    /focusShareNote\.current = shareSwitchDisabled\(active, result\.share\)/,
+  );
+  has(body, /if \(refreshShareKeys\.includes\(kind\)\) router\.refresh\(\);/);
+});
+
+test('#176 AC4: an unknown error records the intent and the share code the page showed when it sent', () => {
+  const src = read('./certificate/share.ts');
+  const at = src.indexOf('export type LocalShareError');
+  assert.ok(at >= 0, 'LocalShareError');
+  const type = src.slice(at, src.indexOf(';\n\n', at) + 1 || undefined);
+  has(type, /\bintent\??:\s*'on'\s*\|\s*'off'/, 'intent: on | off');
+  has(type, /\bshareCode\??:\s*string\s*\|\s*null/, 'shareCode: string | null');
+  const body = applyShareBody(read('./certificate/certificate-view.tsx'));
+  const sent = body.indexOf('await run()');
+  has(body, /\bintent\b/, 'applyShare records the intent');
+  // The shown link is read before the request goes, not after the answer.
+  const before = body.slice(0, sent);
+  const outer = read('./certificate/certificate-view.tsx');
+  assert.ok(
+    /share\?\.enabled \? share\.shareCode : null/.test(before) ||
+      /const applyShare = \([^)]*\b(?:intent|link|shareCode|sent)/.test(outer),
+    'the shown share code is captured at send time',
+  );
+});
+
+test('#176 AC5: shownShareError keeps unknown until a newer /me shows the outcome, else unknown_unconfirmed', async () => {
+  const shownShareError = await exported<ShownShareError>(
+    './certificate/share',
+    'shownShareError',
+  );
+  // Turning on from a page that showed the link off.
+  const sentOff = issued('active', off);
+  const enable = {
+    me: sentOff,
+    kind: 'unknown',
+    refresh: true,
+    intent: 'on',
+    shareCode: null,
+  };
+  assert.equal(shownShareError(sentOff, enable), 'unknown', 'same /me');
+  assert.equal(
+    shownShareError(issued('active', on), enable),
+    null,
+    'on: outcome shown',
+  );
+  assert.equal(
+    shownShareError(issued('active', off), enable),
+    'unknown_unconfirmed',
+    'on: a fresh /me still off',
+  );
+  // Turning off from a page that showed the link on.
+  const sentOn = issued('active', on);
+  const disable = {
+    me: sentOn,
+    kind: 'unknown',
+    refresh: true,
+    intent: 'off',
+    shareCode: shareSample,
+  };
+  assert.equal(shownShareError(sentOn, disable), 'unknown', 'same /me');
+  assert.equal(
+    shownShareError(issued('active', off), disable),
+    null,
+    'off: link off',
+  );
+  const another: Share = {
+    enabled: true,
+    shareCode: 'mnpqrstvwxyz0123456789ab',
+    sharedAt,
+  };
+  assert.equal(
+    shownShareError(issued('active', another), disable),
+    null,
+    'off: another link (the shown one is gone)',
+  );
+  assert.equal(
+    shownShareError(issued('active', on), disable),
+    'unknown_unconfirmed',
+    'off: a fresh /me with the same link',
+  );
+  // A newer /me that is not issued, or names another certificate: gone.
+  for (const local of [enable, disable]) {
+    const label = `intent ${local.intent}`;
+    assert.equal(shownShareError(null, local), null, `${label}: /me failed`);
+    assert.equal(
+      shownShareError({ state: 'locked', fullTrackPercent: 10 }, local),
+      null,
+      `${label}: locked`,
+    );
+    assert.equal(
+      shownShareError({ state: 'eligible', suggestedName: 'Eslam' }, local),
+      null,
+      `${label}: eligible`,
+    );
+    assert.equal(
+      shownShareError(issuedOther(off), local),
+      null,
+      `${label}: another certificate, off`,
+    );
+    assert.equal(
+      shownShareError(issuedOther(on), local),
+      null,
+      `${label}: another certificate, on`,
+    );
+  }
+  // The recheck: a first fresh /me without the outcome, then one with it.
+  assert.equal(
+    shownShareError(issued('active', off), enable),
+    'unknown_unconfirmed',
+  );
+  assert.equal(shownShareError(issued('active', on), enable), null);
+  // Every other kind keeps its rules (round 6).
+  for (const kind of [
+    'certificate_share_stale',
+    'certificate_share_changed',
+    'certificate_not_issued',
+  ])
+    assert.equal(
+      shownShareError(issued('active', on), {
+        me: sentOn,
+        kind,
+        refresh: true,
+      }),
+      null,
+      `${kind}: fresh /me`,
+    );
+  for (const kind of ['certificate_revoked', 'rate_limited', 'unavailable'])
+    assert.equal(
+      shownShareError(issued('active', on), {
+        me: sentOn,
+        kind,
+        refresh: false,
+      }),
+      kind,
+      `${kind}: kept`,
+    );
+});
+
+test('#176 AC6: unknown_unconfirmed exists in both languages, is a warning, and does not claim a refresh', async () => {
+  const en = await text('en');
+  const ar = await text('ar');
+  const e = at(en, 'shareErrors.unknown_unconfirmed');
+  const a = at(ar, 'shareErrors.unknown_unconfirmed');
+  assert.ok(typeof e === 'string' && e.trim(), 'en');
+  assert.ok(typeof a === 'string' && a.trim(), 'ar');
+  assert.match(e as string, /confirm/i, 'en: could not be confirmed');
+  assert.match(e as string, /may still/i, 'en: may still take effect');
+  assert.match(e as string, /reload/i, 'en: a reload shows the state');
+  assert.doesNotMatch(e as string, /refreshing/i, 'en: no refresh claim');
+  assert.doesNotMatch(a as string, /يجري تحديث/, 'ar: no refresh claim');
+  assert.notEqual(e, at(en, 'shareErrors.unknown'), 'en: its own text');
+  assert.notEqual(a, at(ar, 'shareErrors.unknown'), 'ar: its own text');
+  assert.doesNotMatch(
+    e as string,
+    /official|accredit|seal|certified|Elzero Web School/i,
+  );
+  assert.doesNotMatch(
+    a as string,
+    /(?<!غير )رسمي|معتمد|اعتماد|ختم|أكاديمية الزيرو/,
+  );
+  assert.doesNotMatch(a as string, /[A-Za-z]/, 'ar: no Latin');
+  assert.match(a as string, /[؀-ۿ]/, 'ar: Arabic');
+  assert.doesNotMatch(
+    `${e}${a}`,
+    /[\u200b-\u200f\u202a-\u202e\u2066-\u2069]/,
+    'no hidden characters',
+  );
+  // The key type grows with it.
+  has(
+    read('./certificate/certificate-text.ts'),
+    /'unknown_unconfirmed'|unknown_unconfirmed:/,
+  );
+  // A warning, like the other refresh notices.
+  assert.ok(
+    arrayOf(
+      read('./certificate/certificate-view.tsx'),
+      'staleShareKeys',
+    ).includes('unknown_unconfirmed'),
+    'staleShareKeys',
+  );
+});
+
+test('#176 AC7: one recheck after a named delay longer than the web timeout, cleared on unmount and on the next change, no loop', () => {
+  const view = read('./certificate/certificate-view.tsx');
+  const share = read('./certificate/share.ts');
+  const timeout = Number(
+    read('./api-client.ts')
+      .match(/const timeoutMs = ([\d_]+);/)?.[1]
+      ?.replace(/_/g, ''),
+  );
+  assert.ok(timeout > 0, 'the web timeout');
+  const named = `${view}\n${share}`.match(
+    /(?:export )?const (\w*RECHECK\w*) = ([\d_]+);/,
+  );
+  assert.ok(named, 'a named recheck delay');
+  const [, name, value] = named;
+  assert.ok(Number(value!.replace(/_/g, '')) > timeout, `${name} > ${timeout}`);
+  // Exactly one timer, with that delay, and it only refreshes.
+  const timers = [...view.matchAll(/setTimeout\(/g)];
+  assert.equal(timers.length, 1, 'one setTimeout');
+  lacks(view, /setInterval\(/, 'no interval');
+  const args = balanced(view, view.indexOf('(', timers[0]!.index));
+  has(args, new RegExp(`,\\s*${name}\\s*,?\\s*$`), `delay ${name}`);
+  has(args, /router\.refresh\(\)/, 'the timer refreshes /me');
+  lacks(
+    args,
+    /setTimeout|setShareError|setLocalShare/,
+    'and does nothing else',
+  );
+  // It is set in an effect that reacts to unknown_unconfirmed and clears the
+  // timer on cleanup (unmount).
+  const effects = [...view.matchAll(/useEffect\(/g)].map((m) =>
+    balanced(view, view.indexOf('(', m.index)),
+  );
+  const effect = effects.find((e) => e.includes('setTimeout('));
+  assert.ok(effect, 'the timer lives in an effect');
+  has(effect, /unknown_unconfirmed/, 'only for unknown_unconfirmed');
+  has(effect, /return \(\) => (?:\{\s*)?clearTimeout\(/, 'cleared on unmount');
+  // Once per unknown result: the effect does not re-run on every fresh /me
+  // unless a ref guards it.
+  const deps = effect.slice(effect.lastIndexOf('['));
+  assert.ok(
+    !/\bme\b/.test(deps) ||
+      /if \([^)]*\.current\b[^)]*\)\s*return/.test(effect),
+    'no repeat on every fresh /me',
+  );
+  // A new change clears it: either applyShare clears the timer before it
+  // sends, or the effect depends on the shown error (which a change resets).
+  const body = applyShareBody(view);
+  assert.ok(
+    /clearTimeout\(/.test(body.slice(0, body.indexOf('await run()'))) ||
+      /\bshareError\b/.test(deps),
+    'cleared when the learner starts another change',
+  );
+});
+
+test('#176 AC8: the switch stays usable while unknown_unconfirmed shows', async () => {
+  const view = read('./certificate/certificate-view.tsx');
+  const switchTag = view.match(/<Switch\b[\s\S]*?\/>/)?.[0] ?? '';
+  assert.ok(switchTag, '<Switch ... />');
+  has(switchTag, /disabled=\{shareSwitchDisabled\(active, share\)\}/);
+  lacks(switchTag, /shareError/, 'the switch does not depend on the error');
+  const disabled = await exported<SwitchDisabled>(
+    './certificate/share',
+    'shareSwitchDisabled',
+  );
+  assert.equal(disabled(true, off), false, 'on from OFF stays possible');
+  assert.equal(disabled(true, on), false);
 });

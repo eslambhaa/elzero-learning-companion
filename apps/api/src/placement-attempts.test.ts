@@ -257,6 +257,36 @@ test('AC3/AC4/AC7: submit scores server-side, freezes, result has no pass/fail',
     assert.ok(!(key in body), key);
 });
 
+test('a theory answer with NUL or an unpaired surrogate is 400 invalid_request; the attempt stays open', async (t) => {
+  // PostgreSQL text and jsonb cannot hold NUL, and an unpaired UTF-16
+  // surrogate cannot survive UTF-8: invalid input, never a store failure.
+  const s = await setup(t);
+  const { id } = (await start(s)).json();
+  const url = `/v1/placement/attempts/${id}/submit`;
+  const submit = (answer: string) =>
+    s.app.inject({
+      method: 'POST',
+      url,
+      headers: s.headersA,
+      payload: { answers: [{ questionKey: s.theory.questionKey, answer }] },
+    });
+  for (const answer of ['h\u00002', 'h2\uD800', '\uDC00h2']) {
+    const res = await submit(answer);
+    assert.equal(res.statusCode, 400, `${JSON.stringify(answer)}: ${res.body}`);
+    assert.equal(res.json().code, 'invalid_request');
+    assert.deepEqual(res.json().details, [
+      { path: 'body.answers.0.answer', code: 'custom' },
+    ]);
+  }
+  const frozen = await s.ownerQuery<{ submitted_at: string | null }>(
+    'select submitted_at from public.placement_attempts where id = $1',
+    [id],
+  );
+  assert.equal(frozen.rows[0].submitted_at, null, 'nothing is recorded');
+  const ok = await submit(s.theory.expectedAnswer!);
+  assert.equal(ok.statusCode, 200, 'the attempt still takes a valid answer');
+});
+
 test('AC3: a wrong theory answer scores 0', async (t) => {
   const s = await setup(t);
   const { id } = (await start(s)).json();

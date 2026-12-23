@@ -706,19 +706,43 @@ where p.oid in ('certificates_private.set_share(uuid, boolean, text)'::regproced
 
 The first returns `true` and `true` (RLS enabled and forced). In the second, `can_write` and `can_read_id` are `false` for every role, `can_read` is `true` only for `authenticated`, and `can_set`, `can_view`, `can_issue` and `can_verify` are `true` only for `elzero_api` (so the 0024 grants on `issue` and `verify` survived). The last returns `true` and `{search_path=""}` for both functions. `pnpm --filter @elzero/database test` and `pnpm --filter @elzero/api test` run the synthetic fixture checks, and `pnpm test:local-rls` on a local stack after `pnpm local:migrate` shows that a learner cannot write `certificate_public_links` through PostgREST and reads only their own row, that `anon` reads nothing, and that an enable racing an admin revocation ends consistent.
 
-To reverse it, first stop new links and every shared page while keeping the data. From the owner connection:
+To reverse it, take one of the three steps below from the owner connection. Each keeps the data.
+
+**Pause shared pages** (the normal step). It stops every public read and nothing else:
+
+```sql
+revoke execute on function certificates_private.view_shared(text) from elzero_api;
+```
+
+The shared-view route then answers `503 service_unavailable`, so shared pages show that the check is not available right now. The switch on `/certificate` keeps working: turning a link off deletes it at once, so a learner can always withdraw a link during the pause. A link turned on during the pause stays dark until the restore below, because no shared page can be read. Verification by code is untouched.
+
+**Restore after a pause**. Grant the read again from the owner connection, because `db:migrate` skips 0033 once it is recorded and will not grant it again:
+
+```sql
+grant execute on function certificates_private.view_shared(text) to elzero_api;
+```
+
+Then run the `verify:staging` command and the checks above again.
+
+**Full stop** (stronger, only when `set_share` itself must stop). It stops new links, withdrawals and every shared page:
 
 ```sql
 revoke execute on function certificates_private.set_share(uuid, boolean, text), certificates_private.view_shared(text) from elzero_api;
 ```
 
-The share routes then answer `503 service_unavailable`, so the switch on `/certificate` fails with "Sharing is not available right now" and shared pages show that the check is not available right now; verification by code is untouched. To turn sharing back on later, grant it again from the owner connection, because `db:migrate` skips 0033 once it is recorded and will not grant it again:
+Warning: the full stop also blocks learners from turning a link off. Both share routes answer `503 service_unavailable`, so the switch on `/certificate` fails with "Sharing is not available right now" and shared pages show that the check is not available right now; verification by code is untouched. Do not grant both functions back at once: restoring both at once would reopen links that learners tried to withdraw during the stop. Restore in two steps. First grant the switch again:
 
 ```sql
-grant execute on function certificates_private.set_share(uuid, boolean, text), certificates_private.view_shared(text) to elzero_api;
+grant execute on function certificates_private.set_share(uuid, boolean, text) to elzero_api;
 ```
 
-Then run the `verify:staging` command and the checks above again. To turn every link off at once (learners can turn sharing on again and get new links):
+Leave a gap, so learners can turn links off while nothing is public yet. Then grant the shared pages again with the line from the restore step, and run the `verify:staging` command and the checks above again:
+
+```sql
+grant execute on function certificates_private.view_shared(text) to elzero_api;
+```
+
+To turn every link off at once (learners can turn sharing on again and get new links):
 
 ```sql
 delete from public.certificate_public_links;
@@ -763,3 +787,487 @@ reset role;
 In the first, `can_read` is `true` only for `elzero_api`. The second returns `true`, `s`, `{search_path=""}` and the same `proacl` you recorded in step 3. The sample call returns the lesson's id and the length of its outline; every outline entry has an `id`. `pnpm --filter @elzero/database test` runs the synthetic fixture checks, which apply 0034 alone on a 0033 database and compare every answer with the one before.
 
 To reverse it, re-apply the 0010 function body from the owner connection: copy the `create function lesson_read.get_lesson(lesson_key text) ... $$;` statement from `packages/database/migrations/0010_lesson_read.sql`, change `create function` to `create or replace function`, and run it. The owner and grants stay. Do this before you deploy an API from before #81b, because that API answers `500` for a lesson that carries ids. With the 0010 body, the #81b API still opens lessons (none shows as done) and its completion write answers `500`. Then roll the web and the API back together, both to commits from before #81b: the web from before #81b parses the lesson response strictly, so while it is live with the #81b API every lesson page shows the lesson load error (a #81b web with an older API still opens lessons, without done marks). Check that both deploys finished, then open one lesson. Then remove the record with `delete from drizzle.__drizzle_migrations where created_at = 1766620800000;` (journal entry 34). Recorded completions stay.
+
+### Content removal migration
+
+Migration `0035_content_removal` (admin-unpublish, owner request 2026-12-22) must follow `0034_lesson_read_ids`; if main moves, renumber it. It lets an admin withdraw a published content version (publisher grant) or discard a never-published draft (editor grant) from `/admin`. Nothing is deleted. It widens the two `content_admin.audit` check constraints (`audit_action_check`, `audit_check`, same names) to allow `withdraw` and `discard`, adds the unique index `content_admin_single_removal` (one removal row per import), adds `content_admin.withdraw(uuid, uuid)` and `content_admin.discard(uuid, uuid)`, and replaces five function bodies with `create or replace`: `content_admin.catalog` and `content_admin.transition` (0007), `content_admin.detail` (0030), `release_history.list_releases` and `release_history.compare_releases` (0008). Each body is the old one plus only the discard check or the withdraw filter, and `create or replace` keeps the owner, `security definer`, `search_path = ''` and the ACL. Only `elzero_api` executes the two new functions. No table, foreign key, policy or other grant changes, and the migration writes no data row. It runs in one transaction, so a failure changes nothing. It goes to the owner for review before merge, and it must not be applied to the live database until the owner's final approval; the team never applies it.
+
+Withdraw moves the track's current published version to `archived` with no replacement. Learners then see no content on that track until another version is published, and the version leaves the learner release history. Its rows, its snapshot and every learner row stay. Today the only live content is the published version labelled "html test", so withdrawing it empties the site until another version is published. To show content again, import a file (the old one under a new label, or new content), then review and publish it. Discard hides a draft from the catalog; its snapshot and audit rows stay, and its label stays taken.
+
+Rollout order: merge, wait until both Render (API) and Vercel (web) show the new deploy live, then apply 0035. Until 0035 is applied, the new routes answer `500` and the rest of `/admin` works as before.
+
+Owner steps:
+
+1. Review the PR: the migration, the `POST /v1/admin/content-versions/:id/withdraw` and `/:id/discard` routes and the two forms on `/admin`. Merge only after your yes.
+2. Wait until both deploys show live on Render and Vercel.
+3. In the project folder, get the merged code: `git checkout main && git pull`, then `pnpm install --frozen-lockfile`.
+4. Apply it with the owner connection, as in [deploy](deploy.md) (session pooler, port 5432). Type your own connection string where shown and never paste it into chat or a file in the repo:
+   `MIGRATION_DATABASE_URL='<your owner connection string>' pnpm --filter @elzero/database db:migrate`
+   It prints `Migrations applied.` On `Migrations failed`, nothing changed; send the team the error text without the connection string.
+5. Run `VERIFY_DATABASE_URL='<your owner connection string>' pnpm --filter @elzero/database verify:staging` and the checks below.
+
+Checks:
+
+```sql
+select r.role,
+  has_function_privilege(r.role, 'content_admin.withdraw(uuid, uuid)', 'EXECUTE') as can_withdraw,
+  has_function_privilege(r.role, 'content_admin.discard(uuid, uuid)', 'EXECUTE') as can_discard
+from (values ('anon'), ('authenticated'), ('service_role'), ('elzero_api')) as r(role);
+
+select pg_get_constraintdef(c.oid) from pg_constraint c
+where c.conrelid = 'content_admin.audit'::regclass
+  and c.conname in ('audit_action_check', 'audit_check');
+
+select indexdef from pg_indexes
+where schemaname = 'content_admin' and indexname = 'content_admin_single_removal';
+
+select count(*) from content_admin.audit where action in ('withdraw', 'discard');
+```
+
+In the first, both columns are `true` only for `elzero_api`. The constraints list `withdraw` and `discard`, the index exists, and the count is `0` until someone uses the new forms. `pnpm --filter @elzero/database test` runs the synthetic fixture checks, which apply 0035 alone on a 0034 database and compare the catalog, the constraints and every row.
+
+To reverse it, first count the removal rows, before you deploy anything, from the owner connection: `select count(*) from content_admin.audit where action in ('withdraw', 'discard');`. The answer decides the path.
+
+If the count is `0`, deploy the previous API and web first, so no caller uses the new routes. Then, from the owner connection, in one transaction:
+
+```sql
+begin;
+drop function content_admin.withdraw(uuid, uuid);
+drop function content_admin.discard(uuid, uuid);
+-- Recreate content_admin.catalog and content_admin.transition from
+-- packages/database/migrations/0007_content_admin.sql, content_admin.detail
+-- from 0030_audit_uuid_ids.sql, and release_history.list_releases and
+-- release_history.compare_releases from 0008_release_history.sql: copy each
+-- statement and change `create function` to `create or replace function`
+-- (detail in 0030 already reads `create or replace`).
+drop index content_admin.content_admin_single_removal;
+delete from drizzle.__drizzle_migrations where created_at = 1766707200000;
+commit;
+```
+
+In the same transaction, before `commit;`, restore the 0007 checks: `alter table content_admin.audit drop constraint audit_action_check, drop constraint audit_check, add constraint audit_action_check check (action in ('import', 'review', 'publish', 'grant', 'revoke')), add constraint audit_check check (...)` with the `audit_check` definition from `0007_content_admin.sql`. Run the count once more before you commit; if it is no longer `0`, roll back and take the path below.
+
+If the count is more than `0`, do not roll the API and web back to a build from before admin-unpublish. Keep this release's code: its schemas know both actions. The audit rows are append-only and must not be deleted, and the old database functions accept them, but the old API and web reject them. To switch the feature off, run from the owner connection `revoke execute on function content_admin.withdraw(uuid, uuid), content_admin.discard(uuid, uuid) from elzero_api;`. The withdraw and discard routes then answer 500, and the rest of `/admin` keeps working. Leave the functions, the index and the wider checks in place. If an older build must be deployed anyway, know what breaks: `/admin/audit` answers 500 on every page that holds a removal row (the first page, newest first, right after a withdraw), the detail page of the withdrawn version and of every discarded draft fails, and discarded drafts show up again in the catalog and become publishable again. In that case, after that deploy, run the transaction above without restoring the 0007 checks; the withdrawn version stays `archived` and shows up again in the release history.
+
+Reversing a withdrawal itself is not a migration step: import the content again under a new label and review and publish it (the checked-in inventory is `content/front-end-development.inventory.json`, and the old snapshot stays in `content_admin.imports`).
+
+### Assignment submission review migration
+
+Migration `0036_assignment_review` (assignments-live, #41) follows `0035_content_removal`; if main moves, renumber it. It puts assignment submissions in front of a human reviewer under an honest reason, with at most one waiting unclaimed review per learner and assignment. It does three things and nothing else: it widens the check constraint `manual_reviews_reason_check` on `public.manual_reviews` so `reason` also accepts `assignment_submission`; it replaces `manual_review_private.open_review(uuid, text)` with `create or replace`, the 0017 body with `assignment_submission` added to the accepted reasons and one added step for that reason: while the learner has an unclaimed `assignment_submission` review (`review_needed`, no reviewer) for the same assignment key, a new submission is stored but opens no second review, and `open_review` returns the waiting one (a lock per learner and assignment serializes parallel submissions); once a reviewer claims it, the next submission opens a new review; and it replaces `manual_review_private.review_queue(uuid, integer)` with `create or replace`, the 0026 body with one predicate changed so a stuck check of a submission that already has an `assignment_submission` review is not listed again. `create or replace` keeps the owner, the ACL, `security definer` and `search_path = ''` of both functions, so only `elzero_api` executes them. No table, column, index, policy or grant changes, existing reviews are untouched, and nothing is backfilled: only submissions made after the new API is live open a review. The migration runs in one transaction, so a failure changes nothing. It goes to the owner for review before merge; the team never applies it.
+
+Rollout order: apply 0036 before the new API serves submissions, because the new API calls `open_review` with `assignment_submission` in the same transaction as each submission and, without 0036, `open_review` refuses that reason and `POST /v1/submissions` answers `500` (nothing is stored). Today every real stage is `unknown`, so the old API refuses every real submission anyway; the old API keeps working with 0036 applied. So merge, apply 0036 right away at a quiet time, then check the deploys.
+
+Owner steps:
+
+1. Review the PR: the migration and the change to `POST /v1/submissions`. Merge only after your yes.
+2. In the project folder, get the merged code: `git checkout main && git pull`, then `pnpm install --frozen-lockfile`.
+3. Apply it with the owner connection, as in [deploy](deploy.md) (session pooler, port 5432). Type your own connection string where shown and never paste it into chat or a file in the repo:
+   `MIGRATION_DATABASE_URL='<your owner connection string>' pnpm --filter @elzero/database db:migrate`
+   It prints `Migrations applied.` On `Migrations failed`, nothing changed; send the team the error text without the connection string.
+4. Run `VERIFY_DATABASE_URL='<your owner connection string>' pnpm --filter @elzero/database verify:staging` and the checks below.
+5. After the deploys are live, as a test learner submit a GitHub link on one assignment, then as a reviewer open `/admin/reviews` and see an "Assignment submission" row with its key. Reviews need an approved rubric version and a reviewer role (admin actions).
+
+Checks:
+
+```sql
+select pg_get_constraintdef(c.oid)
+from pg_constraint c
+where c.conrelid = 'public.manual_reviews'::regclass and c.conname = 'manual_reviews_reason_check';
+
+select r.role, f.fn, has_function_privilege(r.role, f.fn, 'EXECUTE') as can_execute
+from (values ('anon'), ('authenticated'), ('service_role'), ('elzero_api')) as r(role)
+cross join (values
+  ('manual_review_private.open_review(uuid, text)'),
+  ('manual_review_private.review_queue(uuid, integer)')
+) as f(fn)
+order by 1, 2;
+```
+
+The first returns the four reasons `project_submission`, `check_failed`, `appeal` and `assignment_submission`. In the second, `can_execute` is `true` only for `elzero_api`. `pnpm --filter @elzero/database test` runs the synthetic fixture checks, which apply 0036 alone on a database at the entry before it and compare the catalog, every constraint and every row with the ones before.
+
+To reverse it, first deploy the API from before this change, so no new `assignment_submission` review is opened. Then run this script from the owner connection, with the two old function bodies pasted where its comments say: copy each `create function ... $$;` statement from the named file and change `create function` to `create or replace function`. The owner and grants stay.
+
+```sql
+begin;
+do $$
+begin
+  if exists (select 1 from public.manual_reviews where reason = 'assignment_submission') then
+    raise exception 'assignment_submission reviews exist; the old reason check cannot come back';
+  end if;
+end
+$$;
+alter table public.manual_reviews drop constraint manual_reviews_reason_check, add constraint manual_reviews_reason_check check (reason in ('project_submission', 'check_failed', 'appeal'));
+-- here: the manual_review_private.open_review function of 0017_manual_review.sql, as create or replace function
+-- here: the manual_review_private.review_queue function of 0026_review_queue.sql, as create or replace function
+delete from drizzle.__drizzle_migrations where created_at = 1766793600000;
+commit;
+```
+
+When any `assignment_submission` review exists, the script stops at its first step and changes nothing (run `rollback;` to end the transaction): the old constraint cannot come back while such rows exist, and the script never deletes or changes a review or its audit. In that case leave 0036 in place (the old API works with it) and ask the team; those reviews are learners' work and are kept.
+
+### Friend challenges migration
+
+Migration `0037_friend_challenges` (#123) must follow `0034_lesson_read_ids` and the 0035 and 0036 migrations of the jobs that land before it; if main moves, renumber it. It adds `public.friend_challenges` with forced RLS, the owner policy, a partial unique index for open challenges, two lookup indexes and every privilege revoked from `public`, `anon`, `authenticated`, `service_role` and `elzero_api`; four `community_private` functions executable only by `elzero_api` (`create_challenge(uuid, text, text, text, integer, integer, date, timestamptz, timestamptz)`, `respond_challenge(uuid, uuid, boolean)`, `cancel_challenge(uuid, uuid)`, `challenges(uuid)`); two helpers executable by nobody (`are_friends(uuid, uuid)`, `challenge_progress(uuid, timestamptz, timestamptz, integer)`); and it replaces `community_private.remove_friend(uuid, text)` and `community_private.block_member(uuid, text)` with `create or replace`, keeping their owner and ACL. Grants and revokes are by signature, so the 13 existing `community_private` ACLs stay. It writes no XP. It is security-sensitive and goes to the owner for review before merge; the team never applies it, and it must not be applied to the live database before the owner's final approval.
+
+After approval, apply it to an isolated staging database with the owner migration command first, then deploy the API with the challenge routes. The older API never calls the new functions, so it is unaffected by the migration; an API with the challenge routes on a database without 0037 answers `500` on those routes until the migration is applied. Verify RLS enabled and forced (`select relrowsecurity, relforcerowsecurity from pg_class where oid = 'public.friend_challenges'::regclass`), that `has_table_privilege` is false for every client role and privilege on the table, and the functions with one loop:
+
+```sql
+select r.role, f.fn, has_function_privilege(r.role, f.fn, 'EXECUTE') as can_execute
+from (values ('anon'), ('authenticated'), ('service_role'), ('elzero_api')) as r(role)
+cross join (values
+  ('community_private.create_challenge(uuid, text, text, text, integer, integer, date, timestamptz, timestamptz)'),
+  ('community_private.respond_challenge(uuid, uuid, boolean)'),
+  ('community_private.cancel_challenge(uuid, uuid)'),
+  ('community_private.challenges(uuid)'),
+  ('community_private.are_friends(uuid, uuid)'),
+  ('community_private.challenge_progress(uuid, timestamptz, timestamptz, integer)'),
+  ('community_private.remove_friend(uuid, text)'),
+  ('community_private.block_member(uuid, text)')) as f(fn)
+order by 1, 2;
+```
+
+`can_execute` is `true` only for `elzero_api`, and only on `create_challenge`, `respond_challenge`, `cancel_challenge`, `challenges`, `remove_friend` and `block_member`. With two authorized staging test members who are friends, confirm an invite, accept (both see progress), decline, leave, and that a block removes the challenge for both, and that no response carries a user id. `pnpm test:local-rls` must still pass on the local stack.
+
+To reverse it:
+
+1. Deploy an API without the challenge routes and a web build without the Challenges section.
+2. As the owner, `create or replace` `community_private.remove_friend` and `community_private.block_member` with their 0023 bodies (copy them from `packages/database/migrations/0023_community_friends.sql` and change `create function` to `create or replace function`). The owner and grants stay.
+3. Drop the four granted functions and the two helpers: `drop function community_private.create_challenge(uuid, text, text, text, integer, integer, date, timestamptz, timestamptz), community_private.respond_challenge(uuid, uuid, boolean), community_private.cancel_challenge(uuid, uuid), community_private.challenges(uuid), community_private.challenge_progress(uuid, timestamptz, timestamptz, integer), community_private.are_friends(uuid, uuid);`
+4. `drop table public.friend_challenges;` This deletes challenge history only; no XP, friendship or report is touched.
+5. Remove the record (journal entry 37): `delete from drizzle.__drizzle_migrations where created_at = 1766880000000;`
+
+### Planner schedule migration
+
+Migration `0038_planner_schedule` (#84c) adds `public.study_week_plans` (a learner's week template, written by the learner under forced RLS), `public.lesson_review_schedule` and `public.learner_milestones` (read-only to their learner, written only through `planner_private.save_review` and `planner_private.record_milestones`, executable only by `elzero_api`), the guard `public.learner_milestones_guard()` and the trigger `lesson_notes_review_cleared` on `public.lesson_notes`, which clears a lesson's review schedule when its flag goes off. No existing table, column, grant, policy or function changes, and nothing is backfilled. It runs in one transaction, so a failure changes nothing. It goes to the owner for review before merge, and it must not be applied to the live database until the owner's final approval; the team never applies it.
+
+Rollout order: merge, wait until both Render (API) and Vercel (web) show the new deploy live, then apply 0038 together with every other pending migration. Migration order: apply every pending migration from 0035 onward together, in one `db:migrate` run, which applies them in number order. Never apply 0038 ahead of a lower-numbered migration that is not yet applied (0035, 0036 or 0037, or any other number below 0038): Drizzle's migrator runs only the migrations whose `when` is later than the newest one already recorded, so a lower number applied after 0038 is skipped for good while the run still prints `Migrations applied.` If one of them is not merged yet, wait for it, and apply them all in the same run once it is. Until then the new routes (`/v1/habits/week`, `/v1/habits/week-plan`, `/v1/habits/review-schedule` and `/v1/rewards/milestones`) answer `503`, `GET /v1/progress` is unchanged (recording a milestone is skipped), and the planner's week and review cards show their error states. Older code runs fine on a 0038 database.
+
+Owner steps:
+
+1. Review the PR: the migration, the five routes and the docs. Merge only after your yes.
+2. Wait until both deploys show live on Render and Vercel.
+3. In the project folder, get the merged code: `git checkout main && git pull`, then `pnpm install --frozen-lockfile`.
+4. Apply it, together with every other pending migration from 0035 onward, in this one run, with the owner connection, as in [deploy](deploy.md) (session pooler, port 5432). Type your own connection string where shown and never paste it into chat or a file in the repo:
+   `MIGRATION_DATABASE_URL='<your owner connection string>' pnpm --filter @elzero/database db:migrate`
+   It prints `Migrations applied.` On `Migrations failed`, nothing changed; send the team the error text without the connection string.
+5. Run `VERIFY_DATABASE_URL='<your owner connection string>' pnpm --filter @elzero/database verify:staging` and the checks below.
+
+Checks:
+
+```sql
+select c.relname, c.relrowsecurity, c.relforcerowsecurity from pg_class c
+where c.oid in ('public.study_week_plans'::regclass,
+  'public.lesson_review_schedule'::regclass, 'public.learner_milestones'::regclass);
+
+select r.role,
+  has_table_privilege(r.role, 'public.study_week_plans', 'INSERT') as plan_write,
+  has_table_privilege(r.role, 'public.lesson_review_schedule', 'INSERT') as review_write,
+  has_table_privilege(r.role, 'public.learner_milestones', 'SELECT') as milestones_read,
+  has_function_privilege(r.role, 'planner_private.save_review(uuid, text, integer, integer, date, date)', 'EXECUTE') as can_review,
+  has_function_privilege(r.role, 'planner_private.record_milestones(uuid, integer[], text)', 'EXECUTE') as can_record
+from (values ('anon'), ('authenticated'), ('service_role'), ('elzero_api')) as r(role);
+
+select p.oid::regprocedure, p.prosecdef, p.proconfig from pg_proc p
+join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'planner_private';
+```
+
+RLS is on and forced (`true`, `true`) for the three tables. `plan_write` and `milestones_read` are `true` only for `authenticated`, `review_write` is `false` for every role, and `can_review` and `can_record` are `true` only for `elzero_api`. The three functions show `prosecdef` `true` and `proconfig` `{search_path=""}`. `pnpm --filter @elzero/database test` runs the synthetic fixture checks, which apply 0038 alone on the earlier database and compare the catalog and every row.
+
+To pause the writes and keep the reads, from the owner connection:
+
+```sql
+revoke execute on function planner_private.save_review(uuid, text, integer, integer, date, date), planner_private.record_milestones(uuid, integer[], text) from elzero_api;
+revoke insert, update, delete on public.study_week_plans from authenticated;
+```
+
+The week plan and review writes then answer `503`, and recording milestones is skipped. To restore them, run the matching grants by hand, because `db:migrate` skips 0038 once it is recorded:
+
+```sql
+grant execute on function planner_private.save_review(uuid, text, integer, integer, date, date), planner_private.record_milestones(uuid, integer[], text) to elzero_api;
+grant insert, update, delete on public.study_week_plans to authenticated;
+```
+
+Full removal needs a separate reviewed migration, after the previous API and web are deployed, in one transaction:
+
+```sql
+begin;
+drop trigger lesson_notes_review_cleared on public.lesson_notes;
+drop schema planner_private cascade;
+drop table public.lesson_review_schedule, public.study_week_plans, public.learner_milestones;
+drop function public.learner_milestones_guard();
+delete from drizzle.__drizzle_migrations where created_at = 1766966400000;
+commit;
+```
+
+It deletes the learners' week plans, review dates and recorded milestones. Notes, review-later flags, streak and XP are untouched.
+
+### Project showcase migration
+
+Migration `0039_project_showcase` (#124, B034c; owner Q3 and Q4 approved 2026-12-08) follows `0038_planner_schedule` (journal index 39, `when` 1767052800000), after 0035 to 0038. If main moves, renumber it. It adds the optional project showcase and the moderation queue. A learner may share, per project item, one submission that a human reviewer passed (a finalized pass of its `project_submission` review, or of an appeal of one); only active community members with no block either way see it, and the learner can unpublish it at any time, also while suspended or after leaving the community; `community_private.showcase_mine` (`GET /v1/community/showcase/mine`) lists the learner's own projects and entries in those states too, so they can find the entry to unpublish, and never anyone else's. Moderators work a queue of open reports with four manual actions (dismiss, hide, remove, suspend); nothing happens automatically and the reporter is never returned. A hide puts a hold on the learner and that project: if the learner then unpublishes the hidden entry, the hold stays, and sharing that project again answers `409 showcase_on_hold` until a moderator restores it. A remove acts on the learner and project the report was about, so it still bars that project after the learner unpublished the entry (or shared it again under a new entry).
+
+What it adds, all in the unexposed `community_private` schema, each table with forced RLS, an owner policy and every privilege revoked from `public`, `anon`, `authenticated`, `service_role` and `elzero_api`:
+
+- `community_private.showcase_entries`: one row per learner and project item (`unique (user_id, content_item_id)`), the shared `submission_id` (unique, `on delete cascade`), `state` (`visible` or `hidden`, with `hidden_at` set exactly when hidden) and `published_at`.
+- `community_private.showcase_removals`: a learner and project item a moderator removed; that learner cannot share that project again.
+- `community_private.showcase_holds`: one hold per learner and project item (primary key `(user_id, content_item_id)`), written by a hide and kept when the learner unpublishes the hidden entry, with the hidden entry's id (`entry_id`, unique, no foreign key, so it outlives the entry) and `held_at`. While it exists that learner cannot share that project again (`showcase_on_hold`). Restore deletes it; so does a remove, which bars the project for good.
+- `community_private.showcase_report_items`: the project item each showcase report was about (`report_id`, `on delete cascade` from `public.reports`), so a remove still finds the learner and project once the entry is gone.
+- `community_private.suspensions`: one row per suspended member; lifting deletes it.
+- `community_private.moderation_actions`: the append-only log (one row per action, with the moderator, the action, the report or entry, the target and the reason). A statement trigger runs `admin_private.reject_mutation()` on update, delete and truncate, for every role, the owner included. Its user ids have no foreign key, so the log outlives accounts.
+
+The one change to an existing table is `public.reports`: `target_kind` takes `showcase_entry` besides `member` (check `reports_target_kind_check`), the check `reports_check1` is replaced by `reports_target_ref_check` (`(target_kind = 'member') = (target_ref is null)`), and the unique index `reports_open_showcase` keeps one open showcase report per reporter and entry. Existing member reports are unchanged. Two helpers are replaced with `create or replace`, keeping their signature, owner and grants: `community_private.is_member` and `community_private.leaderboard_for` also leave out suspended members, so a suspension applies everywhere the community checks membership (leaderboard, friends, search, challenges, showcase). With no suspension they return what 0023 returned. It adds 14 `security definer` functions with an empty search path. Only `elzero_api` executes the 11 API functions (`showcase_list`, `showcase_mine`, `showcase_publish`, `showcase_unpublish`, `report_showcase_entry`, `suspended`, `moderation_queue`, `moderate`, `moderation_holds`, `restore_entry`, `lift_suspension`), revoked from every client role by name so the 0023 and 0037 grants stay; the helpers `check_moderator`, `hold_moderator` and `passed_project` are executable by no client role. The migration writes no data row and runs in one transaction, so a failure changes nothing. It is security-sensitive and goes to the owner for review; **it is not applied until the owner's final approval**, and the team never applies it.
+
+Deploy window: merge, wait until both Render (API) and Vercel (web) show the new deploy live, then apply 0039 together with every other pending migration. Migration order: apply every pending migration from 0035 onward together, in one `db:migrate` run, which applies them in number order. Never apply 0039 ahead of a lower-numbered migration that is not yet applied (0035, 0036, 0037 or 0038, or any other number below 0039): Drizzle's migrator runs only the migrations whose `when` is later than the newest one already recorded, so a lower number applied after 0039 is skipped for good while the run still prints `Migrations applied.` If one of them is not merged yet, wait for it, and apply them all in the same run once it is. Until then the showcase and moderation routes answer `503 service_unavailable` and `GET /v1/community` works as before, without `suspended`. Old code works on a 0039 database: the replaced helpers keep their signatures, and with no suspension they return what 0023 returned.
+
+Who moderates: the `moderator` role in `admin_private.role_grants`; being an admin alone is not enough. An admin grants it on `/admin/roles`, or the owner runs `admin_private.operator_set_role` from the owner connection, as documented for the admin roles migration above.
+
+Owner steps:
+
+1. Review the PR: the migration (RLS, grants, the report checks, the two replaced helpers, the 14 functions) and the showcase and moderation routes. Merge only after your yes.
+2. Wait until both deploys show live on Render and Vercel.
+3. In the project folder, get the merged code: `git checkout main && git pull`, then `pnpm install --frozen-lockfile`.
+4. Apply it, together with every other pending migration from 0035 onward, in this one run, with the owner connection, as in [deploy](deploy.md) (session pooler, port 5432). Type your own connection string where shown and never paste it into chat or a file in the repo:
+   `MIGRATION_DATABASE_URL='<your owner connection string>' pnpm --filter @elzero/database db:migrate`
+   It prints `Migrations applied.` On `Migrations failed`, nothing changed; send the team the error text without the connection string.
+5. Run `VERIFY_DATABASE_URL='<your owner connection string>' pnpm --filter @elzero/database verify:staging` and the checks below.
+6. Grant `moderator` to the people who will moderate (see above).
+
+Checks:
+
+```sql
+select c.oid::regclass, c.relrowsecurity, c.relforcerowsecurity
+from pg_class c
+where c.oid in ('community_private.showcase_entries'::regclass, 'community_private.showcase_removals'::regclass,
+  'community_private.showcase_holds'::regclass, 'community_private.showcase_report_items'::regclass,
+  'community_private.suspensions'::regclass, 'community_private.moderation_actions'::regclass);
+
+select r.role, t.name,
+  has_table_privilege(r.role, t.name, 'SELECT, INSERT, UPDATE, DELETE') as can_touch
+from (values ('anon'), ('authenticated'), ('service_role'), ('elzero_api')) as r(role)
+cross join (values ('community_private.showcase_entries'), ('community_private.showcase_removals'),
+  ('community_private.showcase_holds'), ('community_private.showcase_report_items'),
+  ('community_private.suspensions'), ('community_private.moderation_actions')) as t(name);
+
+select p.oid::regprocedure, p.prosecdef, p.proconfig,
+  has_function_privilege('elzero_api', p.oid, 'EXECUTE') as api,
+  has_function_privilege('authenticated', p.oid, 'EXECUTE') as learner
+from pg_proc p
+where p.pronamespace = 'community_private'::regnamespace
+  and p.proname in ('showcase_list', 'showcase_mine', 'showcase_publish', 'showcase_unpublish',
+    'report_showcase_entry', 'suspended', 'moderation_queue', 'moderate', 'moderation_holds',
+    'restore_entry', 'lift_suspension', 'check_moderator', 'hold_moderator', 'passed_project');
+
+select conname, pg_get_constraintdef(oid) from pg_constraint
+where conrelid = 'public.reports'::regclass
+  and conname in ('reports_target_kind_check', 'reports_target_ref_check');
+
+delete from community_private.moderation_actions where false;
+```
+
+The first returns `true` and `true` for the six tables. In the second, `can_touch` is `false` everywhere, `elzero_api` included. In the third, every row has `prosecdef` `true` and `proconfig` `{search_path=""}`, `learner` is `false` everywhere, and `api` is `true` for the 11 API functions and `false` for the three helpers. The fourth shows both report checks with `showcase_entry`. The last fails with `admin_audit_append_only`: the log refuses update and delete even when no row matches. `pnpm --filter @elzero/database test` runs the synthetic fixture checks, which apply 0039 alone on the earlier database under hostile default privileges and compare the catalog and every row.
+
+To reverse it, first pause the feature and keep the data, from the owner connection:
+
+```sql
+revoke execute on function community_private.showcase_list(uuid, integer, integer), community_private.showcase_mine(uuid), community_private.showcase_publish(uuid, uuid), community_private.showcase_unpublish(uuid, uuid), community_private.report_showcase_entry(uuid, uuid, text, text), community_private.suspended(uuid), community_private.moderation_queue(uuid, integer, integer), community_private.moderate(uuid, uuid, text, text), community_private.moderation_holds(uuid), community_private.restore_entry(uuid, uuid, text), community_private.lift_suspension(uuid, text, text) from elzero_api;
+```
+
+The showcase and moderation routes then answer `503`, the rest of the community keeps working, and existing suspensions keep applying through `is_member`. To turn it back on, run the same statement with `grant execute on function ... to elzero_api;` (`db:migrate` skips 0039 once it is recorded). To lift every suspension at once:
+
+```sql
+delete from community_private.suspensions;
+```
+
+Removing the feature for good needs a separate reviewed migration, in one transaction: restore the 0023 bodies of `community_private.is_member` and `community_private.leaderboard_for` (copy each statement from `packages/database/migrations/0023_community_friends.sql` and change `create function` to `create or replace function`); drop the 14 new functions and the six tables; run `delete from public.reports where target_kind = 'showcase_entry';` (this deletes the showcase reports) before restoring the two report checks; `drop index public.reports_open_showcase;`; drop `reports_target_ref_check`, restore `reports_target_kind_check` as `check (target_kind in ('member'))` and add back `reports_check1` as `check (target_kind <> 'member' or target_ref is null)`; and remove the record with `delete from drizzle.__drizzle_migrations where created_at = 1767052800000;` (journal entry 39). Member reports stay.
+
+### Placement practical migration
+
+Migration `0040_placement_practical` (#117, part 117a; owner delegation 2026-12-22, lead pick Q2 = B) follows `0039_project_showcase` (journal index 40, `when` 1767139200000), after 0035 to 0039. If main moves, renumber it. It adds the practical part of placement, reviewed by people: after the theory submit the learner sends one plain-text answer per practical question of the attempt's pinned revision; a reviewer (anyone in `manual_review_private.reviewers`, never the learner of the attempt) claims it, ticks every rubric criterion as met or not met and finalizes it. The score is `round(100 × met / total, 2)`, and finalize calls the existing `placement_attempts_private.record_result(attempt, score, 'manual_review', true)` in the same transaction, so the pinned weights, thresholds, cooldown and unlock apply as before. Answers are stored as text and never run.
+
+What it adds, each table with forced RLS, an owner policy and every privilege revoked from `public`, `anon`, `authenticated`, `service_role` and `elzero_api`:
+
+- `public.placement_practical_answers`: one row per attempt and practical question (`answer` 1 to 20 000 characters, `submitted_at`), insert-only (the guard `public.placement_practical_answers_guard()` rejects update, delete and truncate except the account or attempt cascade). No learner select.
+- `public.placement_practical_reviews`: one row per attempt (`review_needed`, `claimed`, `finalized`, `due_at` 72 hours after the submit, the reviewer, the criteria, the feedback and the practical score). The guard `public.placement_practical_reviews_guard()` keeps a finalized row unchanged (only the reviewer reference may become null when that account is deleted) and puts a claim back in the queue when the claimer's account is deleted. A learner selects five columns of their own row: `attempt_id`, `state`, `due_at`, `created_at`, `finalized_at`.
+- `placement_attempts_private.practical_audit`: one row per action (`submitted`, `claimed`, `released`, `finalized`) with the actor.
+- Seven `security definer` functions with an empty search path, revoked by name from every role and granted to `elzero_api` only: `practical_questions`, `submit_practical`, `practical_queue`, `claim_practical`, `release_practical`, `practical_detail` and `finalize_practical` (all in `placement_attempts_private`). The two guard functions are executable by nobody.
+
+No existing table, column, function, grant or policy changes (`manual_reviews`, `record_result` and `record_activity` are untouched), and nothing is backfilled. The migration runs in one transaction, so a failure changes nothing. It goes to the owner for review before merge; **it is not applied until the owner's final approval**, and the team never applies it.
+
+Deploy window: merge, wait until both Render (API) and Vercel (web) show the new deploy live, then apply 0040 together with every other pending migration. Migration order: apply all pending migrations from 0035 onward together, in one `db:migrate` run, which applies them in number order. Never apply 0040 ahead of a lower-numbered migration that is not yet applied (0035 to 0039, or any other number below 0040): Drizzle's migrator runs only the migrations whose `when` is later than the newest one already recorded, so a lower number applied after 0040 is skipped for good while the run still prints `Migrations applied.` If one of them is not merged yet, wait for it, and apply them all in the same run once it is. Until 0040 is applied, the new routes (`/v1/placement/attempts/:id/practical` and `/v1/placement-reviews/*`) answer `500 internal_error` and the theory placement routes work as before; without `DATABASE_URL` they answer `503`. Old code works on a 0040 database. Until a reviewed revision with a practical question exists (content work, #41), the submit answers `409 practical_unavailable` and placement shows "The practical part is not available yet".
+
+Owner steps:
+
+1. Review the PR: the migration (RLS, grants, the two guards, the seven functions) and the routes. Merge only after your yes.
+2. Wait until both deploys show live on Render and Vercel.
+3. In the project folder, get the merged code: `git checkout main && git pull`, then `pnpm install --frozen-lockfile`.
+4. Apply it, together with every other pending migration from 0035 onward, in this one run, with the owner connection, as in [deploy](deploy.md) (session pooler, port 5432). Type your own connection string where shown and never paste it into chat or a file in the repo:
+   `MIGRATION_DATABASE_URL='<your owner connection string>' pnpm --filter @elzero/database db:migrate`
+   It prints `Migrations applied.` On `Migrations failed`, nothing changed; send the team the error text without the connection string.
+5. Run `VERIFY_DATABASE_URL='<your owner connection string>' pnpm --filter @elzero/database verify:staging` and the checks below.
+6. Grant the reviewer permission to whoever reviews placement practicals (the existing admin roles page).
+
+Checks:
+
+```sql
+select c.oid::regclass, c.relrowsecurity, c.relforcerowsecurity
+from pg_class c
+where c.oid in ('public.placement_practical_answers'::regclass, 'public.placement_practical_reviews'::regclass,
+  'placement_attempts_private.practical_audit'::regclass);
+
+select r.role, t.name,
+  has_table_privilege(r.role, t.name, 'SELECT, INSERT, UPDATE, DELETE') as can_touch
+from (values ('anon'), ('authenticated'), ('service_role'), ('elzero_api')) as r(role)
+cross join (values ('public.placement_practical_answers'), ('public.placement_practical_reviews'),
+  ('placement_attempts_private.practical_audit')) as t(name);
+
+select p.oid::regprocedure, p.prosecdef, p.proconfig,
+  has_function_privilege('elzero_api', p.oid, 'EXECUTE') as api,
+  has_function_privilege('authenticated', p.oid, 'EXECUTE') as learner
+from pg_proc p
+where p.pronamespace = 'placement_attempts_private'::regnamespace
+  and p.proname in ('practical_questions', 'submit_practical', 'practical_queue', 'claim_practical',
+    'release_practical', 'practical_detail', 'finalize_practical');
+```
+
+The first returns `true` and `true` for the three tables. In the second, `can_touch` is `false` everywhere (the learner's read of five review columns is a column grant, which this check does not count). In the third, every row has `prosecdef` `true`, `proconfig` `{search_path=""}`, `api` `true` and `learner` `false`. `pnpm --filter @elzero/database test` runs the synthetic fixture checks, which apply 0040 alone on the earlier database under hostile default privileges and compare the catalog and every row.
+
+To reverse it, first pause the feature and keep the data, from the owner connection:
+
+```sql
+revoke execute on function placement_attempts_private.practical_questions(uuid, uuid), placement_attempts_private.submit_practical(uuid, uuid, jsonb), placement_attempts_private.practical_queue(uuid), placement_attempts_private.claim_practical(uuid, uuid), placement_attempts_private.release_practical(uuid, uuid), placement_attempts_private.practical_detail(uuid, uuid), placement_attempts_private.finalize_practical(uuid, uuid, jsonb, text) from elzero_api;
+```
+
+The practical routes then answer `500`, and theory placement keeps working. To turn it back on, run the same statement with `grant execute on function ... to elzero_api;` (`db:migrate` skips 0040 once it is recorded). Removing the feature for good needs a separate reviewed migration, in one transaction, that runs `drop table public.placement_practical_reviews, public.placement_practical_answers, placement_attempts_private.practical_audit;`, drops the seven functions and the two guard functions (the exact statements are in the migration's header), and removes the record with `delete from drizzle.__drizzle_migrations where created_at = 1767139200000;` (journal entry 40). It deletes the answers and reviews; placement results, unlocks and XP already recorded stay.
+
+### Code drafts script migration
+
+Migration `0041_code_drafts_script` (#125, part 125a; spec `.abdy/jobs/125/spec.md`) follows `0040_placement_practical` (journal index 41, `when` 1767225600000), after 0035 to 0040. If main moves, renumber it. It lets a JavaScript exercise keep the learner's script in the same private draft as the HTML and CSS of #126 (`0032_code_drafts`), so it follows the learner across devices. The script is inert text, never run or parsed by the database or the API: it runs only in the learner's own browser, in a Web Worker inside the sandboxed check frame, and its result is unverified feedback that never unlocks a stage (owner decision #20).
+
+What it adds:
+
+- `public.code_drafts.script`: `text`, null when the draft has none, at most 50,000 characters (like `html` and `css`). Learners read it through a column grant (`select (script)` for `authenticated`), and forced RLS with the existing select-own policy limits that read to their own rows. No role can write it directly.
+- `code_drafts_private.save_draft(uuid, text, text, text, text, integer)`: the #126 save with a script, `security definer` with an empty search path, revoked by signature from every role and granted to `elzero_api` only. A null script keeps the stored one (an HTML/CSS editor), a text script replaces it, and the #126 version and conflict rules count the script too.
+
+The #126 `code_drafts_private.save_draft(uuid, text, text, text, integer)` stays as it is, so an older API keeps working on a 0041 database and never touches the script. No existing table, column, grant, policy or function changes, and nothing is backfilled: existing drafts read back with `script = null`. The migration runs in one transaction, so a failure changes nothing. It goes to the owner for review before merge; **it is not applied until the owner's final approval**, and the team never applies it.
+
+Deploy window: merge, wait until both Render (API) and Vercel (web) show the new deploy live, then apply 0041 together with every other pending migration. Migration order: apply all pending migrations from 0035 onward together, in one `db:migrate` run, which applies them in number order. Never apply 0041 ahead of a lower-numbered migration that is not yet applied (0035 to 0040, or any other number below 0041): Drizzle's migrator runs only the migrations whose `when` is later than the newest one already recorded, so a lower number applied after 0041 is skipped for good while the run still prints `Migrations applied.` If one of them is not merged yet, wait for it, and apply them all in the same run once it is. Until 0041 is applied, the draft routes (`GET` and `PUT /v1/assignments/:id/draft`) answer `500 internal_error` (the new API reads and writes the script column), and the editor keeps every draft on the device and says "Not saved to your account yet. Kept on this device." until the account answers again; without `DATABASE_URL` they answer `503`. Checks are not affected.
+
+Owner steps:
+
+1. Review the PR: the migration (the column, its grant, the new function and its grants) and the editor's JavaScript check. Merge only after your yes.
+2. Wait until both deploys show live on Render and Vercel.
+3. In the project folder, get the merged code: `git checkout main && git pull`, then `pnpm install --frozen-lockfile`.
+4. Apply it, together with every other pending migration from 0035 onward, in this one run, with the owner connection, as in [deploy](deploy.md) (session pooler, port 5432). Type your own connection string where shown and never paste it into chat or a file in the repo:
+   `MIGRATION_DATABASE_URL='<your owner connection string>' pnpm --filter @elzero/database db:migrate`
+   It prints `Migrations applied.` On `Migrations failed`, nothing changed; send the team the error text without the connection string.
+5. Run `VERIFY_DATABASE_URL='<your owner connection string>' pnpm --filter @elzero/database verify:staging` and the checks below.
+
+Checks:
+
+```sql
+select c.relrowsecurity, c.relforcerowsecurity,
+  has_column_privilege('authenticated', 'public.code_drafts', 'script', 'SELECT') as learner_reads,
+  has_column_privilege('authenticated', 'public.code_drafts', 'script', 'UPDATE') as learner_writes,
+  has_column_privilege('elzero_api', 'public.code_drafts', 'script', 'UPDATE') as api_writes
+from pg_class c
+where c.oid = 'public.code_drafts'::regclass;
+
+select p.oid::regprocedure, p.prosecdef, p.proconfig,
+  has_function_privilege('elzero_api', p.oid, 'EXECUTE') as api,
+  has_function_privilege('authenticated', p.oid, 'EXECUTE') as learner
+from pg_proc p
+where p.oid = 'code_drafts_private.save_draft(uuid, text, text, text, text, integer)'::regprocedure;
+```
+
+The first returns `true`, `true`, `true`, `false` and `false`. The second returns one row with `prosecdef` `true`, `proconfig` `{search_path=""}`, `api` `true` and `learner` `false`. `pnpm --filter @elzero/database test` runs the synthetic fixture checks, which apply 0041 alone on the earlier database under hostile default privileges and compare the catalog and every row.
+
+To reverse it, first pause script saves and keep the data, from the owner connection:
+
+```sql
+revoke execute on function code_drafts_private.save_draft(uuid, text, text, text, text, integer) from elzero_api;
+```
+
+Draft saves then answer `500`, and the editor keeps drafts on the device; reads keep working. To turn saves back on, run `grant execute on function code_drafts_private.save_draft(uuid, text, text, text, text, integer) to elzero_api;` (`db:migrate` skips 0041 once it is recorded). Removing the script for good needs a separate reviewed migration, in one transaction, that runs `drop function code_drafts_private.save_draft(uuid, text, text, text, text, integer);` and `alter table public.code_drafts drop column script;` (this deletes every learner's scripts; HTML and CSS stay), after rolling the API back to a build without #125, and removes the record with `delete from drizzle.__drizzle_migrations where created_at = 1767225600000;` (journal entry 41).
+
+### Assignment results migration
+
+Migration `0042_assignment_results` (#41, part 41b; spec `.abdy/jobs/41b/spec.md`) follows `0041_code_drafts_script` (journal index 42, `when` 1767312000000), after 0035 to 0041. If main moves, renumber it. It does two things and nothing else:
+
+- It replaces `manual_review_private.reviewer_review(uuid, uuid)` with `create or replace`, the 0026 body with one added branch: an `assignment_submission` review also carries the newest finished browser check job (`passed`, `failed` or `needs_review`) of its own submission, as `{ attemptCount, criteria, status }`, so the reviewer sees the learner's check on `/admin/reviews/[id]`, read-only. That result is unverified feedback from the learner's browser (owner decision #20): it never decides the review, unlocks a stage or awards anything. A `check_failed` review keeps its 0026 check exactly; project and appeal reviews still get none. `create or replace` keeps the owner, the ACL, `security definer` and `search_path = ''`, so only `elzero_api` executes it.
+- It adds `grading_private.check_target(uuid, uuid)`: the assignment key and course key of the caller's own submission, or null. It is `stable`, `security definer` with an empty search path, revoked by signature from every role and granted to `elzero_api` only. The API uses it to refuse a browser check job for an assignment the page offers no check for (`POST /v1/check-jobs` answers `409 check_not_offered`): HTML and CSS, and a key with its own check definition (the #125 JavaScript samples), keep working.
+
+No table, column, index, policy or table grant changes, and nothing is backfilled. The learner's results on `/assignments/[id]` (their newest check and their review: state, and once finalized the score, verdict, rubric points and feedback, never the reviewer) need no migration: they are read as the learner under RLS and through the existing `learner_review`. The migration runs in one transaction, so a failure changes nothing. It goes to the owner for review before merge; **it is not applied until the owner's final approval**, and the team never applies it.
+
+Deploy window: merge, wait until both Render (API) and Vercel (web) show the new deploy live, then apply 0042 together with every other pending migration. Migration order: apply all pending migrations from 0035 onward together, in one `db:migrate` run, which applies them in number order. Never apply 0042 ahead of a lower-numbered migration that is not yet applied (0035 to 0041): Drizzle's migrator runs only the migrations whose `when` is later than the newest one already recorded, so a lower number applied after 0042 is skipped for good while the run still prints `Migrations applied.` Until 0042 is applied, `POST /v1/check-jobs` answers `503 service_unavailable` (the new API calls `check_target` first and finds no such function), so the check runner shows its error and nothing is stored; the assignment page, its results and every review keep working, and reviewers see no check on an `assignment_submission` review yet.
+
+Owner steps:
+
+1. Review the PR: the migration (the replaced function, the new function and its grants), the results on the assignment page and the check-job refusal. Merge only after your yes.
+2. Wait until both deploys show live on Render and Vercel.
+3. In the project folder, get the merged code: `git checkout main && git pull`, then `pnpm install --frozen-lockfile`.
+4. Apply it, together with every other pending migration from 0035 onward, in this one run, with the owner connection, as in [deploy](deploy.md) (session pooler, port 5432). Type your own connection string where shown and never paste it into chat or a file in the repo:
+   `MIGRATION_DATABASE_URL='<your owner connection string>' pnpm --filter @elzero/database db:migrate`
+   It prints `Migrations applied.` On `Migrations failed`, nothing changed; send the team the error text without the connection string.
+5. Run `VERIFY_DATABASE_URL='<your owner connection string>' pnpm --filter @elzero/database verify:staging` and the checks below.
+
+Checks:
+
+```sql
+select r.role, f.fn, has_function_privilege(r.role, f.fn, 'EXECUTE') as can_execute
+from (values ('anon'), ('authenticated'), ('service_role'), ('elzero_api')) as r(role)
+cross join (values
+  ('manual_review_private.reviewer_review(uuid, uuid)'),
+  ('grading_private.check_target(uuid, uuid)')
+) as f(fn)
+order by 1, 2;
+
+select p.oid::regprocedure, p.prosecdef, p.proconfig, p.provolatile
+from pg_proc p
+where p.oid in ('manual_review_private.reviewer_review(uuid, uuid)'::regprocedure,
+  'grading_private.check_target(uuid, uuid)'::regprocedure);
+```
+
+In the first, `can_execute` is `true` only for `elzero_api`. The second returns two rows, each with `prosecdef` `true`, `proconfig` `{search_path=""}` and `provolatile` `s`. `pnpm --filter @elzero/database test` runs the synthetic fixture checks, which apply 0042 alone on the earlier database under hostile default privileges and compare the catalog and every row.
+
+To reverse it, first pause the refusal if needed (check jobs then answer `503 service_unavailable`):
+
+```sql
+revoke execute on function grading_private.check_target(uuid, uuid) from elzero_api;
+```
+
+and `grant execute on function grading_private.check_target(uuid, uuid) to elzero_api;` turns it back on (`db:migrate` skips 0042 once it is recorded). For the full reversal, first deploy the API from before this change, then run this script from the owner connection, with the old function body pasted where its comment says: copy the `create function manual_review_private.reviewer_review( ... $$;` statement from the named file and change `create function` to `create or replace function`. The owner and grants stay. It deletes no data row; it removes only the migration record.
+
+```sql
+begin;
+-- here: the manual_review_private.reviewer_review function of 0026_review_queue.sql, as create or replace function
+drop function grading_private.check_target(uuid, uuid);
+delete from drizzle.__drizzle_migrations where created_at = 1767312000000;
+commit;
+```
+
+### Public sequence grants migration
+
+Migration `0043_public_sequence_grants` (#112, part 112c item 3) follows `0042_assignment_results` (journal index 43, `when` 1767398400000), after 0035 to 0042. If main moves, renumber it. It does one thing: `revoke all on all sequences in schema public from public, anon, authenticated;`. Supabase's default privileges give `anon` and `authenticated` every privilege on each new sequence in `public`, and no earlier migration took them back for the identity sequence of `public.manual_review_audit` (`public.manual_review_audit_id_seq`, 0017). Its rows are written only by security definer functions, so no client role needs it; with the grant, a client role could read the sequence and learn how many review audit rows exist. The catalog test `packages/database/src/rls-catalog.test.ts` builds the database under Supabase-like default privileges and now fails on any client privilege on a sequence. No table, column, function, policy or other grant changes, nothing is backfilled, and `service_role` and `elzero_api` keep what they have. It does not change default privileges, so a sequence added to `public` later gets Supabase's `anon` and `authenticated` grants again; the catalog test fails on that, and the migration that adds it must revoke them. The migration runs in one transaction. **It is not applied until the owner's final approval**, and the team never applies it.
+
+Deploy window: none needed; the app never uses the sequence from a client role. Apply it together with every other pending migration from 0035 onward, in one `db:migrate` run, in number order. Never apply 0043 ahead of a lower-numbered migration that is not yet applied (0035 to 0042): Drizzle runs only migrations whose `when` is later than the newest recorded one, so a lower number applied after 0043 is skipped for good.
+
+Owner steps: the same one run as for 0042 above (`MIGRATION_DATABASE_URL='<your owner connection string>' pnpm --filter @elzero/database db:migrate`, typed by you, never pasted into chat or a file), then this check:
+
+```sql
+select c.oid::regclass, r.role,
+  has_sequence_privilege(r.role, c.oid, 'usage, select, update') as can_use
+from pg_class c join pg_namespace n on n.oid = c.relnamespace
+cross join (values ('anon'), ('authenticated')) as r(role)
+where c.relkind = 'S' and n.nspname = 'public'
+order by 1, 2;
+```
+
+Every row shows `can_use` `false`.
+
+To reverse it (not advised; nothing in the app needs the grant), run from the owner connection:
+
+```sql
+begin;
+grant all on sequence public.manual_review_audit_id_seq to anon, authenticated;
+delete from drizzle.__drizzle_migrations where created_at = 1767398400000;
+commit;
+```

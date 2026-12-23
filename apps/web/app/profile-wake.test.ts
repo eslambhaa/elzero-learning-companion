@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import Module, { createRequire } from 'node:module';
@@ -21,10 +22,12 @@ import {
   progressResponseSchema,
   rewardsResponseSchema,
 } from '@elzero/shared';
+import { fileBytes, profileWake } from './test-pins';
 
 // #183 (server-waking state for signed-in pages, starting with /profile),
 // round 1. Spec: .abdy/jobs/183/spec.md. Q1 is not answered, so the default
 // holds: /progress and /achievements are a follow-up and are not tested here.
+// #183b covers them and a signed-in lesson page (pages-wake.test.ts).
 // Contract the tests read:
 //
 // - apps/web/app/server-waking.tsx ('use client') exports
@@ -591,7 +594,7 @@ test('AC2: the #179 logic moves into server-waking.tsx verbatim (code; comment l
   // dashboard/dashboard-waking.tsx on main (86f4f93), same slice.
   assert.equal(
     sha(logic(source)),
-    'fb41e94c598d0ffe72893357a4fb1e0db1335497ddb5f609ee8d69e9d3f5a37a',
+    profileWake.wakingLogic,
     'refs, effects, deadline, round guard, unsettled calls and the signed-out reload are unchanged',
   );
   assert.match(
@@ -692,8 +695,8 @@ test('AC3: DashboardWaking({ locale }) returns <ServerWaking> with the dashboard
 test('AC4: <DashboardWaking> renders byte for byte as on main, in both languages (ids normalised)', async () => {
   // Rendered on main (86f4f93) with this harness before any change.
   const main = {
-    en: 'b7ece81b16fba3a1e54324afcd8481f1f31daa68d92da0a9b7530ae8dd1ca744',
-    ar: '303c5cf3b440a719a46e5acf8843de8fddbfe3c6bdae2e9f5d60356d28cf0c6a',
+    en: profileWake.dashboardWaking.en,
+    ar: profileWake.dashboardWaking.ar,
   };
   for (const locale of locales) {
     const html = await renderDashboardWaking(locale);
@@ -706,58 +709,33 @@ test('AC4: <DashboardWaking> renders byte for byte as on main, in both languages
 
 // Digests on main (86f4f93), raw bytes.
 const unchanged: [string, string][] = [
-  [
-    './dashboard/actions.ts',
-    'bcbd8eba490f02566a60ed3c7bf3f8577abf1a8abe7b63fb03400349c8b5452b',
-  ],
-  [
-    './dashboard/retry-button.tsx',
-    'dc2bdf6db234565ed876502655380b59b6d6980285811ee87883f5b965a33e9b',
-  ],
-  [
-    './dashboard/dashboard-copy.ts',
-    '3937ff4e3847a6ad33ce6443044de0f60ded03b7d71270e6253e4f99123e2fd0',
-  ],
+  ['./dashboard/actions.ts', fileBytes['./dashboard/actions.ts']],
+  ['./dashboard/retry-button.tsx', fileBytes['./dashboard/retry-button.tsx']],
+  ['./dashboard/dashboard-copy.ts', fileBytes['./dashboard/dashboard-copy.ts']],
   [
     './dashboard/dashboard-view.tsx',
-    'c3e1d7e4a0f1a043483361228bb2a9ac8a877d8842fc874fcec23ffda488a6e3',
+    fileBytes['./dashboard/dashboard-view.tsx'],
   ],
   [
     './dashboard/dashboard-header.tsx',
-    '5e66cf7a704adb909b1dc8f6c50f19bc79dae8f0298b71924dcb862799a3ba9b',
+    fileBytes['./dashboard/dashboard-header.tsx'],
   ],
-  [
-    './dashboard/page.tsx',
-    '2223d463afa37034d66873c5ed0b8c5ea8e05cd39a6d16d936ffe429282b30ac',
-  ],
-  [
-    './dashboard/loading.tsx',
-    '95d796341915c03f8e1bc7875879c4a09738f21ce903a180caf46ca020ee970b',
-  ],
-  [
-    './api-reachability.ts',
-    '360f40e73ffbdb3122f67413b8330fe1bf23923177678609d97adba98e325e1f',
-  ],
+  ['./dashboard/page.tsx', fileBytes['./dashboard/page.tsx']],
+  ['./dashboard/loading.tsx', fileBytes['./dashboard/loading.tsx']],
+  ['./api-reachability.ts', fileBytes['./api-reachability.ts']],
   [
     './api-client.ts',
-    '02caecdc9c093916956a4b4ae2a20f3b9ce738a88c593302b2a02f05ce088757',
+    // re-taken for admin-unpublish and #123 web, then for #84c (planner web) and #124
+    fileBytes['./api-client.ts'],
   ],
-  [
-    './track-cards.tsx',
-    '190f622b25589d9ec1a134e83e3c1f19fec6054f4d6e7e9fb841af47d9280947',
-  ],
+  ['./track-cards.tsx', fileBytes['./track-cards.tsx']],
   [
     './styles.css',
-    '2d828f3839a1b18e87d0646dd39f23ed2a4ad1a0575a7b5bfafc665857116f44',
+    // re-taken for #123 (friend challenges web), then for #84c (planner web) and #124
+    fileBytes['./styles.css'],
   ],
-  [
-    './layout.tsx',
-    '038e8fafa98f3d5d594e0675727c0383c2f8a3feef504b46acb39f6f946dbd07',
-  ],
-  [
-    './shell.tsx',
-    'b634963a35aa13f4d68cb9286c3ba4912a1a96b1f94b7cee368924ce4e51b46a',
-  ],
+  ['./layout.tsx', fileBytes['./layout.tsx']],
+  ['./shell.tsx', fileBytes['./shell.tsx']],
 ];
 
 test('AC5 and AC17: the reused modules, the dashboard page and the stylesheet are byte-identical to main', () => {
@@ -778,7 +756,7 @@ test('AC14: the profile folder still holds the four files, and loading.tsx is un
   ]);
   assert.equal(
     sha(readFileSync(new URL('./profile/loading.tsx', import.meta.url))),
-    'dc30da77c4c521d4ba65c1f4592351c0010286366afdd97c5e480bb0dc0b4c67',
+    fileBytes['./profile/loading.tsx'],
   );
 });
 
@@ -793,42 +771,84 @@ test('AC17: no inline style in the new or changed files', () => {
     assert.doesNotMatch(read(path), /\bstyle=/, path);
 });
 
-/** Every file under a folder, sorted by relative path, names and bytes. */
+/**
+ * The files git tracks under a folder, relative to it, in the order a sorted
+ * walk visits them (folder by folder), or null outside a git checkout.
+ * Untracked local files (a .env, .DS_Store) never count.
+ */
+function trackedFiles(root: string): string[] | null {
+  let out: string;
+  try {
+    out = execFileSync('git', ['ls-files', '-z', '--', '.'], {
+      cwd: root,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
+  } catch {
+    return null;
+  }
+  const order = (a: string, b: string) => {
+    const x = a.split('/');
+    const y = b.split('/');
+    for (let i = 0; i < Math.min(x.length, y.length); i++)
+      if (x[i] !== y[i]) return x[i]! < y[i]! ? -1 : 1;
+    return x.length - y.length;
+  };
+  return out
+    .split('\0')
+    .filter(Boolean)
+    .filter((rel) => {
+      const full = `${root}/${rel}`;
+      return existsSync(full) && statSync(full).isFile();
+    })
+    .sort(order);
+}
+/** Every tracked file under a folder, sorted by relative path, names and bytes. */
 function treeDigest(path: string): string {
-  const root = fileURLToPath(new URL(path, import.meta.url));
+  const root = fileURLToPath(new URL(path, import.meta.url)).replace(/\/$/, '');
   const hash = createHash('sha256');
+  const add = (rel: string) => {
+    hash.update(`${rel}\n`);
+    hash.update(readFileSync(`${root}/${rel}`));
+  };
+  const tracked = trackedFiles(root);
+  if (tracked) {
+    for (const rel of tracked) add(rel);
+    return hash.digest('hex');
+  }
   const walk = (dir: string, rel: string) => {
     for (const name of readdirSync(dir).sort()) {
+      if (name === '.DS_Store') continue;
       const full = `${dir}/${name}`;
       if (statSync(full).isDirectory()) walk(full, `${rel}${name}/`);
-      else {
-        hash.update(`${rel}${name}\n`);
-        hash.update(readFileSync(full));
-      }
+      else add(`${rel}${name}`);
     }
   };
-  walk(root.replace(/\/$/, ''), '');
+  walk(root, '');
   return hash.digest('hex');
 }
 // Whole trees on main (86f4f93). profile-view.test.ts AC34 covers
 // achievements/, settings/, community/, certificate/ and progress/.
+// ./learn/ changed in #183b, through learn/[lesson]/page.tsx and
+// learn/[lesson]/lesson-view.tsx only (pinned there file by file).
 const unchangedTrees: [string, string][] = [
   [
     './planner/',
-    '14d4267687a6c1f6bdd422be9b2ccc9e0bc5e5ca0186a7eb1b26bf8ebfb316e2',
+    // re-taken for #84c (planner web: week plan and spaced review)
+    profileWake.trees['./planner/'],
   ],
   [
     './learn/',
-    '4b31504ab7b94fd75ac59b2adc8de6c0330cbbc909a09bd2df75f62fc5efb971',
+    // re-taken for assignments-live (#41)
+    profileWake.trees['./learn/'],
   ],
   [
     './admin/',
-    'b2f8ca801a943fb2fd84ccca8ee16463f521e620d54e49fd84d28faed3fecf22',
+    // re-taken for admin-unpublish and assignments-live (#41)
+    // re-taken for #124 (/admin/moderation, committed tree; round 3 double-click guard)
+    profileWake.trees['./admin/'],
   ],
-  [
-    './onboarding/',
-    '5b36f5e48a510d0254fe703d4a5c5835f309ccc3d2d35fcd31f3c102f2f57f26',
-  ],
+  ['./onboarding/', profileWake.trees['./onboarding/']],
 ];
 
 test('AC18: the other neighbouring page folders are unchanged', () => {
@@ -1168,7 +1188,21 @@ test('AC10: ServerWaking and DashboardWaking render only behind a page sign-in g
   );
   assert.deepEqual(
     all.filter(([, s]) => renders(s, 'ServerWaking')).map(([p]) => p),
-    ['dashboard/dashboard-waking.tsx', 'profile/page.tsx'],
+    // #183b added three files, 183c five and 183d two (pages-wake.test.ts C3).
+    [
+      'achievements/page.tsx',
+      'admin/admin-waking.tsx',
+      'assignments/[id]/page.tsx',
+      'certificate/page.tsx',
+      'community/page.tsx',
+      'dashboard/dashboard-waking.tsx',
+      'learn/[lesson]/lesson-view.tsx',
+      'placement/[stage]/page.tsx',
+      'planner/page.tsx',
+      'profile/page.tsx',
+      'progress/page.tsx',
+      'settings/page.tsx',
+    ],
   );
   assert.deepEqual(
     all.filter(([, s]) => renders(s, 'DashboardWaking')).map(([p]) => p),
@@ -1212,7 +1246,7 @@ test('AC11: no other profile string changes', async () => {
   // The en and ar entries on main (86f4f93), in source order.
   assert.equal(
     sha(JSON.stringify([rest('en'), rest('ar')])),
-    '1caf7df589924a53b8ceb81064f4db11bf3a8f81d1d9ba96ae7870e9a3c53fc2',
+    profileWake.profileText,
   );
 });
 

@@ -17,11 +17,16 @@
     "local:migrate": "node scripts/local/migrate.mjs",
     "local:api-role": "node scripts/local/api-role.mjs",
     "local:seed": "node scripts/local/seed.mjs",
-    "test:local-rls": "node scripts/local/rls-smoke.mjs"
+    "test:local-rls": "node scripts/local/rls-smoke.mjs",
+    "test:e2e": "playwright test",
+    "load:local": "node scripts/load/run.mjs"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@eslint/js": "^9.39.1",
+    "@playwright/test": "1.66.1",
     "@types/node": "^24.10.0",
+    "autocannon": "9.0.0",
     "eslint": "^9.39.1",
     "globals": "^16.5.0",
     "prettier": "^3.7.4",

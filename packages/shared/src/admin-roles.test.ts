@@ -352,3 +352,45 @@ test('adminAuditCursorSchema: the id is a lowercase uuid string, never a number'
     bad('adminAuditCursorSchema', { at: when, src: 3, id }, `id ${String(id)}`);
   bad('adminAuditCursorSchema', { at: when, src: 3 }, 'missing id');
 });
+
+// admin-unpublish A14/A16 (spec .abdy/jobs/admin-unpublish/spec.md): the feed
+// shows content withdrawals and discards. adminAuditActions gains
+// content.withdraw and content.discard right after content.publish; every
+// other value keeps its place.
+test('admin-unpublish A16: adminAuditActions adds content.withdraw and content.discard after content.publish, order otherwise unchanged', () => {
+  assert.deepEqual(api.adminAuditActions, [
+    'role.grant',
+    'role.revoke',
+    'content.import',
+    'content.review',
+    'content.publish',
+    'content.withdraw',
+    'content.discard',
+    'review.created',
+    'review.claimed',
+    'review.scored',
+    'review.finalized',
+    'review.appeal_opened',
+    'review.appeal_assigned',
+    'xp.reverse',
+    'certificate.revoke',
+    'rubric.approve',
+  ]);
+});
+
+test('admin-unpublish A14: auditEventSchema accepts content.withdraw and content.discard events from the content log', () => {
+  for (const action of ['content.withdraw', 'content.discard']) {
+    ok('adminAuditActionSchema', action);
+    ok('auditEventSchema', {
+      ...event,
+      id: `2-${otherAuditId}`,
+      action,
+      targetUserId: null,
+      role: null,
+      contentVersionId: otherId,
+      reason: null,
+    });
+  }
+  for (const action of ['content.delete', 'content.unpublish', 'withdraw'])
+    bad('adminAuditActionSchema', action);
+});

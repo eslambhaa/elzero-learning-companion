@@ -99,7 +99,9 @@ const allowedHosts = new Set([
   'www.youtube.com',
   'youtu.be',
 ]);
-const officialClaims = [
+// Wording that claims official, endorsed or accredited status. Shared with
+// the web copy check (#42 42a, apps/web/app/official-claims.test.ts).
+export const officialClaimPatterns: readonly RegExp[] = [
   /\bofficial(ly)?\b/i,
   /endorsed/i,
   /certified by/i,
@@ -107,6 +109,52 @@ const officialClaims = [
   /accredited/i,
   /رسمي|رسمية|رسميًا|معتمد/,
 ];
+
+// A claim of affiliation, partnership or issuance (#42 42a) names Elzero in
+// the same clause; it is a claim unless that clause denies it ("not
+// affiliated with", "غير تابع", "وليست صادرة"). The app's own name, Elzero
+// Learning Companion, is not Elzero.
+const arabicLetter = '[\u0621-\u064A]';
+const elzeroName = /\belzero\b(?!\s+learning\s+companion)|الزيرو/i;
+const affiliationWords = new RegExp(
+  [
+    '\\baffiliat(?:e|ed|ion)\\b',
+    '\\bpartner(?:s|ed|ship)?\\b',
+    '\\bissued\\s+by\\b',
+    '\\bsponsor(?:ed)?\\b',
+    `(?<!${arabicLetter})(?:تابعة|تابع|شريك|شراكة|بالشراكة|صادرة|صادر)(?!${arabicLetter})`,
+  ].join('|'),
+  'i',
+);
+const denial = new RegExp(
+  `\\b(?:not|never|no|non)\\b|(?<!${arabicLetter})و?(?:غير|ليس|ليست|لا)(?!${arabicLetter})`,
+  'i',
+);
+
+// A denial of official status is not a claim of it.
+const deniedOfficial = [
+  /\b(?:not|non-?)\s*official(?:ly)?\b/gi,
+  new RegExp(
+    `(?<!${arabicLetter})و?غير\\s+(?:رسمية|رسميًا|رسمي|معتمدة|معتمد)(?!${arabicLetter})`,
+    'g',
+  ),
+];
+
+export function claimsOfficialStatus(text: string): boolean {
+  const rest = deniedOfficial.reduce(
+    (value, pattern) => value.replace(pattern, ' '),
+    text,
+  );
+  if (officialClaimPatterns.some((pattern) => pattern.test(rest))) return true;
+  return text
+    .split(/[.!?;,\n،؛؟]/)
+    .some(
+      (clause) =>
+        elzeroName.test(clause) &&
+        affiliationWords.test(clause) &&
+        !denial.test(clause),
+    );
+}
 
 // Walks a path in the raw data and names the nearest key on it.
 function describePath(data: unknown, path: (string | number)[]): string {
@@ -244,7 +292,7 @@ export function validateContentInventory(data: unknown): {
   collectStrings(inventory.roadmap, 'roadmap', strings);
   collectStrings(inventory.trackKey, 'trackKey', strings);
   for (const { label, text } of strings)
-    if (officialClaims.some((pattern) => pattern.test(text)))
+    if (claimsOfficialStatus(text))
       errors.push(`${label}: wording claims official or endorsed status`);
   return { errors, gaps };
 }

@@ -51,6 +51,9 @@ export const progressText = {
     required: 'Required items (as stated by the source)',
     access: 'Access',
     accessUnknown: 'Not determined yet',
+    loadFailedTitle: "Your progress couldn't load",
+    loadFailedBody:
+      'The server answered, but your progress could not be loaded. Try again in a moment.',
   },
   ar: {
     eyebrow: 'الشفافية في التقدم',
@@ -94,5 +97,8 @@ export const progressText = {
     required: 'العناصر المطلوبة (حسب المصدر)',
     access: 'الوصول',
     accessUnknown: 'غير محدد بعد',
+    loadFailedTitle: 'تعذّر تحميل تقدّمك',
+    loadFailedBody:
+      'استجاب الخادم، لكن تعذّر تحميل تقدّمك. حاول مرة أخرى بعد قليل.',
   },
 } satisfies Record<Locale, Record<string, string>>;

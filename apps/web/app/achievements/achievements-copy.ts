@@ -59,6 +59,19 @@ export const achievementsText = {
       placement_passed: 'Earned when you pass a placement test.',
       stage_complete: 'Recorded when you complete this stage.',
     },
+    // #84c: milestone and streak badges. Progress counts lessons the learner
+    // marks complete, so nothing here says "verified"; they give no XP.
+    milestoneBefore: '',
+    milestoneAfter: ' of Full Track',
+    milestoneDescriptionBefore:
+      'Recorded the first time your Full Track progress reaches ',
+    milestoneDescriptionAfter: '. Progress includes lessons you mark complete.',
+    streakBadgeDescription: 'Seven days in a row with server-checked activity.',
+    recordedBefore: 'Recorded ',
+    milestonesFailed: 'Milestone badges could not be loaded.',
+    loadFailedTitle: "Your achievements couldn't load",
+    loadFailedBody:
+      'The server answered, but your achievements could not be loaded. Try again in a moment.',
   },
   ar: {
     title: 'الإنجازات',
@@ -108,6 +121,17 @@ export const achievementsText = {
       placement_passed: 'تُمنح عند اجتياز اختبار تحديد المستوى.',
       stage_complete: 'تُسجَّل عند إتمامك هذه المرحلة.',
     },
+    milestoneBefore: '',
+    milestoneAfter: ' من المسار الكامل',
+    milestoneDescriptionBefore:
+      'تُسجَّل أول مرة يبلغ فيها تقدمك في المسار الكامل ',
+    milestoneDescriptionAfter: '. يشمل التقدم الدروس التي تعلّمها بنفسك.',
+    streakBadgeDescription: 'سبعة أيام متتالية بنشاط تحقّق منه الخادم.',
+    recordedBefore: 'سُجّلت في ',
+    milestonesFailed: 'تعذّر تحميل شارات الإنجاز.',
+    loadFailedTitle: 'تعذّر تحميل إنجازاتك',
+    loadFailedBody:
+      'استجاب الخادم، لكن تعذّر تحميل إنجازاتك. حاول مرة أخرى بعد قليل.',
   },
 } as const;
 
@@ -288,4 +312,61 @@ export function stageBadgeName(
   const [before = '', after = ''] =
     badgeLabels.stage_complete[locale].split('{stage}');
   return createElement(Fragment, null, before, bdi(title), after);
+}
+
+// --- #84c: milestone and streak badges -------------------------------------
+
+/**
+ * A percentage with the locale's digits and sign, written by hand: the
+ * Arabic percent sign (U+066A) in Arabic, as the notifications and the
+ * Intl percent formats elsewhere in the app write it.
+ */
+const percentText = (locale: Locale, n: number) =>
+  bdi(`${formatNumber(locale, n)}${locale === 'ar' ? '\u066a' : '%'}`);
+
+/** "10% of Full Track" / "١٠٪ من المسار الكامل". */
+export function milestoneName(locale: Locale, threshold: number): ReactNode {
+  const t = achievementsText[locale];
+  return createElement(
+    Fragment,
+    null,
+    t.milestoneBefore,
+    percentText(locale, threshold),
+    t.milestoneAfter,
+  );
+}
+
+/** The honest description of a milestone, with its threshold. */
+export function milestoneDescription(
+  locale: Locale,
+  threshold: number,
+): ReactNode {
+  const t = achievementsText[locale];
+  return createElement(
+    Fragment,
+    null,
+    t.milestoneDescriptionBefore,
+    percentText(locale, threshold),
+    t.milestoneDescriptionAfter,
+  );
+}
+
+/** "7-day streak" / "سلسلة ٧ أيام". */
+export function streakBadgeName(locale: Locale, days: number): ReactNode {
+  if (locale === 'en') return `${formatNumber(locale, days)}-day streak`;
+  return createElement(Fragment, null, 'سلسلة ', daysText(locale, days));
+}
+
+/** The day a milestone was first recorded, as a long date in the saved zone. */
+export function recordedDateText(
+  locale: Locale,
+  iso: string,
+  timeZone: string | null,
+): string {
+  return new Intl.DateTimeFormat(localeTag(locale), {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: resolveTimeZone(timeZone),
+  }).format(new Date(iso));
 }

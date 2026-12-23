@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { assignmentResultsSchema } from './assignment-results.js';
 import { contentKeySchema, contentTitleSchema } from './content-registry.js';
 
 export const assignmentKeySchema = contentKeySchema;
@@ -136,6 +137,9 @@ export const assignmentResponseSchema = z
       .refine((group) => group.lastLesson >= group.firstLesson)
       .nullable(),
     latestSubmission: submissionSchema.nullable(),
+    // #41 41b: the learner's check and review results; null when they could
+    // not be read, absent from an older API.
+    results: assignmentResultsSchema.nullable().optional(),
   })
   .strict();
 export type AssignmentResponse = z.infer<typeof assignmentResponseSchema>;

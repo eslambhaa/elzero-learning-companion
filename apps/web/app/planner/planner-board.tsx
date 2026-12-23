@@ -1,58 +1,79 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { Card, StatusBadge } from '@elzero/ui';
+import { AppIcon, Card, StatusBadge } from '@elzero/ui';
 import {
   habitsConfig,
+  streakConfig,
   timeZoneSchema,
   type EtaResponse,
   type PlanResponse,
-  type ReviewQueueResponse,
+  type PlannerDay,
+  type ReviewScheduleResponse,
   type StudyTodayResponse,
+  type WeekResponse,
   type WeeklySummaryResponse,
 } from '@elzero/shared';
 import type { ApiResult } from '../api-preferences';
 import type { StudyResult } from '../api-client';
 import { continueHref, habitsText } from '../habits-view';
 import { lessonHref, localizedTitle } from '../lesson-player';
+import { PartialBanner } from '../partial-banner';
 import type { Locale } from '../preferences';
 import {
   BookIcon,
   CalendarIcon,
   ChartIcon,
+  ClockIcon,
   RefreshIcon,
 } from '../roadmap/roadmap-icons';
 import { CardFailed, CardHead } from '../track-cards';
 import {
+  carriedText,
+  dayMinutesText,
+  dayNumberText,
   daysText,
+  doneText,
+  dueText,
   durationText,
-  flaggedDateText,
   formatNumber,
   formatPace,
+  graceText,
   itemsText,
   lessonsText,
   minutesText,
   planItemText,
+  plannedText,
   plannerText,
+  reviewStepText,
+  stepsText,
   tasksText,
+  weekdayText,
   weeksText,
 } from './planner-copy';
+import { ReviewActions, ReviewNotices } from './review-actions';
+import { WeekPlanForm } from './week-plan-form';
 
 // The planner page (#84b, Figma Planner frames). A server module: the page
 // fetches every result and this board only renders them; the focus timer is
 // the client island passed in as `timer`. Each card handles its own result,
-// so one failed request never blanks another card. Nothing is simulated: no
-// week grid, no countdown, no due label, no projected date, nothing verified.
+// so one failed request never blanks another card. Nothing is simulated: the
+// week plan (#84c) shows the API's own days and carry-over, the review list
+// the API's own due dates; no countdown, no projected date, nothing verified.
+// The week plan form and the review actions are client islands that write
+// through ./actions only.
 
 type Today = StudyResult<StudyTodayResponse>;
 type Eta = ApiResult<EtaResponse>;
 type Plan = ApiResult<PlanResponse>;
-type Review = ApiResult<ReviewQueueResponse>;
+type Review = ApiResult<ReviewScheduleResponse>;
 type Week = ApiResult<WeeklySummaryResponse>;
+type WeekPlan = ApiResult<WeekResponse>;
 
 const signInHref = `/login?next=${encodeURIComponent('/planner')}`;
 const planId = 'planner-plan-title';
 const reviewId = 'planner-review-title';
 const weekId = 'planner-week-title';
+const weekPlanId = 'planner-week-plan-title';
 const has = (record: Record<string, number>, key: string) =>
   Object.prototype.hasOwnProperty.call(record, key);
 /** True only when a valid zone is actually saved (UTC and GMT included). */
@@ -225,8 +246,55 @@ function PlanCard({
           ) : null}
         </>
       )}
-      <p className="hint">{t.weekly}</p>
     </Card>
+  );
+}
+
+function ReviewItem({
+  locale,
+  item,
+  today,
+  index,
+}: {
+  locale: Locale;
+  item: ReviewScheduleResponse['items'][number];
+  today: string;
+  index: number;
+}) {
+  const t = plannerText[locale];
+  const due = dueText(locale, today, item.dueOn);
+  return (
+    <li className="planner-review-item">
+      <div className="planner-item-text">
+        <h3>
+          <bdi>{item.title}</bdi>
+        </h3>
+        <p className="planner-review-due">
+          <StatusBadge tone={due.tone}>{due.text}</StatusBadge>
+        </p>
+        {item.step > 0 && (
+          <p className="hint">{reviewStepText(locale, item.step)}</p>
+        )}
+      </div>
+      <Link
+        className="dashboard-pill dashboard-pill-outlined"
+        href={lessonHref(item.lessonKey)}
+      >
+        {t.openLesson}
+        <span className="visually-hidden">
+          : <bdi>{item.title}</bdi>
+        </span>
+      </Link>
+      <ReviewActions
+        locale={locale}
+        lessonKey={item.lessonKey}
+        title={item.title}
+        step={item.step}
+        dueOn={item.dueOn}
+        today={today}
+        index={index}
+      />
+    </li>
   );
 }
 
@@ -249,63 +317,175 @@ function ReviewCard({
       className="habits-card planner-review"
       aria-labelledby={reviewId}
     >
-      <CardHead
-        id={reviewId}
-        icon={<RefreshIcon />}
-        title={habitsText[locale].reviewTitle}
-      >
+      <CardHead id={reviewId} icon={<RefreshIcon />} title={t.reviewTitle}>
         {items.length > 0 && (
           <StatusBadge tone="neutral">
             {lessonsText(locale, items.length)}
           </StatusBadge>
         )}
       </CardHead>
-      {!review.ok ? (
-        <CardFailed result={review} locale={locale} />
-      ) : items.length === 0 ? (
-        <p className="hint">{habitsText[locale].reviewEmpty}</p>
-      ) : (
+      <ReviewNotices locale={locale}>
+        {!review.ok ? (
+          <CardFailed result={review} locale={locale} />
+        ) : items.length === 0 ? (
+          <p className="hint">{habitsText[locale].reviewEmpty}</p>
+        ) : (
+          <>
+            <ul className="planner-review-list">
+              {items.map((item, index) => (
+                <ReviewItem
+                  key={item.lessonKey}
+                  locale={locale}
+                  item={item}
+                  today={review.data.today}
+                  index={index}
+                />
+              ))}
+            </ul>
+            <p className="hint">{stepsText(locale)}</p>
+            {items.length === habitsConfig.reviewQueueLimit && (
+              <p className="hint">
+                {t.limitBefore}
+                <bdi>{formatNumber(locale, items.length)}</bdi>
+                {t.limitAfter}
+              </p>
+            )}
+            {timeZoneFailed ? (
+              <p className="hint">{t.utcUnread}</p>
+            ) : (
+              !savedZone(timeZone) && <p className="hint">{t.utc}</p>
+            )}
+          </>
+        )}
+      </ReviewNotices>
+    </Card>
+  );
+}
+
+/** One day of the week plan (A23). Icons are decorative; text carries it. */
+function DayTile({
+  locale,
+  day,
+  today,
+  noPlan,
+}: {
+  locale: Locale;
+  day: PlannerDay;
+  today: string;
+  noPlan: boolean;
+}) {
+  const t = plannerText[locale];
+  const isToday = day.date === today;
+  const future = day.date > today;
+  const planned = day.plannedMinutes;
+  const suggested = day.suggestedMinutes;
+  const target = isToday || future ? (suggested ?? planned) : planned;
+  const carried =
+    planned !== null && suggested !== null && suggested > planned
+      ? suggested - planned
+      : 0;
+  return (
+    <li
+      className={isToday ? 'planner-day planner-day-today' : 'planner-day'}
+      aria-current={isToday ? 'date' : undefined}
+    >
+      <div className="planner-day-head">
+        <p className="planner-day-name">
+          {weekdayText(locale, day.date, 'short')}{' '}
+          <bdi>{dayNumberText(locale, day.date)}</bdi>
+        </p>
+        {isToday && <span className="planner-day-tag">{t.todayTag}</span>}
+      </div>
+      {!noPlan && (
         <>
-          <ul className="planner-review-list">
-            {items.map((item) => (
-              <li className="planner-review-item" key={item.lessonKey}>
-                <div className="planner-item-text">
-                  <h3>
-                    <bdi>{item.title}</bdi>
-                  </h3>
-                  <p className="hint">
-                    {t.flagged}
-                    <time dateTime={item.updatedAt}>
-                      {flaggedDateText(locale, item.updatedAt, timeZone)}
-                    </time>
-                  </p>
-                </div>
-                <Link
-                  className="dashboard-pill dashboard-pill-outlined"
-                  href={lessonHref(item.lessonKey)}
-                >
-                  {t.openLesson}
-                  <span className="visually-hidden">
-                    : <bdi>{item.title}</bdi>
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-          {items.length === habitsConfig.reviewQueueLimit && (
-            <p className="hint">
-              {t.limitBefore}
-              <bdi>{formatNumber(locale, items.length)}</bdi>
-              {t.limitAfter}
-            </p>
-          )}
-          {timeZoneFailed ? (
-            <p className="hint">{t.utcUnread}</p>
-          ) : (
-            !savedZone(timeZone) && <p className="hint">{t.utc}</p>
+          <p className="planner-day-minutes">
+            {future
+              ? target === null
+                ? t.noPlanDay
+                : plannedText(locale, target)
+              : dayMinutesText(locale, day.focusMinutes, target)}
+          </p>
+          {carried > 0 && (
+            <p className="planner-day-carry">{carriedText(locale, carried)}</p>
           )}
         </>
       )}
+      {!future && (
+        <p className="planner-day-done">
+          {doneText(locale, day.completedItems)}
+        </p>
+      )}
+      {day.streak === 'counted' && (
+        <p className="planner-day-streak">
+          <AppIcon name="check" size={16} />
+          <span className="visually-hidden">{t.counted}</span>
+        </p>
+      )}
+      {day.streak === 'grace' && (
+        <p className="planner-day-streak">
+          <ClockIcon />
+          <span>{graceText(locale, streakConfig.graceHours)}</span>
+        </p>
+      )}
+    </li>
+  );
+}
+
+/** The week plan card (A22 to A24), under the timer in the main column. */
+function WeekPlanCard({
+  locale,
+  weekPlan,
+}: {
+  locale: Locale;
+  weekPlan: WeekPlan;
+}) {
+  const t = plannerText[locale];
+  if (!weekPlan.ok)
+    return (
+      <Card
+        tone="outlined"
+        className="habits-card planner-week-plan"
+        aria-labelledby={weekPlanId}
+      >
+        <CardHead
+          id={weekPlanId}
+          icon={<CalendarIcon />}
+          title={t.weekPlanTitle}
+        />
+        <CardFailed result={weekPlan} locale={locale} />
+      </Card>
+    );
+  const data = weekPlan.data;
+  const noPlan = data.plan === 'none';
+  return (
+    <Card
+      tone="outlined"
+      className="habits-card planner-week-plan"
+      aria-labelledby={weekPlanId}
+    >
+      <WeekPlanForm
+        locale={locale}
+        titleId={weekPlanId}
+        icon={<CalendarIcon />}
+        week={data}
+      >
+        <ol className="planner-days">
+          {data.days.map((day) => (
+            <DayTile
+              key={day.date}
+              locale={locale}
+              day={day}
+              today={data.today}
+              noPlan={noPlan}
+            />
+          ))}
+        </ol>
+        <p className="hint">{t.weekNote}</p>
+        {data.plan === 'daily_goal' && (
+          <p className="hint">{t.dailyGoalNote}</p>
+        )}
+        {noPlan && <p className="hint">{t.nonePrompt}</p>}
+      </WeekPlanForm>
     </Card>
   );
 }
@@ -374,9 +554,11 @@ export function PlannerBoard({
   plan,
   review,
   week,
+  weekPlan,
   timeZone,
   timeZoneFailed = false,
   timer,
+  retry = false,
 }: {
   locale: Locale;
   today: Today;
@@ -384,18 +566,24 @@ export function PlannerBoard({
   plan: Plan;
   review: Review;
   week: Week;
+  /** The week plan and its days (#84c). */
+  weekPlan: WeekPlan;
   /** The saved zone, or null when none is saved or the read failed. */
   timeZone: string | null;
   /** True when the saved preferences could not be read. */
   timeZoneFailed?: boolean;
   timer: ReactNode;
+  /** Some cards failed while the server answered others (183c). */
+  retry?: boolean;
 }) {
   return (
     <section className="page-content planner-page">
       <PlannerHeader locale={locale} eta={eta} />
+      {retry ? <PartialBanner locale={locale} /> : null}
       <div className="planner-layout">
         <div className="planner-main">
           {timer}
+          <WeekPlanCard locale={locale} weekPlan={weekPlan} />
           <PlanCard locale={locale} plan={plan} today={today} />
         </div>
         <div className="planner-side">

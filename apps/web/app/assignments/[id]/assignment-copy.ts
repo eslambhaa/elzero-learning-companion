@@ -1,4 +1,4 @@
-import { resolveTimeZone } from '@elzero/shared';
+import { browserCheckOffered, resolveTimeZone } from '@elzero/shared';
 import type { SubmissionError } from '../../api-client';
 import type { Locale } from '../../preferences';
 
@@ -46,7 +46,57 @@ export const assignmentText = {
       notVerified:
         'A GitHub link is never verified automatically, and a submission alone is not a pass.',
       noResults:
-        'Check and manual review results are not shown on this page yet.',
+        'Your link goes to a human reviewer. Check and review results are not shown on this page yet.',
+    },
+    review: {
+      title: 'Human review',
+      text: 'This course has no automatic check here. A human reviewer reviews your link.',
+    },
+    group: {
+      title: 'Assignments in this group',
+    },
+    // The learner's check and review results (#41 41b). A browser check is
+    // unverified feedback; only the human review decides.
+    results: {
+      title: 'Check and review results',
+      failed:
+        'Your check and review results could not be loaded right now. Reload the page later.',
+      check: {
+        title: 'Browser check',
+        unverified:
+          'Unverified feedback from your browser: it never passes the assignment. A human reviewer decides.',
+        none: 'No browser check has run on your latest submission yet.',
+        running:
+          'Your last check has not finished. Run it again from the check on this page.',
+        met: 'Your last check met every criterion it checks.',
+        notMet: 'Your last check found criteria that are not met yet.',
+        stopped:
+          'Your last check stopped after several tries and went to a human reviewer.',
+        criterionMet: 'Met',
+        criterionNotMet: 'Not met',
+        checkedOn: (date: string) => `Checked on ${date}`,
+      },
+      review: {
+        title: 'Human review',
+        none: 'No human review has started for this assignment yet.',
+        waiting: (hours: string) =>
+          `Waiting for a reviewer. The target is a reply within ${hours} hours.`,
+        audit: 'A reviewer scored your work and is finishing the review.',
+        pass: 'Your submission reached the pass mark in the human review.',
+        fail: 'Below the pass mark for now. Read the feedback, improve your work and submit again.',
+        total: (total: string, max: string) => `Score: ${total} / ${max}`,
+        threshold: (points: string) => `A pass needs ${points} or more.`,
+        points: (got: string, max: string) => `${got} / ${max}`,
+        feedback: "Reviewer's feedback",
+        appeal: 'This is a second, independent review that you asked for.',
+        finalizedOn: (date: string) => `Reviewed on ${date}`,
+        criteria: {
+          correctness: 'Correctness',
+          structure_semantics: 'Structure and semantics',
+          styling_responsive: 'Styling and responsiveness',
+          code_quality: 'Code quality',
+        },
+      },
     },
     form: {
       title: 'Submit a GitHub link',
@@ -63,7 +113,7 @@ export const assignmentText = {
       invalid:
         'Enter a GitHub repository link that starts with https://github.com/.',
       accessUnknown:
-        'This stage cannot take submissions yet because its unlock rules have not been reviewed. Your link was not saved.',
+        'This stage cannot take your link right now. Your link was not saved.',
       locked: 'Complete the earlier stages first. Your link was not saved.',
       notFound: 'This assignment was not found. Your link was not saved.',
       rateLimited: 'Too many submissions for now. Try again later.',
@@ -73,6 +123,10 @@ export const assignmentText = {
         'Could not reach the service. Check your connection, then try again. Your link is not saved yet.',
       failed: 'Something went wrong. Try again.',
     },
+    // The waking panel's "couldn't load" line (183c).
+    loadFailedTitle: "This assignment couldn't load",
+    loadFailedBody:
+      'The server answered, but this assignment could not be loaded. Try again in a moment.',
   },
   ar: {
     title: 'التكليف',
@@ -103,7 +157,53 @@ export const assignmentText = {
       link: 'الرابط',
       submittedOn: 'تاريخ التسليم',
       notVerified: 'رابط GitHub لا يُوثَّق تلقائيًا، والتسليم وحده ليس نجاحًا.',
-      noResults: 'نتائج الفحص والمراجعة اليدوية لا تظهر في هذه الصفحة بعد.',
+      noResults:
+        'يذهب رابطك إلى مراجع بشري. نتائج الفحص والمراجعة لا تظهر في هذه الصفحة بعد.',
+    },
+    review: {
+      title: 'مراجعة بشرية',
+      text: 'لا يوجد فحص آلي لهذا المسار هنا. يراجع رابطك مراجع بشري.',
+    },
+    group: {
+      title: 'تكليفات هذه المجموعة',
+    },
+    results: {
+      title: 'نتائج الفحص والمراجعة',
+      failed: 'تعذّر تحميل نتائج الفحص والمراجعة الآن. أعد تحميل الصفحة لاحقًا.',
+      check: {
+        title: 'فحص المتصفح',
+        unverified:
+          'ملاحظات غير موثّقة من متصفحك: لا تعني نجاح التكليف أبدًا. القرار لمراجع بشري.',
+        none: 'لم يُجرَ فحص في المتصفح على آخر تسليم لك بعد.',
+        running: 'لم ينتهِ فحصك الأخير. أعد تشغيله من الفحص في هذه الصفحة.',
+        met: 'حقّق فحصك الأخير كل المعايير التي يفحصها.',
+        notMet: 'وجد فحصك الأخير معايير لم تتحقق بعد.',
+        stopped: 'توقّف فحصك الأخير بعد عدة محاولات وذهب إلى مراجع بشري.',
+        criterionMet: 'متحقّق',
+        criterionNotMet: 'غير متحقّق',
+        checkedOn: (date: string) => `تاريخ الفحص: ${date}`,
+      },
+      review: {
+        title: 'المراجعة البشرية',
+        none: 'لم تبدأ مراجعة بشرية لهذا التكليف بعد.',
+        waiting: (hours: string) =>
+          `في انتظار مراجع. الهدف أن يصلك الرد خلال ${hours} ساعة.`,
+        audit: 'قيّم المراجع عملك ويُنهي المراجعة الآن.',
+        pass: 'نجح تسليمك في المراجعة البشرية.',
+        fail: 'لم ينجح بعد. اقرأ الملاحظات وحسّن عملك ثم سلّم مرة أخرى.',
+        total: (total: string, max: string) => `الدرجة: ${total} من ${max}`,
+        threshold: (points: string) => `النجاح يحتاج ${points} أو أكثر.`,
+        points: (got: string, max: string) => `${got} من ${max}`,
+        feedback: 'ملاحظات المراجع',
+        appeal: 'هذه مراجعة ثانية مستقلة طلبتها.',
+        finalizedOn: (date: string) => `تاريخ المراجعة: ${date}`,
+        criteria: {
+          correctness: 'صحة الحل',
+          structure_semantics: 'البنية ودلالة العناصر',
+          styling_responsive: 'التنسيق والتجاوب',
+          code_quality: 'جودة الكود',
+        },
+      },
     },
     form: {
       title: 'تسليم رابط GitHub',
@@ -118,8 +218,7 @@ export const assignmentText = {
     outcomes: {
       saved: 'حُفظ رابطك كتسليم غير موثّق.',
       invalid: 'أدخل رابط مستودع على GitHub يبدأ بـ https://github.com/.',
-      accessUnknown:
-        'لا تستقبل هذه المرحلة تسليمات بعد، لأن شروط فتحها لم تُراجع. لم يُحفظ رابطك.',
+      accessUnknown: 'لا تستقبل هذه المرحلة رابطك الآن. لم يُحفظ رابطك.',
       locked: 'أكمل المراحل السابقة أولًا. لم يُحفظ رابطك.',
       notFound: 'لم يُعثر على هذا التكليف. لم يُحفظ رابطك.',
       rateLimited: 'عدد التسليمات كبير الآن. حاول لاحقًا.',
@@ -129,6 +228,9 @@ export const assignmentText = {
         'تعذّر الوصول إلى الخدمة. تحقّق من اتصالك ثم حاول مرة أخرى. لم يُحفظ رابطك بعد.',
       failed: 'حدث خطأ ما. حاول مرة أخرى.',
     },
+    loadFailedTitle: 'تعذّر تحميل هذا التكليف',
+    loadFailedBody:
+      'استجاب الخادم، لكن تعذّر تحميل هذا التكليف. حاول مرة أخرى بعد قليل.',
   },
 } satisfies Record<Locale, unknown>;
 
@@ -185,4 +287,18 @@ export function keepSubmissionKey(
   sameValue: boolean,
 ): boolean {
   return sameValue && (lastError === 'unavailable' || lastError === 'failed');
+}
+
+/**
+ * Whether the page shows the browser check runner (#41, S4): only for the
+ * HTML and CSS courses, whose generic criteria it checks, or for a key with
+ * its own check definition (the local smoke fixture, #125 JavaScript). Other
+ * courses get a human-review note instead. The API refuses a check job by
+ * the same shared rule (#41 41b).
+ */
+export function hasBrowserCheck(
+  courseKey: string,
+  assignmentKey: string,
+): boolean {
+  return browserCheckOffered(courseKey, assignmentKey);
 }

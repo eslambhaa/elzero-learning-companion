@@ -468,11 +468,20 @@ test('AC1: journal has 0030_audit_uuid_ids once, right after 0029_analytics, fol
     32: '0032_code_drafts',
     33: '0033_certificate_public_links',
     34: '0034_lesson_read_ids',
+    35: '0035_content_removal', // admin-unpublish
+    36: '0036_assignment_review',
+    37: '0037_friend_challenges',
+    38: '0038_planner_schedule',
+    39: '0039_project_showcase',
+    40: '0040_placement_practical',
+    41: '0041_code_drafts_script',
+    42: '0042_assignment_results',
+    43: '0043_public_sequence_grants',
   };
   const later = entries.filter((e) => e.idx > entry.idx);
   assert.ok(
     later.every((e) => following[e.idx] === e.tag),
-    'only 0031_idempotency_key_retention, 0032_code_drafts, 0033_certificate_public_links and 0034_lesson_read_ids come after 0030',
+    'only 0031_idempotency_key_retention, 0032_code_drafts, 0033_certificate_public_links, 0034_lesson_read_ids, 0035_content_removal, 0036_assignment_review, 0037_friend_challenges, 0038_planner_schedule, 0039_project_showcase, 0040_placement_practical, 0041_code_drafts_script, 0042_assignment_results and 0043_public_sequence_grants come after 0030',
   );
   assert.equal(
     entries.find((e) => e.idx === 29)?.tag,

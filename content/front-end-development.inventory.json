@@ -10,7 +10,7 @@
   "snapshot": {
     "snapshotOn": "2026-11-21",
     "courseCount": 8,
-    "lessonCount": 437,
+    "lessonCount": 501,
     "assignmentCount": 461
   },
   "courses": [
@@ -10129,13 +10129,19 @@
       "position": 5,
       "titleEn": "Reactjs",
       "sourceLabel": "main",
-      "lessonCount": 20,
+      "lessonCount": 84,
       "assignmentCount": 8,
       "sources": [
         {
           "url": "https://elzero.org/courses/reactjs",
           "sourceName": "Elzero Web School",
           "retrievedOn": "2026-11-21",
+          "attributionNote": null
+        },
+        {
+          "url": "https://www.youtube.com/playlist?list=PLOORLoXkJA58",
+          "sourceName": "YouTube",
+          "retrievedOn": "2026-12-23",
           "attributionNote": null
         }
       ],
@@ -10598,6 +10604,966 @@
               "url": "https://elzero.org/courses/reactjs/conditional-rendering",
               "sourceName": "Elzero Web School",
               "retrievedOn": "2026-11-21",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-21",
+          "kind": "lesson",
+          "position": 29,
+          "titleEn": null,
+          "titleAr": "إظهار وإخفاء المحتوى",
+          "sources": [
+            {
+              "url": "https://www.youtube.com/watch?v=C9XB0IMEX8k&list=PLOORLoXkJA58",
+              "sourceName": "YouTube",
+              "retrievedOn": "2026-12-23",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-22",
+          "kind": "lesson",
+          "position": 30,
+          "titleEn": null,
+          "titleAr": "تحسين كروت الكورسات",
+          "sources": [
+            {
+              "url": "https://www.youtube.com/watch?v=7AiSw-hx9ZQ&list=PLOORLoXkJA58",
+              "sourceName": "YouTube",
+              "retrievedOn": "2026-12-23",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-23",
+          "kind": "lesson",
+          "position": 31,
+          "titleEn": null,
+          "titleAr": "فصل بيانات الكورسات",
+          "sources": [
+            {
+              "url": "https://www.youtube.com/watch?v=SdIhu8ZpU0w&list=PLOORLoXkJA58",
+              "sourceName": "YouTube",
+              "retrievedOn": "2026-12-23",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-24",
+          "kind": "lesson",
+          "position": 32,
+          "titleEn": null,
+          "titleAr": "عرض الكورسات بإستخدام Map",
+          "sources": [
+            {
+              "url": "https://www.youtube.com/watch?v=Tf-qRGX6bS4&list=PLOORLoXkJA58",
+              "sourceName": "YouTube",
+              "retrievedOn": "2026-12-23",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-25",
+          "kind": "lesson",
+          "position": 33,
+          "titleEn": null,
+          "titleAr": "فهم مفاتيح القوائم",
+          "sources": [
+            {
+              "url": "https://www.youtube.com/watch?v=gSRMzXQBqvI&list=PLOORLoXkJA58",
+              "sourceName": "YouTube",
+              "retrievedOn": "2026-12-23",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-26",
+          "kind": "lesson",
+          "position": 34,
+          "titleEn": null,
+          "titleAr": "فلترة الكورسات",
+          "sources": [
+            {
+              "url": "https://www.youtube.com/watch?v=f6juP1NV23I&list=PLOORLoXkJA58",
+              "sourceName": "YouTube",
+              "retrievedOn": "2026-12-23",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-27",
+          "kind": "lesson",
+          "position": 35,
+          "titleEn": null,
+          "titleAr": "التعامل مع البيانات الفارغة",
+          "sources": [
+            {
+              "url": "https://www.youtube.com/watch?v=RPUt1jhXrm4&list=PLOORLoXkJA58",
+              "sourceName": "YouTube",
+              "retrievedOn": "2026-12-23",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-28",
+          "kind": "lesson",
+          "position": 36,
+          "titleEn": null,
+          "titleAr": "إنشاء مكون الإحصاءات",
+          "sources": [
+            {
+              "url": "https://www.youtube.com/watch?v=pjVTmmIpb_I&list=PLOORLoXkJA58",
+              "sourceName": "YouTube",
+              "retrievedOn": "2026-12-23",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-29",
+          "kind": "lesson",
+          "position": 37,
+          "titleEn": null,
+          "titleAr": "مقدمة عن الأحداث",
+          "sources": [
+            {
+              "url": "https://www.youtube.com/watch?v=AZDtlbnkbFI&list=PLOORLoXkJA58",
+              "sourceName": "YouTube",
+              "retrievedOn": "2026-12-23",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-30",
+          "kind": "lesson",
+          "position": 38,
+          "titleEn": null,
+          "titleAr": "تمرير بيانات لمعالجات الأحداث",
+          "sources": [
+            {
+              "url": "https://www.youtube.com/watch?v=ehRNEYZSbdk&list=PLOORLoXkJA58",
+              "sourceName": "YouTube",
+              "retrievedOn": "2026-12-23",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-31",
+          "kind": "lesson",
+          "position": 39,
+          "titleEn": null,
+          "titleAr": "فهم كائن الحدث",
+          "sources": [
+            {
+              "url": "https://www.youtube.com/watch?v=EFwc9fDexLw&list=PLOORLoXkJA58",
+              "sourceName": "YouTube",
+              "retrievedOn": "2026-12-23",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-32",
+          "kind": "lesson",
+          "position": 40,
+          "titleEn": null,
+          "titleAr": "إنتشار الأحداث",
+          "sources": [
+            {
+              "url": "https://www.youtube.com/watch?v=DLN7diHRud0&list=PLOORLoXkJA58",
+              "sourceName": "YouTube",
+              "retrievedOn": "2026-12-23",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-33",
+          "kind": "lesson",
+          "position": 41,
+          "titleEn": null,
+          "titleAr": "ماهي ال State ؟",
+          "sources": [
+            {
+              "url": "https://www.youtube.com/watch?v=ywmqJ5QZ5N4&list=PLOORLoXkJA58",
+              "sourceName": "YouTube",
+              "retrievedOn": "2026-12-23",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-34",
+          "kind": "lesson",
+          "position": 42,
+          "titleEn": null,
+          "titleAr": "إنشاء عداد بإستخدام UseState Hook",
+          "sources": [
+            {
+              "url": "https://www.youtube.com/watch?v=TtC0m3eL7GY&list=PLOORLoXkJA58",
+              "sourceName": "YouTube",
+              "retrievedOn": "2026-12-23",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-35",
+          "kind": "lesson",
+          "position": 43,
+          "titleEn": null,
+          "titleAr": "إظهار وإخفاء العداد بإستخدام State",
+          "sources": [
+            {
+              "url": "https://www.youtube.com/watch?v=Iaip7xVczWY&list=PLOORLoXkJA58",
+              "sourceName": "YouTube",
+              "retrievedOn": "2026-12-23",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-36",
+          "kind": "lesson",
+          "position": 44,
+          "titleEn": null,
+          "titleAr": "إظهار وإخفاء وصف الكورس بإستخدام State",
+          "sources": [
+            {
+              "url": "https://www.youtube.com/watch?v=3tZ0L758Fl8&list=PLOORLoXkJA58",
+              "sourceName": "YouTube",
+              "retrievedOn": "2026-12-23",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-37",
+          "kind": "lesson",
+          "position": 45,
+          "titleEn": null,
+          "titleAr": "تغيير التنسيقات حسب ال State",
+          "sources": [
+            {
+              "url": "https://www.youtube.com/watch?v=a0yvIwUbiBY&list=PLOORLoXkJA58",
+              "sourceName": "YouTube",
+              "retrievedOn": "2026-12-23",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-38",
+          "kind": "lesson",
+          "position": 46,
+          "titleEn": null,
+          "titleAr": "تصفير العداد وتحديد حدوده بإستخدام ال State",
+          "sources": [
+            {
+              "url": "https://www.youtube.com/watch?v=nVdDpa73HA4&list=PLOORLoXkJA58",
+              "sourceName": "YouTube",
+              "retrievedOn": "2026-12-23",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-39",
+          "kind": "lesson",
+          "position": 47,
+          "titleEn": null,
+          "titleAr": "تحديث النص بإستخدام ال State",
+          "sources": [
+            {
+              "url": "https://www.youtube.com/watch?v=G6u_ucK9PfQ&list=PLOORLoXkJA58",
+              "sourceName": "YouTube",
+              "retrievedOn": "2026-12-23",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-40",
+          "kind": "lesson",
+          "position": 48,
+          "titleEn": null,
+          "titleAr": "البحث وفلترة الكورسات بإستخدام ال State",
+          "sources": [
+            {
+              "url": "https://www.youtube.com/watch?v=W8Op0sWshWk&list=PLOORLoXkJA58",
+              "sourceName": "YouTube",
+              "retrievedOn": "2026-12-23",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-41",
+          "kind": "lesson",
+          "position": 49,
+          "titleEn": null,
+          "titleAr": "فلترة الكورسات حسب النوع والسعر",
+          "sources": [
+            {
+              "url": "https://www.youtube.com/watch?v=_pCZM2kwuW0&list=PLOORLoXkJA58",
+              "sourceName": "YouTube",
+              "retrievedOn": "2026-12-23",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-42",
+          "kind": "lesson",
+          "position": 50,
+          "titleEn": null,
+          "titleAr": "فلترة الكورسات المميزة بإستخدام ال CheckBox",
+          "sources": [
+            {
+              "url": "https://www.youtube.com/watch?v=x3yOW8o0f3U&list=PLOORLoXkJA58",
+              "sourceName": "YouTube",
+              "retrievedOn": "2026-12-23",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-43",
+          "kind": "lesson",
+          "position": 51,
+          "titleEn": null,
+          "titleAr": "دمج فلاتر الكورسات",
+          "sources": [
+            {
+              "url": "https://www.youtube.com/watch?v=0l34u8su4MY&list=PLOORLoXkJA58",
+              "sourceName": "YouTube",
+              "retrievedOn": "2026-12-23",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-44",
+          "kind": "lesson",
+          "position": 52,
+          "titleEn": null,
+          "titleAr": "إعادة تعيين فلاتر الكورسات",
+          "sources": [
+            {
+              "url": "https://www.youtube.com/watch?v=rZa8sfNb6gQ&list=PLOORLoXkJA58",
+              "sourceName": "YouTube",
+              "retrievedOn": "2026-12-23",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-45",
+          "kind": "lesson",
+          "position": 53,
+          "titleEn": null,
+          "titleAr": "إنشاء مكون فلاتر الكورسات",
+          "sources": [
+            {
+              "url": "https://www.youtube.com/watch?v=ntfYhw2jE38&list=PLOORLoXkJA58",
+              "sourceName": "YouTube",
+              "retrievedOn": "2026-12-23",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-46",
+          "kind": "lesson",
+          "position": 54,
+          "titleEn": null,
+          "titleAr": "مقدمة عن التوجيه وتجهيزه",
+          "sources": [
+            {
+              "url": "https://www.youtube.com/watch?v=DgS-WeSxoo0&list=PLOORLoXkJA58",
+              "sourceName": "YouTube",
+              "retrievedOn": "2026-12-23",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-47",
+          "kind": "lesson",
+          "position": 55,
+          "titleEn": null,
+          "titleAr": "إنشاء الصفحات وربطها بالمسارات",
+          "sources": [
+            {
+              "url": "https://www.youtube.com/watch?v=ujslUGKdhYk&list=PLOORLoXkJA58",
+              "sourceName": "YouTube",
+              "retrievedOn": "2026-12-23",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-48",
+          "kind": "lesson",
+          "position": 56,
+          "titleEn": null,
+          "titleAr": "نقل الكورسات لصفحة الكورسات",
+          "sources": [
+            {
+              "url": "https://www.youtube.com/watch?v=UvZI8V4CYQU&list=PLOORLoXkJA58",
+              "sourceName": "YouTube",
+              "retrievedOn": "2026-12-23",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-49",
+          "kind": "lesson",
+          "position": 57,
+          "titleEn": null,
+          "titleAr": "تنظيم تنسيقات الصفحة والمكونات",
+          "sources": [
+            {
+              "url": "https://www.youtube.com/watch?v=3abM1h0LgsA&list=PLOORLoXkJA58",
+              "sourceName": "YouTube",
+              "retrievedOn": "2026-12-23",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-50",
+          "kind": "lesson",
+          "position": 58,
+          "titleEn": null,
+          "titleAr": "تمييز رابط التنقل النشط",
+          "sources": [
+            {
+              "url": "https://www.youtube.com/watch?v=RmGCcUrJ8rg&list=PLOORLoXkJA58",
+              "sourceName": "YouTube",
+              "retrievedOn": "2026-12-23",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-51",
+          "kind": "lesson",
+          "position": 59,
+          "titleEn": null,
+          "titleAr": "إنشاء صفحة 404",
+          "sources": [
+            {
+              "url": "https://www.youtube.com/watch?v=hcuNhzI3w7E&list=PLOORLoXkJA58",
+              "sourceName": "YouTube",
+              "retrievedOn": "2026-12-23",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-52",
+          "kind": "lesson",
+          "position": 60,
+          "titleEn": null,
+          "titleAr": "إنشاء تخطيطات متعددة بإستخدام Outlet",
+          "sources": [
+            {
+              "url": "https://www.youtube.com/watch?v=oegzMtaMz8w&list=PLOORLoXkJA58",
+              "sourceName": "YouTube",
+              "retrievedOn": "2026-12-23",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-53",
+          "kind": "lesson",
+          "position": 61,
+          "titleEn": null,
+          "titleAr": "المسارات الدايناميكية ومعاملات الرابط",
+          "sources": [
+            {
+              "url": "https://www.youtube.com/watch?v=-ftWdzsY4C4&list=PLOORLoXkJA58",
+              "sourceName": "YouTube",
+              "retrievedOn": "2026-12-23",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-54",
+          "kind": "lesson",
+          "position": 62,
+          "titleEn": null,
+          "titleAr": "عرض تفاصيل الكورس حسب ال ID",
+          "sources": [
+            {
+              "url": "https://www.youtube.com/watch?v=G9DVQsgqXmc&list=PLOORLoXkJA58",
+              "sourceName": "YouTube",
+              "retrievedOn": "2026-12-23",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-55",
+          "kind": "lesson",
+          "position": 63,
+          "titleEn": null,
+          "titleAr": "التعامل مع الكورسات الغير موجودة",
+          "sources": [
+            {
+              "url": "https://www.youtube.com/watch?v=03kkJjvB1dM&list=PLOORLoXkJA58",
+              "sourceName": "YouTube",
+              "retrievedOn": "2026-12-23",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-56",
+          "kind": "lesson",
+          "position": 64,
+          "titleEn": null,
+          "titleAr": "التنقل بين الكورسات",
+          "sources": [
+            {
+              "url": "https://www.youtube.com/watch?v=tWWqMHnJb50&list=PLOORLoXkJA58",
+              "sourceName": "YouTube",
+              "retrievedOn": "2026-12-23",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-57",
+          "kind": "lesson",
+          "position": 65,
+          "titleEn": null,
+          "titleAr": "فهم useEffect والإعتماديات",
+          "sources": [
+            {
+              "url": "https://www.youtube.com/watch?v=rfhL2HGlUaQ&list=PLOORLoXkJA58",
+              "sourceName": "YouTube",
+              "retrievedOn": "2026-12-23",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-58",
+          "kind": "lesson",
+          "position": 66,
+          "titleEn": null,
+          "titleAr": "تطبيق عملي على ال useEffect",
+          "sources": [
+            {
+              "url": "https://www.youtube.com/watch?v=3zyupS5nGMk&list=PLOORLoXkJA58",
+              "sourceName": "YouTube",
+              "retrievedOn": "2026-12-23",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-59",
+          "kind": "lesson",
+          "position": 67,
+          "titleEn": null,
+          "titleAr": "عرض المستخدمين من بيانات محلية",
+          "sources": [
+            {
+              "url": "https://www.youtube.com/watch?v=f2EgDm6sCKY&list=PLOORLoXkJA58",
+              "sourceName": "YouTube",
+              "retrievedOn": "2026-12-23",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-60",
+          "kind": "lesson",
+          "position": 68,
+          "titleEn": null,
+          "titleAr": "جلب المستخدمين من API وهمي",
+          "sources": [
+            {
+              "url": "https://www.youtube.com/watch?v=LG_o3hMJqPY&list=PLOORLoXkJA58",
+              "sourceName": "YouTube",
+              "retrievedOn": "2026-12-23",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-61",
+          "kind": "lesson",
+          "position": 69,
+          "titleEn": "Show Loading State While Fetching",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://www.youtube.com/watch?v=e7U7HrG_6QU&list=PLOORLoXkJA58",
+              "sourceName": "YouTube",
+              "retrievedOn": "2026-12-23",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-62",
+          "kind": "lesson",
+          "position": 70,
+          "titleEn": "Handle Errors While Fetching",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://www.youtube.com/watch?v=FjGvKcqEwfo&list=PLOORLoXkJA58",
+              "sourceName": "YouTube",
+              "retrievedOn": "2026-12-23",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-63",
+          "kind": "lesson",
+          "position": 71,
+          "titleEn": "Handle Empty Users List",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://www.youtube.com/watch?v=_HOhJJyaj4E&list=PLOORLoXkJA58",
+              "sourceName": "YouTube",
+              "retrievedOn": "2026-12-23",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-64",
+          "kind": "lesson",
+          "position": 72,
+          "titleEn": "Create Login Form",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://www.youtube.com/watch?v=2mqOtmP2vYA&list=PLOORLoXkJA58",
+              "sourceName": "YouTube",
+              "retrievedOn": "2026-12-23",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-65",
+          "kind": "lesson",
+          "position": 73,
+          "titleEn": "Validate Login Form",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://www.youtube.com/watch?v=e-Vftd4R9Rs&list=PLOORLoXkJA58",
+              "sourceName": "YouTube",
+              "retrievedOn": "2026-12-23",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-66",
+          "kind": "lesson",
+          "position": 74,
+          "titleEn": "Send Login Data With POST",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://www.youtube.com/watch?v=sVEzsWaDf6k&list=PLOORLoXkJA58",
+              "sourceName": "YouTube",
+              "retrievedOn": "2026-12-23",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-67",
+          "kind": "lesson",
+          "position": 75,
+          "titleEn": "Handle Login Loading State",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://www.youtube.com/watch?v=BalH_JG-ARY&list=PLOORLoXkJA58",
+              "sourceName": "YouTube",
+              "retrievedOn": "2026-12-23",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-68",
+          "kind": "lesson",
+          "position": 76,
+          "titleEn": "Display Logged In User",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://www.youtube.com/watch?v=hN_iyNLQg-o&list=PLOORLoXkJA58",
+              "sourceName": "YouTube",
+              "retrievedOn": "2026-12-23",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-69",
+          "kind": "lesson",
+          "position": 77,
+          "titleEn": "Persist Login After Refresh",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://www.youtube.com/watch?v=H_RE2oIgL-M&list=PLOORLoXkJA58",
+              "sourceName": "YouTube",
+              "retrievedOn": "2026-12-23",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-70",
+          "kind": "lesson",
+          "position": 78,
+          "titleEn": "Handle Logout and Empty State Data",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://www.youtube.com/watch?v=lrYC0kTVWxo&list=PLOORLoXkJA58",
+              "sourceName": "YouTube",
+              "retrievedOn": "2026-12-23",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-71",
+          "kind": "lesson",
+          "position": 79,
+          "titleEn": "Lift User State To App",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://www.youtube.com/watch?v=FyLS7qEWX58&list=PLOORLoXkJA58",
+              "sourceName": "YouTube",
+              "retrievedOn": "2026-12-23",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-72",
+          "kind": "lesson",
+          "position": 80,
+          "titleEn": "Update Navbar Based On Login Status",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://www.youtube.com/watch?v=qwSf7FsOU0g&list=PLOORLoXkJA58",
+              "sourceName": "YouTube",
+              "retrievedOn": "2026-12-23",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-73",
+          "kind": "lesson",
+          "position": 81,
+          "titleEn": "Share User Data With Context",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://www.youtube.com/watch?v=wI1BpsYGevM&list=PLOORLoXkJA58",
+              "sourceName": "YouTube",
+              "retrievedOn": "2026-12-23",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-74",
+          "kind": "lesson",
+          "position": 82,
+          "titleEn": "Create Auth Provider Component",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://www.youtube.com/watch?v=MGv-e0LACIA&list=PLOORLoXkJA58",
+              "sourceName": "YouTube",
+              "retrievedOn": "2026-12-23",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-75",
+          "kind": "lesson",
+          "position": 83,
+          "titleEn": "Create UseAuth Custom Hook",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://www.youtube.com/watch?v=0OVO8k_TwJQ&list=PLOORLoXkJA58",
+              "sourceName": "YouTube",
+              "retrievedOn": "2026-12-23",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-76",
+          "kind": "lesson",
+          "position": 84,
+          "titleEn": "Move Login And Logout Logic To Provider",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://www.youtube.com/watch?v=KwEM5EmsmTo&list=PLOORLoXkJA58",
+              "sourceName": "YouTube",
+              "retrievedOn": "2026-12-23",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-77",
+          "kind": "lesson",
+          "position": 85,
+          "titleEn": "Create Protected Route",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://www.youtube.com/watch?v=nLyo5XNKdxw&list=PLOORLoXkJA58",
+              "sourceName": "YouTube",
+              "retrievedOn": "2026-12-23",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-78",
+          "kind": "lesson",
+          "position": 86,
+          "titleEn": "Redirect To Profile After Login",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://www.youtube.com/watch?v=cBwQhhIUJV8&list=PLOORLoXkJA58",
+              "sourceName": "YouTube",
+              "retrievedOn": "2026-12-23",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-79",
+          "kind": "lesson",
+          "position": 87,
+          "titleEn": "Return To Requested Page After Login",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://www.youtube.com/watch?v=GKSvSjA-cNQ&list=PLOORLoXkJA58",
+              "sourceName": "YouTube",
+              "retrievedOn": "2026-12-23",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-80",
+          "kind": "lesson",
+          "position": 88,
+          "titleEn": "Group Protected Routes",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://www.youtube.com/watch?v=TBpQFaOZvoA&list=PLOORLoXkJA58",
+              "sourceName": "YouTube",
+              "retrievedOn": "2026-12-23",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-81",
+          "kind": "lesson",
+          "position": 89,
+          "titleEn": "UseRef To Focus Form Inputs",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://www.youtube.com/watch?v=3Snk7umKh88&list=PLOORLoXkJA58",
+              "sourceName": "YouTube",
+              "retrievedOn": "2026-12-23",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-82",
+          "kind": "lesson",
+          "position": 90,
+          "titleEn": "Scroll To Element With UseRef",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://www.youtube.com/watch?v=sBOSACmZIZk&list=PLOORLoXkJA58",
+              "sourceName": "YouTube",
+              "retrievedOn": "2026-12-23",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-83",
+          "kind": "lesson",
+          "position": 91,
+          "titleEn": "Create UseDocumentTitle Custom Hook",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://www.youtube.com/watch?v=AxSsXgjksec&list=PLOORLoXkJA58",
+              "sourceName": "YouTube",
+              "retrievedOn": "2026-12-23",
+              "attributionNote": null
+            }
+          ]
+        },
+        {
+          "itemKey": "reactjs.lesson-84",
+          "kind": "lesson",
+          "position": 92,
+          "titleEn": "Improve Courses Search Experience",
+          "titleAr": null,
+          "sources": [
+            {
+              "url": "https://www.youtube.com/watch?v=0X6MydyGXAI&list=PLOORLoXkJA58",
+              "sourceName": "YouTube",
+              "retrievedOn": "2026-12-23",
               "attributionNote": null
             }
           ]

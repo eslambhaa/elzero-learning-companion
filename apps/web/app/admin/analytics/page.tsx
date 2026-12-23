@@ -2,6 +2,7 @@ import { analyticsConfig } from '@elzero/shared';
 import { getAdminAnalytics, getAdminMe } from '../../api-client';
 import { getPreferences } from '../../server-preferences';
 import { ActionsRefusal, refusalOf } from '../actions-refusal';
+import { adminWaking } from '../admin-waking';
 import { AdminNav } from '../admin-nav';
 import { adminAnalyticsCopy } from '../analytics-copy';
 import { adminCopy } from '../copy';
@@ -36,6 +37,8 @@ export default async function AdminAnalytics({
     getAdminAnalytics(weeks),
   ]);
   const t = adminAnalyticsCopy[locale];
+  const waking = await adminWaking(locale, t.title, [me, result]);
+  if (waking) return waking;
   const refusal =
     refusalOf(me) ??
     (!result.ok &&

@@ -8,13 +8,14 @@ import {
   getAdminMe,
   getContentAdmin,
   getContentDraft,
-  type AdminError,
+  type AdminReadError,
 } from '../api-client';
 import type { Locale } from '../preferences';
 import { getPreferences } from '../server-preferences';
 import { AdminActionForm } from './action-form';
+import { adminWaking } from './admin-waking';
 import { AdminNav } from './admin-nav';
-import { changeDraft } from './actions';
+import { changeDraft, removeContent } from './actions';
 import { ImportForm } from './import-form';
 import { adminCopy } from './copy';
 
@@ -31,7 +32,10 @@ export async function generateMetadata() {
   return { title: adminCopy[locale].title };
 }
 
-function ErrorMessage({ error, t }: { error: AdminError; t: Copy }) {
+// A read that did not reach the API, while another read did (so no waking
+// panel), says what a failed read says (183d).
+function ErrorMessage({ error: read, t }: { error: AdminReadError; t: Copy }) {
+  const error = read === 'unavailable' ? 'failed' : read;
   return (
     <p className="alert" role="alert">
       {t.errors[error]}{' '}
@@ -137,6 +141,9 @@ function Comparison({
   const { draft, baseline, baselineRevision, roles, reviewed } = detail;
   const stale =
     !reviewed && detail.events.some((event) => event.action === 'review');
+  const withdrawn =
+    draft.status === 'archived' &&
+    detail.events.some((event) => event.action === 'withdraw');
   return (
     <div className="admin-comparison">
       <Card
@@ -162,6 +169,7 @@ function Comparison({
         ) : (
           <p>{t.noBaseline}</p>
         )}
+        {withdrawn && <p>{t.withdrawnNote}</p>}
         {baseline?.legacy && <p className="alert">{t.legacy}</p>}
         {detail.incompleteCourses.length > 0 && (
           <p className="alert">
@@ -248,6 +256,40 @@ function Comparison({
                 </label>
               </AdminActionForm>
             )}
+            {roles.editor && (
+              <AdminActionForm
+                key={`discard/${draft.id}`}
+                action={removeContent.bind(null, 'discard', draft.id)}
+                locale={locale}
+                label={t.discard}
+              >
+                <label className="admin-confirm">
+                  <input
+                    type="checkbox"
+                    name="confirmed"
+                    value="yes"
+                    required
+                  />{' '}
+                  {t.confirmDiscard}
+                </label>
+              </AdminActionForm>
+            )}
+          </div>
+        )}
+        {draft.status === 'published' && roles.publisher && (
+          <div className="admin-decisions">
+            <AdminActionForm
+              key={`withdraw/${draft.id}`}
+              action={removeContent.bind(null, 'withdraw', draft.id)}
+              locale={locale}
+              label={t.withdraw}
+            >
+              <p>{t.withdrawNote}</p>
+              <label className="admin-confirm">
+                <input type="checkbox" name="confirmed" value="yes" required />{' '}
+                {t.confirmWithdraw}
+              </label>
+            </AdminActionForm>
           </div>
         )}
       </Card>
@@ -268,6 +310,8 @@ export default async function Admin({
     getAdminMe(),
   ]);
   const t = adminCopy[locale];
+  const waking = await adminWaking(locale, t.title, [result, me]);
+  if (waking) return waking;
   const selected = contentAdminTargetSchema.safeParse({ id: draft });
   const detail =
     result.ok && selected.success

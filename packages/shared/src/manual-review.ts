@@ -25,6 +25,7 @@ export const manualReviewReasonSchema = z.enum([
   'project_submission',
   'check_failed',
   'appeal',
+  'assignment_submission',
 ]);
 
 // Criterion key -> whole points. The database checks keys and ranges against

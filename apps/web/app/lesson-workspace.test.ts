@@ -698,7 +698,7 @@ requireHere.cache[supabaseServer] = {
       },
     }),
     getSignedIn: async () => session.value !== null,
-    getSignedInUserId: async () => null,
+    getSignedInUserId: async () => (session.value ? 'user-a' : null),
   },
 } as never;
 const revalidated: string[] = [];
@@ -909,17 +909,30 @@ test('AC12: no session or no API URL answers without a request; the read uses th
   assert.match(fn, /lessonProgressResponseSchema/);
 });
 
-type Mark = (lessonKey: unknown, attempt: unknown) => Promise<unknown>;
+type Mark = (
+  lessonKey: unknown,
+  attempt: unknown,
+  account?: unknown,
+  instance?: unknown,
+) => Promise<unknown>;
+// The lesson's instance as the read gave it (#187 item 3, job 187c).
+const INSTANCE = '0123456789abcdef0123456789abcdef';
+// Loaded lazily, after the supabase-server mock above (#187).
+const markOfUserA = async () =>
+  (await exported<(userId: string) => string>('./account-mark', 'accountMark'))(
+    'user-a',
+  );
 
 test('AC13: markLessonComplete records the lesson, returns completedAt and revalidates the lesson page', async () => {
   const mark = await exported<Mark>(
     './learn/[lesson]/actions',
     'markLessonComplete',
   );
+  const account = await markOfUserA();
   revalidated.length = 0;
   const { result, calls } = await withFetch(
     () => json(200, progressBody()),
-    () => mark('html.lesson-02', ATTEMPT),
+    () => mark('html.lesson-02', ATTEMPT, account, INSTANCE),
   );
   assert.deepEqual(result, {
     ok: true,
@@ -931,8 +944,12 @@ test('AC13: markLessonComplete records the lesson, returns completedAt and reval
     'http://api.test/v1/lessons/html.lesson-02/progress',
   );
   assert.equal(headerOf(calls[0]!.init, 'idempotency-key'), ATTEMPT);
-  // Only the status is sent: the API takes the user from the token.
-  assert.equal(calls[0]!.init.body, '{"status":"completed"}');
+  // Only the status and the lesson's instance are sent: the API takes the
+  // user from the token (187c).
+  assert.equal(
+    calls[0]!.init.body,
+    `{"status":"completed","instance":"${INSTANCE}"}`,
+  );
   assert.deepEqual(revalidated, ['/learn/html.lesson-02']);
 });
 
@@ -973,6 +990,7 @@ test('AC13: markLessonComplete passes errors through and revalidates nothing on 
     './learn/[lesson]/actions',
     'markLessonComplete',
   );
+  const account = await markOfUserA();
   revalidated.length = 0;
   for (const [status, error] of [
     [401, 'unauthenticated'],
@@ -984,7 +1002,7 @@ test('AC13: markLessonComplete passes errors through and revalidates nothing on 
   ] as const) {
     const { result } = await withFetch(
       () => problem(status, 'code'),
-      () => mark('html.lesson-02', ATTEMPT),
+      () => mark('html.lesson-02', ATTEMPT, account),
     );
     assert.deepEqual(result, { ok: false, error }, String(status));
   }
@@ -992,7 +1010,7 @@ test('AC13: markLessonComplete passes errors through and revalidates nothing on 
     () => {
       throw new TypeError('fetch failed');
     },
-    () => mark('html.lesson-02', ATTEMPT),
+    () => mark('html.lesson-02', ATTEMPT, account),
   );
   assert.deepEqual(offline, { ok: false, error: 'unavailable' });
   assert.deepEqual(revalidated, []);

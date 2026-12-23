@@ -8,6 +8,7 @@ import * as React from 'react';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { AppRouterContext } from 'next/dist/shared/lib/app-router-context.shared-runtime';
+import { certificatePrint } from './test-pins';
 
 // #127 (36b): the print-styled certificate document and Download PDF on
 // /certificate. Contract (spec §2):
@@ -641,6 +642,7 @@ test('AC11: no new dependency, no PDF library and no PWA files', () => {
     'next',
     'react',
     'react-dom',
+    'sucrase',
   ]);
   assert.deepEqual(Object.keys(pkg.devDependencies).sort(), [
     '@types/react',
@@ -797,10 +799,8 @@ const digest = (lines: string[]) =>
   createHash('sha256').update(lines.join('\n')).digest('hex');
 // Digests of the :root and dark token blocks on main a6fea5a (values
 // unchanged; the reviewer also reads the diff).
-const lightThemeDigest =
-  'f9f243acde5533735dad5a497a01f09f65ddb1ad8cfc931fb5489aa314de3dea';
-const darkThemeDigest =
-  '8a09d518a8e0a33b9c8a0cc0933dceccf47309aef2ee9edf64d67d97a35037bd';
+const lightThemeDigest = certificatePrint.lightTheme;
+const darkThemeDigest = certificatePrint.darkTheme;
 
 test('AC15: the dark token block is wrapped in @media screen with the same tokens, and :root is unchanged', () => {
   const all = css();

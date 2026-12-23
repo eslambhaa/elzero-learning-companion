@@ -1,0 +1,93 @@
+name: History secret scan
+# #112 item 24: one full-history secret scan with the same gitleaks release
+# and checksum as the CI secret-scan job. It runs only when the owner starts
+# it (Actions -> History secret scan -> Run workflow). It scans every branch
+# from the first commit, with values redacted, and writes each finding to the
+# job summary as commit, file and rule only. The reviewed historical list
+# (.github/security/gitleaks-historical.ignore) only labels findings here; it
+# hides none of them. This repository's logs and summaries are public, so the
+# report file itself is never printed or uploaded, and it is deleted with the
+# runner's temporary folder. See docs/security-report.md, item 24.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: history-scan
+  cancel-in-progress: false
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Scan all history
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -o pipefail
+          scan_dir=$(mktemp -d)
+          trap 'rm -rf -- "$scan_dir"' EXIT
+          cd "$scan_dir"
+          git init --quiet --bare --template= history.git
+
+          # Fetch every branch into a bare repository so branch files and
+          # scanner configuration are never loaded.
+          if ! SCAN_AUTH_HEADER="Authorization: Basic $(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)" \
+              git --config-env=http.extraHeader=SCAN_AUTH_HEADER -C history.git fetch --quiet --no-tags \
+                "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" '+refs/heads/*:refs/heads/*' >/dev/null 2>&1; then
+            echo '::error::Git could not fetch the branches.'
+            exit 1
+          fi
+          unset GITHUB_TOKEN
+          commits=$(git -C history.git rev-list --all | wc -l)
+
+          curl --fail --silent --show-error --location --retry 3 --output gitleaks.tar.gz \
+            https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          printf '%s  %s\n' 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb gitleaks.tar.gz | sha256sum -c -
+          tar -xzf gitleaks.tar.gz gitleaks
+
+          # The reviewed fingerprints, from the commit this run started on.
+          git -C history.git show "$GITHUB_SHA:.github/security/gitleaks-historical.ignore" 2>/dev/null \
+            | grep -v '^[[:space:]]*\(#\|$\)' > reviewed.txt || true
+
+          # Scanner diagnostics can include commit-controlled text. Publish only fixed messages.
+          result=0
+          ./gitleaks git --redact=100 --ignore-gitleaks-allow --exit-code=0 \
+            --report-format=json --report-path="$scan_dir/report.json" \
+            --log-opts='--all --full-history --no-ext-diff --no-textconv --text' \
+            history.git >/dev/null 2>&1 || result=$?
+          if [[ "$result" != 0 || ! -s report.json ]]; then
+            echo '::error::Secret scanner failed to complete.'
+            exit 1
+          fi
+
+          # Commit, file and rule only, never the secret or the matched line.
+          # A file path or rule name is reduced to plain characters first.
+          jq -r --rawfile reviewed reviewed.txt '
+            ($reviewed | split("\n") | map(select(length > 0))) as $known
+            | sort_by(.Commit, .File, .RuleID)[]
+            | [ (.Commit | if test("^[0-9a-f]{40}$") then . else "invalid" end),
+                (.File | gsub("[^A-Za-z0-9._/@+-]"; "_")),
+                (.RuleID | gsub("[^A-Za-z0-9._-]"; "_")),
+                (.Fingerprint as $f | if ($known | any(.[]; . == $f)) then "reviewed" else "new" end) ]
+            | "| `\(.[0])` | `\(.[1])` | `\(.[2])` | \(.[3]) |"' report.json > rows.md
+          total=$(jq 'length' report.json)
+          new=$(grep -c '| new |$' rows.md || true)
+          {
+            echo '## History secret scan'
+            echo
+            echo "Scanned $commits commits on every branch. Findings: $total ($new not in the reviewed list)."
+            echo 'Values are redacted and not shown. Rotating a key is an owner step (docs/security-report.md, item 25).'
+            if [[ "$total" != 0 ]]; then
+              echo
+              echo '| Commit | File | Rule | Reviewed list |'
+              echo '| --- | --- | --- | --- |'
+              cat rows.md
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$new" != 0 ]]; then
+            echo '::error::The history scan found findings that are not in the reviewed list. See the job summary.'
+            exit 42
+          fi
+          echo 'History secret scan passed.'

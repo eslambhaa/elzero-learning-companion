@@ -19,6 +19,7 @@ import {
   contentAdminCatalogSchema,
   contentAdminDetailSchema,
 } from '@elzero/shared';
+import { adminRestyle, fileText } from './test-pins';
 
 // #86a: the admin content workspace /admin and the shared admin
 // sub-navigation, restyled to the Figma Admin frames.
@@ -681,12 +682,15 @@ test('AC1: page.tsx keeps every role condition, both changeDraft bindings, the f
     );
   }
   assert.equal((src.match(/changeDraft\.bind\(/g) ?? []).length, 2);
+  // admin-unpublish adds the withdraw and discard forms, each with its own
+  // required confirmation: publish, discard and withdraw (3 checkboxes).
   const checkbox = tags(src, 'input').filter((tag) =>
     /\sname="confirmed"/.test(tag),
   );
-  assert.equal(checkbox.length, 1, 'one confirmed checkbox');
-  for (const part of [/\stype="checkbox"/, /\svalue="yes"/, /\srequired\b/])
-    assert.match(checkbox[0]!, part);
+  assert.equal(checkbox.length, 3, 'three confirmed checkboxes');
+  for (const box of checkbox)
+    for (const part of [/\stype="checkbox"/, /\svalue="yes"/, /\srequired\b/])
+      assert.match(box, part);
   assert.match(src, /\{t\.confirmPublish\}/);
   // The error lines keep their texts and links.
   assert.match(src, /\{t\.errors\[error\]\}/);
@@ -792,21 +796,29 @@ test('AC1/AC29: on a draft, Review shows only for an editor before review and Pu
       const labels = buttons(html).map((b) => b.text);
       assert.equal(labels.includes(t.review), review, `${what}: Review`);
       assert.equal(labels.includes(t.publish), publish, `${what}: Publish`);
+      // admin-unpublish: an editor also gets the discard form on a draft,
+      // with its own confirmation; the review/publish gating is unchanged.
+      const discard = detail.roles.editor;
+      assert.equal(labels.includes(t.discard), discard, `${what}: Discard`);
       assert.equal(
         (html.match(/<form\b/gi) ?? []).length,
-        review || publish ? 1 : 0,
+        (review || publish ? 1 : 0) + (discard ? 1 : 0),
         `${what}: forms`,
       );
       const confirm = tags(html, 'input').filter(
         (tag) => attr(tag, 'name') === 'confirmed',
       );
-      assert.equal(confirm.length, publish ? 1 : 0, `${what}: confirm`);
-      if (publish) {
-        assert.equal(attr(confirm[0]!, 'type'), 'checkbox');
-        assert.equal(attr(confirm[0]!, 'value'), 'yes');
-        assert.match(confirm[0]!, /\srequired(=""|\s|>|\/)/i);
-        assert.ok(textOf(html).includes(t.confirmPublish), what);
+      assert.equal(
+        confirm.length,
+        (publish ? 1 : 0) + (discard ? 1 : 0),
+        `${what}: confirm`,
+      );
+      for (const box of confirm) {
+        assert.equal(attr(box, 'type'), 'checkbox');
+        assert.equal(attr(box, 'value'), 'yes');
+        assert.match(box, /\srequired(=""|\s|>|\/)/i);
       }
+      if (publish) assert.ok(textOf(html).includes(t.confirmPublish), what);
       assert.equal(hasClass(html, 'admin-import'), false, `${what}: no import`);
       assert.equal(hasClass(html, 'admin-versions'), false, `${what}: no list`);
     }
@@ -838,8 +850,16 @@ test('AC1/AC17: the review state sentence is the existing text, and a published 
         }),
       ),
     );
-    assert.equal(hasClass(published, 'admin-decisions'), false, locale);
-    assert.doesNotMatch(published, /<form\b|<button\b/i, locale);
+    // admin-unpublish: a publisher now sees the withdraw form on a published
+    // version. It still has no review state and no review or publish form.
+    const states = statusLines(byClass(published, 'admin-decisions')).map(
+      (line) => line.text,
+    );
+    for (const text of [t.awaitingReview, t.staleReview, t.reviewed])
+      assert.ok(!states.includes(text), `${locale}: no review state`);
+    const labels = buttons(published).map((b) => b.text);
+    assert.deepEqual(labels, [t.withdraw], `${locale}: only Withdraw`);
+    assert.equal((published.match(/<form\b/gi) ?? []).length, 1, locale);
   }
 });
 
@@ -1544,11 +1564,26 @@ test('AC24: every existing key keeps its value (the copy change is additive only
     Locale,
     Record<string, unknown>
   >;
-  for (const locale of locales) delete before[locale].eyebrow;
+  for (const locale of locales) {
+    delete before[locale].eyebrow;
+    // admin-unpublish adds these keys; without them the hash is unchanged.
+    for (const key of [
+      'withdraw',
+      'confirmWithdraw',
+      'withdrawNote',
+      'withdrawnNote',
+      'discard',
+      'confirmDiscard',
+    ])
+      delete before[locale][key];
+    const events = before[locale].events as Record<string, unknown>;
+    delete events.withdraw;
+    delete events.discard;
+  }
   // The canonical (sorted-key) JSON of adminCopy on abdy/85c (ac23d1b).
   assert.equal(
     sha(JSON.stringify(canon(before))),
-    '4ad25ceaaf03525aeede71c6b9ca6ca04f930699b72d118dfbc37ee9bc0b0ea7',
+    adminRestyle.adminCopyWithoutEyebrow,
   );
 });
 
@@ -1660,65 +1695,54 @@ test('AC25: labels stay in <bdi>; the track key and the actor in <bdi dir="ltr">
 // Digests on abdy/85c (ac23d1b) of the files AC 2 and AC 31 keep unedited:
 // the gating and wiring the restyle must not touch.
 const gating: Record<string, string> = {
-  './admin/actions.ts':
-    'b505ac3e331aa264553f44795da5743c24a7d90a11c27f8a68dd2bf4d28ad291',
-  './admin/admin-nav.tsx':
-    '67f55726e6414ecf3e50af1656a66be11ebffd761fb9eac2486e6d5a4731208d',
-  './admin/actions-refusal.tsx':
-    'beb0f4140bd9537fe209816488fef77859ac9988fce7ae288b39c19cb67ab06a',
-  './admin/reason-field.tsx':
-    '6252fcc4e5609fce75c6d9569121b922a5fdb22d2b7a1ed325828b6f1e4d343a',
-  './api-client.ts':
-    '02caecdc9c093916956a4b4ae2a20f3b9ce738a88c593302b2a02f05ce088757',
-  './content.ts':
-    '8950b6dd696c31c172e303e9fb14814669f2c7b94f7c9483988909ea94f945c0',
-  './page-content.tsx':
-    'd32f1ae20873a0e5fd46d3e710dfa4ce9ea09a2d8060c6fc16a16225ca20be67',
-  './shell.tsx':
-    'b634963a35aa13f4d68cb9286c3ba4912a1a96b1f94b7cee368924ce4e51b46a',
+  // re-taken for admin-unpublish
+  './admin/actions.ts': fileText['./admin/actions.ts'],
+  // re-taken for #124
+  './admin/admin-nav.tsx': fileText['./admin/admin-nav.tsx'],
+  './admin/actions-refusal.tsx': fileText['./admin/actions-refusal.tsx'],
+  './admin/reason-field.tsx': fileText['./admin/reason-field.tsx'],
+  // re-taken for admin-unpublish and #123 web, then for #84c (planner web) and #124
+  './api-client.ts': fileText['./api-client.ts'],
+  './content.ts': fileText['./content.ts'],
+  './page-content.tsx': fileText['./page-content.tsx'],
+  './shell.tsx': fileText['./shell.tsx'],
 };
 // The server side decides every permission: the web middleware, the API
 // routes and role checks, the database store and the shared schemas.
 const server: Record<string, string> = {
-  '../middleware.ts':
-    '7d910667cf994c6ca03d1a8eba3208897433c063d0fb15b8268787b5a5427d47',
-  '../../api/src/content-admin.ts':
-    'fb957312124865ff3c806324842583fdd351ae2e4da52ef1dd685786dd3ff0b5',
-  '../../api/src/admin-roles.ts':
-    'b2e1193b5b51665fe0ab20321dc81ea9e5176d8e4b93eae0ba0daa0d6fc51d11',
+  '../middleware.ts': fileText['../middleware.ts'],
+  // re-taken for admin-unpublish
+  '../../api/src/content-admin.ts': fileText['../../api/src/content-admin.ts'],
+  '../../api/src/admin-roles.ts': fileText['../../api/src/admin-roles.ts'],
+  // re-taken for admin-unpublish
   '../../../packages/database/src/content-admin.ts':
-    '70d31891c7a165b60b949fda0c67996f46a49cdef865c24862c1715999805b5e',
+    fileText['../../../packages/database/src/content-admin.ts'],
   // Re-taken for #115 (uuid audit ids): the feed call casts the cursor id
   // to uuid.
   '../../../packages/database/src/admin-roles.ts':
-    '84ff5462e594f162566060f47ff25524330732a96419289892d8b424ca67e475',
+    fileText['../../../packages/database/src/admin-roles.ts'],
+  // re-taken for admin-unpublish
   '../../../packages/shared/src/content-admin.ts':
-    '245f5775321a4f04f69b827807ed5c7118eb86f4b1e68524a2ad2de9be1ed4d2',
+    fileText['../../../packages/shared/src/content-admin.ts'],
   // Re-taken for #115 (uuid audit ids): event and cursor ids are uuids.
+  // re-taken for admin-unpublish
   '../../../packages/shared/src/admin-roles.ts':
-    'c8fe79982d8124cb104ed66879a65b08695d7027703a852689138991b778998e',
+    fileText['../../../packages/shared/src/admin-roles.ts'],
 };
 // Every other file under admin/ (the other pages, views, copy and actions),
 // as on abdy/85c (ac23d1b). Parts 86b-86e restyle them, not 86a.
 const otherAdmin: Record<string, string> = {
-  './admin/actions-copy.ts':
-    '8031560ec9ad7b7854d07b7ccd9fac0b45eab5981cdcbc2e976494ce38e2c843',
-  './admin/analytics-copy.ts':
-    'a3775b10c7f91170a84a0c6b4b0b145e6b17a4a8a46c44a2acfdebdfb73dcbe5',
+  './admin/actions-copy.ts': fileText['./admin/actions-copy.ts'],
+  './admin/analytics-copy.ts': fileText['./admin/analytics-copy.ts'],
   './admin/certificates/actions.ts':
-    '7ac3c35984d36f5c337939349c7acda49cb655f5ab256a98f33b1f3c3780c6b4',
-  './admin/reviews-copy.ts':
-    'c0523cb906974dcfd09f06e693ce0c78f51edc689bbf5a171e9d5704c3af30ca',
-  './admin/reviews/actions.ts':
-    'fa66a6b11717a3dfeb3162bba08ed46b449e36584fd13a28c1bbae91da1ba0a5',
-  './admin/reviews/refusal.tsx':
-    '277befdd65dbfe70cd4df1e035abc26f73bfa9cfd6264c3f11e76f6e20bc7fe8',
-  './admin/rewards/actions.ts':
-    '3c2b3b618ab7fdca63f10a39acc9c6dc6394194eb1fc57d518c9c6675c1e9a0b',
-  './admin/roles-copy.ts':
-    '7c3ffac3a384d6f48f3a9da37aa48b014c9367e3ef0cafef44c92fbb3b697383',
-  './admin/roles/actions.ts':
-    '091300acb1ec0202e27342277b684da42d93623cf8ad01d6b5343a39a567d2dd',
+    fileText['./admin/certificates/actions.ts'],
+  './admin/reviews-copy.ts': fileText['./admin/reviews-copy.ts'],
+  './admin/reviews/actions.ts': fileText['./admin/reviews/actions.ts'],
+  './admin/reviews/refusal.tsx': fileText['./admin/reviews/refusal.tsx'],
+  './admin/rewards/actions.ts': fileText['./admin/rewards/actions.ts'],
+  // re-taken for admin-unpublish
+  './admin/roles-copy.ts': fileText['./admin/roles-copy.ts'],
+  './admin/roles/actions.ts': fileText['./admin/roles/actions.ts'],
 };
 
 test('AC2/AC31: actions.ts, admin-nav.tsx, the refusal and reason pieces, api-client, content, page-content and shell are unchanged', () => {
@@ -1745,10 +1769,11 @@ test('AC30/AC31: the changed sources log nothing, fetch nothing, use no storage 
       path,
     );
     assert.doesNotMatch(src, /#[0-9a-f]{3,8}\b/i, `${path}: no hex colour`);
+    // 183d: the admin page also imports ./admin-waking.
     for (const m of src.matchAll(/from '([^']+)'/g))
       assert.match(
         m[1]!,
-        /^(@elzero\/(ui|shared)|react|next\/link|\.\.\/(api-client|server-preferences|preferences)|\.\/(action-form|admin-nav|actions|import-form|copy))$/,
+        /^(@elzero\/(ui|shared)|react|next\/link|\.\.\/(api-client|server-preferences|preferences)|\.\/(action-form|admin-nav|actions|import-form|copy|admin-waking))$/,
         `${path}: ${m[1]}`,
       );
   }
@@ -1771,6 +1796,7 @@ test('AC30/AC31: the changed sources log nothing, fetch nothing, use no storage 
     'next',
     'react',
     'react-dom',
+    'sucrase',
   ]);
   assert.deepEqual(Object.keys(pkg.devDependencies).sort(), [
     '@types/react',
@@ -1938,7 +1964,7 @@ test('AC22: styles.css before the 86a section is byte for byte the abdy/85c file
   // sha256 of styles.css on abdy/85c (ac23d1b), trailing whitespace trimmed.
   assert.equal(
     sha(all.slice(0, start).trimEnd()),
-    '3b8f9b0b43582eb96ecce2a5bac1128582c660d63a35c5cb799a088aebffe128',
+    adminRestyle.stylesBefore86a,
   );
 });
 

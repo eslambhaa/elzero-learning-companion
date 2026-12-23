@@ -19,6 +19,7 @@ import {
   gradingQueueResponseSchema,
   reviewerWorkSchema,
 } from '@elzero/shared';
+import { adminReviewsRestyle, fileText } from './test-pins';
 
 // #86b: the reviewer-only grading queue /admin/reviews and the review page
 // /admin/reviews/[id], restyled to the 86a card language and the Figma
@@ -449,6 +450,8 @@ type Api = {
   queue?: Answer;
   /** The /v1/review-queue/reviews/:id body, or a status / problem. */
   work?: Answer;
+  /** The /v1/placement-reviews body (issue 117); an empty list if unset. */
+  placement?: Answer;
   signedOut?: boolean;
 };
 type Call = { url: string; method: string };
@@ -499,6 +502,8 @@ async function renderWith(
     if (pathname === '/v1/review-queue') return answer(api.queue);
     if (pathname.startsWith('/v1/review-queue/reviews/'))
       return answer(api.work);
+    if (pathname === '/v1/placement-reviews')
+      return answer(api.placement ?? { reviews: [] });
     return json(404, { code: 'not_found', message: 'x', requestId: 'r' });
   }) as typeof fetch;
   process.env.NEXT_PUBLIC_API_URL = 'http://api.test';
@@ -716,6 +721,14 @@ type Piece = {
   digest: string;
   what: string;
 };
+// 183d adds the waking gate right after the reads; the slice is compared
+// without it (exactly one gate).
+const withoutWaking = (text: string) => {
+  const gate =
+    /\n {2}const waking = await adminWaking\([^;]*\);\n {2}if \(waking\) return waking;/g;
+  assert.equal(text.match(gate)?.length, 1, 'the 183d waking gate, once');
+  return text.replace(gate, '');
+};
 const queueView = './admin/reviews/queue-view.tsx';
 const reviewView = './admin/reviews/[id]/review-view.tsx';
 const queuePageSrc = './admin/reviews/page.tsx';
@@ -727,51 +740,53 @@ const pieces: Piece[] = [
     path: queuePageSrc,
     from: 'export async function generateMetadata()',
     to: 'const reviewer = me.ok && me.data.roles.reviewer;',
+    normal: withoutWaking,
     inclusive: true,
-    digest: '03554abfe7b00680339ce2d53ac7e1691c1431d84d111a14e869df5134c73e79',
+    digest: adminReviewsRestyle.pieces[0],
   },
   {
     what: 'queue page: sub-nav, refusal mapping and next, the view and its props',
     path: queuePageSrc,
     from: '{me.ok && (',
     to: /\n {4}<\/div>\n {2}\);\n\}\n?$/,
-    digest: 'a93017f5871efe6f7384edae80fe67f84628c4159f5e36498f13447e70e1f102',
+    digest: adminReviewsRestyle.pieces[1],
   },
   {
     what: 'review page: reviewPath, metadata, params, the one Promise.all, the reviewer check',
     path: reviewPageSrc,
     from: 'const reviewPath =',
     to: 'const reviewer = me.ok && me.data.roles.reviewer;',
+    normal: withoutWaking,
     inclusive: true,
-    digest: '8abf25613ac23565712bad22f8ed8e0f3f694b31db290f608820cd7c86d1b809',
+    digest: adminReviewsRestyle.pieces[2],
   },
   {
     what: 'review page: sub-nav, refusal mapping and next, the view and its props',
     path: reviewPageSrc,
     from: '{me.ok && (',
     to: /\n {4}<\/div>\n {2}\);\n\}\n?$/,
-    digest: '8fe6f31e71d3a485ce57039e02f05917c6f54961d6b618a3a3b4b0fb824179df',
+    digest: adminReviewsRestyle.pieces[3],
   },
   {
     what: 'queue view: exported action types',
     path: queueView,
     from: 'export type QueueActionResult',
     to: 'const formatters',
-    digest: '11bf367d2183083b1476e9d32674b2f35ef1f3c267041e656a60d82f0a20be4e',
+    digest: adminReviewsRestyle.pieces[4],
   },
   {
     what: 'queue view: AssignmentName, ShortId and Time',
     path: queueView,
     from: '// The assignment title in the UI language',
     to: '// /admin/reviews (#37, 37b)',
-    digest: 'd9683566d03757dd1e1924d08f59f1152fefc84a95e6b6b082d67f05d4e02259',
+    digest: adminReviewsRestyle.pieces[5],
   },
   {
     what: 'queue view: props, state, refs, focus effect, failed-queue alert and run()',
     path: queueView,
     from: 'export function ReviewQueueView({',
     to: 'const reviewAction = ',
-    digest: 'e4cf1414fc12baf3cce12104c0606349895e36f824d8533253185d465c1e4a2d',
+    digest: adminReviewsRestyle.pieces[6],
   },
   {
     what: 'queue view: the claim branches and the check row (variant aside)',
@@ -779,7 +794,7 @@ const pieces: Piece[] = [
     from: 'const reviewAction = ',
     to: '\n  return (\n',
     normal: (text) => text.replaceAll('variant="filled"', 'variant="tonal"'),
-    digest: 'fe9a17180656e6b54c3d0333683a18a8052b58e6b1e0588b7404bec18d9f4a2d',
+    digest: adminReviewsRestyle.pieces[7],
   },
   {
     what: 'queue view: the result line',
@@ -787,7 +802,7 @@ const pieces: Piece[] = [
     from: 'ref={resultRef}',
     to: '</p>',
     inclusive: true,
-    digest: 'fc7ab665c9153eca5cd5f75ec7c9b2e34cd9b4902ea18f24feef5d3c1366e29d',
+    digest: adminReviewsRestyle.pieces[8],
   },
   {
     what: 'queue view: the reviews table, empty text and "first 100" note',
@@ -795,7 +810,7 @@ const pieces: Piece[] = [
     from: '{queue.reviews.length === 0 ? (',
     to: '{queue.reviewsMore && <p className="hint">{q.more}</p>}',
     inclusive: true,
-    digest: '3869f48a90b86fc154c7a76ade0c69d4c5028eae41abf34be9ba65a0be5101f2',
+    digest: adminReviewsRestyle.pieces[9],
   },
   {
     what: 'queue view: the checks table, empty text and "first 100" note',
@@ -803,49 +818,49 @@ const pieces: Piece[] = [
     from: '{queue.checks.length === 0 ? (',
     to: '{queue.checksMore && <p className="hint">{q.more}</p>}',
     inclusive: true,
-    digest: 'e1e704e42bc1e12795ec6bc4d3a4fe04a2c98971034281c597275bce7524dc39',
+    digest: adminReviewsRestyle.pieces[10],
   },
   {
     what: 'review view: action types, helpers and CriterionName',
     path: reviewView,
     from: 'export type ReviewActionResult',
     to: 'export function ReviewWorkView({',
-    digest: '5d126c163222df081eeea549dbafc6c9e3c581c79287e9e538521678cf0463b1',
+    digest: adminReviewsRestyle.pieces[11],
   },
   {
     what: 'review view: props, state, refs and effects',
     path: reviewView,
     from: 'export function ReviewWorkView({',
     to: 'const times = new Intl.DateTimeFormat(',
-    digest: 'b2426fbe740336903cb4857ca0bb97259a83066fa5aab2b584d744d25c2158d1',
+    digest: adminReviewsRestyle.pieces[12],
   },
   {
     what: 'review view: the time element',
     path: reviewView,
     from: 'const time = (value: string) => (',
     to: 'if (!work || !review)',
-    digest: 'c95195897db577370586fb6f03f896b0f21aa180f7b0ff5b1e7b240e9651ff9b',
+    digest: adminReviewsRestyle.pieces[13],
   },
   {
     what: 'review view: computed values and every handler',
     path: reviewView,
     from: 'const rubric = [...work.rubric]',
     to: 'const header = (',
-    digest: '2a5068124c8b3add072ab9ec97c1181306a0ac2bbe104936f9ea745ec1779fe1',
+    digest: adminReviewsRestyle.pieces[14],
   },
   {
     what: 'review view: the facts, GitHub link, appeal and check notes',
     path: reviewView,
     from: '<dl className="admin-facts admin-review-facts">',
     to: /\n {4}<\//,
-    digest: '41929ffd40e290b818ff062058566f968adc8a85596381adeff996e7b96e515a',
+    digest: adminReviewsRestyle.pieces[15],
   },
   {
     what: 'review view: the status line and the error alert',
     path: reviewView,
     from: '// The status line is always rendered',
     to: 'if (finalized)',
-    digest: '65f6bd05472c84f6582e1af762d6fc04707a6154fedfebc4a48cb4504e9ab815',
+    digest: adminReviewsRestyle.pieces[16],
   },
   {
     what: 'review view: the finalized table and facts',
@@ -853,14 +868,14 @@ const pieces: Piece[] = [
     from: '<div className="admin-table-wrap">',
     to: '</dl>',
     inclusive: true,
-    digest: '2e55a94f99933f4e19cfd730fe9ae95968040ad525d69ebf9237694ccb901b3d',
+    digest: adminReviewsRestyle.pieces[17],
   },
   {
     what: 'review view: the field ids',
     path: reviewView,
     from: 'const feedbackHintId',
     to: '\n  return (\n',
-    digest: 'f9688a4825decb8198115ce631046d0b40e472728537483128a001415f777773',
+    digest: adminReviewsRestyle.pieces[18],
   },
   {
     what: 'review view: the score form',
@@ -868,7 +883,7 @@ const pieces: Piece[] = [
     from: '<form',
     to: '</form>',
     inclusive: true,
-    digest: 'de3303f3dca364128a63267afbd05a40e587cc188979fcb0ebddcfc45fa6a57e',
+    digest: adminReviewsRestyle.pieces[19],
   },
   {
     what: 'review view: the ModalDialog subtree',
@@ -876,7 +891,7 @@ const pieces: Piece[] = [
     from: '<ModalDialog',
     to: '</ModalDialog>',
     inclusive: true,
-    digest: '5f8ad26a8261d6769dc32451bcd40b9b16bf23c5d88fa0766d8462a134562351',
+    digest: adminReviewsRestyle.pieces[20],
   },
 ];
 
@@ -913,10 +928,11 @@ test('AC1/AC2: generateMetadata keeps the queue and review titles', async () => 
   }
 });
 
-test('AC1/AC2: the queue reads /v1/admin/me and /v1/review-queue; the review reads /v1/admin/me and its review, and no review for a bad id', async () => {
+test('AC1/AC2: the queue reads /v1/admin/me, /v1/review-queue and (issue 117) /v1/placement-reviews; the review reads /v1/admin/me and its review, and no review for a bad id', async () => {
   const q = await renderQueue('en', queueApi(fullQueue()));
   assert.deepEqual(callsOf(q.calls), [
     'GET /v1/admin/me',
+    'GET /v1/placement-reviews',
     'GET /v1/review-queue',
   ]);
   const r = await renderReview('en', workApi(claimedWork()));
@@ -1236,7 +1252,7 @@ async function checkCard(
   return { card, head, body: inner.slice(head.length) };
 }
 
-test('AC10/AC12: the queue shows two labelled Cards, Reviews (user icon) then Checks (warn icon), with their content in the same order', async () => {
+test('AC10/AC12: the queue shows two labelled Cards, Reviews (user icon) then Checks (warn icon), with their content in the same order, then (issue 117) the placement practicals card', async () => {
   for (const locale of locales) {
     const t = await copy(locale);
     const html = await queuePage(
@@ -1261,10 +1277,15 @@ test('AC10/AC12: the queue shows two labelled Cards, Reviews (user icon) then Ch
       html.indexOf(reviews.card) < html.indexOf(checks.card),
       'reviews first',
     );
-    assert.equal(
-      allByClass(html, 'admin-card').length,
-      2,
-      `${locale}: two cards`,
+    // Issue 117: the placement practicals card follows the two queue cards.
+    const cards = allByClass(html, 'admin-card');
+    assert.equal(cards.length, 3, `${locale}: two cards, then placement`);
+    assert.equal(cards[0], reviews.card, `${locale}: reviews first`);
+    assert.equal(cards[1], checks.card, `${locale}: checks second`);
+    assert.match(
+      cards[2]!,
+      /^<section\b[^>]*class="ui-card ui-card-surface admin-card admin-queue-card placement-review-queue"/,
+      `${locale}: the placement practicals card last`,
     );
     for (const [card, caption] of [
       [reviews, t.queue.reviewsCaption],
@@ -1909,44 +1930,38 @@ test('AC26: the eyebrow comes from adminCopy, the rest from adminReviewsCopy; id
 // actions, refusal and copy, the 86a copy, the sub-navigation and API
 // client, and the server side that decides every permission.
 const unchanged: Record<string, string> = {
-  './admin/reviews/actions.ts':
-    'fa66a6b11717a3dfeb3162bba08ed46b449e36584fd13a28c1bbae91da1ba0a5',
-  './admin/reviews/refusal.tsx':
-    '277befdd65dbfe70cd4df1e035abc26f73bfa9cfd6264c3f11e76f6e20bc7fe8',
-  './admin/reviews-copy.ts':
-    'c0523cb906974dcfd09f06e693ce0c78f51edc689bbf5a171e9d5704c3af30ca',
-  './admin/copy.ts':
-    '466d57aa7ef6832afde3bf09530652feb36015427c012af663376a9a8af020ab',
-  './admin/admin-nav.tsx':
-    '67f55726e6414ecf3e50af1656a66be11ebffd761fb9eac2486e6d5a4731208d',
-  './api-client.ts':
-    '02caecdc9c093916956a4b4ae2a20f3b9ce738a88c593302b2a02f05ce088757',
+  './admin/reviews/actions.ts': fileText['./admin/reviews/actions.ts'],
+  './admin/reviews/refusal.tsx': fileText['./admin/reviews/refusal.tsx'],
+  './admin/reviews-copy.ts': fileText['./admin/reviews-copy.ts'],
+  // re-taken for admin-unpublish
+  './admin/copy.ts': fileText['./admin/copy.ts'],
+  // re-taken for #124
+  './admin/admin-nav.tsx': fileText['./admin/admin-nav.tsx'],
+  // re-taken for admin-unpublish and #123 web, then for #84c (planner web) and #124
+  './api-client.ts': fileText['./api-client.ts'],
 };
 const server: Record<string, string> = {
-  '../middleware.ts':
-    '7d910667cf994c6ca03d1a8eba3208897433c063d0fb15b8268787b5a5427d47',
-  '../../api/src/review-queue.ts':
-    'bc2bef6646279b67044ed03c1deef6e641631357c0b3a2615a2f3abb37d078f0',
-  '../../api/src/manual-review.ts':
-    'bc44c87cfa2d1741422013ff683a8cc7edb64bf35842ac0433fdac1e399ea587',
-  '../../api/src/admin-roles.ts':
-    'b2e1193b5b51665fe0ab20321dc81ea9e5176d8e4b93eae0ba0daa0d6fc51d11',
+  '../middleware.ts': fileText['../middleware.ts'],
+  '../../api/src/review-queue.ts': fileText['../../api/src/review-queue.ts'],
+  '../../api/src/manual-review.ts': fileText['../../api/src/manual-review.ts'],
+  '../../api/src/admin-roles.ts': fileText['../../api/src/admin-roles.ts'],
   '../../../packages/database/src/manual-review.ts':
-    '75afc36601f5eda225cfbbbebf547e7be6368dccdf275041142ec63c61bb4ccd',
+    fileText['../../../packages/database/src/manual-review.ts'],
   '../../../packages/database/src/review-queue.ts':
-    '2187e27acd1e92fcf96ab23eeb2631a81e29c147b818b3cef102ab45573cba11',
+    fileText['../../../packages/database/src/review-queue.ts'],
   // Re-taken for #115 (uuid audit ids): the feed call casts the cursor id
   // to uuid.
   '../../../packages/database/src/admin-roles.ts':
-    '84ff5462e594f162566060f47ff25524330732a96419289892d8b424ca67e475',
+    fileText['../../../packages/database/src/admin-roles.ts'],
   // Re-taken for #109 round 2: stored check criteria are read leniently.
   '../../../packages/shared/src/review-queue.ts':
-    'e09ee7253a6ef326a5b66d48c332ff0b3169855f5f9b77564aca164604f4df80',
+    fileText['../../../packages/shared/src/review-queue.ts'],
   '../../../packages/shared/src/manual-review.ts':
-    'af601bd775d5f049cc3cd91411e83d4573a772deed00c062885e6f842718458c',
+    fileText['../../../packages/shared/src/manual-review.ts'],
   // Re-taken for #115 (uuid audit ids): event and cursor ids are uuids.
+  // re-taken for admin-unpublish
   '../../../packages/shared/src/admin-roles.ts':
-    'c8fe79982d8124cb104ed66879a65b08695d7027703a852689138991b778998e',
+    fileText['../../../packages/shared/src/admin-roles.ts'],
 };
 
 test('AC5/AC26: the reviews actions, refusal and copy, the admin copy, the sub-navigation and the API client are unchanged', () => {
@@ -1964,12 +1979,50 @@ test('AC5/AC32: the changed sources log nothing, fetch nothing, use no storage o
     [queuePageSrc]: [
       '../../api-client',
       '../../server-preferences',
+      // 183d: the waking panel on a cold start.
+      '../admin-waking',
       '../admin-nav',
       '../reviews-copy',
       '../copy',
       './actions',
       './refusal',
       './queue-view',
+      // Issue 117 (117b): the placement practicals list and its actions.
+      './placement-actions',
+      './placement-queue',
+    ],
+    // Issue 117 (117b): the new placement practical sources meet the same
+    // rules, each with its own short import list.
+    './admin/reviews/placement-queue.tsx': [
+      '../../api-client',
+      '../../preferences',
+      '../placement-reviews-copy',
+      './placement-actions',
+    ],
+    './admin/reviews/placement-actions.ts': ['../../api-client', 'next/cache'],
+    './admin/reviews/placement/answer-text.tsx': [],
+    './admin/reviews/placement/[attemptId]/page.tsx': [
+      '../../../../api-client',
+      '../../../../server-preferences',
+      // 183d: the waking panel on a cold start.
+      '../../../admin-waking',
+      '../../../admin-nav',
+      '../../../copy',
+      '../../../placement-reviews-copy',
+      '../../placement-actions',
+      '../../refusal',
+      './placement-review-view',
+    ],
+    './admin/reviews/placement/[attemptId]/loading.tsx': [
+      '../../../../server-preferences',
+      '../../../reviews-copy',
+    ],
+    './admin/reviews/placement/[attemptId]/placement-review-view.tsx': [
+      '../../../../api-client',
+      '../../../../preferences',
+      '../../../placement-reviews-copy',
+      '../answer-text',
+      '../../placement-actions',
     ],
     './admin/reviews/loading.tsx': [
       '../../server-preferences',
@@ -1978,7 +2031,11 @@ test('AC5/AC32: the changed sources log nothing, fetch nothing, use no storage o
     [queueView]: ['../../api-client', '../../preferences', '../reviews-copy'],
     [reviewPageSrc]: [
       '../../../api-client',
+      // #41: the task link's URL from the server-only catalog.
+      '../../../roadmap/stage-catalog',
       '../../../server-preferences',
+      // 183d: the waking panel on a cold start.
+      '../../admin-waking',
       '../../admin-nav',
       '../../reviews-copy',
       '../../copy',
@@ -2036,6 +2093,7 @@ test('AC5/AC32: the changed sources log nothing, fetch nothing, use no storage o
     'next',
     'react',
     'react-dom',
+    'sucrase',
   ]);
   assert.deepEqual(Object.keys(pkg.devDependencies).sort(), [
     '@types/react',
@@ -2184,7 +2242,7 @@ test('AC24: styles.css before the 86b section is byte for byte the abdy/86 file 
   // sha256 of styles.css on abdy/86 (132ef89), trailing whitespace trimmed.
   assert.equal(
     sha(all.slice(0, start).trimEnd()),
-    'e238ff1607634725af5283b00a1ad094cd6b3a8e4964ef4358acd73e958cb85c',
+    adminReviewsRestyle.stylesBefore86b,
   );
 });
 

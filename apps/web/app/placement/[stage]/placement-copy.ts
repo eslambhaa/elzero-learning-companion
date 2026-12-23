@@ -54,7 +54,7 @@ export const placementText = {
       title: 'How this test works',
       items: [
         'Theory part: written questions you answer here; the server scores them.',
-        'Practical part: not available yet, because it needs an isolated grading service that is not ready. So the final result cannot be decided for now.',
+        'Practical part: tasks that a person reviews against set criteria, when this stage has them. Nothing you write is run. You wait for that review before the final result is decided.',
         'The pass marks are shown when the attempt starts, as the server sets them.',
         'The server sets no time limit for this test, so no timer is shown.',
         'An open attempt is resumed, not restarted, but answers are not saved until you submit.',
@@ -68,7 +68,7 @@ export const placementText = {
       resume:
         'If you have an open attempt for this stage it is resumed; otherwise a new attempt starts.',
       pending:
-        'The practical part is not available yet: after you submit your theory answers the result stays pending, and you cannot start another attempt for this stage until it is decided.',
+        'After you submit your theory answers, the result stays pending while a person reviews the practical part. You cannot start another attempt for this stage until that review is done.',
       confirm: 'Start the test',
       cancel: 'Cancel',
     },
@@ -83,7 +83,7 @@ export const placementText = {
       } as TimeLine,
       notYet: 'A new attempt cannot start yet. Try again later.',
       pending:
-        'Your last attempt for this stage is waiting for its result, so a new one cannot start. The result needs the practical part, which is not available yet.',
+        'Your last attempt for this stage is waiting for a person to review its practical part, so a new one cannot start until that review is done.',
       notFound: 'There is no placement test for this stage yet.',
       rateLimited: 'Too many tries for now. Wait a little, then try again.',
       unauthenticated: 'Your session ended. Sign in, then try again.',
@@ -129,7 +129,7 @@ export const placementText = {
     practical: {
       title: 'Practical part',
       badge: 'Not available yet',
-      line: 'The practical part needs an isolated grading service that is not ready yet. No code is run here.',
+      line: 'This stage has no practical tasks yet, so the result cannot be decided for now. Practical tasks are reviewed by a person, and you wait for that review. No code is run here.',
     },
     result: {
       title: 'Your result',
@@ -153,6 +153,10 @@ export const placementText = {
         after: '.',
       } as TimeLine,
     },
+    // The waking panel's "couldn't load" line (183c).
+    loadFailedTitle: "This placement test couldn't load",
+    loadFailedBody:
+      'The server answered, but this placement test could not be loaded. Try again in a moment.',
   },
   ar: {
     title: 'اختبار تحديد المستوى',
@@ -173,7 +177,7 @@ export const placementText = {
       title: 'كيف يعمل الاختبار',
       items: [
         'الجزء النظري: أسئلة مكتوبة تجيب عنها هنا، ويصححها الخادم.',
-        'الجزء العملي: غير متاح بعد، لأنه يحتاج خدمة تصحيح معزولة لم تجهز. لذلك لا تُحسم النتيجة النهائية الآن.',
+        'الجزء العملي: مهام يراجعها شخص وفق معايير محددة، إن كانت لهذه المرحلة مهام عملية. لا يُشغَّل أي شيء تكتبه. تنتظر هذه المراجعة قبل أن تُحسم النتيجة النهائية.',
         'حدود النجاح تظهر عند بدء المحاولة، كما يحددها الخادم.',
         'لا يفرض الخادم مدة لهذا الاختبار، لذلك لا يظهر مؤقت.',
         'المحاولة المفتوحة تُستأنف ولا تُعاد من البداية، لكن الإجابات لا تُحفظ قبل التسليم.',
@@ -187,7 +191,7 @@ export const placementText = {
       resume:
         'إن كانت لديك محاولة مفتوحة لهذه المرحلة فستُستأنف، وإلا تبدأ محاولة جديدة.',
       pending:
-        'الجزء العملي غير متاح بعد: بعد تسليم إجاباتك النظرية تبقى النتيجة معلّقة، ولا يمكنك بدء محاولة أخرى لهذه المرحلة حتى تُحسم.',
+        'بعد تسليم إجاباتك النظرية تبقى النتيجة معلّقة إلى أن يراجع شخص الجزء العملي، ولا يمكنك بدء محاولة أخرى لهذه المرحلة قبل انتهاء المراجعة.',
       confirm: 'ابدأ الاختبار',
       cancel: 'إلغاء',
     },
@@ -202,7 +206,7 @@ export const placementText = {
       } as TimeLine,
       notYet: 'لا يمكن بدء محاولة جديدة بعد. حاول لاحقًا.',
       pending:
-        'محاولتك السابقة لهذه المرحلة بانتظار نتيجتها، لذلك لا تبدأ محاولة جديدة. النتيجة تحتاج الجزء العملي غير المتاح بعد.',
+        'محاولتك السابقة لهذه المرحلة تنتظر أن يراجع شخص جزأها العملي، لذلك لا تبدأ محاولة جديدة قبل انتهاء المراجعة.',
       notFound: 'لا يوجد اختبار تحديد مستوى لهذه المرحلة بعد.',
       rateLimited: 'محاولات كثيرة الآن. انتظر قليلًا ثم حاول مرة أخرى.',
       unauthenticated: 'انتهت جلستك. سجّل الدخول ثم أعد المحاولة.',
@@ -244,7 +248,7 @@ export const placementText = {
     practical: {
       title: 'الجزء العملي',
       badge: 'غير متاح بعد',
-      line: 'يحتاج الجزء العملي خدمة تصحيح معزولة لم تجهز بعد. لا يُشغَّل أي كود هنا.',
+      line: 'لا توجد مهام عملية لهذه المرحلة بعد، لذلك لا تُحسم النتيجة الآن. يراجع شخصٌ المهام العملية، وتنتظر هذه المراجعة. لا يُشغَّل أي كود هنا.',
     },
     result: {
       title: 'نتيجتك',
@@ -268,6 +272,9 @@ export const placementText = {
         after: '.',
       } as TimeLine,
     },
+    loadFailedTitle: 'تعذّر تحميل اختبار تحديد المستوى',
+    loadFailedBody:
+      'استجاب الخادم، لكن تعذّر تحميل اختبار تحديد المستوى. حاول مرة أخرى بعد قليل.',
   },
 } satisfies Record<Locale, unknown>;
 

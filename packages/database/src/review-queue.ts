@@ -62,7 +62,12 @@ type StoredWork = {
   assignment: StoredAssignment & { githubUrl: string; submittedAt: string };
   rubric: { key: string; maxPoints: number; position: number }[];
   passThreshold: number;
-  check: { attemptCount: number; criteria: GradingCriterion[] } | null;
+  check: {
+    attemptCount: number;
+    criteria: GradingCriterion[];
+    // An assignment_submission review's job state (#41 41b, 0042).
+    status?: 'passed' | 'failed' | 'needs_review';
+  } | null;
 };
 
 const assignment = (value: StoredAssignment): QueueAssignment => ({
@@ -113,6 +118,9 @@ const workOf = (value: StoredWork): ReviewerWork => ({
           label,
           passed,
         })),
+        ...(value.check.status !== undefined && {
+          status: value.check.status,
+        }),
       }
     : null,
 });

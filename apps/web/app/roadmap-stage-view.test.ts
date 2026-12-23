@@ -95,10 +95,23 @@ const render = (
       ...props,
     }),
   );
+// Each group row's inner HTML, nested <li> (its assignment list) included.
 const rows = (html: string) =>
-  [
-    ...html.matchAll(/<li\b[^>]*\bdata-group="([^"]+)"[^>]*>([\s\S]*?)<\/li>/g),
-  ].map((match) => ({ key: match[1]!, body: match[2]! }));
+  [...html.matchAll(/<li\b[^>]*\bdata-group="([^"]+)"[^>]*>/g)].map((match) => {
+    const start = match.index! + match[0].length;
+    const tag = /<li\b[^>]*>|<\/li>/g;
+    tag.lastIndex = start;
+    let depth = 1;
+    let end = html.length;
+    for (let m = tag.exec(html); m; m = tag.exec(html)) {
+      depth += m[0] === '</li>' ? -1 : 1;
+      if (depth === 0) {
+        end = m.index;
+        break;
+      }
+    }
+    return { key: match[1]!, body: html.slice(start, end) };
+  });
 const links = (html: string) =>
   [...html.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/g)].map((match) => ({
     attrs: match[1]!,
@@ -147,7 +160,11 @@ test('AC18: one row per inventory group with Lessons and external Assignments li
   assert.match(first, /<bdi\b[^>]*>Elements And Comments<\/bdi>/);
   assert.match(textOf(first), new RegExp(`5 lessons ${BULLET} 4 assignments`));
   const [lessons, assignments, ...rest] = links(first);
-  assert.equal(rest.length, 0);
+  // #41: then one internal link per assignment of the group.
+  assert.deepEqual(
+    rest.map((entry) => entry.href),
+    [1, 2, 3, 4].map((n) => `/assignments/html.assignment-0${n}`),
+  );
   assert.equal(lessons?.href, '/learn/html.lesson-01');
   assert.equal(lessons?.text, 'Lessons');
   assert.equal(
@@ -157,7 +174,7 @@ test('AC18: one row per inventory group with Lessons and external Assignments li
   assert.match(assignments!.attrs, /target="_blank"/);
   assert.match(assignments!.attrs, /rel="noopener noreferrer"/);
   assert.match(assignments!.inner, /<svg\b/);
-  assert.match(assignments!.text, /^Assignments\b/);
+  assert.match(assignments!.text, /^Open on Elzero Web School\b/);
   assert.match(assignments!.text, /\(opens Elzero Web School\)/);
   assert.equal(links(found[1]!.body)[0]?.href, '/learn/html.lesson-06');
   for (const { key, body } of found) {
@@ -180,12 +197,12 @@ test('AC18: lesson keys are looked up, so JavaScript keeps 3 digits and React ro
     [
       'reactjs.assignments-01-06',
       'reactjs.assignments-07-10',
-      'reactjs.lessons-11-20',
+      'reactjs.lessons-11-84',
     ],
   );
   assert.equal(links(react[1]!.body)[0]?.href, '/learn/reactjs.lesson-07');
   const trailing = react[2]!.body;
-  assert.match(textOf(trailing), new RegExp(`Lessons 11${DASH}20`));
+  assert.match(textOf(trailing), new RegExp(`Lessons 11${DASH}84`));
   assert.deepEqual(
     links(trailing).map((entry) => entry.href),
     ['/learn/reactjs.lesson-11'],
@@ -213,7 +230,7 @@ test('AC18/AC25: Arabic rows use Arabic labels and isolate English titles', () =
   assert.match(first, /<bdi\b[^>]*>Elements And Comments<\/bdi>/);
   const labels = links(first).map((entry) => entry.text);
   assert.equal(labels[0], 'الدروس');
-  assert.match(labels[1] ?? '', /^التكليفات/);
+  assert.match(labels[1] ?? '', /^افتحها على موقع أكاديمية الزيرو/);
   assert.match(textOf(html), /مجموعات الدروس والتكليفات المرتبطة/);
   assert.match(textOf(html), /شروط إكمال المرحلة/);
 });
@@ -455,6 +472,8 @@ test('AC27: the inventory and the catalog reach only server modules', () => {
           './learn/[lesson]/page.tsx',
           './dashboard/page.tsx',
           './progress/page.tsx',
+          './assignments/[id]/page.tsx',
+          './admin/reviews/[id]/page.tsx',
         ].includes(path),
         `${path} imports the stage catalog`,
       );

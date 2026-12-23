@@ -1,8 +1,14 @@
 import { z } from 'zod';
 import { contentKeySchema } from './content-registry.js';
-import { lessonSelfReportSchema } from './lesson.js';
+import { lessonInstanceSchema, lessonSelfReportSchema } from './lesson.js';
+import { timeZoneSchema } from './time-zone.js';
 export const healthResponseSchema = z.object({ status: z.literal('ok') });
 export type HealthResponse = z.infer<typeof healthResponseSchema>;
+// GET /health/db (#42 42c): only a status, never a detail of the failure.
+export const dbHealthResponseSchema = z
+  .object({ status: z.enum(['ok', 'unavailable', 'rate_limited']) })
+  .strict();
+export type DbHealthResponse = z.infer<typeof dbHealthResponseSchema>;
 export const problemDetailsSchema = z.object({
   code: z.string(),
   message: z.string(),
@@ -23,22 +29,9 @@ export const localeSchema = z.enum(['ar', 'en']);
 export type Locale = z.infer<typeof localeSchema>;
 export const themeSchema = z.enum(['light', 'dark']);
 export type Theme = z.infer<typeof themeSchema>;
-// IANA zone names start with a letter; this rejects UTC-offset forms such as
-// +02:00, which Intl also accepts.
-export const timeZoneSchema = z
-  .string()
-  .min(1)
-  .max(64)
-  .refine((value) => {
-    if (!/^[A-Za-z]/.test(value)) return false;
-    try {
-      new Intl.DateTimeFormat('en', { timeZone: value });
-      return true;
-    } catch {
-      return false;
-    }
-  }, 'Invalid time zone');
-export type TimeZone = z.infer<typeof timeZoneSchema>;
+// Defined in its own module so streak.ts can use it without importing this
+// barrel (which would make an import cycle).
+export { timeZoneSchema, type TimeZone } from './time-zone.js';
 // Provisional bounds: the PRD treats goal values as a tunable assumption, so
 // these are deliberately wide and await owner review. There is no default or
 // recommended goal.
@@ -90,8 +83,14 @@ export const idempotencyKeySchema = z
   .min(8)
   .max(128)
   .regex(/^[A-Za-z0-9_-]+$/);
+// `instance` is the one the lesson read gave (#187 item 3). When it is not
+// the published item's any more, the write is refused; without it, the write
+// is as before, so an older web keeps working.
 export const lessonProgressPutSchema = z
-  .object({ status: z.literal('completed') })
+  .object({
+    status: z.literal('completed'),
+    instance: lessonInstanceSchema.optional(),
+  })
   .strict();
 export type LessonProgressPut = z.infer<typeof lessonProgressPutSchema>;
 export const lessonProgressResponseSchema = z
@@ -180,6 +179,7 @@ export * from './content-admin.js';
 export * from './release-history.js';
 export * from './lesson.js';
 export * from './assignment.js';
+export * from './assignment-results.js';
 export * from './lesson-notes.js';
 export * from './code-drafts.js';
 export * from './progress.js';
@@ -194,6 +194,7 @@ export * from './habits.js';
 export * from './streak.js';
 export * from './rewards.js';
 export * from './community.js';
+export * from './showcase.js';
 export * from './challenges.js';
 export * from './certificates.js';
 export * from './admin-roles.js';
@@ -201,3 +202,4 @@ export * from './admin-actions.js';
 export * from './review-queue.js';
 export * from './notifications.js';
 export * from './analytics.js';
+export * from './planner.js';

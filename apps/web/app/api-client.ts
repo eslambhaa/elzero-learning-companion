@@ -33,6 +33,17 @@ import {
   type PlacementAttemptResponse,
   type PlacementQuestionsResponse,
   type PlacementSubmit,
+  placementPracticalResponseSchema,
+  placementPracticalSubmitResponseSchema,
+  placementReviewDetailSchema,
+  placementReviewQueueSchema,
+  placementReviewStateResponseSchema,
+  placementReviewVerdictResponseSchema,
+  type PlacementPracticalResponse,
+  type PlacementPracticalSubmit,
+  type PlacementReviewDetail,
+  type PlacementReviewFinalize,
+  type PlacementReviewQueue,
   checkJobResponseSchema,
   studySessionResponseSchema,
   studyTodayResponseSchema,
@@ -45,16 +56,35 @@ import {
   progressResponseSchema,
   reviewQueueResponseSchema,
   weeklySummaryResponseSchema,
+  milestonesResponseSchema,
+  reviewItemResponseSchema,
+  reviewScheduleResponseSchema,
+  weekResponseSchema,
+  type ReviewAction,
   communityStatusSchema,
   leaderboardResponseSchema,
   type CommunityStatus,
   type LeaderboardResponse,
   friendRequestCreatedSchema,
   friendsResponseSchema,
+  friendChallengeCreatedSchema,
+  friendChallengesResponseSchema,
   memberSearchResponseSchema,
+  type FriendChallengesResponse,
   type FriendsResponse,
   type MemberSearchResponse,
   type ReportReason,
+  showcaseListResponseSchema,
+  showcaseMineResponseSchema,
+  showcasePublishResponseSchema,
+  type ShowcaseListResponse,
+  type ShowcaseMineResponse,
+  moderationActionResponseSchema,
+  moderationHoldsResponseSchema,
+  moderationQueueResponseSchema,
+  type ModerationAction,
+  type ModerationHoldsResponse,
+  type ModerationQueueResponse,
   certificateIssueResponseSchema,
   certificateMeResponseSchema,
   certificateShareResponseSchema,
@@ -235,6 +265,7 @@ export type LessonCompletionError =
   | 'locked'
   | 'notFound'
   | 'conflict'
+  | 'lessonChanged'
   | 'rateLimited'
   | 'unavailable'
   | 'failed';
@@ -244,10 +275,14 @@ export type LessonCompletionResult =
 
 // Records the learner's self-reported completion of a lesson, by its key.
 // The same idempotency key replays the stored record; it is never verified
-// and earns no XP. Only a locked stage is refused (403).
+// and earns no XP. Only a locked stage is refused (403). `instance` is the one
+// the lesson read gave; it is sent only when there is one, so an API from
+// before #187 item 3 gets the body it knows. A 409 lesson_changed means the
+// key now names another publication of the lesson.
 export async function recordLessonCompletion(
   key: string,
   idempotencyKey: string,
+  instance?: string,
 ): Promise<LessonCompletionResult> {
   const base = process.env.NEXT_PUBLIC_API_URL;
   if (!base) return { ok: false, error: 'unavailable' };
@@ -263,7 +298,11 @@ export async function recordLessonCompletion(
           'content-type': 'application/json',
           'idempotency-key': idempotencyKey,
         },
-        body: JSON.stringify({ status: 'completed' }),
+        body: JSON.stringify(
+          instance === undefined
+            ? { status: 'completed' }
+            : { status: 'completed', instance },
+        ),
         cache: 'no-store',
         signal: AbortSignal.timeout(timeoutMs),
       },
@@ -272,7 +311,16 @@ export async function recordLessonCompletion(
     if (response.status === 401) return { ok: false, error: 'unauthenticated' };
     if (response.status === 403) return { ok: false, error: 'locked' };
     if (response.status === 404) return { ok: false, error: 'notFound' };
-    if (response.status === 409) return { ok: false, error: 'conflict' };
+    if (response.status === 409) {
+      const code = await response
+        .json()
+        .then((body: unknown) => (body as { code?: unknown } | null)?.code)
+        .catch(() => undefined);
+      return {
+        ok: false,
+        error: code === 'lesson_changed' ? 'lessonChanged' : 'conflict',
+      };
+    }
     if (response.status === 429) return { ok: false, error: 'rateLimited' };
     if (response.status === 503) return { ok: false, error: 'unavailable' };
     if (!response.ok) return { ok: false, error: 'failed' };
@@ -575,6 +623,108 @@ export async function submitPlacementAnswers(
   }
 }
 
+// The practical part of an attempt (#117): its prompts (never the rubric),
+// whether the answers were sent and the review as the learner may see it.
+// Someone else's attempt reads as not found.
+export async function getPlacementPractical(
+  id: string,
+): Promise<PlacementReadResult<PlacementPracticalResponse>> {
+  const base = process.env.NEXT_PUBLIC_API_URL;
+  if (!base) return { ok: false, error: 'unavailable' };
+  const token = await sessionToken();
+  if (!token) return { ok: false, error: 'unauthenticated' };
+  try {
+    const response = await fetch(
+      new URL(
+        `/v1/placement/attempts/${encodeURIComponent(id)}/practical`,
+        base,
+      ),
+      {
+        headers: { authorization: `Bearer ${token}` },
+        cache: 'no-store',
+        signal: AbortSignal.timeout(timeoutMs),
+      },
+    );
+    if (response.status === 404) return { ok: false, error: 'notFound' };
+    if (response.status === 401) return { ok: false, error: 'unauthenticated' };
+    if (response.status === 503) return { ok: false, error: 'unavailable' };
+    if (!response.ok) return { ok: false, error: 'failed' };
+    const data = placementPracticalResponseSchema.safeParse(
+      await response.json().catch(() => null),
+    ).data;
+    return data ? { ok: true, data } : { ok: false, error: 'failed' };
+  } catch {
+    return { ok: false, error: 'unavailable' };
+  }
+}
+
+export type PlacementPracticalSubmitError =
+  | 'unauthenticated'
+  | 'invalid'
+  | 'notFound'
+  | 'notOpen'
+  | 'practicalUnavailable'
+  | 'rateLimited'
+  | 'unavailable'
+  | 'failed';
+export type PlacementPracticalSubmitResult =
+  { ok: true } | { ok: false; error: PlacementPracticalSubmitError };
+
+// Sends every practical answer once (#117). The database takes them only
+// once, so a repeat answers 409 practical_not_open and the stored answers
+// stay; a revision without practical questions answers 409
+// practical_unavailable.
+export async function submitPlacementPractical(
+  id: string,
+  body: PlacementPracticalSubmit,
+): Promise<PlacementPracticalSubmitResult> {
+  const fail = (
+    error: PlacementPracticalSubmitError,
+  ): PlacementPracticalSubmitResult => ({ ok: false, error });
+  const base = process.env.NEXT_PUBLIC_API_URL;
+  if (!base) return fail('unavailable');
+  const token = await sessionToken();
+  if (!token) return fail('unauthenticated');
+  try {
+    const response = await fetch(
+      new URL(
+        `/v1/placement/attempts/${encodeURIComponent(id)}/practical`,
+        base,
+      ),
+      {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${token}`,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify(body),
+        cache: 'no-store',
+        signal: AbortSignal.timeout(timeoutMs),
+      },
+    );
+    if (response.status === 400) return fail('invalid');
+    if (response.status === 401) return fail('unauthenticated');
+    if (response.status === 404) return fail('notFound');
+    if (response.status === 409) {
+      const code = problemDetailsSchema.safeParse(
+        await response.json().catch(() => null),
+      ).data?.code;
+      return fail(
+        code === 'practical_unavailable' ? 'practicalUnavailable' : 'notOpen',
+      );
+    }
+    if (response.status === 429) return fail('rateLimited');
+    if (response.status === 503) return fail('unavailable');
+    if (response.status !== 201) return fail('failed');
+    const sent = placementPracticalSubmitResponseSchema.safeParse(
+      await response.json().catch(() => null),
+    ).success;
+    return sent ? { ok: true } : fail('failed');
+  } catch {
+    return fail('unavailable');
+  }
+}
+
 // The caller's private note for a lesson. A 409 carries the server's note.
 async function noteRequest(key: string, body?: unknown): Promise<NoteResult> {
   const base = process.env.NEXT_PUBLIC_API_URL;
@@ -712,9 +862,14 @@ export type AdminError =
   | 'missing'
   | 'conflict'
   | 'failed';
-type AdminResult<T> =
+// A read also tells a cold start apart: "unavailable" when it never reached
+// the API (no API URL, a network error, a timeout or a 503), which the admin
+// pages' waking panel (183d) waits out. A write keeps "failed" for those: it
+// may have committed before its timeout, and its form says so.
+export type AdminReadError = AdminError | 'unavailable';
+type AdminResult<T, E = AdminError> =
   | { ok: true; data: T }
-  | { ok: false; error: AdminError; fields?: ContentImportFieldErrors };
+  | { ok: false; error: E; fields?: ContentImportFieldErrors };
 const adminErrors: Partial<Record<number, AdminError>> = {
   400: 'invalid',
   401: 'unauthenticated',
@@ -724,29 +879,47 @@ const adminErrors: Partial<Record<number, AdminError>> = {
   413: 'tooLarge',
 };
 
+function contentAdminRequest<T>(
+  resource: string,
+  parse: (data: unknown) => T,
+): Promise<AdminResult<T, AdminReadError>>;
+function contentAdminRequest<T>(
+  resource: string,
+  parse: (data: unknown) => T,
+  payload: object,
+): Promise<AdminResult<T>>;
 async function contentAdminRequest<T>(
   resource: string,
   parse: (data: unknown) => T,
   payload?: object,
-): Promise<AdminResult<T>> {
+): Promise<AdminResult<T, AdminReadError>> {
+  const unreachable = payload ? 'failed' : 'unavailable';
   try {
     const token = await sessionToken();
     if (!token) return { ok: false, error: 'unauthenticated' };
     const base = process.env.NEXT_PUBLIC_API_URL;
-    if (!base) return { ok: false, error: 'failed' };
-    const response = await fetch(
-      new URL(`/v1/admin/content-versions${resource}`, base),
-      {
-        method: payload ? 'POST' : 'GET',
-        headers: {
-          authorization: `Bearer ${token}`,
-          ...(payload && { 'content-type': 'application/json' }),
+    if (!base) return { ok: false, error: unreachable };
+    let response: Response;
+    try {
+      response = await fetch(
+        new URL(`/v1/admin/content-versions${resource}`, base),
+        {
+          method: payload ? 'POST' : 'GET',
+          headers: {
+            authorization: `Bearer ${token}`,
+            ...(payload && { 'content-type': 'application/json' }),
+          },
+          ...(payload && { body: JSON.stringify(payload) }),
+          cache: 'no-store',
+          signal: AbortSignal.timeout(adminWriteTimeoutMs),
         },
-        ...(payload && { body: JSON.stringify(payload) }),
-        cache: 'no-store',
-        signal: AbortSignal.timeout(adminWriteTimeoutMs),
-      },
-    );
+      );
+    } catch {
+      // An invalid URL, a network error or a timeout.
+      return { ok: false, error: unreachable };
+    }
+    // The API answers that it is starting.
+    if (response.status === 503) return { ok: false, error: unreachable };
     if (!response.ok) {
       const error = adminErrors[response.status] ?? 'failed';
       if (error === 'invalid' && payload && resource === '') {
@@ -783,6 +956,12 @@ export const transitionContentDraft = (
     contentAdminEventSchema.parse,
     payload,
   );
+// admin-unpublish: withdraw a publication or discard a draft. The body is
+// always the empty object the API requires.
+export const removeContentVersion = (
+  id: string,
+  action: 'withdraw' | 'discard',
+) => contentAdminRequest(`/${id}/${action}`, contentAdminEventSchema.parse, {});
 
 // Admin roles and audit trail (#37, 37a). The API decides the caller from
 // the session token and checks every rule again; a failure maps to a fixed
@@ -1155,6 +1334,158 @@ export const finalizeReview = (reviewId: string) =>
     ),
   );
 
+// Placement practical reviews (#117), on the grading queue's request and
+// error codes: the API decides the reviewer from the session token and the
+// database checks the permission, the claim and the state again. No answer
+// names the learner; an attempt id goes into a path only as a UUID.
+export const getPlacementReviews = () =>
+  reviewRequest<PlacementReviewQueue>(
+    '/v1/placement-reviews',
+    placementReviewQueueSchema,
+  );
+export const getPlacementReview = (attemptId: string) =>
+  withReviewId(attemptId, (id) =>
+    reviewRequest<PlacementReviewDetail>(
+      `/v1/placement-reviews/${id}`,
+      placementReviewDetailSchema,
+    ),
+  );
+export const claimPlacementReview = (attemptId: string) =>
+  withReviewId(attemptId, (id) =>
+    reviewRequest<{ state: 'review_needed' | 'claimed' }>(
+      `/v1/placement-reviews/${id}/claim`,
+      placementReviewStateResponseSchema,
+      { method: 'POST' },
+    ),
+  );
+export const releasePlacementReview = (attemptId: string) =>
+  withReviewId(attemptId, (id) =>
+    reviewRequest<{ state: 'review_needed' | 'claimed' }>(
+      `/v1/placement-reviews/${id}/release`,
+      placementReviewStateResponseSchema,
+      { method: 'POST' },
+    ),
+  );
+export const finalizePlacementReview = (
+  attemptId: string,
+  body: PlacementReviewFinalize,
+) =>
+  withReviewId(attemptId, (id) =>
+    reviewRequest<{ verdict: 'pass' | 'fail' }>(
+      `/v1/placement-reviews/${id}/finalize`,
+      placementReviewVerdictResponseSchema,
+      { method: 'POST', body },
+    ),
+  );
+
+// The moderation queue (#124, owner Q4). The API decides the moderator from
+// the session token and the database checks the role (admin alone is not
+// enough), the report state and every rule again; a failure maps to a fixed
+// key of the moderation copy. No answer carries a reporter or a user id.
+// Writes wait as long as the other admin writes.
+export type ModerationError =
+  | 'unauthenticated'
+  | 'moderation_forbidden'
+  | 'moderation_self'
+  | 'moderation_not_found'
+  | 'moderation_resolved'
+  | 'moderation_not_applicable'
+  | 'invalid_request'
+  | 'rate_limited'
+  | 'unavailable';
+export type ModerationResult<T> =
+  { ok: true; data: T } | { ok: false; error: ModerationError };
+const moderationCodes: ModerationError[] = [
+  'moderation_forbidden',
+  'moderation_self',
+  'moderation_not_found',
+  'moderation_resolved',
+  'moderation_not_applicable',
+  'invalid_request',
+  'rate_limited',
+];
+
+async function moderationRequest<T>(
+  path: string,
+  schema: { safeParse(value: unknown): { success: boolean; data?: T } } | null,
+  body?: object,
+): Promise<ModerationResult<T | null>> {
+  const base = process.env.NEXT_PUBLIC_API_URL;
+  if (!base) return { ok: false, error: 'unavailable' };
+  const token = await sessionToken();
+  if (!token) return { ok: false, error: 'unauthenticated' };
+  try {
+    const response = await fetch(new URL(path, base), {
+      method: body ? 'POST' : 'GET',
+      headers: {
+        authorization: `Bearer ${token}`,
+        ...(body && { 'content-type': 'application/json' }),
+      },
+      ...(body && { body: JSON.stringify(body) }),
+      cache: 'no-store',
+      signal: AbortSignal.timeout(body ? adminWriteTimeoutMs : timeoutMs),
+    });
+    if (!response.ok) {
+      if (adminErrors[response.status] === 'unauthenticated')
+        return { ok: false, error: 'unauthenticated' };
+      const code = problemDetailsSchema.safeParse(
+        await response.json().catch(() => null),
+      ).data?.code;
+      const known = moderationCodes.find((c) => c === code);
+      return { ok: false, error: known ?? 'unavailable' };
+    }
+    if (!schema) return { ok: true, data: null };
+    const result = schema.safeParse(await response.json().catch(() => null));
+    return result.success && result.data !== undefined
+      ? { ok: true, data: result.data }
+      : { ok: false, error: 'unavailable' };
+  } catch {
+    return { ok: false, error: 'unavailable' };
+  }
+}
+// An id goes into a path only when it looks like a UUID.
+const withModerationId = <T>(
+  id: string,
+  run: (id: string) => Promise<ModerationResult<T>>,
+): Promise<ModerationResult<T>> =>
+  reviewIdPattern.test(id)
+    ? run(id.toLowerCase())
+    : Promise.resolve({ ok: false, error: 'moderation_not_found' });
+const moderationPageSize = 20;
+export const getModerationQueue = (offset = 0) =>
+  moderationRequest<ModerationQueueResponse>(
+    `/v1/admin/moderation/queue?limit=${moderationPageSize}&offset=${offset}`,
+    moderationQueueResponseSchema,
+  );
+export const moderateReport = (
+  reportId: string,
+  action: ModerationAction,
+  reason: string,
+) =>
+  withModerationId(reportId, (id) =>
+    moderationRequest(
+      `/v1/admin/moderation/reports/${id}`,
+      moderationActionResponseSchema,
+      { action, reason },
+    ),
+  );
+export const getModerationHolds = () =>
+  moderationRequest<ModerationHoldsResponse>(
+    '/v1/admin/moderation/holds',
+    moderationHoldsResponseSchema,
+  );
+export const restoreEntry = (entryId: string, reason: string) =>
+  withModerationId(entryId, (id) =>
+    moderationRequest(`/v1/admin/moderation/entries/${id}/restore`, null, {
+      reason,
+    }),
+  );
+export const liftSuspension = (alias: string, reason: string) =>
+  moderationRequest('/v1/admin/moderation/suspensions/lift', null, {
+    alias,
+    reason,
+  });
+
 type HistoryResult<T> =
   | { ok: true; data: T }
   | { ok: false; error: 'unauthenticated' | 'stale' | 'unavailable' };
@@ -1206,7 +1537,11 @@ export type StudyResult<T> =
 // time; the client sends only an action.
 async function studyRequest<T>(
   path: string,
-  init: { method: 'GET' | 'POST' | 'PATCH'; key?: string; body?: object },
+  init: {
+    method: 'GET' | 'POST' | 'PATCH' | 'PUT';
+    key?: string;
+    body?: object;
+  },
   parse: (value: unknown) => T | null,
 ): Promise<StudyResult<T>> {
   const base = process.env.NEXT_PUBLIC_API_URL;
@@ -1261,6 +1596,27 @@ export function updateStudySession(id: string, action: StudySessionAction) {
     `/v1/study-sessions/${encodeURIComponent(id)}`,
     { method: 'PATCH', body: { action } },
     parseSession,
+  );
+}
+
+// The planner's week plan and spaced review (#84c). The API decides the
+// learner and every date; the client sends only the minutes or the action.
+const parseWeek = (value: unknown) =>
+  weekResponseSchema.safeParse(value).data ?? null;
+const parseReviewItem = (value: unknown) =>
+  reviewItemResponseSchema.safeParse(value).data ?? null;
+export function saveWeekPlan(minutes: number[] | null) {
+  return studyRequest(
+    '/v1/habits/week-plan',
+    { method: 'PUT', body: { minutes } },
+    parseWeek,
+  );
+}
+export function saveReview(lessonKey: string, action: ReviewAction) {
+  return studyRequest(
+    `/v1/habits/review-schedule/${encodeURIComponent(lessonKey)}`,
+    { method: 'POST', body: action },
+    parseReviewItem,
   );
 }
 
@@ -1348,6 +1704,11 @@ export const getChallenges = () =>
   getRequest('challenges', challengesResponseSchema);
 export const getRewards = () => getRequest('rewards', rewardsResponseSchema);
 export const getStreak = () => getRequest('streak', streakResponseSchema);
+export const getWeek = () => getRequest('habits/week', weekResponseSchema);
+export const getReviewSchedule = () =>
+  getRequest('habits/review-schedule', reviewScheduleResponseSchema);
+export const getMilestones = () =>
+  getRequest('rewards/milestones', milestonesResponseSchema);
 
 // Community (B033). The API decides the learner, the 50% gate and every
 // write; the client sends only the alias and the explicit opt-in.
@@ -1366,7 +1727,19 @@ export type CommunityError =
   | 'incoming_request_exists'
   | 'request_limit'
   | 'request_not_found'
-  | 'rate_limited';
+  | 'not_friends'
+  | 'challenge_exists'
+  | 'incoming_challenge_exists'
+  | 'challenge_limit'
+  | 'challenge_not_found'
+  | 'rate_limited'
+  | 'community_not_joined'
+  | 'community_suspended'
+  | 'showcase_not_eligible'
+  | 'showcase_entry_not_found'
+  | 'showcase_removed'
+  | 'showcase_hidden'
+  | 'showcase_on_hold';
 export type CommunityResult<T> =
   { ok: true; data: T } | { ok: false; error: CommunityError };
 const communityCodes: CommunityError[] = [
@@ -1381,7 +1754,19 @@ const communityCodes: CommunityError[] = [
   'incoming_request_exists',
   'request_limit',
   'request_not_found',
+  'not_friends',
+  'challenge_exists',
+  'incoming_challenge_exists',
+  'challenge_limit',
+  'challenge_not_found',
   'rate_limited',
+  'community_not_joined',
+  'community_suspended',
+  'showcase_not_eligible',
+  'showcase_entry_not_found',
+  'showcase_removed',
+  'showcase_hidden',
+  'showcase_on_hold',
 ];
 
 async function communityRequest<T>(
@@ -1496,6 +1881,66 @@ export const reportMember = (
     method: 'POST',
     body: { alias, reason, ...(details && { details }) },
   });
+
+// Friend challenges (#123): one function per route. The client sends only the
+// friend's alias and the challenge key; the API decides the period, version
+// and target. Challenge ids are path-encoded.
+const challengePath = (id: string) =>
+  `/v1/community/challenges/${encodeURIComponent(id)}`;
+export const getFriendChallenges = () =>
+  communityRequest<FriendChallengesResponse>(
+    '/v1/community/challenges',
+    { method: 'GET' },
+    friendChallengesResponseSchema,
+  );
+export const sendFriendChallenge = (alias: string, key: string) =>
+  communityRequest(
+    '/v1/community/challenges',
+    { method: 'POST', body: { alias, key } },
+    friendChallengeCreatedSchema,
+  );
+export const acceptFriendChallenge = (id: string) =>
+  communityRequest(`${challengePath(id)}/accept`, { method: 'POST' });
+export const declineFriendChallenge = (id: string) =>
+  communityRequest(`${challengePath(id)}/decline`, { method: 'POST' });
+export const cancelFriendChallenge = (id: string) =>
+  communityRequest(challengePath(id), { method: 'DELETE' });
+
+// Project showcase (#124): one function per route. The API decides who the
+// learner is and whether the project passed review; the client sends only
+// the submission or entry the learner picked, path-encoded.
+const showcasePageSize = 20;
+export const getShowcase = (offset = 0) =>
+  communityRequest<ShowcaseListResponse>(
+    `/v1/community/showcase?limit=${showcasePageSize}&offset=${offset}`,
+    { method: 'GET' },
+    showcaseListResponseSchema,
+  );
+export const getMyShowcase = () =>
+  communityRequest<ShowcaseMineResponse>(
+    '/v1/community/showcase/mine',
+    { method: 'GET' },
+    showcaseMineResponseSchema,
+  );
+export const publishShowcase = (submissionId: string) =>
+  communityRequest(
+    '/v1/community/showcase',
+    { method: 'POST', body: { submissionId } },
+    showcasePublishResponseSchema,
+  );
+export const unpublishShowcase = (entryId: string) =>
+  communityRequest(`/v1/community/showcase/${encodeURIComponent(entryId)}`, {
+    method: 'DELETE',
+  });
+export const reportShowcaseEntry = (
+  entryId: string,
+  reason: ReportReason,
+  details?: string,
+) =>
+  communityRequest(
+    `/v1/community/showcase/${encodeURIComponent(entryId)}/report`,
+    { method: 'POST', body: { reason, ...(details && { details }) } },
+  );
 
 // In-app notifications (#38, 38b): the five 38a routes. The API decides the
 // learner from the token; the client sends only the switch that changed or

@@ -336,6 +336,12 @@ export {
   type PlacementThresholds,
 } from './placement-attempts.js';
 export {
+  createPlacementPracticalStore,
+  type PlacementPracticalFailure,
+  type PlacementPracticalStore,
+  type PlacementPracticalSubmitResult,
+} from './placement-practical.js';
+export {
   createStudySessionStore,
   type StudySessionRecord,
   type StudySessionStartResult,
@@ -390,7 +396,20 @@ export {
   createCommunityStore,
   type CommunityFailure,
   type CommunityStore,
+  type FriendChallengeRow,
 } from './community.js';
+export {
+  createShowcaseStore,
+  ModerationError,
+  ShowcaseError,
+  type ModerationFailure,
+  type ModerationHoldRow,
+  type ModerationQueueRow,
+  type ShowcaseFailure,
+  type ShowcaseListRow,
+  type ShowcaseMineRow,
+  type ShowcaseStore,
+} from './showcase.js';
 export {
   createChallengeStore,
   type ChallengeAdminReversal,
@@ -451,3 +470,25 @@ export {
   type AnalyticsReport,
   type AnalyticsStore,
 } from './analytics.js';
+export {
+  createPlannerStore,
+  type PlannerReviewItem,
+  type PlannerReviewResult,
+  type PlannerReviewSave,
+  type PlannerReviewState,
+  type PlannerStore,
+} from './planner.js';
+export {
+  createMilestoneStore,
+  type MilestoneRecord,
+  type MilestoneStore,
+} from './milestones.js';
+export {
+  createDataExportStore,
+  dataExportSections,
+  type DataExport,
+  type DataExportCommunity,
+  type DataExportRow,
+  type DataExportStore,
+} from './data-export.js';
+export { createHealthStore, type HealthStore } from './health.js';

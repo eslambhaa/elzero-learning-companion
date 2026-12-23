@@ -18,3 +18,10 @@ coverage/
 
 # Local Supabase signing key (private)
 supabase/signing_keys.json
+
+# Browser journeys and load baseline (#40): saved sign-ins, reports, results
+/e2e/.auth/
+/test-results/
+/playwright-report/
+/blob-report/
+/load-results/

@@ -25,6 +25,7 @@ import {
 } from '@elzero/shared';
 import { habitsText } from './habits-view';
 import { notificationsText, switchCopy } from './notifications-view';
+import { fileText } from './test-pins';
 
 // #85a: the settings page /settings. Spec: .abdy/jobs/85/spec.md.
 // Contract (beyond the spec text, which names the files):
@@ -457,9 +458,11 @@ const t = {
     communityFailed: 'Community status could not be loaded.',
     manage: 'Manage visibility',
     exportLabel: 'Export your data',
-    exportText: 'Not available yet.',
+    // #40 40f (AC-16): export is built; deletion is an owner step.
+    exportText: 'Download a copy of your data as a file.',
+    exportButton: 'Download my data',
     deleteLabel: 'Delete your account',
-    deleteText: 'Not available from the app yet.',
+    deleteText: 'Email the site owner to delete your account.',
     privacy:
       'This page never shows your email or name, and your settings are never shared with other learners.',
     zone: 'Time zone',
@@ -521,9 +524,10 @@ const t = {
     communityFailed: 'تعذّر تحميل حالة المجتمع.',
     manage: 'إدارة الظهور',
     exportLabel: 'تصدير بياناتك',
-    exportText: 'غير متاح بعد.',
+    exportText: 'نزّل نسخة من بياناتك في ملف.',
+    exportButton: 'تنزيل بياناتي',
     deleteLabel: 'حذف الحساب',
-    deleteText: 'غير متاح من التطبيق بعد.',
+    deleteText: 'راسل صاحب الموقع لحذف حسابك.',
     privacy:
       'لا تعرض هذه الصفحة بريدك الإلكتروني أو اسمك، ولا ترسل إعداداتك إلى أي متعلم آخر.',
     zone: 'المنطقة الزمنية',
@@ -1205,7 +1209,7 @@ test('AC12: a divider separates the version row from the data rows', async () =>
   assert.ok(divider < box.indexOf(t.en.community));
 });
 
-test('AC13 and AC14: export and deletion rows say "not available" and hold no control, link, file or danger colour', async () => {
+test('AC13 and AC14 (#40 40f): the export row holds one download button; the deletion row is text only, with no control, link, file or danger colour', async () => {
   for (const locale of locales)
     for (const state of [
       {},
@@ -1221,16 +1225,36 @@ test('AC13 and AC14: export and deletion rows say "not available" and hold no co
             text.indexOf(t[locale].deleteLabel),
         'community, export, deletion',
       );
-      for (const [label, line] of [
-        [t[locale].exportLabel, t[locale].exportText],
-        [t[locale].deleteLabel, t[locale].deleteText],
-      ] as const) {
-        const r = row(box, label);
-        assert.ok(textOf(r).includes(line), `${locale}: ${line}`);
-        assert.doesNotMatch(r, /<(button|a|dialog|form|input)\b/, label);
-        assert.doesNotMatch(r, /\bdownload\b|href=|role="button"/, label);
-        assert.doesNotMatch(r, /danger|ui-tone-|error/, label);
-      }
+      const exportRow = row(box, t[locale].exportLabel);
+      assert.ok(textOf(exportRow).includes(t[locale].exportText), locale);
+      const buttons = [
+        ...exportRow.matchAll(/<button\b[^>]*>([\s\S]*?)<\/button>/g),
+      ];
+      assert.equal(buttons.length, 1, `${locale}: one button`);
+      assert.equal(textOf(buttons[0]![1]!), t[locale].exportButton);
+      assert.match(buttons[0]![0]!, /type="button"/);
+      assert.match(exportRow, /role="status"/);
+      assert.doesNotMatch(exportRow, /<(a|dialog|form|input)\b/, 'export');
+      assert.doesNotMatch(exportRow, /\bdownload=|href=/, 'export');
+      assert.doesNotMatch(exportRow, /danger|ui-tone-|error/, 'export');
+      const deleteRow = row(box, t[locale].deleteLabel);
+      assert.ok(textOf(deleteRow).includes(t[locale].deleteText), locale);
+      assert.doesNotMatch(
+        deleteRow,
+        /<(button|a|dialog|form|input)\b/,
+        'delete',
+      );
+      assert.doesNotMatch(
+        deleteRow,
+        /\bdownload\b|href=|role="button"/,
+        'delete',
+      );
+      assert.doesNotMatch(deleteRow, /danger|ui-tone-|error/, 'delete');
+      assert.doesNotMatch(
+        textOf(deleteRow),
+        /@|\d/,
+        'no address or period yet',
+      );
     }
 });
 
@@ -2151,6 +2175,7 @@ test('AC28: the settings folder holds the eight files; server files never touch 
     'next',
     'react',
     'react-dom',
+    'sucrase',
   ]);
   assert.deepEqual(Object.keys(pkg.devDependencies).sort(), [
     '@types/react',
@@ -2166,36 +2191,22 @@ const sha = (path: string) =>
 const unchangedHashes: [string, string][] = [
   [
     './api-client.ts',
-    '02caecdc9c093916956a4b4ae2a20f3b9ce738a88c593302b2a02f05ce088757',
+    // re-taken for admin-unpublish and #123 web, then for #84c (planner web) and #124
+    fileText['./api-client.ts'],
   ],
-  [
-    './api-preferences.ts',
-    '5407e12530ceb8300bfcbc7077c9919886794446d4331939f3f6a223257e043a',
-  ],
-  [
-    './content.ts',
-    '8950b6dd696c31c172e303e9fb14814669f2c7b94f7c9483988909ea94f945c0',
-  ],
-  [
-    './notifications-view.ts',
-    'b66f226d644610f84c4125480a965ac0d58590b080132e6db453bc7e4b60c6cd',
-  ],
-  [
-    './dashboard/actions.ts',
-    'bcbd8eba490f02566a60ed3c7bf3f8577abf1a8abe7b63fb03400349c8b5452b',
-  ],
+  ['./api-preferences.ts', fileText['./api-preferences.ts']],
+  ['./content.ts', fileText['./content.ts']],
+  ['./notifications-view.ts', fileText['./notifications-view.ts']],
+  ['./dashboard/actions.ts', fileText['./dashboard/actions.ts']],
   [
     './dashboard/release-history.tsx',
-    '16cbe784c7e8cf603364524969457fa7887c1b94806e11e482eba21d37626277',
+    fileText['./dashboard/release-history.tsx'],
   ],
   [
     './dashboard/notifications-card.tsx',
-    '685760750e42b79f1cfa91875ee62224bb4d46d0e03b18d2b1d4ab04d7507135',
+    fileText['./dashboard/notifications-card.tsx'],
   ],
-  [
-    './onboarding/actions.ts',
-    'b5a4d63f3c8fea8ffcfd10f4994fcc88e943e079ea0d8bd03f388dcd897b9e95',
-  ],
+  ['./onboarding/actions.ts', fileText['./onboarding/actions.ts']],
 ];
 
 test('AC28: the reused modules stay unchanged (imports only)', () => {

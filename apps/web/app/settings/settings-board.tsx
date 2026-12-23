@@ -10,9 +10,11 @@ import type { SavedPreferences } from '../api-preferences';
 import { ReleaseHistoryDialog } from '../dashboard/release-history';
 import { habitsText } from '../habits-view';
 import { notificationsText } from '../notifications-view';
+import { PartialBanner } from '../partial-banner';
 import type { Locale, Motion, Theme } from '../preferences';
 import { BellIcon, TargetIcon } from '../roadmap/roadmap-icons';
 import { CardFailed, CardHead } from '../track-cards';
+import { DataExportButton } from '../data-export-button';
 import { SettingsDisplay, type SaveDisplay } from './settings-display';
 import {
   SettingsNotifications,
@@ -189,7 +191,7 @@ function ContentCard({
       <VersionRow locale={locale} releases={releases} timeZone={timeZone} />
       <hr className="settings-divider" />
       <CommunityRow locale={locale} community={community} />
-      <Row label={t.exportLabel}>
+      <Row label={t.exportLabel} action={<DataExportButton locale={locale} />}>
         <p className="settings-row-hint">{t.exportText}</p>
       </Row>
       <Row label={t.deleteLabel}>
@@ -237,6 +239,7 @@ export function SettingsView({
   releases,
   timeZones,
   actions,
+  retry = false,
 }: {
   locale: Locale;
   theme: Theme;
@@ -247,12 +250,15 @@ export function SettingsView({
   releases: Result<ReleaseHistory>;
   timeZones: readonly string[];
   actions: SettingsActions;
+  /** Some cards failed while the server answered others (183c). */
+  retry?: boolean;
 }) {
   const t = settingsText[locale];
   const timeZone = saved.ok ? saved.data.timeZone : null;
   return (
     <section className="page-content settings-page">
       <SettingsHeader locale={locale} />
+      {retry ? <PartialBanner locale={locale} /> : null}
       <div className="settings-grid">
         <Card
           tone="outlined"

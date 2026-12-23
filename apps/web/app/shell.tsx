@@ -271,14 +271,22 @@ export function Shell({
       />
     </IconButton>
   );
+  // The language buttons name the other language in that language. Their
+  // accessible name starts with the visible text (WCAG 2.5.3 Label in Name),
+  // so a voice user can say what they see.
+  const otherLocale = locale === 'ar' ? 'en' : 'ar';
+  const languageName = (mark: string) =>
+    `${mark}${otherLocale === 'ar' ? '، ' : ', '}${s.language}`;
+  const languageMark = locale === 'ar' ? 'EN' : 'ع';
+  const publicLanguageMark = locale === 'ar' ? 'EN' : 'عربي';
   const languageToggle = (
     <IconButton
-      label={s.language}
+      label={languageName(languageMark)}
       className="language-toggle"
-      lang={locale === 'ar' ? 'en' : 'ar'}
-      onClick={() => save('elzero-locale', locale === 'ar' ? 'en' : 'ar')}
+      lang={otherLocale}
+      onClick={() => save('elzero-locale', otherLocale)}
     >
-      {locale === 'ar' ? 'EN' : 'ع'}
+      {languageMark}
     </IconButton>
   );
 
@@ -310,12 +318,11 @@ export function Shell({
                   </button>
                   <button
                     type="button"
-                    aria-label={t.language}
-                    onClick={() =>
-                      save('elzero-locale', locale === 'ar' ? 'en' : 'ar')
-                    }
+                    aria-label={languageName(publicLanguageMark)}
+                    lang={otherLocale}
+                    onClick={() => save('elzero-locale', otherLocale)}
                   >
-                    {locale === 'ar' ? 'EN' : 'عربي'}
+                    {publicLanguageMark}
                   </button>
                 </div>
                 {/* A signed-out visitor on /login has nothing here: no sign-in

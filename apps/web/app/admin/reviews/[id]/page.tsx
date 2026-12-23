@@ -1,5 +1,7 @@
 import { getAdminMe, getReviewerWork } from '../../../api-client';
+import { assignmentEntry } from '../../../roadmap/stage-catalog';
 import { getPreferences } from '../../../server-preferences';
+import { adminWaking } from '../../admin-waking';
 import { AdminNav } from '../../admin-nav';
 import { adminCopy } from '../../copy';
 import { adminReviewsCopy } from '../../reviews-copy';
@@ -32,6 +34,8 @@ export default async function AdminReview({
     getReviewerWork(id),
   ]);
   const t = adminReviewsCopy[locale];
+  const waking = await adminWaking(locale, t.review.title, [me, result]);
+  if (waking) return waking;
   const reviewer = me.ok && me.data.roles.reviewer;
   return (
     <div className="admin-page admin-content">
@@ -62,6 +66,11 @@ export default async function AdminReview({
           locale={locale}
           work={result.ok ? result.data : null}
           error={result.ok ? undefined : result.error}
+          taskUrl={
+            result.ok
+              ? (assignmentEntry(result.data.assignment.key)?.sourceUrl ?? null)
+              : null
+          }
           actions={{
             saveScores: saveReviewScoresAction,
             finalize: finalizeReviewAction,
