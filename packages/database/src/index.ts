@@ -483,3 +483,11 @@ export {
   type MilestoneRecord,
   type MilestoneStore,
 } from './milestones.js';
+export {
+  createDataExportStore,
+  dataExportSections,
+  type DataExport,
+  type DataExportCommunity,
+  type DataExportRow,
+  type DataExportStore,
+} from './data-export.js';

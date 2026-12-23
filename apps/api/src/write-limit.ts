@@ -28,6 +28,8 @@ export const DRAFT_WRITES_PER_WINDOW = 30;
 // Planner week-plan saves and review-schedule moves (#84c), one shared limit;
 // reads are not limited.
 export const PLANNER_WRITES_PER_WINDOW = 30;
+// Data exports by one learner (#40 40f): each reads every own table.
+export const EXPORTS_PER_WINDOW = 5;
 export const WRITE_WINDOW_MS = 60_000;
 export const WRITE_MAX_IDENTITIES = 10_000;
 

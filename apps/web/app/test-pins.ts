@@ -508,9 +508,11 @@ export const pagesWake = {
     // re-taken for #41 41b (check and review results), again for its
     // round-2 fix (check jobs answer 503 before 0042); both again for #125
     // 125b (react-render kind and React sample definitions in
-    // packages/shared, React criterion test in apps/api) after merging #209
+    // packages/shared, React criterion test in apps/api) after merging #209;
+    // again for #40 40f + #112 112c (data-export store, rls-catalog test,
+    // migration 0043_public_sequence_grants and the journal follower lists)
     '../../../packages/':
-      '33de31b997492fe5ac9768ab0106200078f1f1ba9420752ae3519075f5e32e5d',
+      'fd4aa306c178753ff9b1a2dc146583b3227d2cc7de0b87556af0c6df72fa57f8',
     '../../../supabase/':
       '4bcc8e6cb20c752fa28e514617aac75b35f1084f64650eeb07d6c9c6b3c155c2',
     // apps/api/ re-taken for #112 112a + 112b (security hooks, log safety,
@@ -518,9 +520,10 @@ export const pagesWake = {
     // logs, B8); re-taken for #41 41b (check and review results), again for
     // its round-2 fix (check jobs answer 503 before 0042), and again after
     // merging #208 (41b round 3); again for #125 125b (React criterion
-    // test) after merging #209
+    // test) after merging #209; again for #40 + #112 (40a/40e/40f/112c:
+    // GET /v1/me/export, route authz, log redaction, static guards)
     '../../api/':
-      'b846697cd8f0bb30dfb87cdf906a67d9c721f8a4600dc01bc0362994d41b698a',
+      '31565e9795ebdce2f99e576e72b98977cfce6ad116afc58653e23f269e373c48',
     './dashboard/':
       '9a27a2ae201c54854e3af981780b245bd3fbc9d536e726c57dccbc8b3bfa4c87',
     './profile/':
@@ -539,8 +542,9 @@ export const pagesWake = {
   // re-taken for #41 41b (check and review results) after merging #207,
   // then for #125 125b after merging #209 (react-check.ts,
   // sandbox/react-runtime.generated.ts, js-check.ts and the check runner's
-  // React path)
-  webTree: '24f3a6f7a9b8d2616aa16ea1e047936715681be798d61a88edce16808b1236ec',
+  // React path), then for #40 40f (data-export.ts, data-export-button.tsx,
+  // data-export/route.ts and the settings export row)
+  webTree: '9eed7394449d7889a39ff434b48b24386cc7149b5d1e4b6e1a7a67d416692ecd',
 } as const;
 
 /** planner-view.test.ts */
@@ -566,9 +570,10 @@ export const profileView = {
     // re-taken for 183c
     './progress/':
       '7d920480793ed7b8cd18c14e3e56f576780cc3bf9002ee786a5acb55c126862a',
-    // re-taken for 183c
+    // re-taken for 183c, then for #40 40f (the export button and the
+    // export and deletion copy)
     './settings/':
-      'c3e8ca88e116fc50323f56e89088efc10a84725e3cf999146cba1bd49d38b56e',
+      '623ba2b1f16819e63215ef63ef6e193c7c73d93bb8818dea685bf0ddc2bc3e42',
   },
   /** styles.css up to '\nbody {' (:root and the dark tokens) */
   stylesTokens:
