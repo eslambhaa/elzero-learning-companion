@@ -2,7 +2,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { createServer, type Server } from 'node:http';
+import {
+  createServer,
+  type RequestListener,
+  type Server,
+  type ServerResponse,
+} from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -69,8 +74,9 @@ type Lib = {
   SUPABASE_SCHEMAS: readonly string[];
   AUTH_TABLES_RESTORED: readonly string[];
   appSchemasFrom(names: string[]): string[];
-  pgRestoreAuthArgs(): string[];
-  pgRestoreAppArgs(schemas: string[]): string[];
+  pgRestoreAuthArgs(table: string): string[];
+  pgRestoreAppArgs(listFile: string): string[];
+  restoreList(toc: string, schemas: string[]): string;
   rowCountSql(schemas: string[]): string;
   parseRowCounts(text: string): Record<string, number>;
   compareCounts(
@@ -421,7 +427,7 @@ test('42b: pg_dump: custom format, no connection string, Supabase internals and 
     assert.ok(args.includes(`--exclude-table-data=${table}`), table);
 });
 
-test('42b: pg_restore: auth users and identities as data, then the app schemas', async () => {
+test('42b: pg_restore: auth users, then identities, as data, then the app schemas', async () => {
   const {
     pgRestoreAuthArgs,
     pgRestoreAppArgs,
@@ -429,13 +435,15 @@ test('42b: pg_restore: auth users and identities as data, then the app schemas',
     appSchemasFrom,
   } = await lib();
   assert.deepEqual([...AUTH_TABLES_RESTORED], ['users', 'identities']);
-  assert.deepEqual(pgRestoreAuthArgs(), [
-    '--data-only',
-    '--no-password',
-    '--schema=auth',
-    '--table=users',
-    '--table=identities',
-  ]);
+  // One table per run, users first (identities rows need their users).
+  for (const table of AUTH_TABLES_RESTORED)
+    assert.deepEqual(pgRestoreAuthArgs(table), [
+      '--data-only',
+      '--no-password',
+      '--schema=auth',
+      `--table=${table}`,
+    ]);
+  assert.throws(() => pgRestoreAuthArgs('sessions'), /not restored/);
   const schemas = appSchemasFrom([
     'public',
     'auth',
@@ -449,14 +457,58 @@ test('42b: pg_restore: auth users and identities as data, then the app schemas',
     'graphql_public',
   ]);
   assert.deepEqual(schemas, ['drizzle', 'public', 'xp_private']);
-  const args = pgRestoreAppArgs(schemas);
-  assert.ok(args.includes('--no-password'));
-  assert.ok(args.includes('--exit-on-error'));
-  for (const schema of schemas) assert.ok(args.includes(`--schema=${schema}`));
-  assert.equal(
-    args.some((a) => /auth/.test(a)),
-    false,
-  );
+  assert.deepEqual(pgRestoreAppArgs('/tmp/drill/restore.list'), [
+    '--no-password',
+    '--exit-on-error',
+    '--single-transaction',
+    '--use-list=/tmp/drill/restore.list',
+  ]);
+});
+
+test('42b: the restore list keeps the app schemas, their objects and grants, and nothing of auth or Supabase', async () => {
+  const { restoreList } = await lib();
+  const toc = [
+    ';',
+    '; Archive created at 2026-12-23 09:19:51 UTC',
+    '6; 2615 16390 SCHEMA - auth postgres',
+    '4897; 0 0 ACL - SCHEMA auth postgres',
+    '26; 2615 17735 SCHEMA - admin_private postgres',
+    '4894; 0 0 ACL - SCHEMA admin_private postgres',
+    '4800; 0 0 COMMENT - SCHEMA admin_private postgres',
+    '8; 2615 16451 SCHEMA - drizzle postgres',
+    '9; 2615 16452 SCHEMA - public postgres',
+    '4950; 0 0 ACL - SCHEMA public postgres',
+    '2; 3079 16384 EXTENSION - pgcrypto',
+    '4700; 0 0 COMMENT - EXTENSION pgcrypto',
+    '300; 1255 17800 FUNCTION admin_private apply_role(target uuid, target_role text, enabled boolean) postgres',
+    '4920; 0 0 ACL admin_private FUNCTION apply_role(target uuid, target_role text, enabled boolean) postgres',
+    '250; 1259 16500 TABLE public profiles postgres',
+    '4600; 0 16500 TABLE DATA public profiles postgres',
+    '4300; 2606 16600 FK CONSTRAINT public profiles profiles_user_id_fkey postgres',
+    '4310; 0 0 DEFAULT ACL public DEFAULT PRIVILEGES FOR TABLES postgres',
+    '4320; 0 0 DEFAULT ACL - DEFAULT PRIVILEGES FOR TABLES postgres',
+    '260; 1259 16700 TABLE auth users postgres',
+    '4610; 0 16700 TABLE DATA auth users postgres',
+    '270; 1259 16800 TABLE storage objects supabase_storage_admin',
+    '280; 1259 16900 SEQUENCE drizzle __drizzle_migrations_id_seq postgres',
+    '4620; 0 0 SEQUENCE SET drizzle __drizzle_migrations_id_seq postgres',
+  ].join('\n');
+  const kept = restoreList(toc, ['admin_private', 'drizzle', 'public']);
+  assert.deepEqual(kept.trim().split('\n'), [
+    '26; 2615 17735 SCHEMA - admin_private postgres',
+    '4894; 0 0 ACL - SCHEMA admin_private postgres',
+    '4800; 0 0 COMMENT - SCHEMA admin_private postgres',
+    '8; 2615 16451 SCHEMA - drizzle postgres',
+    '4950; 0 0 ACL - SCHEMA public postgres',
+    '300; 1255 17800 FUNCTION admin_private apply_role(target uuid, target_role text, enabled boolean) postgres',
+    '4920; 0 0 ACL admin_private FUNCTION apply_role(target uuid, target_role text, enabled boolean) postgres',
+    '250; 1259 16500 TABLE public profiles postgres',
+    '4600; 0 16500 TABLE DATA public profiles postgres',
+    '4300; 2606 16600 FK CONSTRAINT public profiles profiles_user_id_fkey postgres',
+    '4310; 0 0 DEFAULT ACL public DEFAULT PRIVILEGES FOR TABLES postgres',
+    '280; 1259 16900 SEQUENCE drizzle __drizzle_migrations_id_seq postgres',
+    '4620; 0 0 SEQUENCE SET drizzle __drizzle_migrations_id_seq postgres',
+  ]);
 });
 
 test('42b: row counts: one SQL for the app tables and auth users, parsed and compared table by table', async () => {
@@ -563,7 +615,7 @@ test('42b: the scripts never print, store or pass on the connection string', () 
 
 // --- 42c: the uptime check, against 127.0.0.1 only ---------------------------
 
-async function listen(handler: Parameters<typeof createServer>[0]) {
+async function listen(handler: RequestListener) {
   const server: Server = createServer(handler);
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
   const { port } = server.address() as AddressInfo;
@@ -572,8 +624,7 @@ async function listen(handler: Parameters<typeof createServer>[0]) {
 const close = (server: Server) =>
   new Promise<void>((done) => server.close(() => done()));
 const json =
-  (status: number, body: unknown) =>
-  (_req: unknown, res: import('node:http').ServerResponse) => {
+  (status: number, body: unknown) => (_req: unknown, res: ServerResponse) => {
     res.writeHead(status, { 'content-type': 'application/json' });
     res.end(JSON.stringify(body));
   };

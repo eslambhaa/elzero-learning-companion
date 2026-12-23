@@ -1,0 +1,56 @@
+name: Uptime
+# Checks the API's /health and /health/db (and the web home page) of the
+# URLs in the repository variables UPTIME_API_URL and UPTIME_WEB_URL, and
+# opens or updates one issue, "Uptime check failing", when a check fails.
+# It ships with manual runs only. To check on a timer, the owner adds a
+# schedule here (see docs/monitoring.md): a frequent check keeps the Render
+# free API awake and uses its instance hours.
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Check only; do not open or update the uptime issue
+        type: boolean
+        default: false
+permissions:
+  contents: read
+  issues: write
+concurrency:
+  group: uptime
+  cancel-in-progress: false
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.24.0
+      # The output names each check by path only, never a host: this
+      # repository's logs and issues are public.
+      - name: Check the health endpoints
+        id: check
+        env:
+          UPTIME_API_URL: ${{ vars.UPTIME_API_URL }}
+          UPTIME_WEB_URL: ${{ vars.UPTIME_WEB_URL }}
+          UPTIME_REPORT_FILE: ${{ runner.temp }}/uptime-report.md
+        run: node scripts/ops/uptime-check.mjs
+      - name: Open or update the uptime issue
+        if: always() && steps.check.outputs.failed == 'true' && !inputs.dry_run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPORT: ${{ runner.temp }}/uptime-report.md
+        shell: bash
+        run: |
+          title='Uptime check failing'
+          number=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open \
+            --search "\"$title\" in:title" --json number,title \
+            --jq "map(select(.title == \"$title\")) | .[0].number // empty")
+          if [[ -n "$number" ]]; then
+            gh issue comment "$number" --repo "$GITHUB_REPOSITORY" --body-file "$REPORT"
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body-file "$REPORT"
+          fi

@@ -500,17 +500,20 @@ export const pagesWake = {
    * aside), by relative path and bytes
    */
   trees: {
+    // re-taken for #42 42c + 42e (uptime.yml, beta-report.md issue template)
     '../../../.github/':
-      '766473b8f4cc4d45f71574e68ae0815aad2cd0956092b159a0fcc7cf84276c92',
+      'e94af2ea70832a6f7e97653ad096cf5820d539388813f130ab1ea5140d754482',
     // packages/ and apps/api/ re-taken for #187 187c (lesson instance);
     // packages/ again for the 187c review fix (stage check first); both
     // again for #125 125a (JavaScript exercises, 0041) after merging #206.
     // re-taken for #41 41b (check and review results), again for its
     // round-2 fix (check jobs answer 503 before 0042); both again for #125
     // 125b (react-render kind and React sample definitions in
-    // packages/shared, React criterion test in apps/api) after merging #209
+    // packages/shared, React criterion test in apps/api) after merging #209;
+    // again for #42 42a + 42c (official-claim check in the content inventory,
+    // the health store and the /health/db response schema)
     '../../../packages/':
-      '33de31b997492fe5ac9768ab0106200078f1f1ba9420752ae3519075f5e32e5d',
+      'fc6ffc20c20ef47c940d4294f617ac4d329b7f04a94e1193389732f11c5b77ab',
     '../../../supabase/':
       '4bcc8e6cb20c752fa28e514617aac75b35f1084f64650eeb07d6c9c6b3c155c2',
     // apps/api/ re-taken for #112 112a + 112b (security hooks, log safety,
@@ -518,9 +521,10 @@ export const pagesWake = {
     // logs, B8); re-taken for #41 41b (check and review results), again for
     // its round-2 fix (check jobs answer 503 before 0042), and again after
     // merging #208 (41b round 3); again for #125 125b (React criterion
-    // test) after merging #209
+    // test) after merging #209; again for #42 42b + 42c (GET /health/db and
+    // the ops script and docs tests)
     '../../api/':
-      'b846697cd8f0bb30dfb87cdf906a67d9c721f8a4600dc01bc0362994d41b698a',
+      'd01a38240eff85e7ba06a2019274874d2c1cd1ff137740b919d82adb2f87b5b3',
     './dashboard/':
       '9a27a2ae201c54854e3af981780b245bd3fbc9d536e726c57dccbc8b3bfa4c87',
     './profile/':

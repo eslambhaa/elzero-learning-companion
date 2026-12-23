@@ -39,6 +39,7 @@ import type {
   AnalyticsStore,
   PlannerStore,
   MilestoneStore,
+  HealthStore,
 } from '@elzero/database';
 import {
   assignmentResponseSchema,
@@ -72,6 +73,7 @@ import {
   type AssignmentResults,
 } from '@elzero/shared';
 import { registerContentAdmin } from './content-admin.js';
+import { registerHealth } from './health.js';
 import { registerAdminRoles } from './admin-roles.js';
 import { registerAdminActions } from './admin-actions.js';
 import { registerAnalytics } from './analytics.js';
@@ -150,6 +152,9 @@ export type AppOptions = {
   analytics?: AnalyticsStore | null;
   planner?: PlannerStore | null;
   milestones?: MilestoneStore | null;
+  // GET /health/db (#42 42c); tests shorten its timeout.
+  health?: HealthStore | null;
+  healthTimeoutMs?: number;
   // Tests inject a fixed sequence to force a code collision.
   generateVerificationCode?: () => string;
   // Tests inject a fixed sequence to force a share code collision (#128).
@@ -290,6 +295,8 @@ export function createApp({
   analytics = null,
   planner = null,
   milestones = null,
+  health = null,
+  healthTimeoutMs,
   generateVerificationCode,
   generateShareCode,
   logStream,
@@ -419,6 +426,7 @@ export function createApp({
   app.decorateRequest('userId', null);
   app.decorateRequest('identity', null);
   app.get('/health', async () => healthResponseSchema.parse({ status: 'ok' }));
+  registerHealth(app, health, healthTimeoutMs);
   app.register(
     async (v1) => {
       v1.addHook('onRequest', authenticate(auth));

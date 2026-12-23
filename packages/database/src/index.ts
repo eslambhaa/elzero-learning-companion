@@ -483,3 +483,4 @@ export {
   type MilestoneRecord,
   type MilestoneStore,
 } from './milestones.js';
+export { createHealthStore, type HealthStore } from './health.js';
