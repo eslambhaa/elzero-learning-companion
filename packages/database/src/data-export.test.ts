@@ -473,3 +473,53 @@ test('40f: stored values are exported as stored: a note that reads like a time, 
   );
   assert.ok(Object.keys(result.scores ?? {}).includes('structure_semantics'));
 });
+
+// Round 3 (B1): membership is each learner-view read's own decision
+// (0039 is_member also leaves out a suspended member). Its not-joined answer
+// is an empty list, never a failed export.
+test('40f: a suspended member still gets an export: the consent and alias, empty community lists', async () => {
+  await q(
+    'insert into public.community_consent (user_id) select $1 where not exists (select 1 from public.community_consent where user_id = $1 and withdrawn_at is null)',
+    [database.userA],
+  );
+  await q(
+    "insert into public.public_aliases (user_id, alias) values ($1, 'alias_sentinel_a') on conflict (user_id) do nothing",
+    [database.userA],
+  );
+  await q('insert into community_private.suspensions (user_id) values ($1)', [
+    database.userA,
+  ]);
+  try {
+    const a = await createDataExportStore(database.db).export(database.userA);
+    assert.equal(a.community.consent.length, 1);
+    assert.equal(a.community.consent[0]?.withdrawnAt, null);
+    assert.equal(a.community.alias?.alias, 'alias_sentinel_a');
+    assert.deepEqual(a.community.relations, []);
+    assert.deepEqual(a.community.challenges, []);
+    assert.deepEqual(a.community.showcase, []);
+  } finally {
+    await q('delete from community_private.suspensions where user_id = $1', [
+      database.userA,
+    ]);
+  }
+});
+
+test('40f: a member who withdrew consent still gets an export with the withdrawn consent', async () => {
+  await q(
+    'update public.community_consent set withdrawn_at = now() where user_id = $1 and withdrawn_at is null',
+    [database.userA],
+  );
+  try {
+    const a = await createDataExportStore(database.db).export(database.userA);
+    assert.ok(a.community.consent.length >= 1);
+    assert.ok(a.community.consent.every((row) => row.withdrawnAt != null));
+    assert.equal(a.community.alias?.alias, 'alias_sentinel_a');
+    assert.deepEqual(a.community.relations, []);
+    assert.deepEqual(a.community.challenges, []);
+    assert.deepEqual(a.community.showcase, []);
+  } finally {
+    await q('insert into public.community_consent (user_id) values ($1)', [
+      database.userA,
+    ]);
+  }
+});

@@ -1,11 +1,11 @@
 import { sql, type SQL } from 'drizzle-orm';
-import { createCommunityStore } from './community.js';
+import { CommunityError, createCommunityStore } from './community.js';
 import {
   withUserContext,
   type Database,
   type UserTransaction,
 } from './index.js';
-import { createShowcaseStore } from './showcase.js';
+import { ShowcaseError, createShowcaseStore } from './showcase.js';
 
 // #40 40f (AC-16): the learner's own data as one JSON object. Every table is
 // read as the learner (withUserContext), so the existing own-row RLS policies
@@ -287,24 +287,29 @@ export function createDataExportStore(db: Database): DataExportStore {
         });
       }
       const consent = own.communityConsent as DataExportRow[];
-      // A member has an unwithdrawn consent and an alias
-      // (community_private.is_member); the learner-view lists answer
-      // not_joined otherwise, so a consent without an alias exports none.
-      const joined =
-        consent.some((row) => row.withdrawnAt == null) &&
-        own.communityAlias != null;
+      // Each learner-view list decides membership itself (is_member, which
+      // also excludes a suspended member; the showcase also lets in a
+      // suspended or withdrawn member). Its not-joined answer means the list
+      // is empty, never a failed export; any other error still fails it.
+      const orEmpty = async (read: () => Promise<unknown>) => {
+        try {
+          return isoDates(await read()) as DataExportRow[];
+        } catch (error) {
+          if (
+            (error instanceof CommunityError && error.code === 'not_joined') ||
+            (error instanceof ShowcaseError &&
+              error.code === 'community_not_joined')
+          )
+            return [];
+          throw error;
+        }
+      };
       const communityData: DataExportCommunity = {
         consent,
         alias: own.communityAlias as DataExportRow | null,
-        relations: joined
-          ? (isoDates(await community.relations(userId)) as DataExportRow[])
-          : [],
-        challenges: joined
-          ? (isoDates(await community.challenges(userId)) as DataExportRow[])
-          : [],
-        showcase: joined
-          ? (isoDates(await showcase.showcaseMine(userId)) as DataExportRow[])
-          : [],
+        relations: await orEmpty(() => community.relations(userId)),
+        challenges: await orEmpty(() => community.challenges(userId)),
+        showcase: await orEmpty(() => showcase.showcaseMine(userId)),
       };
       const result: Record<string, unknown> = {};
       for (const section of dataExportSections)
