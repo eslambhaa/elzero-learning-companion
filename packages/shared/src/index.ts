@@ -4,6 +4,11 @@ import { lessonInstanceSchema, lessonSelfReportSchema } from './lesson.js';
 import { timeZoneSchema } from './time-zone.js';
 export const healthResponseSchema = z.object({ status: z.literal('ok') });
 export type HealthResponse = z.infer<typeof healthResponseSchema>;
+// GET /health/db (#42 42c): only a status, never a detail of the failure.
+export const dbHealthResponseSchema = z
+  .object({ status: z.enum(['ok', 'unavailable', 'rate_limited']) })
+  .strict();
+export type DbHealthResponse = z.infer<typeof dbHealthResponseSchema>;
 export const problemDetailsSchema = z.object({
   code: z.string(),
   message: z.string(),

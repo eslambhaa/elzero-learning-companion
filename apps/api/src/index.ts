@@ -30,6 +30,7 @@ import {
   createAnalyticsStore,
   createPlannerStore,
   createMilestoneStore,
+  createHealthStore,
 } from '@elzero/database';
 import { createApp } from './app.js';
 import { authConfigFromSupabaseUrl } from './auth.js';
@@ -85,6 +86,7 @@ const app = createApp({
   analytics: database && createAnalyticsStore(database.db),
   planner: database && createPlannerStore(database.db),
   milestones: database && createMilestoneStore(database.db),
+  health: database && createHealthStore(database.db),
 });
 if (!auth) {
   app.log.warn(
