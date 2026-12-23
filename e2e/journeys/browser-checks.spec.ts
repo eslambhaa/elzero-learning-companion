@@ -18,7 +18,24 @@ test.describe.configure({ mode: 'serial' });
 const outDir = join(root, 'test-results', 'browser-checks');
 const cspLines: string[] = [];
 
+async function violations(page: Page) {
+  const found = await page.evaluate(
+    () => (window as unknown as { __csp?: string[] }).__csp ?? [],
+  );
+  for (const v of found)
+    cspLines.push(`${new URL(page.url()).pathname} event: ${v}`);
+}
+
 function watchCsp(page: Page) {
+  void page.addInitScript(() => {
+    const w = window as unknown as { __csp?: string[] };
+    w.__csp = [];
+    document.addEventListener('securitypolicyviolation', (e) => {
+      w.__csp!.push(
+        `${e.disposition} ${e.effectiveDirective} blocked=${e.blockedURI} source=${e.sourceFile}:${e.lineNumber}`,
+      );
+    });
+  });
   page.on('console', (m) => {
     const text = m.text();
     if (
@@ -91,6 +108,7 @@ test('the served security headers include the report-only CSP', async ({
   await page.goto('/dashboard');
   await page.waitForLoadState('networkidle');
   await shot(page, '0-dashboard');
+  await violations(page);
 });
 
 test('the JavaScript check runs in the browser and meets its criteria', async ({
@@ -113,6 +131,7 @@ test('the JavaScript check runs in the browser and meets its criteria', async ({
   ).toBeVisible({ timeout: 45_000 });
   await runner.scrollIntoViewIfNeeded();
   await shot(page, '1-js-check');
+  await violations(page);
   await expect(runner.getByText('All checks met')).toBeVisible();
 });
 
@@ -140,6 +159,7 @@ test('the React check renders the component and meets its criteria', async ({
   await expect(runner.getByText('All checks met')).toBeVisible();
   const preview = page.frameLocator('iframe.code-editor-preview-frame');
   await expect(preview.locator('body')).toBeVisible();
-  await runner.locator('.code-editor-preview').scrollIntoViewIfNeeded();
+  await runner.locator('.code-editor-preview').first().scrollIntoViewIfNeeded();
   await shot(page, '3-react-preview');
+  await violations(page);
 });
