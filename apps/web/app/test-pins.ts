@@ -500,8 +500,10 @@ export const pagesWake = {
    * aside), by relative path and bytes
    */
   trees: {
+    // re-taken for #42 42c + 42e (uptime.yml, beta-report.md issue template),
+    // again for the #42 round-2 fix (uptime.yml actions pinned to commit SHAs)
     '../../../.github/':
-      '766473b8f4cc4d45f71574e68ae0815aad2cd0956092b159a0fcc7cf84276c92',
+      'b64c0164e7faf4b9e962929507c88475ce7061b6341878f9b4a4d7ac9fe36c68',
     // packages/ and apps/api/ re-taken for #187 187c (lesson instance);
     // packages/ again for the 187c review fix (stage check first); both
     // again for #125 125a (JavaScript exercises, 0041) after merging #206.
@@ -512,9 +514,13 @@ export const pagesWake = {
     // again for #40 40f + #112 112c (data-export store, rls-catalog test,
     // migration 0043_public_sequence_grants and the journal follower lists);
     // again for its round-2 fix (export values as stored, practical
-    // feedback, two-learner seed, a note on the catalog query's case)
+    // feedback, two-learner seed, a note on the catalog query's case);
+    // again for #42 42a + 42c (official-claim check in the content inventory,
+    // the health store and the /health/db response schema); again for the
+    // #40 round-3 fix (export membership left to each community read) after
+    // merging #212
     '../../../packages/':
-      '859b26d1290d2cf7fc260b5af161117b9661f79a16a37bad823f25e41f481b60',
+      '5f09638f250e740c64d4a8a1c44125837648acd1bf622c180377fcc0f7cdb7d8',
     '../../../supabase/':
       '4bcc8e6cb20c752fa28e514617aac75b35f1084f64650eeb07d6c9c6b3c155c2',
     // apps/api/ re-taken for #112 112a + 112b (security hooks, log safety,
@@ -523,9 +529,13 @@ export const pagesWake = {
     // its round-2 fix (check jobs answer 503 before 0042), and again after
     // merging #208 (41b round 3); again for #125 125b (React criterion
     // test) after merging #209; again for #40 + #112 (40a/40e/40f/112c:
-    // GET /v1/me/export, route authz, log redaction, static guards)
+    // GET /v1/me/export, route authz, log redaction, static guards); again
+    // for #42 42b + 42c (GET /health/db and the ops script and docs tests);
+    // again for the #42 round-2 fix (child environment, cleanup and SHA-pin
+    // tests); again after merging #212 into #40 (both app.ts options,
+    // GET /health/db in the route authz matrix)
     '../../api/':
-      '9cdfa48f79def4589eae44a6e2d8c6bc2df28661e62adbc30873d58e0c88b917',
+      'f7645dec6578a524c499a1077c09aba23030669b749ac5c5a73702affa887237',
     './dashboard/':
       '9a27a2ae201c54854e3af981780b245bd3fbc9d536e726c57dccbc8b3bfa4c87',
     './profile/':

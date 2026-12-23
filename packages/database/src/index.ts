@@ -491,3 +491,4 @@ export {
   type DataExportRow,
   type DataExportStore,
 } from './data-export.js';
+export { createHealthStore, type HealthStore } from './health.js';

@@ -41,6 +41,8 @@ const open: Row = { access: 'public', proof: [] };
 
 const matrix: Record<string, Row> = {
   'GET /health': open,
+  // #42 42c: the uptime check's database probe, public like /health.
+  'GET /health/db': { access: 'public', proof: [api('health-db')] },
   'GET /v1/certificates/verify/:code': {
     access: 'public',
     proof: [api('certificates-verify-limit')],
@@ -259,6 +261,7 @@ const storeKeys = [
   'planner',
   'milestones',
   'dataExport',
+  'health',
 ] as const;
 const noRoles = {
   admin: false,

@@ -2,7 +2,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
+  CERTIFICATE_UNOFFICIAL_AR,
+  CERTIFICATE_UNOFFICIAL_EN,
+  claimsOfficialStatus,
   contentInventorySchema,
+  officialClaimPatterns,
   validateContentInventory,
   type InventoryGap,
 } from './index.js';
@@ -343,6 +347,59 @@ test('rejects official-claim wording in English and Arabic', () => {
       text,
     );
   }
+});
+
+// #42 42a: the same wording check, shared with the web copy test
+// (apps/web/app/official-claims.test.ts), also catches a claim of
+// affiliation, partnership or issuance, unless the same clause denies it.
+test('#42 42a: rejects affiliation, partnership and issuance claims in English and Arabic', () => {
+  for (const text of [
+    'Affiliated with Elzero Web School',
+    'An Elzero Web School partner',
+    'Built in partnership with Elzero',
+    'Issued by Elzero Web School',
+    'تابع لأكاديمية الزيرو',
+    'شهادة صادرة من أكاديمية الزيرو',
+    'شريك أكاديمية الزيرو',
+    'بالشراكة مع الزيرو',
+  ]) {
+    assert.equal(claimsOfficialStatus(text), true, text);
+    assert.ok(
+      errorsFor((data) => {
+        items(data)[0]!.titleEn = text;
+      }).some((error) => error.includes('official or endorsed')),
+      text,
+    );
+  }
+});
+
+test('#42 42a: a clause that denies the claim passes, a denial in another clause does not', () => {
+  for (const text of [
+    CERTIFICATE_UNOFFICIAL_EN,
+    CERTIFICATE_UNOFFICIAL_AR,
+    'An independent learning companion, not affiliated with Elzero Web School.',
+    'Independent and unofficial companion. Not affiliated with or issued by Elzero Web School.',
+    'رفيق تعلم مستقل، غير تابع لأكاديمية الزيرو.',
+    'رفيق تعلم مستقل وغير رسمي، غير تابع لأكاديمية الزيرو ولا صادر عنها.',
+    'هذه المنصة مستقلة وغير تابعة لأكاديمية الزيرو.',
+    'Source: Elzero Web School, November 21, 2026.',
+  ])
+    assert.equal(claimsOfficialStatus(text), false, text);
+  for (const text of [
+    'Not a course. Affiliated with Elzero Web School.',
+    'Not free, issued by Elzero Web School',
+    'غير مجاني، تابع لأكاديمية الزيرو',
+  ])
+    assert.equal(claimsOfficialStatus(text), true, text);
+});
+
+test('#42 42a: the official-claim patterns are the ones the inventory check uses', () => {
+  assert.ok(officialClaimPatterns.length >= 6);
+  for (const pattern of officialClaimPatterns)
+    assert.equal(pattern.global, false, `${pattern}: no global flag`);
+  assert.equal(claimsOfficialStatus('Official HTML course'), true);
+  assert.equal(claimsOfficialStatus('مسار معتمد'), true);
+  assert.equal(claimsOfficialStatus('HTML'), false);
 });
 
 test('reports a gap for items that differ from the course counts', () => {
