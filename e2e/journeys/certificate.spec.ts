@@ -10,7 +10,8 @@ test('AC-24 issuing twice gives one certificate with one verification code', asy
 }) => {
   await page.goto('/certificate');
   await hydrated(page.locator('form.certificate-form'));
-  await page.getByLabel('Name to print').fill('E2E Learner');
+  // A printed name takes letters, spaces and . ' - only (no digits).
+  await page.getByLabel('Name to print').fill('Journey Learner');
   await page.getByRole('button', { name: 'Issue certificate' }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
@@ -48,5 +49,5 @@ test('AC-24 issuing twice gives one certificate with one verification code', asy
 
   // The public verification page knows exactly this code.
   await page.goto(`/certificates/verify/${code}`);
-  await expect(page.getByText('E2E Learner').first()).toBeVisible();
+  await expect(page.getByText('Journey Learner').first()).toBeVisible();
 });

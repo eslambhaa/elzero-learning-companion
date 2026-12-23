@@ -11,7 +11,8 @@ import { open, publicPages, signedInPages } from './pages';
 //   the element's box, grown by an absolutely positioned ::before/::after
 //   hit area when it has one.
 // - 2.4.11 Focus Not Obscured (Minimum): each keyboard focus stop is inside
-//   the viewport and not entirely hidden under a sticky or fixed bar.
+//   the viewport and not entirely hidden under a sticky or fixed bar that
+//   is painted over it.
 // - Reduced motion: with the in-app choice (data-reduced-motion="true") or
 //   the system setting, nothing keeps animating.
 // Each test lists every problem it finds on the page, then fails once.
@@ -219,7 +220,11 @@ async function focusProblems(page: Page) {
       if (x2 <= x1 || y2 <= y1)
         return { id, problem: 'is outside the viewport' };
       // A sticky or fixed bar that is not the focused element's own
-      // container, and that covers all of its visible part.
+      // container, that covers all of its visible part, and that is painted
+      // over it there (the topmost element at the middle of that part is the
+      // bar's, not the focused element's: a bar painted under it hides
+      // nothing).
+      const top = document.elementFromPoint((x1 + x2) / 2, (y1 + y2) / 2);
       for (const bar of document.querySelectorAll('body *')) {
         const style = getComputedStyle(bar);
         if (style.position !== 'sticky' && style.position !== 'fixed') continue;
@@ -227,6 +232,7 @@ async function focusProblems(page: Page) {
         if (style.visibility === 'hidden' || style.display === 'none') continue;
         const b = bar.getBoundingClientRect();
         if (b.width === 0 || b.height === 0) continue;
+        if (top && el.contains(top)) continue;
         if (b.left <= x1 && b.top <= y1 && b.right >= x2 && b.bottom >= y2)
           return {
             id,
