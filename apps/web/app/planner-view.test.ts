@@ -33,6 +33,7 @@ import {
   type WeeklySummaryResponse,
 } from '@elzero/shared';
 import { habitsText } from './habits-view';
+import { fileText, plannerView } from './test-pins';
 
 // #84b: the planner page /planner restyled to the Figma Planner frames.
 // Spec: .abdy/jobs/84b/spec.md; #84c Part B (week plan, spaced review):
@@ -931,17 +932,17 @@ test('AC6 and AC30: the timer actions, planner-timer.ts and planner-timer.test.t
     createHash('sha256')
       .update(timerActions(read('./planner/actions.ts')))
       .digest('hex'),
-    'd0160827c3234ffd9f10e1a244ae9d554d994cfd8d6e5ebd916b384a0d4a8568',
+    plannerView.timerActionsBlock,
     'planner/actions.ts timer block',
   );
   assert.equal(
     sha('./planner-timer.ts'),
-    'c2421567df90d8e17aba48050564e6f87ff8ec8968ac161398b67c73983c600c',
+    fileText['./planner-timer.ts'],
     'planner-timer.ts',
   );
   assert.equal(
     sha('./planner-timer.test.ts'),
-    '5b67e66e192e960959a3b6ca8ed0b206b8fe50769afd0a8b00346a1cd6f19052',
+    fileText['./planner-timer.test.ts'],
     'planner-timer.test.ts',
   );
   const actions = read('./planner/actions.ts');

@@ -21,6 +21,7 @@ import {
   rewardsConfigViewSchema,
   rubricVersionsResponseSchema,
 } from '@elzero/shared';
+import { adminRewardsRestyle, fileText } from './test-pins';
 
 // #86d: the admin-only action pages /admin/rewards, /admin/certificates and
 // /admin/rubrics, restyled to the 86a card language, the 86b table, tile
@@ -857,17 +858,17 @@ const restored: { path: string; edits: Edit[]; digest: string }[] = [
   {
     path: rewardsPageSrc,
     edits: pageEdits(true),
-    digest: 'bc748bc294df76634a1bf2f2f3e1808d68f912a0735a94d3c4a779269749791f',
+    digest: adminRewardsRestyle.restored.rewardsPage,
   },
   {
     path: certificatesPageSrc,
     edits: pageEdits(true),
-    digest: '3e0acf390a21ccdebf3d7bc3d361612a6cb9bfd7522562fa9df301cdcbe5c62a',
+    digest: adminRewardsRestyle.restored.certificatesPage,
   },
   {
     path: rubricsPageSrc,
     edits: pageEdits(false),
-    digest: 'd7e4c1cbcc2fa7fa3904e7e11b4dbec6ea9bbb91b376d135a67feabacf3ce9a7',
+    digest: adminRewardsRestyle.restored.rubricsPage,
   },
   {
     path: rewardsViewSrc,
@@ -906,7 +907,7 @@ const restored: { path: string; edits: Edit[]; digest: string }[] = [
       closeCards(2),
       factsTiles(1),
     ],
-    digest: '4ebb0e3d98a5404524696f116b098423f70912f00c84b236b8fed68020d39b5e',
+    digest: adminRewardsRestyle.restored.rewardsView,
   },
   {
     path: certificatesViewSrc,
@@ -948,7 +949,7 @@ const restored: { path: string; edits: Edit[]; digest: string }[] = [
       closeCards(2),
       factsTiles(1),
     ],
-    digest: '1557b48fb43173a9da501ff0ec66c72cdb35e6706fcf3b20162545d0202b5234',
+    digest: adminRewardsRestyle.restored.certificatesView,
   },
   {
     path: rubricsViewSrc,
@@ -976,7 +977,7 @@ const restored: { path: string; edits: Edit[]; digest: string }[] = [
       closeCards(1),
       factsTiles(1),
     ],
-    digest: '8fa96b4c709426fcac3afc3688b95399ad125112e641e60e3eecec99b8225263',
+    digest: adminRewardsRestyle.restored.rubricsView,
   },
 ];
 
@@ -2275,49 +2276,36 @@ test('AC33: no bidi or invisible character in the nine changed sources, this tes
 
 // sha256 on abdy/86c (0082aef) of the files 86d keeps unedited.
 const unchanged: Record<string, string> = {
-  './admin/rewards/actions.ts':
-    '3c2b3b618ab7fdca63f10a39acc9c6dc6394194eb1fc57d518c9c6675c1e9a0b',
+  './admin/rewards/actions.ts': fileText['./admin/rewards/actions.ts'],
   './admin/certificates/actions.ts':
-    '7ac3c35984d36f5c337939349c7acda49cb655f5ab256a98f33b1f3c3780c6b4',
-  './admin/actions-copy.ts':
-    '8031560ec9ad7b7854d07b7ccd9fac0b45eab5981cdcbc2e976494ce38e2c843',
-  './admin/actions-refusal.tsx':
-    'beb0f4140bd9537fe209816488fef77859ac9988fce7ae288b39c19cb67ab06a',
-  './admin/reason-field.tsx':
-    '6252fcc4e5609fce75c6d9569121b922a5fdb22d2b7a1ed325828b6f1e4d343a',
+    fileText['./admin/certificates/actions.ts'],
+  './admin/actions-copy.ts': fileText['./admin/actions-copy.ts'],
+  './admin/actions-refusal.tsx': fileText['./admin/actions-refusal.tsx'],
+  './admin/reason-field.tsx': fileText['./admin/reason-field.tsx'],
   // re-taken for #124
-  './admin/admin-nav.tsx':
-    '4de034cbe14f08a5633c74756ebe206f821c003b736632383f934bcdf32eb3c4',
+  './admin/admin-nav.tsx': fileText['./admin/admin-nav.tsx'],
   // re-taken for admin-unpublish
-  './admin/copy.ts':
-    'e72eadbddfa718a00780f75add6d2c6071dd07f4a37622fe78a8ff3f0a1c7925',
-  './admin/reviews-copy.ts':
-    'bae7ff5ac69031e77fb1e88ed542208b580ad3315008005ed8d4c808ecd707a9',
+  './admin/copy.ts': fileText['./admin/copy.ts'],
+  './admin/reviews-copy.ts': fileText['./admin/reviews-copy.ts'],
   // re-taken for admin-unpublish and #123 web, then for #84c (planner web) and #124
-  './api-client.ts':
-    'c1f67283d9cd00cca201435ac9786380a74ede03e96cc9b20d75e9b7171c2080',
-  './supabase-server.ts':
-    '674fba0ae24ebfb1f0b8b1bbc3638d68bb5d3f97339497564117330804ec4cc2',
-  './server-preferences.ts':
-    'fb04fd4c06b2865c9a7d7537d20ffc5c535856b36c40724667095c6aab8c6631',
-  './shell.tsx':
-    'b634963a35aa13f4d68cb9286c3ba4912a1a96b1f94b7cee368924ce4e51b46a',
+  './api-client.ts': fileText['./api-client.ts'],
+  './supabase-server.ts': fileText['./supabase-server.ts'],
+  './server-preferences.ts': fileText['./server-preferences.ts'],
+  './shell.tsx': fileText['./shell.tsx'],
 };
 // The server side that decides every permission and writes every audit row.
 const server: Record<string, string> = {
-  '../middleware.ts':
-    '7d910667cf994c6ca03d1a8eba3208897433c063d0fb15b8268787b5a5427d47',
-  '../../api/src/admin-actions.ts':
-    '778254438d6bc262a1dc5129447df4b1e7af5f8b3dd02b8cd6292dec63206d40',
+  '../middleware.ts': fileText['../middleware.ts'],
+  '../../api/src/admin-actions.ts': fileText['../../api/src/admin-actions.ts'],
   '../../../packages/database/src/admin-actions.ts':
-    '491a5fd3073d38cfcd31455cdc7513bcfa801cf7a4925b1079029a85b906dd9c',
+    fileText['../../../packages/database/src/admin-actions.ts'],
   '../../../packages/database/src/xp.ts':
-    '8c34cea2d81d0a3e05ddc66f4c55c8efb51eaed730170325976006d51d5d2ec6',
+    fileText['../../../packages/database/src/xp.ts'],
   // #176: setShare runs set_share in a transaction with local timeouts.
   '../../../packages/database/src/certificates.ts':
-    '2b2552301b676e13d27d573bd97cc3f123436a110046f1080c16417cfbee8d59',
+    fileText['../../../packages/database/src/certificates.ts'],
   '../../../packages/shared/src/admin-actions.ts':
-    'e73f6ab02878077285b02c4c76f1a9ab8de81f31fb5a9f3d4b6f9e65e9a93539',
+    fileText['../../../packages/shared/src/admin-actions.ts'],
 };
 
 test('AC7/AC32: the server actions, the actions, admin and reviews copy, the sub-navigation and refusal, the reason field, the API client, the Supabase and preferences helpers and the shell are unchanged', () => {
@@ -2358,12 +2346,20 @@ test('AC37: admin-restyle.test.ts no longer pins the nine changed files and stil
     './admin/actions-copy.ts',
     './admin/certificates/actions.ts',
     './admin/rewards/actions.ts',
-  ])
+  ]) {
+    // The pin lives in test-pins.ts: admin-restyle maps the path to the
+    // shared fileText entry, which is the digest this test pins too.
     assert.match(
       block,
-      new RegExp(`'${escapeRe(path)}':\\s*'${unchanged[path]}'`),
+      new RegExp(`'${escapeRe(path)}':\\s*fileText\\['${escapeRe(path)}'\\]`),
       `${path} still pinned`,
     );
+    assert.equal(
+      fileText[path as keyof typeof fileText],
+      unchanged[path],
+      `${path} pinned at this test's digest`,
+    );
+  }
 });
 
 test('AC37: admin-roles-restyle.test.ts bounds its 86c section at the 86d header', () => {
@@ -2600,7 +2596,7 @@ test('AC29: styles.css before the 86d section is byte for byte the abdy/86c file
   // sha256 of styles.css on abdy/86c (0082aef), trailing whitespace trimmed.
   assert.equal(
     sha(all.slice(0, start).trimEnd()),
-    'e6e04454631d8920272cdbd905b5666a91b76d9f17f9b62c6c20f43dd39801a6',
+    adminRewardsRestyle.stylesBefore86d,
   );
 });
 

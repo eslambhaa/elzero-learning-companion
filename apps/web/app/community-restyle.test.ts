@@ -14,6 +14,7 @@ import {
 } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { AppRouterContext } from 'next/dist/shared/lib/app-router-context.shared-runtime';
+import { communityRestyle, fileText } from './test-pins';
 
 // #85c: the community page /community restyled to the Figma Community frames.
 // Spec: .abdy/jobs/85c/spec.md. Behaviour does not change; these tests pin the
@@ -619,7 +620,7 @@ test('AC25: every existing key keeps its value (the copy change is additive only
   // The canonical (sorted-key) JSON of communityText on abdy/85b (4eaabc5).
   assert.equal(
     sha(JSON.stringify(canon(before))),
-    '317c95ea87211abbfd0b7b24285130c6171f0f02903e8a3c69404938be5048c8',
+    communityRestyle.communityText,
   );
 });
 
@@ -1516,15 +1517,11 @@ test('AC26: aliases stay in a classless <bdi dir="ltr">, numbers keep Intl witho
 // Digests of files AC 2 and AC 31 keep unedited, as on abdy/85b (4eaabc5).
 const unchanged: Record<string, string> = {
   // re-taken for #123 (friend challenges web) and #124
-  './community/actions.ts':
-    'ca20ad2b5933f24eb53bc762c8bcf295a69ef8ecf120e7572925462853b57a28',
+  './community/actions.ts': fileText['./community/actions.ts'],
   // re-taken for admin-unpublish and #123 web, then for #84c (planner web) and #124
-  './api-client.ts':
-    'c1f67283d9cd00cca201435ac9786380a74ede03e96cc9b20d75e9b7171c2080',
-  './content.ts':
-    '8950b6dd696c31c172e303e9fb14814669f2c7b94f7c9483988909ea94f945c0',
-  './page-content.tsx':
-    'd32f1ae20873a0e5fd46d3e710dfa4ce9ea09a2d8060c6fc16a16225ca20be67',
+  './api-client.ts': fileText['./api-client.ts'],
+  './content.ts': fileText['./content.ts'],
+  './page-content.tsx': fileText['./page-content.tsx'],
 };
 
 test('AC31: actions.ts, api-client.ts, content.ts and page-content.tsx are unchanged', () => {
@@ -1855,10 +1852,8 @@ const regionStart =
 const regionEnd = '/* Companion mascot (F41)';
 // Digests on abdy/85b (4eaabc5): the file up to the region, the rest of the
 // file from the region's end (trimmed), and each region declaration.
-const prefixDigest =
-  '77833e32b484a82c526c52fa49bdf5bb6784eb09f4ee82af16a221fbebb8bb3f';
-const suffixDigest =
-  'f2dfaa3d36759d420a41aabb4aa3060874179ac83ec8b2afc9106cd870f8aa19';
+const prefixDigest = communityRestyle.stylesPrefix;
+const suffixDigest = communityRestyle.stylesSuffix;
 const regionDecls = new Set(
   `01d904fd9c 0240b4d42c 038b7dbd4c 05abb3752f 073d9b50e4 0c70bae1da 0ebdd19544
 0fcf34b270 11d023033f 1243aa7841 12a938862d 13f76581ea 14831af497 148ada5c12

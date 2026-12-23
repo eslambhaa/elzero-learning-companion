@@ -14,6 +14,7 @@ import {
 } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { AppRouterContext } from 'next/dist/shared/lib/app-router-context.shared-runtime';
+import { adminUnpublish } from './test-pins';
 
 // admin-unpublish (owner request 2026-12-22): withdraw a published version
 // and discard a draft from /admin. Spec: .abdy/jobs/admin-unpublish/spec.md,
@@ -865,7 +866,7 @@ test('A20: every existing adminCopy value is unchanged (additive only)', async (
   // The admin-restyle.test.ts AC24 hash: adminCopy without eyebrow.
   assert.equal(
     sha(JSON.stringify(canon(before))),
-    '4ad25ceaaf03525aeede71c6b9ca6ca04f930699b72d118dfbc37ee9bc0b0ea7',
+    adminUnpublish.adminCopyWithoutEyebrow,
   );
 });
 
@@ -890,10 +891,7 @@ test('A20: roles-copy actions gain content.withdraw and content.discard in both 
     );
   }
   // The canonical JSON of adminRolesCopy on main (6de74c2).
-  assert.equal(
-    sha(JSON.stringify(canon(all))),
-    'c77da9e11abb179603cc7f9232ef2324996a90c8e0f9f88b34a96576f115393e',
-  );
+  assert.equal(sha(JSON.stringify(canon(all))), adminUnpublish.adminRolesCopy);
 });
 
 // --- A21: accessibility and boundaries -------------------------------------------

@@ -1,0 +1,547 @@
+/**
+ * Expected sha256 digests for the web tests' "unchanged" checks, in one place.
+ *
+ * Each value guards a file, folder, slice, copy table or rendered markup that
+ * a test keeps byte-identical; the test computes the digest exactly as it did
+ * before and compares it with the value here. Changing a value here is a
+ * deliberate decision to accept a change to what it guards: re-take it only
+ * when the change is intended, and say in the PR which pins moved and why.
+ *
+ * Test data only: imported by *.test.ts, never by product code. pages-wake's
+ * apps/web/app/ tree digest leaves this file out, as it leaves out the tests.
+ */
+
+/**
+ * Whole files, by path relative to apps/web/app/ (as the tests write it):
+ * sha256 of the file read as UTF-8 text, i.e. sha(read(path)) with
+ * read = readFileSync(url, 'utf8'). Pinned by the admin-*-restyle,
+ * certificate-restyle, community-restyle, settings-view, dashboard-wake and
+ * planner-view tests; one entry serves every test that pins that file.
+ */
+export const fileText = {
+  '../../../packages/database/src/admin-actions.ts':
+    '491a5fd3073d38cfcd31455cdc7513bcfa801cf7a4925b1079029a85b906dd9c',
+  '../../../packages/database/src/admin-roles.ts':
+    '84ff5462e594f162566060f47ff25524330732a96419289892d8b424ca67e475',
+  '../../../packages/database/src/analytics.ts':
+    '1aabf61cf998348a199be11506bfb80d3919e84e31c518c19fd9647a245678ca',
+  '../../../packages/database/src/certificates.ts':
+    '2b2552301b676e13d27d573bd97cc3f123436a110046f1080c16417cfbee8d59',
+  '../../../packages/database/src/content-admin.ts':
+    '42432bf6fd9186edfcc9cd69780084f2f46febd60b3cf192a83b59da59862b60',
+  '../../../packages/database/src/manual-review.ts':
+    '0634df9c1dd5acbac163a8c881aa4c0145e10b9bdc011174ff040643d995619e',
+  '../../../packages/database/src/review-queue.ts':
+    '2187e27acd1e92fcf96ab23eeb2631a81e29c147b818b3cef102ab45573cba11',
+  '../../../packages/database/src/xp.ts':
+    '8c34cea2d81d0a3e05ddc66f4c55c8efb51eaed730170325976006d51d5d2ec6',
+  '../../../packages/shared/src/admin-actions.ts':
+    'e73f6ab02878077285b02c4c76f1a9ab8de81f31fb5a9f3d4b6f9e65e9a93539',
+  '../../../packages/shared/src/admin-roles.ts':
+    '1d82e14e49930570052e1deb23a6ba4ebb1bd09cc9f2de9dd8e272609fe4dcca',
+  '../../../packages/shared/src/analytics.ts':
+    '8570dd8f79213551d67fd4aa122a165512f687859152d9ba9dd8431a2516b237',
+  '../../../packages/shared/src/content-admin.ts':
+    '24b8396865467fde7c578f1790ba973c0ee7f891338028ff1b7b27a8cb3eb942',
+  '../../../packages/shared/src/manual-review.ts':
+    '1392d03d208b7611d11c1974c670b974fbf47084361cad738785e6fe5d4a5dc2',
+  '../../../packages/shared/src/review-queue.ts':
+    'e09ee7253a6ef326a5b66d48c332ff0b3169855f5f9b77564aca164604f4df80',
+  '../../api/src/admin-actions.ts':
+    '778254438d6bc262a1dc5129447df4b1e7af5f8b3dd02b8cd6292dec63206d40',
+  '../../api/src/admin-roles.ts':
+    'b2e1193b5b51665fe0ab20321dc81ea9e5176d8e4b93eae0ba0daa0d6fc51d11',
+  '../../api/src/analytics.ts':
+    '5e6fe11368261725af3be727656e6065c07b988dac105a74264d7ff73f5ed403',
+  '../../api/src/content-admin.ts':
+    '51caaa583e0c6c2e7a04dc4d35da9613369baf56416c646ba2ea143de2d80c00',
+  '../../api/src/manual-review.ts':
+    'bc44c87cfa2d1741422013ff683a8cc7edb64bf35842ac0433fdac1e399ea587',
+  '../../api/src/review-queue.ts':
+    'bc2bef6646279b67044ed03c1deef6e641631357c0b3a2615a2f3abb37d078f0',
+  '../middleware.ts':
+    '7d910667cf994c6ca03d1a8eba3208897433c063d0fb15b8268787b5a5427d47',
+  './admin/actions-copy.ts':
+    '8031560ec9ad7b7854d07b7ccd9fac0b45eab5981cdcbc2e976494ce38e2c843',
+  './admin/actions-refusal.tsx':
+    'beb0f4140bd9537fe209816488fef77859ac9988fce7ae288b39c19cb67ab06a',
+  './admin/actions.ts':
+    '4ada9ac3b36657bb3e285d8c232cd662d419ff1a4fd57c8d5d0336a6f77c117d',
+  './admin/admin-nav.tsx':
+    '4de034cbe14f08a5633c74756ebe206f821c003b736632383f934bcdf32eb3c4',
+  './admin/analytics-copy.ts':
+    'a3775b10c7f91170a84a0c6b4b0b145e6b17a4a8a46c44a2acfdebdfb73dcbe5',
+  './admin/certificates/actions.ts':
+    '7ac3c35984d36f5c337939349c7acda49cb655f5ab256a98f33b1f3c3780c6b4',
+  './admin/copy.ts':
+    'e72eadbddfa718a00780f75add6d2c6071dd07f4a37622fe78a8ff3f0a1c7925',
+  './admin/reason-field.tsx':
+    '6252fcc4e5609fce75c6d9569121b922a5fdb22d2b7a1ed325828b6f1e4d343a',
+  './admin/reviews-copy.ts':
+    'bae7ff5ac69031e77fb1e88ed542208b580ad3315008005ed8d4c808ecd707a9',
+  './admin/reviews/actions.ts':
+    'fa66a6b11717a3dfeb3162bba08ed46b449e36584fd13a28c1bbae91da1ba0a5',
+  './admin/reviews/refusal.tsx':
+    '277befdd65dbfe70cd4df1e035abc26f73bfa9cfd6264c3f11e76f6e20bc7fe8',
+  './admin/rewards/actions.ts':
+    '3c2b3b618ab7fdca63f10a39acc9c6dc6394194eb1fc57d518c9c6675c1e9a0b',
+  './admin/roles-copy.ts':
+    '0a9070f0ed5a6c3e7fbcd8615050339d448b6d703b4d301fd88d4a2f8e03023d',
+  './admin/roles/actions.ts':
+    '091300acb1ec0202e27342277b684da42d93623cf8ad01d6b5343a39a567d2dd',
+  './api-client.ts':
+    'c1f67283d9cd00cca201435ac9786380a74ede03e96cc9b20d75e9b7171c2080',
+  './api-preferences.ts':
+    '5407e12530ceb8300bfcbc7077c9919886794446d4331939f3f6a223257e043a',
+  './certificate/actions.ts':
+    '69bfaa1cd1c24b2953f51909614cfae60a73a8b9272d090da92834b3a1b094b4',
+  './certificate/print.ts':
+    'e69847fbe9d7c0274d928d6eff4801d7cffd4bf4ac0a9480b1f67f71c7944f7f',
+  './certificates/verify/actions.ts':
+    'f382f46b8771cb975d5afbc900a3921e79d001237fe98ef936568c354b69023e',
+  './certificates/verify/verify-limit.ts':
+    '318cbeec13bebe9c8c6f8c13e7606503bc1b539461bcf9bd9d7ae5b552d6d928',
+  './community/actions.ts':
+    'ca20ad2b5933f24eb53bc762c8bcf295a69ef8ecf120e7572925462853b57a28',
+  './content.ts':
+    '8950b6dd696c31c172e303e9fb14814669f2c7b94f7c9483988909ea94f945c0',
+  './dashboard/actions.ts':
+    'bcbd8eba490f02566a60ed3c7bf3f8577abf1a8abe7b63fb03400349c8b5452b',
+  './dashboard/notifications-card.tsx':
+    '685760750e42b79f1cfa91875ee62224bb4d46d0e03b18d2b1d4ab04d7507135',
+  './dashboard/release-history.tsx':
+    '16cbe784c7e8cf603364524969457fa7887c1b94806e11e482eba21d37626277',
+  './notifications-view.ts':
+    'b66f226d644610f84c4125480a965ac0d58590b080132e6db453bc7e4b60c6cd',
+  './onboarding/actions.ts':
+    'b5a4d63f3c8fea8ffcfd10f4994fcc88e943e079ea0d8bd03f388dcd897b9e95',
+  './page-content.tsx':
+    'd32f1ae20873a0e5fd46d3e710dfa4ce9ea09a2d8060c6fc16a16225ca20be67',
+  './planner-timer.test.ts':
+    '5b67e66e192e960959a3b6ca8ed0b206b8fe50769afd0a8b00346a1cd6f19052',
+  './planner-timer.ts':
+    'c2421567df90d8e17aba48050564e6f87ff8ec8968ac161398b67c73983c600c',
+  './server-preferences.ts':
+    'fb04fd4c06b2865c9a7d7537d20ffc5c535856b36c40724667095c6aab8c6631',
+  './shell.tsx':
+    'b634963a35aa13f4d68cb9286c3ba4912a1a96b1f94b7cee368924ce4e51b46a',
+  './supabase-server.ts':
+    '674fba0ae24ebfb1f0b8b1bbc3638d68bb5d3f97339497564117330804ec4cc2',
+  './track-cards.tsx':
+    '190f622b25589d9ec1a134e83e3c1f19fec6054f4d6e7e9fb841af47d9280947',
+} as const;
+
+/**
+ * Whole files, by path relative to apps/web/app/: sha256 of the raw bytes,
+ * i.e. sha(readFileSync(url)) (fileSha in pages-wake). Pinned by pages-wake,
+ * profile-view and profile-wake. Kept apart from fileText because the helper
+ * hashes a Buffer, not decoded text; for valid UTF-8 the two values agree.
+ */
+export const fileBytes = {
+  '../../../package.json':
+    'c20dbf57a589e665b3876a128ab38e08bd553eb3d6ee612a3cc0a8ebeeae4595',
+  '../../../packages/database/.env.example':
+    '4977fb45040767d0eb79584c57854a96447c7608bb4ca7879c5a20b1617ee064',
+  '../../../pnpm-lock.yaml':
+    '94f7d57ad24836077bc0d7cb703f556d48cb62e4c1e169f9f51138603d65f933',
+  '../../api/.env.example':
+    '15f6fce8ea52742e2c553fcf708f73d19b662d10b458f38ad160ed81f34fbd1e',
+  '../.env.example':
+    '17cd2ebe8194f0986195591c7e0c9a221af4f7fa7accdfc1b181e2c33437953e',
+  '../middleware.ts':
+    '7d910667cf994c6ca03d1a8eba3208897433c063d0fb15b8268787b5a5427d47',
+  '../next.config.ts':
+    '06be79247af6b1b2a2306219b25e7ca338c7e9c8091de007019e3df12ccdce1b',
+  '../package.json':
+    'c88cb8c520f7d827d5e15b67e55a228713375f5f8823e6e4dbe1b91308042429',
+  './achievements/achievements-view.tsx':
+    'bcd51206fee8c3d2c5c77562936d0fb937a600cfe3c91665e6b174a8fc534c87',
+  './achievements/loading.tsx':
+    '124831b460e2ab6fb5511741a297f177774af140cfacf5e43a2affcfaa3d097e',
+  './api-client.ts':
+    'c1f67283d9cd00cca201435ac9786380a74ede03e96cc9b20d75e9b7171c2080',
+  './api-preferences.ts':
+    '5407e12530ceb8300bfcbc7077c9919886794446d4331939f3f6a223257e043a',
+  './api-reachability.ts':
+    '360f40e73ffbdb3122f67413b8330fe1bf23923177678609d97adba98e325e1f',
+  './content.ts':
+    '8950b6dd696c31c172e303e9fb14814669f2c7b94f7c9483988909ea94f945c0',
+  './dashboard/actions.ts':
+    'bcbd8eba490f02566a60ed3c7bf3f8577abf1a8abe7b63fb03400349c8b5452b',
+  './dashboard/dashboard-copy.ts':
+    '3937ff4e3847a6ad33ce6443044de0f60ded03b7d71270e6253e4f99123e2fd0',
+  './dashboard/dashboard-header.tsx':
+    '5e66cf7a704adb909b1dc8f6c50f19bc79dae8f0298b71924dcb862799a3ba9b',
+  './dashboard/dashboard-view.tsx':
+    '96714f06f734adef24ea3c793d724068bddc0801793ccd1611e9627812db7213',
+  './dashboard/loading.tsx':
+    '95d796341915c03f8e1bc7875879c4a09738f21ce903a180caf46ca020ee970b',
+  './dashboard/page.tsx':
+    '2223d463afa37034d66873c5ed0b8c5ea8e05cd39a6d16d936ffe429282b30ac',
+  './dashboard/retry-button.tsx':
+    'dc2bdf6db234565ed876502655380b59b6d6980285811ee87883f5b965a33e9b',
+  './habits-blocks.tsx':
+    '90de7a58a3e05b1b83c77992fd8e13e4ba5b95abca28e68901c70d3f1970c4fb',
+  './habits-view.ts':
+    'b45288d14c195b46fb8859162b35c4e124993bc053543a9a5b30b082aad6820e',
+  './layout.tsx':
+    '038e8fafa98f3d5d594e0675727c0383c2f8a3feef504b46acb39f6f946dbd07',
+  './learn/[lesson]/actions.ts':
+    'fd5967cf95b5dec24fc61c0a2eeb2f7b9d7d236e4c72948e850a2822a3fce96c',
+  './learn/[lesson]/lesson-notes.tsx':
+    '3de1a702ac0a90a8a1f2a943b27791b434e2d061566aa18db21ded7239288f4d',
+  './learn/[lesson]/loading.tsx':
+    'c42cda1c9de8161bd5cbe1deaf68133df3d9a9009da755a24de11e2dbda3a332',
+  './page-content.tsx':
+    'd32f1ae20873a0e5fd46d3e710dfa4ce9ea09a2d8060c6fc16a16225ca20be67',
+  './preferences.ts':
+    'a341ed07b8a6f218795eb9a7194cc9fc78beda387805317d90f4cd75e68a119e',
+  './profile/loading.tsx':
+    'dc30da77c4c521d4ba65c1f4592351c0010286366afdd97c5e480bb0dc0b4c67',
+  './progress/loading.tsx':
+    '6454cbb802f5090525bc66f262158a58bed32c0adfec02664e8bb02347853715',
+  './progress/progress-view.tsx':
+    '2c7d9c84661b24c9590d4c9275fd81516ddf726677ead3c63bf9d7db8055770a',
+  './server-preferences.ts':
+    'fb04fd4c06b2865c9a7d7537d20ffc5c535856b36c40724667095c6aab8c6631',
+  './server-waking.tsx':
+    '24742434dfadfdbd7ba3840a3e28141ec67f7f907243e36cbda7a59bd3c5e001',
+  './shell.tsx':
+    'b634963a35aa13f4d68cb9286c3ba4912a1a96b1f94b7cee368924ce4e51b46a',
+  './styles.css':
+    '9b9c53b830c7ef4c4fe7a6899705f2af19e6598a72c766effa26bf3ee6e7d036',
+  './supabase-server.ts':
+    '674fba0ae24ebfb1f0b8b1bbc3638d68bb5d3f97339497564117330804ec4cc2',
+  './track-cards.tsx':
+    '190f622b25589d9ec1a134e83e3c1f19fec6054f4d6e7e9fb841af47d9280947',
+  './waking-copy.ts':
+    '4eadbe788b0dc756a20d8be8ff62956c8ad39325f1600c3d01330a122ea8756b',
+} as const;
+
+/** admin-analytics-restyle.test.ts */
+export const adminAnalyticsRestyle = {
+  /** page and view text once the allowed 86e edits are undone (restore()) */
+  restored: {
+    page: '64fbe46df9a5cb22a03f3dc2998f5624339a521d67baea58e0d80220206e19a0',
+    view: '6002d474918955b5f90d5cd008f9e6b3e76b241402bb9997c2047d805ae99401',
+  },
+  /** styles.css before the 86e section, trailing whitespace trimmed */
+  stylesBefore86e:
+    'c6f5a69202912dd19b11b418e1f557f6b252d9789bd2bd4d2ae0c8981f9b1274',
+} as const;
+
+/** admin-restyle.test.ts */
+export const adminRestyle = {
+  /** canonical JSON of adminCopy without eyebrow (AC24) */
+  adminCopyWithoutEyebrow:
+    '4ad25ceaaf03525aeede71c6b9ca6ca04f930699b72d118dfbc37ee9bc0b0ea7',
+  /** styles.css before the 86a section, trailing whitespace trimmed */
+  stylesBefore86a:
+    '3b8f9b0b43582eb96ecce2a5bac1128582c660d63a35c5cb799a088aebffe128',
+} as const;
+
+/** admin-reviews-restyle.test.ts */
+export const adminReviewsRestyle = {
+  /** sha of each between() slice, after its normal(), in table order */
+  pieces: [
+    // queue page: metadata, the one Promise.all, the reviewer check
+    '03554abfe7b00680339ce2d53ac7e1691c1431d84d111a14e869df5134c73e79',
+    // queue page: sub-nav, refusal mapping and next, the view and its props
+    'a93017f5871efe6f7384edae80fe67f84628c4159f5e36498f13447e70e1f102',
+    // review page: reviewPath, metadata, params, the one Promise.all, the reviewer check
+    '8abf25613ac23565712bad22f8ed8e0f3f694b31db290f608820cd7c86d1b809',
+    // review page: sub-nav, refusal mapping and next, the view and its props
+    '05c98517c273a940212f95ba9d0e42c04ac658db42e7ecf56669fb7ba53543b7',
+    // queue view: exported action types
+    '11bf367d2183083b1476e9d32674b2f35ef1f3c267041e656a60d82f0a20be4e',
+    // queue view: AssignmentName, ShortId and Time
+    '9f4d342cab07513ad66afcdb755d3ad50302fae67aa793c1b2234502b462bb4e',
+    // queue view: props, state, refs, focus effect, failed-queue alert and run()
+    'e4cf1414fc12baf3cce12104c0606349895e36f824d8533253185d465c1e4a2d',
+    // queue view: the claim branches and the check row (variant aside)
+    '4be8676dde7c7ef8df411a6c58b140a48cc4ca8f9f31b2d9170ce860613c693c',
+    // queue view: the result line
+    'fc7ab665c9153eca5cd5f75ec7c9b2e34cd9b4902ea18f24feef5d3c1366e29d',
+    // queue view: the reviews table, empty text and "first 100" note
+    '48cd96ad919b7396865bb92d0d5f0937d36561e02768a745fa37356c359350bc',
+    // queue view: the checks table, empty text and "first 100" note
+    'e1e704e42bc1e12795ec6bc4d3a4fe04a2c98971034281c597275bce7524dc39',
+    // review view: action types, helpers and CriterionName
+    '5d126c163222df081eeea549dbafc6c9e3c581c79287e9e538521678cf0463b1',
+    // review view: props, state, refs and effects
+    '175c759f4937ced37bd1aad55bdf6d5fa062b809716244b272869e565f7281e4',
+    // review view: the time element
+    'c95195897db577370586fb6f03f896b0f21aa180f7b0ff5b1e7b240e9651ff9b',
+    // review view: computed values and every handler
+    '2a5068124c8b3add072ab9ec97c1181306a0ac2bbe104936f9ea745ec1779fe1',
+    // review view: the facts, GitHub link, appeal and check notes
+    'f7d0719dc329fd0433a857bb24d200eacb239bb25f51933ab2fa4ceb9b1f164c',
+    // review view: the status line and the error alert
+    '65f6bd05472c84f6582e1af762d6fc04707a6154fedfebc4a48cb4504e9ab815',
+    // review view: the finalized table and facts
+    '2e55a94f99933f4e19cfd730fe9ae95968040ad525d69ebf9237694ccb901b3d',
+    // review view: the field ids
+    'f9688a4825decb8198115ce631046d0b40e472728537483128a001415f777773',
+    // review view: the score form
+    'de3303f3dca364128a63267afbd05a40e587cc188979fcb0ebddcfc45fa6a57e',
+    // review view: the ModalDialog subtree
+    '5f8ad26a8261d6769dc32451bcd40b9b16bf23c5d88fa0766d8462a134562351',
+  ],
+  /** styles.css before the 86b section, trailing whitespace trimmed */
+  stylesBefore86b:
+    'e238ff1607634725af5283b00a1ad094cd6b3a8e4964ef4358acd73e958cb85c',
+} as const;
+
+/** admin-rewards-restyle.test.ts */
+export const adminRewardsRestyle = {
+  /** each page and view once the allowed 86d edits are undone (restore()) */
+  restored: {
+    certificatesPage:
+      '3e0acf390a21ccdebf3d7bc3d361612a6cb9bfd7522562fa9df301cdcbe5c62a',
+    certificatesView:
+      '1557b48fb43173a9da501ff0ec66c72cdb35e6706fcf3b20162545d0202b5234',
+    rewardsPage:
+      'bc748bc294df76634a1bf2f2f3e1808d68f912a0735a94d3c4a779269749791f',
+    rewardsView:
+      '4ebb0e3d98a5404524696f116b098423f70912f00c84b236b8fed68020d39b5e',
+    rubricsPage:
+      'd7e4c1cbcc2fa7fa3904e7e11b4dbec6ea9bbb91b376d135a67feabacf3ce9a7',
+    rubricsView:
+      '8fa96b4c709426fcac3afc3688b95399ad125112e641e60e3eecec99b8225263',
+  },
+  /** styles.css before the 86d section, trailing whitespace trimmed */
+  stylesBefore86d:
+    'e6e04454631d8920272cdbd905b5666a91b76d9f17f9b62c6c20f43dd39801a6',
+} as const;
+
+/** admin-roles-restyle.test.ts */
+export const adminRolesRestyle = {
+  /** sha of each between() slice, after its normal(), in table order */
+  pieces: [
+    // roles page: metadata, the one Promise.all, the admin check and holders
+    'c8656b04d8bd82fb9a89e78fcbe281e5a4fb3f3086b6aabb579d5130ba1f9b68',
+    // roles page: sub-nav, refusal mapping and next, the view and its props
+    'dcf3a817ab4448cae3eabc39011873232f0b8722a7868875c3ed7e39be9c40cb',
+    // audit page: metadata, searchParams, cursor, the one Promise.all, admin, feed and expired
+    '69ae7983b05abe0d4b0ae26f97def6e7d057d1fb52e55a1a90e2c20f15e0ef4c',
+    // audit page: sub-nav, refusal mapping and next, the view and its props
+    '8d977e945c9fdced9702abfd65b4668cbd65e6872e48e9dfef1b42f0798eb4fb',
+    // audit page: the page-level newest link (className aside) and the end
+    '803cebcbf8589a4b9e0ace25b6cc15bacf8a3776064a4f3c80d12b0ddced0332',
+    // roles view: types, helpers, ReasonCounter, Unavailable, props, state, refs and effects
+    'dc73dca87afca2332a7bec641084affeb37894e6ff7dd476f0ff989b0546fb0d',
+    // roles view: the granted date formatter (long date aside)
+    'b1b4b35c575e5f5519e32685f343d3b74b62c4d9b8c707557696e9890f720545',
+    // roles view: the unavailable branch, review, revokeFromRow, confirm, ids and closeDialog
+    '4e5e0e793a892db9fdec3e96272e601c56bf735ef10ce1851dd3937a68a49eb1',
+    // roles view: the holders table and empty text
+    'eb4f96a5b37a1e465007bec32ee254a3dcd1841069b93503ad920cbdbe9d0434',
+    // roles view: the change form
+    '7827fdaa6d9c4dcc9f0ac5c8454643120527a249b1de75bc1d12b73668fe6d72',
+    // roles view: the result line
+    'dc53948c28485da8a346fd194feb15e66c5f0341f3a600074f7200ecdca056a9',
+    // roles view: the ModalDialog subtree and the end
+    '54042a67aad1583ec64d0fd0f35da0137576e5cce54e402898b459bdd91c084d',
+    // audit view: props, the failed and expired alert
+    '931e74a7695c51a392fd5960318ede619963b658510a03c9a576e5b62e884c5f',
+    // audit view: the time formatter (long date aside)
+    '0f881e348e0bb30ac9a6aa18c6ec2a8d312822b917108d7f8f691192286ca73f',
+    // audit view: none, id, by, numbers, signed, short, details and review
+    'ced89707dbf68e0323b141976bb70856aa43e693772c1c66b5def56c8311c096',
+    // audit view: the empty text and the table
+    'cafef2aef573c30d370f04db7b52e3532025cef8fbf4a80959087149a54ac121',
+    // audit view: the pager
+    '6efd202ad708e6c01aff9c6976a6e0c19fa57d4dfc83b6b52886b1c8c48ea678',
+  ],
+  /** styles.css before the 86c section, trailing whitespace trimmed */
+  stylesBefore86c:
+    'a58b45027283703d8a4ee5b43ff73eaafb0c901b334cef287a8485ec3807db6b',
+} as const;
+
+/** admin-unpublish.test.ts */
+export const adminUnpublish = {
+  /** canonical JSON of adminCopy without eyebrow and the unpublish keys */
+  adminCopyWithoutEyebrow:
+    '4ad25ceaaf03525aeede71c6b9ca6ca04f930699b72d118dfbc37ee9bc0b0ea7',
+  /** canonical JSON of adminRolesCopy without the unpublish keys */
+  adminRolesCopy:
+    'c77da9e11abb179603cc7f9232ef2324996a90c8e0f9f88b34a96576f115393e',
+} as const;
+
+/** certificate-print.test.ts: the :root and dark token lines, joined by \n */
+export const certificatePrint = {
+  darkTheme: '8a09d518a8e0a33b9c8a0cc0933dceccf47309aef2ee9edf64d67d97a35037bd',
+  lightTheme:
+    'f9f243acde5533735dad5a497a01f09f65ddb1ad8cfc931fb5489aa314de3dea',
+} as const;
+
+/** certificate-share.test.ts: JSON of the existing certificate copy pairs (AC28) */
+export const certificateShare = {
+  existingCopy: {
+    ar: 'b9dc7acb560b63bea78272fdff687c63de8dad404c4acd44c85cab123ed631ce',
+    en: '352353e0ce2c17e0fc51d2f418510b4e6f6d6707eb37fbcc0247b40d3f1baf99',
+  },
+} as const;
+
+/** community-restyle.test.ts */
+export const communityRestyle = {
+  /** canonical JSON of communityText without the added keys */
+  communityText:
+    '317c95ea87211abbfd0b7b24285130c6171f0f02903e8a3c69404938be5048c8',
+  /** styles.css up to the 85c region */
+  stylesPrefix:
+    '77833e32b484a82c526c52fa49bdf5bb6784eb09f4ee82af16a221fbebb8bb3f',
+  /** styles.css from the region's end (trimmed) */
+  stylesSuffix:
+    'f2dfaa3d36759d420a41aabb4aa3060874179ac83ec8b2afc9106cd870f8aa19',
+} as const;
+
+/** dashboard-wake.test.ts */
+export const dashboardWake = {
+  /** JSON of every other api-client.ts declaration */
+  apiClientDeclarations:
+    '39e01a5a0bea44b821139925fb9d31346c029d50315176209e1ab150f53663af',
+  /** JSON of the api-client.ts import names */
+  apiClientImports:
+    '3aae38b98afca1abe104de201a6944fe7e8fa860f5939d089f07a8e5f6e6a7a5',
+  /** JSON of the en and ar dashboard entries without the added keys */
+  dashboardText:
+    'd01098232d684f68acb1365a955639fffb8ddff4425653e73de15eb828b7baf7',
+  /** styles.css before the appended section, trailing whitespace trimmed */
+  stylesBeforeAppend:
+    'e483df7ff58c8a18aa6c7c1e56c25591dd8bd4e222a8cdae98367aaaca6e240c',
+} as const;
+
+/** pages-wake.test.ts */
+export const pagesWake = {
+  /** JSON of the en and ar achievements entries without the added keys */
+  achievementsText:
+    '0d4d1ff44f4221c1626ac8b7c68ba0370c86a739797bf891d3cc4d4ad8066b74',
+  /** gateShape(): the page source before and after its waking gate */
+  gate: {
+    achievements: {
+      head: '489cae0991e0362fe0400ec81452e02817fe156ecd232074f5fcfbb528c9a103',
+      tail: 'a21f5cd29cb5eafd4f26e284eaae75da273256d23854f83bf7de3f62de618d79',
+    },
+    lesson: {
+      head: '504ff3c5bb3375ec0a39a7caff1efe58e6b1e0bacae2c9cbf05941a287e2864c',
+      tail: 'e32029bbd0155bfb093ac576db4e1ab01b4278c9669d63c1476962c70ffd4398',
+    },
+    progress: {
+      head: 'd4554c309ac9d1e935c9c4957972f09c55c66b9406cec7ceae09c62722b4d907',
+      tail: '2db1e8225bfe52ce7c81307e909c4c82fd6779c2fcbd1e4dcd520cbe850e8cc4',
+    },
+  },
+  /** LessonView rendered with the lesson-view.test.ts fixtures, ids normalised */
+  lessonView: {
+    ar: {
+      failed:
+        'e8dae5f485fd585c0afa9c8dd2081df92ba247eb1f013c89f52f7a5fe25745db',
+      locked:
+        'e3ece26762daa9a26134d34f4eb0173b26dc3730369a8303104e80040f7c3e15',
+      notFound:
+        '2e1f344310126182116fba231a67a7a24fa82960e648d41eaa8290d0e019c798',
+      ok: '5c1d5ce5a7eb53a9b76c8624aff63a1da41b17ac0ed7eda43e443d1b360c2ecd',
+      unauthenticated:
+        '8b84982e4c8c3e42f056c22fd292463621ffb6e57788a752be179d58ee67ec6d',
+      unavailable:
+        '83c7902ad79b59df0cceeccc12aa2b0e6b7a7a04efbe2821cf8949cb49974bd2',
+    },
+    en: {
+      failed:
+        'b532bc429a7ac4aef13b1aab8183d159492d091850c16f0bba6bbf388aee5c2e',
+      locked:
+        'a5a4e3cbab05a5b53fe3650b79339671f15c636d5ffbcaad5f39c77e9be8d536',
+      notFound:
+        'a034cc828029934d34dfaa97c22b1ddffde1c24480a14dbbc386fcab4e479d8f',
+      ok: '7b18ee826bfdfbcee8bcc97c4abccf7b797f743147a73e3980dbf789345e26e9',
+      unauthenticated:
+        '3c64a567760444d737875bd511d027d73b34d49269cf0ebcf0b04f1980e8992d',
+      unavailable:
+        '3727608c85d43fa073d78dd5af2cdeccff3dac0a9cfbb33e0e96b1f57d346c9e',
+    },
+  },
+  /** lesson-view.tsx's text block without loadFailed* and onElzero */
+  lessonViewText:
+    '33e6d563097ade26b66e30534b987a7a7be637598071a39524b726235f9b4925',
+  /** JSON of the en and ar progress entries without loadFailed* */
+  progressText:
+    'f23332e6e86e19668cbea68aa15e8a79a5bf80bdda6fd31354ef0e7ceba28d60',
+  /**
+   * treeDigest(path): every git-tracked file under the folder (build output
+   * aside), by relative path and bytes
+   */
+  trees: {
+    '../../../.github/':
+      '766473b8f4cc4d45f71574e68ae0815aad2cd0956092b159a0fcc7cf84276c92',
+    '../../../packages/':
+      '0a8d092bd754ba2793e9aa879cd97479bdbd6227a4675034fded012cfe4e751d',
+    '../../../supabase/':
+      '4bcc8e6cb20c752fa28e514617aac75b35f1084f64650eeb07d6c9c6b3c155c2',
+    '../../api/':
+      'f3944b286bfe4f3ae6ce57aa68a419a3820f020826a5621db9ecb517eb1caf69',
+    './dashboard/':
+      '9a27a2ae201c54854e3af981780b245bd3fbc9d536e726c57dccbc8b3bfa4c87',
+    './profile/':
+      '3cb3b03f99d7533fcb56940742545d9740fefca7e6cd572218f3cb4e4095ca08',
+  },
+  /**
+   * treeDigest('./', keep): apps/web/app/ minus *.test.ts(x), the six
+   * changedFiles and this file (test-pins.ts is test data, kept out like the
+   * tests, so a pin change never re-takes this digest)
+   */
+  webTree: 'd838ef12b8c324a432544085912f9a10c9d58f2e5872dcec210cdb950d965513',
+} as const;
+
+/** planner-view.test.ts */
+export const plannerView = {
+  /** the timer block of planner/actions.ts (timerActions()) */
+  timerActionsBlock:
+    'd0160827c3234ffd9f10e1a244ae9d554d994cfd8d6e5ebd916b384a0d4a8568',
+} as const;
+
+/** profile-view.test.ts */
+export const profileView = {
+  /** dirDigest(path): the tracked files directly in the folder, by name and bytes */
+  dirs: {
+    './achievements/':
+      '836889bfc445f8221816bcdd4bdf2ae8129a93d445b4aadddeb4c67ff2003c90',
+    './certificate/':
+      'a86b390751f71be44c30cb200d9a132db61a99329a92f561b72540443e06be56',
+    './community/':
+      'fb21e1e5f4fadb0dc887b24a1424a97c7376209268d18fab8d1c1feb58281116',
+    './progress/':
+      '5d47e7f9a36653294e0b8c2566884481eb82c62dff44ec4eaf8ce3b0e902ca15',
+    './settings/':
+      '51436df1e29497f4576561197ff8a8e2f1d2f3f1c5c416642ebab14b1ea4a0a9',
+  },
+  /** styles.css up to '\nbody {' (:root and the dark tokens) */
+  stylesTokens:
+    '4761c4954ef3ff76238a2da581ee930dad4aa6080dce7b5502129d123f835cb5',
+} as const;
+
+/** profile-wake.test.ts */
+export const profileWake = {
+  /** DashboardWaking rendered in each language, ids normalised */
+  dashboardWaking: {
+    ar: '303c5cf3b440a719a46e5acf8843de8fddbfe3c6bdae2e9f5d60356d28cf0c6a',
+    en: 'b7ece81b16fba3a1e54324afcd8481f1f31daa68d92da0a9b7530ae8dd1ca744',
+  },
+  /** JSON of the en and ar profile entries without the added keys */
+  profileText:
+    '1caf7df589924a53b8ceb81064f4db11bf3a8f81d1d9ba96ae7870e9a3c53fc2',
+  /** treeDigest(path): every git-tracked file under the folder, by relative path and bytes */
+  trees: {
+    './admin/':
+      '55ae9d6677da5118441ee613c7d15ef11232dca0012b08814fc77babd39140cc',
+    './learn/':
+      '16da04d18d7e640537c7b8cd85e20ba8bcd3cbde4b1e0ef214b86c47f8aa0f0c',
+    './onboarding/':
+      '5b36f5e48a510d0254fe703d4a5c5835f309ccc3d2d35fcd31f3c102f2f57f26',
+    './planner/':
+      'fcdb7c49ad5a1f275230c2f2f0126a68807ec048777d51e00f4d8ba3819fef2c',
+  },
+  /** logic() of server-waking.tsx (code lines of the #179 waking logic) */
+  wakingLogic:
+    'fb41e94c598d0ffe72893357a4fb1e0db1335497ddb5f609ee8d69e9d3f5a37a',
+} as const;
