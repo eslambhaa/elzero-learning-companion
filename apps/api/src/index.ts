@@ -33,7 +33,15 @@ import {
 } from '@elzero/database';
 import { createApp } from './app.js';
 import { authConfigFromSupabaseUrl } from './auth.js';
+import { logLevel, startupEnvError } from './env-check.js';
 
+// #112 112b: in production, refuse to start without the required variables
+// (names only, never a value), before anything connects or listens.
+const envError = startupEnvError(process.env);
+if (envError) {
+  process.stderr.write(`${envError}\n`);
+  process.exit(1);
+}
 const auth = authConfigFromSupabaseUrl(process.env.SUPABASE_URL);
 const database = process.env.DATABASE_URL
   ? createDatabase(process.env.DATABASE_URL)
@@ -43,6 +51,7 @@ const database = process.env.DATABASE_URL
 const challengeStore = database && createChallengeStore(database.db);
 const app = createApp({
   auth,
+  logLevel: logLevel(process.env),
   contentAdmin: database && createContentAdminStore(database.db),
   profiles: database && createProfileStore(database.db),
   preferences: database && createPreferenceStore(database.db),

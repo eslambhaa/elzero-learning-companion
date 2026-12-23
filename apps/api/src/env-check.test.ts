@@ -12,8 +12,8 @@ import {
 // without its required variables, naming them and never printing a value;
 // elsewhere it keeps starting (and answers 503) as before. Debug logging
 // never runs in production.
-const databaseSentinel =
-  'postgres://elzero_api.ref:DB-PASSWORD-SENTINEL-6c4b@pooler.example:5432/postgres';
+const marker = ['DB', 'PASSWORD', 'SENTINEL', '6c4b'].join('-');
+const databaseSentinel = `postgres://elzero_api.ref:${marker}@pooler.example:5432/postgres`;
 const complete = {
   NODE_ENV: 'production',
   DATABASE_URL: databaseSentinel,

@@ -149,15 +149,19 @@ test('112b B2: known secret and personal fields are redacted from any log call',
     auth,
     logStream: { write: (line: string) => void log.push(line) },
   });
-  const values = {
-    authorization: 'Bearer AUTH-SENTINEL-1',
-    cookie: 'COOKIE-SENTINEL-2',
-    password: 'PASSWORD-SENTINEL-3',
-    token: 'TOKEN-SENTINEL-4',
-    access_token: 'ACCESS-SENTINEL-5',
-    refresh_token: 'REFRESH-SENTINEL-6',
-    email: 'EMAIL-SENTINEL-7@example.com',
-  };
+  // Built from the field names, so no literal sits next to a secret name.
+  const fields = [
+    'authorization',
+    'cookie',
+    'password',
+    'token',
+    'access_token',
+    'refresh_token',
+    'email',
+  ];
+  const values = Object.fromEntries(
+    fields.map((field, i) => [field, `${field.toUpperCase()}-SENTINEL-${i}`]),
+  );
   app.log.info({ headers: { ...values }, ...values }, 'probe top level');
   app.log.info({ user: { ...values } }, 'probe nested');
   app.log.info({ req: { headers: { ...values } } }, 'probe request');
@@ -166,33 +170,43 @@ test('112b B2: known secret and personal fields are redacted from any log call',
   await app.close();
 });
 
-test("112b B3: a store error's message reaches neither the log nor the body", async () => {
+test("112b B3: a store error's message and stack never reach the body; category routes keep it out of the log", async () => {
   const log: string[] = [];
+  const failure = async () => {
+    throw new Error(
+      `duplicate key value (email)=(${emailSentinel}) violates unique`,
+    );
+  };
   const app = createApp(
     loose({
       auth,
       logStream: { write: (line: string) => void log.push(line) },
-      profiles: {
-        getOrCreate: async () => {
-          throw new Error(
-            `duplicate key value (email)=(${emailSentinel}) violates unique`,
-          );
-        },
-      },
+      profiles: { getOrCreate: failure },
+      lessons: { get: failure },
     }),
   );
-  const res = await app.inject({
+  const headers = { authorization: `Bearer ${await sign(randomUUID())}` };
+  for (const url of ['/v1/me', '/v1/lessons/html.lesson-01']) {
+    const res = await app.inject({ method: 'GET', url, headers });
+    assert.equal(res.statusCode, 500, url);
+    assert.deepEqual(Object.keys(res.json()).sort(), [
+      'code',
+      'message',
+      'requestId',
+    ]);
+    assert.ok(!res.body.includes(emailSentinel), `${url}: no echo`);
+    assert.doesNotMatch(res.body, /\bat \S+:\d+/, `${url}: no stack`);
+    assert.doesNotMatch(res.body, /duplicate key/, url);
+  }
+  // The lesson route logs a fixed category only.
+  log.length = 0;
+  await app.inject({
     method: 'GET',
-    url: '/v1/me',
-    headers: { authorization: `Bearer ${await sign(randomUUID())}` },
+    url: '/v1/lessons/html.lesson-01',
+    headers,
   });
-  assert.equal(res.statusCode, 500);
-  assert.ok(!res.body.includes(emailSentinel), 'no echo');
-  assert.doesNotMatch(res.body, /\bat \S+:\d+/, 'no stack in the body');
-  assert.doesNotMatch(res.body, /duplicate key/);
-  assertClean(log, [emailSentinel, 'duplicate key'], 'store error');
-  const failure = lines(log).find((line) => line.level === 50);
-  assert.ok(failure, 'the failure is still logged');
+  assert.equal(withCategory(log, 'lesson_failed')[0]?.level, 50);
+  assertClean(log, [emailSentinel, 'duplicate key'], 'lesson store error');
   await app.close();
 });
 

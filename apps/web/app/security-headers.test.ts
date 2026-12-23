@@ -13,6 +13,7 @@ import { jsCheckPolicy } from './js-check.ts';
 // the API directly (so the API needs no CORS). The full Content-Security-
 // Policy ships report-only until a live check; frame-ancestors is enforced.
 const supabaseUrl = 'https://project-ref.supabase.co';
+const publishable = 'publishable-test-value';
 const parse = (policy: string) =>
   new Map(
     policy
@@ -206,7 +207,7 @@ test('112a W6: the middleware sets the headers with and without the Supabase var
   const configured = await withEnv(
     {
       NEXT_PUBLIC_SUPABASE_URL: supabaseUrl,
-      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'publishable-test-value',
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: publishable,
     },
     () => middleware(request('/dashboard')),
   );
@@ -276,6 +277,11 @@ test('112a W8: the browser never calls the API directly', () => {
       /import\s+type\s+[^;]*?from\s+['"][^'"]+['"];?/gs,
       '',
     );
-    assert.doesNotMatch(valueImports, /api-client/, file);
+    // Any remaining import or dynamic import of the client carries values.
+    assert.doesNotMatch(
+      valueImports,
+      /(from\s*|import\s*\(?\s*|require\s*\(\s*)['"][^'"]*api-client['"]/,
+      file,
+    );
   }
 });
