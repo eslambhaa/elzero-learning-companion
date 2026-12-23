@@ -66,6 +66,7 @@ import {
   jsRunMessage,
   type JsCaseResult,
 } from '../../js-check';
+import { JsCaseReason } from '../../js-case-reason';
 import type { Locale } from '../../preferences';
 import { CodeEditorField } from './code-editor';
 
@@ -267,30 +268,6 @@ function CodeDraftConflict({
         {failed ? t.resolveFailed : null}
       </p>
     </div>
-  );
-}
-
-/** Why a JS case was not met: the sentence in the page locale, then the run's
- *  detail. The detail is the learner's own (a thrown message, a returned
- *  value, an engine error), so it sits in its own LTR <bdi>: its bidi
- *  controls and punctuation cannot reorder the sentence or the row. */
-export function JsCaseReason({
-  message,
-  detail,
-}: {
-  message: string;
-  detail: string | null;
-}) {
-  return (
-    <small>
-      {message}
-      {detail !== null && (
-        <>
-          {' '}
-          <bdi dir="ltr">{detail}</bdi>
-        </>
-      )}
-    </small>
   );
 }
 

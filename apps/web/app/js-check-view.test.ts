@@ -124,13 +124,7 @@ test('AC1 AC2: the runner posts the code to the run frame only, and keeps one re
 
 test('review 125 round 1 (finding 1): a JS case detail is returned apart and rendered in its own <bdi dir="ltr">', async () => {
   const { jsCaseRows } = await import('./js-check');
-  const { JsCaseReason } =
-    (await import('./assignments/[id]/check-runner')) as unknown as {
-      JsCaseReason: (props: {
-        message: string;
-        detail: string | null;
-      }) => React.ReactNode;
-    };
+  const { JsCaseReason } = await import('./js-case-reason');
   const rlo = '\u202e';
   const detail = `Error: ${rlo}oops`;
   const criteria = [
@@ -180,9 +174,17 @@ test('review 125 round 1 (finding 1): a JS case detail is returned apart and ren
   );
   const [met] = jsCaseRows([{ id: 'js-case', passed: true }], criteria, 'ar');
   assert.deepEqual([met.message, met.detail], [null, null]);
-  // The runner renders every reason through JsCaseReason only.
+  // The runner renders every reason through JsCaseReason only, and the
+  // detail sits in the component's own LTR bdi.
   const tsx = runnerTsx();
-  assert.match(tsx, /<bdi dir="ltr">\{detail\}<\/bdi>/);
+  assert.match(
+    tsx,
+    /import \{ JsCaseReason \} from '\.\.\/\.\.\/js-case-reason';/,
+  );
   assert.equal(tsx.split('<JsCaseReason').length - 1, 1);
   assert.doesNotMatch(tsx, /<small>\{jsMessages/);
+  assert.match(
+    read('./js-case-reason.tsx'),
+    /<bdi dir="ltr">\{detail\}<\/bdi>/,
+  );
 });
