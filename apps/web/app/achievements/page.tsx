@@ -1,4 +1,5 @@
 import {
+  getMilestones,
   getRewards,
   getRoadmap,
   getSavedPreferences,
@@ -26,21 +27,22 @@ export async function generateMetadata() {
 
 // The achievements page (#84a). Every request is read-only and the API decides
 // the learner from the session. Signed out, nothing is read. Signed in, the
-// four reads run together; the roadmap is reduced here to plain stage names,
-// so the view never receives it.
+// five reads run together (#84c adds the milestone badges); the roadmap is
+// reduced here to plain stage names, so the view never receives it.
 export default async function Achievements() {
   const [{ locale }, signedIn] = await Promise.all([
     getPreferences(),
     getSignedIn(),
   ]);
   if (!signedIn) return <AchievementsSignedOut locale={locale} />;
-  const [rewards, streak, saved, roadmap] = await Promise.all([
+  const [rewards, streak, saved, roadmap, milestones] = await Promise.all([
     getRewards(),
     getStreak(),
     getSavedPreferences(),
     getRoadmap(),
+    getMilestones(),
   ]);
-  if (allUnavailable([rewards, streak, saved, roadmap]))
+  if (allUnavailable([rewards, streak, saved, roadmap, milestones]))
     return (
       <ServerWaking
         pageClassName="page-content achievements-page"
@@ -69,6 +71,7 @@ export default async function Achievements() {
       locale={locale}
       rewards={rewards}
       streak={streak}
+      milestones={milestones}
       timeZone={saved.ok ? saved.data.timeZone : null}
       timeZoneFailed={!saved.ok}
       stageNames={stageNames}

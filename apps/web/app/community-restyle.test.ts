@@ -1518,9 +1518,9 @@ const unchanged: Record<string, string> = {
   // re-taken for #123 (friend challenges web) and #124
   './community/actions.ts':
     'ca20ad2b5933f24eb53bc762c8bcf295a69ef8ecf120e7572925462853b57a28',
-  // re-taken for admin-unpublish, #123 web and #124
+  // re-taken for admin-unpublish and #123 web, then for #84c (planner web) and #124
   './api-client.ts':
-    '6a5eb97ea6d5084e9427370ccc67f7a441655aae90feed77bf69d8cae57a7296',
+    'c1f67283d9cd00cca201435ac9786380a74ede03e96cc9b20d75e9b7171c2080',
   './content.ts':
     '8950b6dd696c31c172e303e9fb14814669f2c7b94f7c9483988909ea94f945c0',
   './page-content.tsx':

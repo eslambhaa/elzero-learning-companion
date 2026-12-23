@@ -1956,9 +1956,9 @@ const unchanged: Record<string, string> = {
   // re-taken for admin-unpublish
   './admin/copy.ts':
     'e72eadbddfa718a00780f75add6d2c6071dd07f4a37622fe78a8ff3f0a1c7925',
-  // re-taken for admin-unpublish, #123 web and #124
+  // re-taken for admin-unpublish and #123 web, then for #84c (planner web) and #124
   './api-client.ts':
-    '6a5eb97ea6d5084e9427370ccc67f7a441655aae90feed77bf69d8cae57a7296',
+    'c1f67283d9cd00cca201435ac9786380a74ede03e96cc9b20d75e9b7171c2080',
   './supabase-server.ts':
     '674fba0ae24ebfb1f0b8b1bbc3638d68bb5d3f97339497564117330804ec4cc2',
   './server-preferences.ts':

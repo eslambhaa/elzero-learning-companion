@@ -2372,8 +2372,8 @@ const dirDigest = (path: string) => {
 const unchangedFiles: [string, string][] = [
   [
     './api-client.ts',
-    // re-taken for admin-unpublish, #123 web and #124
-    '6a5eb97ea6d5084e9427370ccc67f7a441655aae90feed77bf69d8cae57a7296',
+    // re-taken for admin-unpublish and #123 web, then for #84c (planner web) and #124
+    'c1f67283d9cd00cca201435ac9786380a74ede03e96cc9b20d75e9b7171c2080',
   ],
   [
     './content.ts',
@@ -2409,7 +2409,8 @@ const unchangedFiles: [string, string][] = [
 const unchangedDirs: [string, string][] = [
   [
     './achievements/',
-    '3e5883c18717badf5d241b5a2bf36799e4174ded9d4f3400649ba2e913724204',
+    // re-taken for #84c (the milestone and 7-day badge tiles)
+    '836889bfc445f8221816bcdd4bdf2ae8129a93d445b4aadddeb4c67ff2003c90',
   ],
   [
     './settings/',

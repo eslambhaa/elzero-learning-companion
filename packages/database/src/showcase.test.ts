@@ -797,7 +797,7 @@ test('#124 A9 A29: moderate refuses resolved, self, not applicable, invalid and 
   assert.deepEqual(await logRows(target.id), [], 'nothing logged');
 });
 
-test('#124 A6 A9 A29 D9: a suspended member leaves the leaderboard, search, relations and the showcase, and their own calls are community_not_joined; lift restores all', async () => {
+test('#124 A6 A9 A29 D9: a suspended member leaves the leaderboard, search, relations and the showcase, and their own calls are community_not_joined (except showcase_mine); lift restores all', async () => {
   const mod = await moderatorUser();
   const friend = await member();
   const s = await reportedEntry();
@@ -845,7 +845,11 @@ test('#124 A6 A9 A29 D9: a suspended member leaves the leaderboard, search, rela
   ]);
   assert.equal(suspended[0].s, true);
   await assert.rejects(list(s.owner.id), /community_not_joined/);
-  await assert.rejects(mine(s.owner.id), /community_not_joined/);
+  assert.deepEqual(
+    (await mine(s.owner.id)).map((r) => r.entry_id),
+    [s.entry],
+    'showcase_mine still answers their own entry',
+  );
   await assert.rejects(
     api('select * from community_private.relations($1)', [s.owner.id]),
     /community_not_joined/,
@@ -1112,7 +1116,6 @@ test('#124 A8 A29 D4: a suspended learner, or one who left the community, can st
   const mod = await moderatorUser();
   const s = await reportedEntry();
   await moderate(mod.id, s.report, 'suspend', 'Repeated abuse');
-  await assert.rejects(mine(s.owner.id), /community_not_joined/);
   await unpublish(s.owner.id, s.entry);
   assert.equal(await entryRow(s.entry), undefined, 'suspended: deleted');
   const left = await member();
@@ -1124,6 +1127,78 @@ test('#124 A8 A29 D4: a suspended learner, or one who left the community, can st
   const foreign = await publish(owner.id, await passed(owner.id));
   await unpublish(s.owner.id, foreign);
   assert.ok(await entryRow(foreign), "another learner's entry stays");
+});
+
+test('#124 A8 A29 D4: a suspended learner, or one who left the community, lists only their own projects and entries with showcase_mine; a learner who never joined, and a null actor, are refused', async () => {
+  const mod = await moderatorUser();
+  const s = await reportedEntry();
+  const other = await member();
+  const otherEntry = await publish(other.id, await passed(other.id));
+  const hidden = await reportedEntry();
+  await moderate(mod.id, hidden.report, 'hide');
+  await moderate(mod.id, s.report, 'suspend', 'Repeated abuse');
+  const ownSubmissions = async (user: string) =>
+    (
+      await q(
+        'select id::text id from public.assignment_submissions where user_id = $1',
+        [user],
+      )
+    ).rows.map((r) => String(r.id));
+
+  const suspendedRows = await mine(s.owner.id);
+  assert.deepEqual(
+    suspendedRows.map((r) => [r.entry_id, r.entry_state]),
+    [[s.entry, 'visible']],
+    'suspended: their own entry, with its id',
+  );
+  const suspendedOwn = await ownSubmissions(s.owner.id);
+  for (const row of suspendedRows) {
+    assert.ok(
+      suspendedOwn.includes(String(row.submission_id)),
+      'own rows only',
+    );
+    assert.notEqual(row.entry_id, otherEntry);
+    assert.notEqual(row.entry_id, hidden.entry);
+    assert.equal('user_id' in row, false);
+    assert.equal('alias' in row, false);
+  }
+
+  const left = await member();
+  const leftEntry = await publish(left.id, await passed(left.id));
+  await passed(left.id, 'project.landing');
+  await withdraw(left.id);
+  const leftRows = await mine(left.id);
+  assert.equal(leftRows.length, 2, 'withdrawn: every passed project of theirs');
+  assert.deepEqual(
+    leftRows.filter((r) => r.entry_id !== null).map((r) => r.entry_id),
+    [leftEntry],
+    'withdrawn: their own entry only',
+  );
+  const leftOwn = await ownSubmissions(left.id);
+  for (const row of leftRows)
+    assert.ok(leftOwn.includes(String(row.submission_id)), 'own rows only');
+
+  await q(
+    'insert into community_private.suspensions (user_id, suspended_by) values ($1, $2)',
+    [hidden.owner.id, mod.id],
+  );
+  assert.deepEqual(
+    (await mine(hidden.owner.id)).map((r) => [r.entry_id, r.entry_state]),
+    [[hidden.entry, 'hidden']],
+    'a suspended learner sees their own hidden entry too',
+  );
+
+  const stranger = await newUser();
+  await passed(stranger);
+  await assert.rejects(mine(stranger), /community_not_joined/);
+  await assert.rejects(mine(null as unknown as string), /community_invalid/);
+
+  await unpublish(s.owner.id, s.entry);
+  assert.deepEqual(
+    (await mine(s.owner.id)).map((r) => r.entry_id),
+    [null],
+    'after unpublishing, the project stays listed without an entry',
+  );
 });
 
 test('#124 A1-A4 A29: deleting an account cascades its entries, removals, holds and suspensions, and the log rows stay', async () => {

@@ -27,6 +27,7 @@ import {
   etaResponseSchema,
   lessonNoteResponseSchema,
   lessonResponseSchema,
+  milestonesResponseSchema,
   preferencesResponseSchema,
   progressResponseSchema,
   reviewQueueResponseSchema,
@@ -514,8 +515,8 @@ const unchanged: [string, string][] = [
   ],
   [
     './api-client.ts',
-    // re-taken for admin-unpublish, #123 web and #124
-    '6a5eb97ea6d5084e9427370ccc67f7a441655aae90feed77bf69d8cae57a7296',
+    // re-taken for admin-unpublish and #123 web, then for #84c (planner web) and #124
+    'c1f67283d9cd00cca201435ac9786380a74ede03e96cc9b20d75e9b7171c2080',
   ],
   [
     './supabase-server.ts',
@@ -539,8 +540,8 @@ const unchanged: [string, string][] = [
   ],
   [
     './styles.css',
-    // re-taken for assignments-live (#41): the assignment links' styles, #123 web and #124
-    '62bd335afc0d2c6e681f9c86127037441b50ec053d95fd089cd79690f0bace61',
+    // re-taken for assignments-live (#41): the assignment links' styles and #123 web, then for #84c (planner web) and #124
+    '9b9c53b830c7ef4c4fe7a6899705f2af19e6598a72c766effa26bf3ee6e7d036',
   ],
   [
     './layout.tsx',
@@ -564,7 +565,8 @@ const unchanged: [string, string][] = [
   ],
   [
     './achievements/achievements-view.tsx',
-    '5d1220241cab79bd5be573a6667b825db4c0ae93c60d9a7a672aae341253008a',
+    // re-taken for #84c (the milestone and 7-day badge tiles)
+    'bcd51206fee8c3d2c5c77562936d0fb937a600cfe3c91665e6b174a8fc534c87',
   ],
   [
     './achievements/loading.tsx',
@@ -692,8 +694,8 @@ test('AC1: under apps/web/app/, tests aside, only the six files of §4 change (n
       './',
       (rel) => !/\.test\.tsx?$/.test(rel) && !changedFiles.includes(rel),
     ),
-    // re-taken for #41 assignments-live + #176 (merge), #123 web and #124 (committed tree: the showcase cards and /admin/moderation are new files; round 3 double-click guard)
-    '53496177445530e429ff3f7c0e924f7b106151da6d942bf7dfecc4da46494e88',
+    // re-taken for #41 assignments-live + #176 (merge) and #123 web (committed tree), then for #84c (planner web) and #124
+    'd838ef12b8c324a432544085912f9a10c9d58f2e5872dcec210cdb950d965513',
   );
   for (const path of changedFiles)
     assert.ok(existsSync(new URL(path, import.meta.url)), path);
@@ -872,12 +874,13 @@ test('AC4: the progress waking markup is the progress section, its header, and o
 
 // --- AC 5-7: /achievements ---------------------------------------------------------
 
+// #84c Part B adds the milestone badges read, a fifth read the gate covers.
 const achievementsReads =
-  /const \[rewards, streak, saved, roadmap\] = await Promise\.all\(\[[\s\S]*?\]\);\n/;
+  /const \[rewards, streak, saved, roadmap, milestones\] = await Promise\.all\(\[[\s\S]*?\]\);\n/;
 const achievementsGate =
-  /if \(\s*allUnavailable\(\[\s*rewards,\s*streak,\s*saved,\s*roadmap,?\s*\]\)\s*\)/;
+  /if \(\s*allUnavailable\(\[\s*rewards,\s*streak,\s*saved,\s*roadmap,\s*milestones,?\s*\]\)\s*\)/;
 
-test('AC5: achievements/page.tsx keeps the gate and the four reads, then checks allUnavailable over all four before the stage names', () => {
+test('AC5: achievements/page.tsx keeps the gate and the five reads (#84c), then checks allUnavailable over all five before the stage names', () => {
   const page = read('./achievements/page.tsx');
   assert.doesNotMatch(page, /['"]use (client|server)['"]/);
   assert.doesNotMatch(page, /<button\b|Date\.now\(\)/);
@@ -891,6 +894,7 @@ test('AC5: achievements/page.tsx keeps the gate and the four reads, then checks 
     'getStreak',
     'getSavedPreferences',
     'getRoadmap',
+    'getMilestones',
   ])
     assert.equal(page.split(`${name}(`).length - 1, 1, `${name}( once`);
   const branch = gateShape(
@@ -899,8 +903,9 @@ test('AC5: achievements/page.tsx keeps the gate and the four reads, then checks 
     achievementsGate,
     '  const stageNames',
     {
-      head: '1402ee0dd724b3988be51460623df41cccde443bc03fa3a94919c6443477a7cd',
-      tail: '17d9242e9d7920f2c9a748716711a31c1bc8cbbcbb82759c1e0a2f3bd91a1e27',
+      // re-taken for #84c (the milestones read and prop)
+      head: '489cae0991e0362fe0400ec81452e02817fe156ecd232074f5fcfbb528c9a103',
+      tail: 'a21f5cd29cb5eafd4f26e284eaae75da273256d23854f83bf7de3f62de618d79',
     },
   );
   assert.equal((branch.match(/<ServerWaking\b/g) ?? []).length, 1);
@@ -926,6 +931,7 @@ test('AC5: achievements/page.tsx keeps the gate and the four reads, then checks 
 test('AC5: achievements/page.tsx adds only the waking imports and AchievementsHeader', () => {
   assert.deepEqual(importsOf(read('./achievements/page.tsx')), {
     '../api-client': [
+      'getMilestones',
       'getRewards',
       'getRoadmap',
       'getSavedPreferences',
@@ -986,9 +992,13 @@ test('AC6: achievementsText gains loadFailedTitle and loadFailedBody, exactly, i
 test('AC6: no other achievements string changes and no other key is added', async () => {
   const t = (await load('./achievements/achievements-copy'))
     .achievementsText as Copy;
+  // #84c Part B adds the milestone badge keys; every other entry is main's.
+  const milestoneKeys =
+    /^(milestone(Before|After|DescriptionBefore|DescriptionAfter)|streakBadgeDescription|recordedBefore|milestonesFailed)$/;
   const rest = (locale: Locale) =>
     Object.entries(t[locale]).filter(
-      ([key]) => !/^loadFailed(Title|Body)$/.test(key),
+      ([key]) =>
+        !/^loadFailed(Title|Body)$/.test(key) && !milestoneKeys.test(key),
     );
   // The en and ar entries on main (6de74c2), in source order.
   assert.equal(
@@ -1494,6 +1504,15 @@ const fixtures: Record<string, () => unknown> = {
       lastAttributedDate: '2026-11-01',
       ruleVersion: 1,
     }),
+  '/v1/rewards/milestones': () =>
+    milestonesResponseSchema.parse({
+      configVersion: 1,
+      milestones: [10, 25, 50, 100].map((threshold) => ({
+        threshold,
+        recordedAt: null,
+      })),
+      streak: { days: 7, earned: false },
+    }),
   '/v1/me/preferences': () =>
     preferencesResponseSchema.parse({
       locale: 'en',
@@ -1537,6 +1556,8 @@ const achievementsPaths = [
   '/v1/streak',
   '/v1/me/preferences',
   '/v1/tracks/front-end',
+  // #84c Part B.
+  '/v1/rewards/milestones',
 ];
 /** Every read answers 200 with its fixture, except the ones overridden. */
 const answering =
@@ -1822,11 +1843,11 @@ test('AC13: /progress signed out: ProgressSignedOut and no fetch', async () => {
 
 // --- AC 14: /achievements -----------------------------------------------------------
 
-test('AC14: all four achievements reads time out: the waking panel, four fetches and no /health', async () => {
+test('AC14: all five achievements reads time out: the waking panel, five fetches and no /health', async () => {
   for (const locale of locales) {
     const { html, calls } = await runAchievements(timeout, locale);
     assert.ok(hasWaking(html), `${locale}: waking`);
-    assert.equal(calls.length, 4, 'the four reads, once each');
+    assert.equal(calls.length, 5, 'the five reads (#84c), once each');
     assert.deepEqual(calls.map(pathOf).sort(), [...achievementsPaths].sort());
     assert.ok(calls.every((c) => c.method === 'GET'));
     assert.ok(!calls.some((c) => pathOf(c) === '/health'), 'no probe');
@@ -1880,7 +1901,7 @@ test('AC14: only the saved preferences answer: the view, no panel', async () => 
       onlyAnswering('/v1/me/preferences'),
       locale,
     );
-    assert.equal(calls.length, 4);
+    assert.equal(calls.length, 5);
     assert.ok(!hasWaking(html), `${locale}: no panel`);
     assert.ok(hasClass(html, 'achievements-grid'), 'the view');
   }
@@ -2035,13 +2056,13 @@ test('AC20: supabase/, .github/, apps/api/ and packages/ are unchanged (build ou
     ],
     [
       '../../api/',
-      // re-taken for #41 assignments-live + #176 + #123 + #84c + #124 (merge)
-      '6b4bc1b8a9d632ba0fff81ccedefd67cdcc9c45901762a259aaa47266dad5ad4',
+      // re-taken for #41 assignments-live + #176 + #123 + #84c + #124 (merge) + #124 showcase_mine fix
+      'f3944b286bfe4f3ae6ce57aa68a419a3820f020826a5621db9ecb517eb1caf69',
     ],
     [
       '../../../packages/',
-      // re-taken for #41 assignments-live + #176 + #123 + #84c + #124 (merge)
-      '6303935eb90ec40705040a7b74ca75e0a3e7ca654da1f8aaea9e5dec914b2110',
+      // re-taken for #41 assignments-live + #176 + #123 + #84c + #124 (merge) + #124 showcase_mine fix
+      '0a8d092bd754ba2793e9aa879cd97479bdbd6227a4675034fded012cfe4e751d',
     ],
   ] as const)
     assert.equal(treeDigest(path), digest, `${path} is unchanged`);

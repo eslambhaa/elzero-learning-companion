@@ -742,8 +742,8 @@ const unchanged: [string, string][] = [
   ],
   [
     './api-client.ts',
-    // re-taken for admin-unpublish, #123 web and #124
-    '6a5eb97ea6d5084e9427370ccc67f7a441655aae90feed77bf69d8cae57a7296',
+    // re-taken for admin-unpublish and #123 web, then for #84c (planner web) and #124
+    'c1f67283d9cd00cca201435ac9786380a74ede03e96cc9b20d75e9b7171c2080',
   ],
   [
     './track-cards.tsx',
@@ -751,8 +751,8 @@ const unchanged: [string, string][] = [
   ],
   [
     './styles.css',
-    // re-taken for #123 (friend challenges web) and #124
-    '62bd335afc0d2c6e681f9c86127037441b50ec053d95fd089cd79690f0bace61',
+    // re-taken for #123 (friend challenges web), then for #84c (planner web) and #124
+    '9b9c53b830c7ef4c4fe7a6899705f2af19e6598a72c766effa26bf3ee6e7d036',
   ],
   [
     './layout.tsx',
@@ -860,7 +860,8 @@ function treeDigest(path: string): string {
 const unchangedTrees: [string, string][] = [
   [
     './planner/',
-    '14d4267687a6c1f6bdd422be9b2ccc9e0bc5e5ca0186a7eb1b26bf8ebfb316e2',
+    // re-taken for #84c (planner web: week plan and spaced review)
+    'fcdb7c49ad5a1f275230c2f2f0126a68807ec048777d51e00f4d8ba3819fef2c',
   ],
   [
     './learn/',
