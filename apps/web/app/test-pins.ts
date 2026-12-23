@@ -143,13 +143,17 @@ export const fileText = {
  * hashes a Buffer, not decoded text; for valid UTF-8 the two values agree.
  */
 export const fileBytes = {
+  // re-taken for #40 40b-40d (@playwright/test, @axe-core/playwright and
+  // autocannon, the approved devDependencies; test:e2e and load:local)
   '../../../package.json':
-    'c20dbf57a589e665b3876a128ab38e08bd553eb3d6ee612a3cc0a8ebeeae4595',
+    'cfba5f9dd4e849130d1e1a39fca5835a55a575ccaa7e57a2f7359f9394c84a0b',
   '../../../packages/database/.env.example':
     '4977fb45040767d0eb79584c57854a96447c7608bb4ca7879c5a20b1617ee064',
   // re-taken for #125 125b: sucrase (the one approved new dependency)
+  // re-taken for #40 40b-40d (the three approved devDependencies) and #112
+  // 112d (drizzle-orm 0.45.2, the postcss override)
   '../../../pnpm-lock.yaml':
-    '6b59087e6042b4e481ed97dd2601ec35994368fb36809e79232535c19067886d',
+    'effd57385b8f25fa6a94569fe455791064f0d29a0b67ec7d8ced123268fa451b',
   '../../api/.env.example':
     '15f6fce8ea52742e2c553fcf708f73d19b662d10b458f38ad160ed81f34fbd1e',
   '../.env.example':
@@ -500,17 +504,19 @@ export const pagesWake = {
    * aside), by relative path and bytes
    */
   trees: {
+    // re-taken for #40 40b/40c (the new e2e workflow)
     '../../../.github/':
-      '766473b8f4cc4d45f71574e68ae0815aad2cd0956092b159a0fcc7cf84276c92',
+      '1fc512ad10b74a033a60d06933141b0992940998b15aa9bc50e401827eb96ac9',
     // packages/ and apps/api/ re-taken for #187 187c (lesson instance);
     // packages/ again for the 187c review fix (stage check first); both
     // again for #125 125a (JavaScript exercises, 0041) after merging #206.
     // re-taken for #41 41b (check and review results), again for its
     // round-2 fix (check jobs answer 503 before 0042); both again for #125
     // 125b (react-render kind and React sample definitions in
-    // packages/shared, React criterion test in apps/api) after merging #209
+    // packages/shared, React criterion test in apps/api) after merging #209;
+    // again for #112 112d (drizzle-orm ^0.45.2 in packages/database)
     '../../../packages/':
-      '33de31b997492fe5ac9768ab0106200078f1f1ba9420752ae3519075f5e32e5d',
+      'a4a524403046899343c4c75d8924455f82162648857b2e947023f723dfe36fc8',
     '../../../supabase/':
       '4bcc8e6cb20c752fa28e514617aac75b35f1084f64650eeb07d6c9c6b3c155c2',
     // apps/api/ re-taken for #112 112a + 112b (security hooks, log safety,

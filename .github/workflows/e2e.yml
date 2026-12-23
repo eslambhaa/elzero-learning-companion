@@ -1,0 +1,63 @@
+name: E2E
+# Browser journeys and accessibility checks (#40 40b, 40c) against a local
+# Supabase stack started on the runner: Docker, the Supabase CLI and
+# Playwright's Chromium, all free on a public repository. Seeded test
+# accounts only (@example.test); nothing here reaches a hosted project.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: e2e-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  e2e:
+    name: e2e
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.24.0
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.8.0
+      - name: Start the local Supabase stack
+        run: |
+          printf '[]' > supabase/signing_keys.json
+          printf 'y\n' | supabase gen signing-key --algorithm ES256
+          chmod 600 supabase/signing_keys.json
+          node -e "const k = JSON.parse(require('fs').readFileSync('supabase/signing_keys.json', 'utf8')); if (!Array.isArray(k) || k.length < 1) { console.error('no signing key'); process.exit(1); }"
+          supabase start
+      - name: Point the web build at the local stack
+        # Browser-visible values only (NEXT_PUBLIC_*), inlined by next build.
+        run: node e2e/support/ci-env.mjs >> "$GITHUB_ENV"
+      - name: Build
+        run: |
+          pnpm exec turbo build --filter=./packages/* --filter=@elzero/api
+          pnpm --filter @elzero/web build
+      - run: pnpm local:migrate
+      - run: pnpm local:api-role
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm exec tsc -p e2e/tsconfig.json
+      - name: Browser journeys and accessibility checks
+        run: pnpm test:e2e
+        env:
+          E2E_START_SERVERS: '1'
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+      - name: Stop the local Supabase stack
+        if: always()
+        run: supabase stop --no-backup
