@@ -2,6 +2,7 @@ import {
   test as base,
   expect,
   type BrowserContext,
+  type Locator,
   type Page,
 } from '@playwright/test';
 import { account, statePath, type Account } from './env';
@@ -54,6 +55,24 @@ export async function setPreferences(
       : [{ name, value: String(value), domain: url.hostname, path: '/' }],
   );
   await context.addCookies(cookies);
+}
+
+/**
+ * Wait until React has hydrated an element. Before that, a server-rendered
+ * form has no handlers: a controlled field typed into keeps its text only in
+ * the DOM, and a press can go nowhere. React marks every element it hydrates
+ * with its own properties, so their presence is the signal.
+ */
+export async function hydrated(locator: Locator) {
+  await expect
+    .poll(() =>
+      locator
+        .first()
+        .evaluate((el) =>
+          Object.keys(el).some((key) => key.startsWith('__reactProps$')),
+        ),
+    )
+    .toBe(true);
 }
 
 /** The local test sign-in form on /login (local stack only). */

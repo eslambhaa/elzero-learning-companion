@@ -9717,3 +9717,33 @@ html[data-reduced-motion='true'] .mascot-launcher .ui-mascot {
 .js-console-output {
   margin: 0;
 }
+
+/* Accessibility checks, part 40c of issue 40 (WCAG 2.2 AA and the phone
+   rule). The skip link sits above the sticky phone top bar and the drawer,
+   so the focused link is never under them (2.4.11). The roadmap notice keeps
+   its own text colour: the muted body colour on the dark secondary container
+   is below 4.5:1. Phone touch targets are at least 44 x 44 px, and the top
+   bar still fits a 360 px screen with the mascot slot. Every switch gets the
+   larger hit area the settings switches have, with no change to its look. */
+.skip {
+  z-index: 50;
+}
+.roadmap-notice p {
+  color: var(--on-secondary-container);
+}
+@media (max-width: 420px) {
+  .search-trigger {
+    inline-size: 44px;
+    block-size: 44px;
+  }
+  .academy-topbar .ui-icon-button {
+    inline-size: 44px;
+    block-size: 44px;
+  }
+}
+.ui-switch::after {
+  content: '';
+  position: absolute;
+  inset-block: -10px;
+  inset-inline: -4px;
+}

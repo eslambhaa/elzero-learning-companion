@@ -1,5 +1,5 @@
 import { api, token } from '../support/api';
-import { expect, signedInAs, test } from '../support/test';
+import { expect, hydrated, signedInAs, test } from '../support/test';
 
 signedInAs('FULL');
 
@@ -9,6 +9,7 @@ test('AC-24 issuing twice gives one certificate with one verification code', asy
   page,
 }) => {
   await page.goto('/certificate');
+  await hydrated(page.locator('form.certificate-form'));
   await page.getByLabel('Name to print').fill('E2E Learner');
   await page.getByRole('button', { name: 'Issue certificate' }).click();
   const dialog = page.getByRole('dialog');

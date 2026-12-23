@@ -1,5 +1,5 @@
 import { api, token } from '../support/api';
-import { expect, signedInAs, test } from '../support/test';
+import { expect, hydrated, signedInAs, test } from '../support/test';
 
 signedInAs('LEARNER_B');
 
@@ -15,6 +15,7 @@ test('AC-05 a submitted GitHub link is "Submitted, unverified" with no pass and 
 
   await page.goto(`/assignments/${key}`);
   await expect(page.getByText('Not submitted yet')).toBeVisible();
+  await hydrated(page.locator('form.assignment-form'));
   await page
     .getByLabel('GitHub repository link')
     .fill('https://github.com/example-learner/e2e-ac05');

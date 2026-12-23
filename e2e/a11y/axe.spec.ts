@@ -16,11 +16,17 @@ async function scan(page: Page) {
     // learner-made documents in sandboxed frames, not our interface.
     .exclude('iframe')
     .analyze();
+  // The first node's own summary says why (for color contrast: the two
+  // colours and the ratio), so a report can be acted on without a trace.
   const describe = (v: (typeof results.violations)[number]) =>
     `${v.impact} ${v.id}: ${v.help} (${v.nodes.length}×) ${v.nodes
       .slice(0, 5)
       .map((n) => n.target.join(' '))
-      .join(' | ')}`;
+      .join(' | ')}${
+      v.nodes[0]?.failureSummary
+        ? ` — ${v.nodes[0].failureSummary.replace(/\s+/g, ' ').trim()}`
+        : ''
+    }`;
   const blocking = results.violations.filter(
     (v) => v.impact === 'serious' || v.impact === 'critical',
   );

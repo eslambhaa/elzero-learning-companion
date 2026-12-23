@@ -7,7 +7,9 @@ import { open, publicPages, signedInPages } from './pages';
 // - 2.5.8 Target Size (Minimum): every pointer target is at least 24 x 24
 //   CSS px, unless it is an inline link in a sentence or the 24 px spacing
 //   exception applies; on phones (360 px) our own rule is stricter: buttons
-//   are at least 44 x 44 and text fields at least 44 px tall.
+//   are at least 44 x 44 and text fields at least 44 px tall. A target is
+//   the element's box, grown by an absolutely positioned ::before/::after
+//   hit area when it has one.
 // - 2.4.11 Focus Not Obscured (Minimum): each keyboard focus stop is inside
 //   the viewport and not entirely hidden under a sticky or fixed bar.
 // - Reduced motion: with the in-app choice (data-reduced-motion="true") or
@@ -62,6 +64,34 @@ async function targetSizeProblems(page: Page, phone: boolean) {
       // screen readers, a native radio under its styled label).
       return r.width > 1 && r.height > 1;
     };
+    // A positioned element can take presses on an absolutely positioned
+    // ::before or ::after that reaches past its own box (a larger hit area
+    // with no change to how it looks): the target is the union of the two.
+    const withHitArea = (el: Element, r: DOMRect) => {
+      const own = getComputedStyle(el);
+      if (own.position === 'static') return r;
+      const pad = {
+        left: r.left + parseFloat(own.borderLeftWidth),
+        right: r.right - parseFloat(own.borderRightWidth),
+        top: r.top + parseFloat(own.borderTopWidth),
+        bottom: r.bottom - parseFloat(own.borderBottomWidth),
+      };
+      let { left, right, top, bottom } = r;
+      for (const pseudo of ['::before', '::after']) {
+        const p = getComputedStyle(el, pseudo);
+        if (p.content === 'none' || p.content === 'normal') continue;
+        if (p.display === 'none' || p.pointerEvents === 'none') continue;
+        if (p.position !== 'absolute') continue;
+        const inset = [p.left, p.right, p.top, p.bottom].map(parseFloat);
+        if (inset.some((v) => Number.isNaN(v))) continue;
+        const [l, rt, t, b] = inset as [number, number, number, number];
+        left = Math.min(left, pad.left + l);
+        right = Math.max(right, pad.right - rt);
+        top = Math.min(top, pad.top + t);
+        bottom = Math.max(bottom, pad.bottom - b);
+      }
+      return new DOMRect(left, top, right - left, bottom - top);
+    };
     const boxOf = (el: Element) => {
       // A native checkbox or radio is operated through its label.
       if (
@@ -75,7 +105,7 @@ async function targetSizeProblems(page: Page, phone: boolean) {
             : null);
         if (label) return label.getBoundingClientRect();
       }
-      return el.getBoundingClientRect();
+      return withHitArea(el, el.getBoundingClientRect());
     };
     // Inline exception: a link inside a sentence, sized by the line.
     const inline = (el: Element) => {

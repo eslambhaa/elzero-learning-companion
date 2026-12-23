@@ -128,8 +128,9 @@ export const fileText = {
     'c2421567df90d8e17aba48050564e6f87ff8ec8968ac161398b67c73983c600c',
   './server-preferences.ts':
     'fb04fd4c06b2865c9a7d7537d20ffc5c535856b36c40724667095c6aab8c6631',
+  // re-taken for #40 40c (language buttons named from their visible text)
   './shell.tsx':
-    'b634963a35aa13f4d68cb9286c3ba4912a1a96b1f94b7cee368924ce4e51b46a',
+    '041b0c40c72652ab202ecd109027c73faaea8ca5047c64c39ee17df331cde246',
   './supabase-server.ts':
     '674fba0ae24ebfb1f0b8b1bbc3638d68bb5d3f97339497564117330804ec4cc2',
   './track-cards.tsx':
@@ -221,14 +222,16 @@ export const fileBytes = {
     'fb04fd4c06b2865c9a7d7537d20ffc5c535856b36c40724667095c6aab8c6631',
   './server-waking.tsx':
     '24742434dfadfdbd7ba3840a3e28141ec67f7f907243e36cbda7a59bd3c5e001',
+  // re-taken for #40 40c (language buttons named from their visible text)
   './shell.tsx':
-    'b634963a35aa13f4d68cb9286c3ba4912a1a96b1f94b7cee368924ce4e51b46a',
+    '041b0c40c72652ab202ecd109027c73faaea8ca5047c64c39ee17df331cde246',
   // re-taken for 183c, then for #117 117b after merging #204 (the placement
   // practical section, before the 183c section), then for 183d (the console
   // output section, last)
   // re-taken for #41 41b (check and review results) after merging #207
+  // re-taken for #40 40c (the accessibility section, last)
   './styles.css':
-    '25f24e975c54643c976ebae672ef7cbf73d0b913d2c4e8dc2f26192e20bd30ec',
+    '67a187434774b25fe0411b68231855baed6a7246f941f6eb8afe684afc190747',
   './supabase-server.ts':
     '674fba0ae24ebfb1f0b8b1bbc3638d68bb5d3f97339497564117330804ec4cc2',
   './track-cards.tsx':
@@ -504,9 +507,10 @@ export const pagesWake = {
    * aside), by relative path and bytes
    */
   trees: {
-    // re-taken for #40 40b/40c (the new e2e workflow)
+    // re-taken for #40 40b/40c (the new e2e workflow), again for its round-2
+    // step that prints the failed tests' page snapshots
     '../../../.github/':
-      '1fc512ad10b74a033a60d06933141b0992940998b15aa9bc50e401827eb96ac9',
+      'cc51af8c71825ab2e804bc57fa5694ee0b2662c497a9ba88808621536a4f81bf',
     // packages/ and apps/api/ re-taken for #187 187c (lesson instance);
     // packages/ again for the 187c review fix (stage check first); both
     // again for #125 125a (JavaScript exercises, 0041) after merging #206.
@@ -546,7 +550,9 @@ export const pagesWake = {
   // then for #125 125b after merging #209 (react-check.ts,
   // sandbox/react-runtime.generated.ts, js-check.ts and the check runner's
   // React path)
-  webTree: '24f3a6f7a9b8d2616aa16ea1e047936715681be798d61a88edce16808b1236ec',
+  // re-taken for #40 40c (shell.tsx, styles.css, and the lesson and
+  // assignment segment layouts that give those pages a title)
+  webTree: 'c194f79331230627f3373b4a08fb40f09968980b2e3f23fe71a6d30f3479a173',
 } as const;
 
 /** planner-view.test.ts */
@@ -598,8 +604,9 @@ export const profileWake = {
     // re-taken for #41 41b (check and review results) after merging #207
     './admin/':
       'b3a6271ddd37df5741152a188e13c9b765ec46dc3967af30ab35231e587be385',
+    // re-taken for #40 40c (learn/[lesson]/layout.tsx, the page title)
     './learn/':
-      'd0fe9dd91ed1912344508cc7ae9d4fee96acde94611952e3165276fb0a9c3ce9',
+      '757477080fb3b36d655c476240faf029bb6b1b8d86da869a4d42d612e03b5c17',
     './onboarding/':
       '5b36f5e48a510d0254fe703d4a5c5835f309ccc3d2d35fcd31f3c102f2f57f26',
     // re-taken for 183c
