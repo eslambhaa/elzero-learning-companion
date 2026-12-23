@@ -5,6 +5,9 @@ const titles = { titleAr: contentTitleSchema, titleEn: contentTitleSchema };
 const hasTitle = (value: { titleAr: string | null; titleEn: string | null }) =>
   value.titleAr !== null || value.titleEn !== null;
 const lessonNumberSchema = z.number().int().positive();
+// An opaque mark of one published lesson item (#187 item 3): 32 lowercase hex,
+// derived on the server from the item id, which never leaves the server.
+export const lessonInstanceSchema = z.string().regex(/^[0-9a-f]{32}$/);
 // The learner's own completion of a lesson: always a self-report that nobody
 // verified. The lesson read and the completion write share it.
 export const lessonSelfReportSchema = z
@@ -35,6 +38,10 @@ export const lessonResponseSchema = z
           .refine((value) => value.startsWith('https://'), 'URL must use https')
           .nullable(),
         completion: lessonSelfReportSchema.nullable().default(null),
+        // #187 item 3: the published item this read came from, opaque. The
+        // API always sends it; a body without it (an API from before) still
+        // parses, and the web then sends no instance with the completion.
+        instance: lessonInstanceSchema.optional(),
       })
       .strict()
       .refine(hasTitle),

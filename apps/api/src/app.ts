@@ -792,6 +792,7 @@ export function createApp({
               userId,
               id.data,
               key.data,
+              body.data.instance,
             );
             switch (result.outcome) {
               case 'not_found':
@@ -817,6 +818,15 @@ export function createApp({
                   409,
                   'idempotency_key_reused',
                   'This idempotency key was used for another lesson.',
+                );
+              // The key now names another publication of the lesson (#187).
+              case 'lesson_changed':
+                return problem(
+                  request,
+                  reply,
+                  409,
+                  'lesson_changed',
+                  'This lesson was updated. Reload it, then mark it again.',
                 );
             }
             const { record } = result;
@@ -867,7 +877,7 @@ export function createApp({
                   'lesson_not_found',
                   'Lesson not found.',
                 );
-          const { lesson, course, outline } = result.lesson;
+          const { lesson, course, outline, instance } = result.lesson;
           const numbered = outline.map((item, index) => ({
             ...item,
             number: index + 1,
@@ -891,6 +901,8 @@ export function createApp({
                     ).toISOString(),
                   }
                 : null,
+              // The published item's opaque mark (#187 item 3), never its id.
+              ...(instance !== undefined && { instance }),
             },
             course,
             video: lessonVideo(course.key, current.number),

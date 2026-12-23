@@ -90,7 +90,7 @@ export const fileText = {
   './admin/roles/actions.ts':
     '091300acb1ec0202e27342277b684da42d93623cf8ad01d6b5343a39a567d2dd',
   './api-client.ts':
-    'c1f67283d9cd00cca201435ac9786380a74ede03e96cc9b20d75e9b7171c2080',
+    '1b22747085aef421810878d3804f6405cffe60fdb195bf7de899d9538f810b89',
   './api-preferences.ts':
     '5407e12530ceb8300bfcbc7077c9919886794446d4331939f3f6a223257e043a',
   './certificate/actions.ts':
@@ -160,7 +160,7 @@ export const fileBytes = {
   './achievements/loading.tsx':
     '124831b460e2ab6fb5511741a297f177774af140cfacf5e43a2affcfaa3d097e',
   './api-client.ts':
-    'c1f67283d9cd00cca201435ac9786380a74ede03e96cc9b20d75e9b7171c2080',
+    '1b22747085aef421810878d3804f6405cffe60fdb195bf7de899d9538f810b89',
   './api-preferences.ts':
     '5407e12530ceb8300bfcbc7077c9919886794446d4331939f3f6a223257e043a',
   './api-reachability.ts':
@@ -188,7 +188,7 @@ export const fileBytes = {
   './layout.tsx':
     '038e8fafa98f3d5d594e0675727c0383c2f8a3feef504b46acb39f6f946dbd07',
   './learn/[lesson]/actions.ts':
-    'fd5967cf95b5dec24fc61c0a2eeb2f7b9d7d236e4c72948e850a2822a3fce96c',
+    '774ef30c14cff8938e8b8b5b159748fe6e7457d31d6be23693fb4a34c047ec8a',
   './learn/[lesson]/lesson-notes.tsx':
     '3de1a702ac0a90a8a1f2a943b27791b434e2d061566aa18db21ded7239288f4d',
   './learn/[lesson]/loading.tsx':
@@ -433,7 +433,7 @@ export const pagesWake = {
     },
     lesson: {
       head: '504ff3c5bb3375ec0a39a7caff1efe58e6b1e0bacae2c9cbf05941a287e2864c',
-      tail: 'e32029bbd0155bfb093ac576db4e1ab01b4278c9669d63c1476962c70ffd4398',
+      tail: '4bf7cf4f2a16cf2e498fb74f745263089ef0ea190be9d6c696bd35ba9938a3e0',
     },
     progress: {
       head: 'd4554c309ac9d1e935c9c4957972f09c55c66b9406cec7ceae09c62722b4d907',
@@ -472,7 +472,7 @@ export const pagesWake = {
   },
   /** lesson-view.tsx's text block without loadFailed* and onElzero */
   lessonViewText:
-    '33e6d563097ade26b66e30534b987a7a7be637598071a39524b726235f9b4925',
+    '8cc484a6acf5effee11b63ffc361072d92d27529363a9f0d9466d410685aff1f',
   /** JSON of the en and ar progress entries without loadFailed* */
   progressText:
     'f23332e6e86e19668cbea68aa15e8a79a5bf80bdda6fd31354ef0e7ceba28d60',
@@ -483,13 +483,14 @@ export const pagesWake = {
   trees: {
     '../../../.github/':
       '766473b8f4cc4d45f71574e68ae0815aad2cd0956092b159a0fcc7cf84276c92',
-    // packages/ and apps/api/ re-taken for #117 117a (placement practical).
+    // packages/ and apps/api/ re-taken for #187 187c (lesson instance);
+    // packages/ again for the 187c review fix (stage check first).
     '../../../packages/':
-      'fc9d1ce8520f57968ab3064d278e3f4b2844239ec2a9d58f95f3ce7d22af80a4',
+      '31382445e2af802232e62b4b81933278469639cfb087b59a97b1178b623062b4',
     '../../../supabase/':
       '4bcc8e6cb20c752fa28e514617aac75b35f1084f64650eeb07d6c9c6b3c155c2',
     '../../api/':
-      '4ad31f2ab9fc502b40bb751b223ea6355f9798b7d40cfa2b95089b0e8a361474',
+      'e7dcad4e9f51a41cccb431d8870bc58c46a961fa4e04ed781036a52a691548b3',
     './dashboard/':
       '9a27a2ae201c54854e3af981780b245bd3fbc9d536e726c57dccbc8b3bfa4c87',
     './profile/':
@@ -500,8 +501,8 @@ export const pagesWake = {
    * changedFiles and this file (test-pins.ts is test data, kept out like the
    * tests, so a pin change never re-takes this digest)
    */
-  // re-taken for 183c
-  webTree: '4023e9059e81de316e9f46ec6e28d45fea9d4c64f842a7371857d1af5d67bf24',
+  // re-taken for 183c, then for 187c after merging #204
+  webTree: '5aa089ed7135666b351121b7e0df81575bd6c31e30979544c59809f1f1b74efb',
 } as const;
 
 /** planner-view.test.ts */
@@ -550,7 +551,7 @@ export const profileWake = {
     './admin/':
       '55ae9d6677da5118441ee613c7d15ef11232dca0012b08814fc77babd39140cc',
     './learn/':
-      '16da04d18d7e640537c7b8cd85e20ba8bcd3cbde4b1e0ef214b86c47f8aa0f0c',
+      'd0fe9dd91ed1912344508cc7ae9d4fee96acde94611952e3165276fb0a9c3ce9',
     './onboarding/':
       '5b36f5e48a510d0254fe703d4a5c5835f309ccc3d2d35fcd31f3c102f2f57f26',
     // re-taken for 183c

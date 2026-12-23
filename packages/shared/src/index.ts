@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { contentKeySchema } from './content-registry.js';
-import { lessonSelfReportSchema } from './lesson.js';
+import { lessonInstanceSchema, lessonSelfReportSchema } from './lesson.js';
 import { timeZoneSchema } from './time-zone.js';
 export const healthResponseSchema = z.object({ status: z.literal('ok') });
 export type HealthResponse = z.infer<typeof healthResponseSchema>;
@@ -78,8 +78,14 @@ export const idempotencyKeySchema = z
   .min(8)
   .max(128)
   .regex(/^[A-Za-z0-9_-]+$/);
+// `instance` is the one the lesson read gave (#187 item 3). When it is not
+// the published item's any more, the write is refused; without it, the write
+// is as before, so an older web keeps working.
 export const lessonProgressPutSchema = z
-  .object({ status: z.literal('completed') })
+  .object({
+    status: z.literal('completed'),
+    instance: lessonInstanceSchema.optional(),
+  })
   .strict();
 export type LessonProgressPut = z.infer<typeof lessonProgressPutSchema>;
 export const lessonProgressResponseSchema = z
