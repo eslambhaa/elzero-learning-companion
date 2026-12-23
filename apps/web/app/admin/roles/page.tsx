@@ -1,5 +1,6 @@
 import { getAdminMe, getRoleHolders } from '../../api-client';
 import { getPreferences } from '../../server-preferences';
+import { adminWaking } from '../admin-waking';
 import { AdminNav, AdminRefusal } from '../admin-nav';
 import { adminCopy } from '../copy';
 import { adminRolesCopy } from '../roles-copy';
@@ -21,6 +22,8 @@ export default async function AdminRoles() {
     getRoleHolders(),
   ]);
   const t = adminRolesCopy[locale];
+  const waking = await adminWaking(locale, t.rolesPage.title, [me, result]);
+  if (waking) return waking;
   const admin = me.ok && me.data.roles.admin;
   const holders = admin ? result : null;
   return (

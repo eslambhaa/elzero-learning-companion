@@ -446,8 +446,12 @@ async function renderPage(locale: Locale, api: Api | null) {
   return withFetch(
     (call) => {
       const path = new URL(call.url).pathname;
+      // A failed status read is a 500 (183d: a 503 or a timeout is a cold
+      // start, which shows the waking panel; pages-wake.test.ts D1).
       if (path === '/v1/community')
-        return api?.status ? json(200, api.status) : down();
+        return api?.status
+          ? json(200, api.status)
+          : json(500, { code: 'internal' });
       if (path === '/v1/community/leaderboard')
         return api?.rows === null
           ? down()
@@ -1639,7 +1643,8 @@ test('AC31: the changed sources log nothing, fetch nothing new, use no storage a
     for (const m of src.matchAll(/from '([^']+)'/g))
       assert.match(
         m[1]!,
-        /^(@elzero\/(ui|shared)|react|next\/navigation|\.\.\/(api-client|page-content|server-preferences|supabase-server|preferences)|\.\/[\w-]+)$/,
+        // 183d: the page also imports the shared waking pieces.
+        /^(@elzero\/(ui|shared)|react|next\/navigation|\.\.\/(api-client|page-content|server-preferences|supabase-server|preferences|api-reachability|server-waking|waking-copy)|\.\/[\w-]+)$/,
         `${path}: ${m[1]}`,
       );
   }

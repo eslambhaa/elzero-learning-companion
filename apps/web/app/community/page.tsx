@@ -7,9 +7,12 @@ import {
   getMyShowcase,
   getShowcase,
 } from '../api-client';
+import { allUnavailable } from '../api-reachability';
 import { PageContent, pageMetadata } from '../page-content';
 import { getPreferences } from '../server-preferences';
+import { ServerWaking } from '../server-waking';
 import { getSignedIn } from '../supabase-server';
+import { wakingText } from '../waking-copy';
 import {
   acceptChallengeAction,
   acceptRequestAction,
@@ -35,6 +38,7 @@ import {
 } from './actions';
 import { communityText } from './community-text';
 import { CommunityView } from './community-view';
+import { communityWakingText } from './waking-copy';
 
 export async function generateMetadata() {
   return pageMetadata('community');
@@ -70,6 +74,26 @@ export default async function Community(props: {
         </div>
       );
     const status = await getCommunity();
+    // The API is unreachable (usually starting): the shared waking panel
+    // (183d) under the page's own heading, with the attribution kept last.
+    if (allUnavailable([status]))
+      return (
+        <ServerWaking
+          pageClassName="dashboard-waking-alone"
+          header={null}
+          text={{
+            wakingTitle: wakingText[locale].wakingTitle,
+            wakingBody: wakingText[locale].wakingBody,
+            wakingAction: wakingText[locale].wakingAction,
+            gaveUpTitle: wakingText[locale].gaveUpTitle,
+            gaveUpBody: wakingText[locale].gaveUpBody,
+            gaveUpAction: wakingText[locale].gaveUpAction,
+            loadFailedTitle: communityWakingText[locale].loadFailedTitle,
+            loadFailedBody: communityWakingText[locale].loadFailedBody,
+          }}
+          layout={{}}
+        />
+      );
     if (!status.ok || !status.data)
       return <Banner tone="warning">{t.error}</Banner>;
     const communityActions = {

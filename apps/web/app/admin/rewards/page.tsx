@@ -2,6 +2,7 @@ import { getAdminMe, getRewardsConfig } from '../../api-client';
 import { getPreferences } from '../../server-preferences';
 import { adminActionsCopy } from '../actions-copy';
 import { ActionsRefusal, refusalOf } from '../actions-refusal';
+import { adminWaking } from '../admin-waking';
 import { AdminNav } from '../admin-nav';
 import { adminCopy } from '../copy';
 import { lookupXpAction, reverseXpAction } from './actions';
@@ -22,6 +23,8 @@ export default async function AdminRewards() {
     getRewardsConfig(),
   ]);
   const t = adminActionsCopy[locale].rewards;
+  const waking = await adminWaking(locale, t.title, [me, config]);
+  if (waking) return waking;
   const refusal = refusalOf(me);
   return (
     <div className="admin-page admin-content">

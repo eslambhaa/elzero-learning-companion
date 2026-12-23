@@ -862,9 +862,14 @@ export type AdminError =
   | 'missing'
   | 'conflict'
   | 'failed';
-type AdminResult<T> =
+// A read also tells a cold start apart: "unavailable" when it never reached
+// the API (no API URL, a network error, a timeout or a 503), which the admin
+// pages' waking panel (183d) waits out. A write keeps "failed" for those: it
+// may have committed before its timeout, and its form says so.
+export type AdminReadError = AdminError | 'unavailable';
+type AdminResult<T, E = AdminError> =
   | { ok: true; data: T }
-  | { ok: false; error: AdminError; fields?: ContentImportFieldErrors };
+  | { ok: false; error: E; fields?: ContentImportFieldErrors };
 const adminErrors: Partial<Record<number, AdminError>> = {
   400: 'invalid',
   401: 'unauthenticated',
@@ -874,29 +879,47 @@ const adminErrors: Partial<Record<number, AdminError>> = {
   413: 'tooLarge',
 };
 
+function contentAdminRequest<T>(
+  resource: string,
+  parse: (data: unknown) => T,
+): Promise<AdminResult<T, AdminReadError>>;
+function contentAdminRequest<T>(
+  resource: string,
+  parse: (data: unknown) => T,
+  payload: object,
+): Promise<AdminResult<T>>;
 async function contentAdminRequest<T>(
   resource: string,
   parse: (data: unknown) => T,
   payload?: object,
-): Promise<AdminResult<T>> {
+): Promise<AdminResult<T, AdminReadError>> {
+  const unreachable = payload ? 'failed' : 'unavailable';
   try {
     const token = await sessionToken();
     if (!token) return { ok: false, error: 'unauthenticated' };
     const base = process.env.NEXT_PUBLIC_API_URL;
-    if (!base) return { ok: false, error: 'failed' };
-    const response = await fetch(
-      new URL(`/v1/admin/content-versions${resource}`, base),
-      {
-        method: payload ? 'POST' : 'GET',
-        headers: {
-          authorization: `Bearer ${token}`,
-          ...(payload && { 'content-type': 'application/json' }),
+    if (!base) return { ok: false, error: unreachable };
+    let response: Response;
+    try {
+      response = await fetch(
+        new URL(`/v1/admin/content-versions${resource}`, base),
+        {
+          method: payload ? 'POST' : 'GET',
+          headers: {
+            authorization: `Bearer ${token}`,
+            ...(payload && { 'content-type': 'application/json' }),
+          },
+          ...(payload && { body: JSON.stringify(payload) }),
+          cache: 'no-store',
+          signal: AbortSignal.timeout(adminWriteTimeoutMs),
         },
-        ...(payload && { body: JSON.stringify(payload) }),
-        cache: 'no-store',
-        signal: AbortSignal.timeout(adminWriteTimeoutMs),
-      },
-    );
+      );
+    } catch {
+      // An invalid URL, a network error or a timeout.
+      return { ok: false, error: unreachable };
+    }
+    // The API answers that it is starting.
+    if (response.status === 503) return { ok: false, error: unreachable };
     if (!response.ok) {
       const error = adminErrors[response.status] ?? 'failed';
       if (error === 'invalid' && payload && resource === '') {
