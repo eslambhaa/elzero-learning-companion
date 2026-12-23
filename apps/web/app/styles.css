@@ -9724,7 +9724,9 @@ html[data-reduced-motion='true'] .mascot-launcher .ui-mascot {
    its own text colour: the muted body colour on the dark secondary container
    is below 4.5:1. Phone touch targets are at least 44 x 44 px, and the top
    bar still fits a 360 px screen with the mascot slot. Every switch gets the
-   larger hit area the settings switches have, with no change to its look. */
+   larger hit area the settings switches have, with no change to its look.
+   On phones, a stop the browser scrolls into view from the top edge (as
+   Shift+Tab does) stops below the 58 px sticky top bar, not under it. */
 .skip {
   z-index: 50;
 }
@@ -9746,4 +9748,9 @@ html[data-reduced-motion='true'] .mascot-launcher .ui-mascot {
   position: absolute;
   inset-block: -10px;
   inset-inline: -4px;
+}
+@media (max-width: 920px) {
+  html {
+    scroll-padding-block-start: 66px;
+  }
 }

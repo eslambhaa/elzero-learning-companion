@@ -229,9 +229,10 @@ export const fileBytes = {
   // practical section, before the 183c section), then for 183d (the console
   // output section, last)
   // re-taken for #41 41b (check and review results) after merging #207
-  // re-taken for #40 40c (the accessibility section, last)
+  // re-taken for #40 40c (the accessibility section, last), again for its
+  // phone scroll padding below the sticky top bar (2.4.11, Shift+Tab)
   './styles.css':
-    '67a187434774b25fe0411b68231855baed6a7246f941f6eb8afe684afc190747',
+    '084e77c51c1c0708af3b0e1c3058ad580d480a784ab4198200f3fb67e47165b3',
   './supabase-server.ts':
     '674fba0ae24ebfb1f0b8b1bbc3638d68bb5d3f97339497564117330804ec4cc2',
   './track-cards.tsx':
@@ -508,9 +509,10 @@ export const pagesWake = {
    */
   trees: {
     // re-taken for #40 40b/40c (the new e2e workflow), again for its round-2
-    // step that prints the failed tests' page snapshots
+    // step that prints the failed tests' page snapshots, and again for its
+    // actions pinned to commit SHAs
     '../../../.github/':
-      'cc51af8c71825ab2e804bc57fa5694ee0b2662c497a9ba88808621536a4f81bf',
+      '02a83d1761ce59d469fad0bb087666d9469c7af329288b409a3f6c75ccf6b0cf',
     // packages/ and apps/api/ re-taken for #187 187c (lesson instance);
     // packages/ again for the 187c review fix (stage check first); both
     // again for #125 125a (JavaScript exercises, 0041) after merging #206.
@@ -551,8 +553,9 @@ export const pagesWake = {
   // sandbox/react-runtime.generated.ts, js-check.ts and the check runner's
   // React path)
   // re-taken for #40 40c (shell.tsx, styles.css, and the lesson and
-  // assignment segment layouts that give those pages a title)
-  webTree: 'c194f79331230627f3373b4a08fb40f09968980b2e3f23fe71a6d30f3479a173',
+  // assignment segment layouts that give those pages a title), again for
+  // the 40c phone scroll padding in styles.css
+  webTree: 'd19e3a3e90628f2141d46f77a9f80d19fc92c68697c40f911582e98587e75535',
 } as const;
 
 /** planner-view.test.ts */

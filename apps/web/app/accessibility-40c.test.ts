@@ -28,6 +28,7 @@ test('40c: the stylesheet ends with the 40c section, logical properties and toke
       '  .academy-topbar .ui-icon-button {\n    inline-size: 44px;\n    block-size: 44px;\n  }',
       '}',
       ".ui-switch::after {\n  content: '';\n  position: absolute;\n  inset-block: -10px;\n  inset-inline: -4px;\n}",
+      '@media (max-width: 920px) {\n  html {\n    scroll-padding-block-start: 66px;\n  }\n}',
     ].join('\n'),
   );
   assert.doesNotMatch(

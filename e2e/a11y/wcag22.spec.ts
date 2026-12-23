@@ -182,72 +182,94 @@ async function targetSizeProblems(page: Page, phone: boolean) {
   }, phone);
 }
 
-async function focusProblems(page: Page) {
+// The focused element, and whether it is outside the viewport or entirely
+// covered there (2.4.11). Run in the page; null when nothing is focused.
+function focusStop() {
+  const el = document.activeElement;
+  if (!el || el === document.body) return null;
+  const label = (
+    el.getAttribute('aria-label') ||
+    el.textContent ||
+    el.getAttribute('href') ||
+    ''
+  )
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 40);
+  const id = `<${el.tagName.toLowerCase()}> "${label}"`;
+  let r = el.getBoundingClientRect();
+  if (
+    el instanceof HTMLInputElement &&
+    (el.type === 'checkbox' || el.type === 'radio') &&
+    el.closest('label')
+  )
+    r = el.closest('label')!.getBoundingClientRect();
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const x1 = Math.max(r.left, 0);
+  const y1 = Math.max(r.top, 0);
+  const x2 = Math.min(r.right, vw);
+  const y2 = Math.min(r.bottom, vh);
+  if (x2 <= x1 || y2 <= y1) return { id, problem: 'is outside the viewport' };
+  // A sticky or fixed bar that is not the focused element's own
+  // container, that covers all of its visible part, and that is painted
+  // over it there (the topmost element at the middle of that part is the
+  // bar's, not the focused element's: a bar painted under it hides
+  // nothing).
+  const top = document.elementFromPoint((x1 + x2) / 2, (y1 + y2) / 2);
+  for (const bar of document.querySelectorAll('body *')) {
+    const style = getComputedStyle(bar);
+    if (style.position !== 'sticky' && style.position !== 'fixed') continue;
+    if (bar.contains(el) || el.contains(bar)) continue;
+    if (style.visibility === 'hidden' || style.display === 'none') continue;
+    const b = bar.getBoundingClientRect();
+    if (b.width === 0 || b.height === 0) continue;
+    if (top && el.contains(top)) continue;
+    if (b.left <= x1 && b.top <= y1 && b.right >= x2 && b.bottom >= y2)
+      return {
+        id,
+        problem: `is hidden under <${bar.tagName.toLowerCase()}.${bar.classList[0] ?? ''}>`,
+      };
+  }
+  return { id, problem: null };
+}
+
+// Presses key (Tab or Shift+Tab) until focus comes back to the first stop,
+// at most `most` stops, and checks each stop.
+async function focusPass(page: Page, key: string, label: string, most: number) {
   const problems: string[] = [];
+  let first: string | null = null;
+  let stops = 0;
+  for (let i = 0; i < most + 10 && stops < most; i += 1) {
+    await page.keyboard.press(key);
+    const stop = await page.evaluate(focusStop);
+    if (!stop) continue;
+    if (stop.id === first) break;
+    first ??= stop.id;
+    stops += 1;
+    if (stop.problem)
+      problems.push(`${label}: focus stop ${stops} ${stop.id} ${stop.problem}`);
+  }
+  return { stops, problems };
+}
+
+// Tabs forward from the top of the page (the first 60 stops), then back with
+// Shift+Tab over as many stops. Forward, the browser scrolls a stop into view
+// from the bottom edge; backward, from the top edge, where the sticky phone
+// top bar can cover it.
+async function focusProblems(page: Page) {
   await page.evaluate(() => {
     (document.activeElement as HTMLElement | null)?.blur();
     window.scrollTo(0, 0);
   });
-  let first: string | null = null;
-  for (let i = 0; i < 60; i += 1) {
-    await page.keyboard.press('Tab');
-    const stop = await page.evaluate(() => {
-      const el = document.activeElement;
-      if (!el || el === document.body) return null;
-      const label = (
-        el.getAttribute('aria-label') ||
-        el.textContent ||
-        el.getAttribute('href') ||
-        ''
-      )
-        .replace(/\s+/g, ' ')
-        .trim()
-        .slice(0, 40);
-      const id = `<${el.tagName.toLowerCase()}> "${label}"`;
-      let r = el.getBoundingClientRect();
-      if (
-        el instanceof HTMLInputElement &&
-        (el.type === 'checkbox' || el.type === 'radio') &&
-        el.closest('label')
-      )
-        r = el.closest('label')!.getBoundingClientRect();
-      const vw = window.innerWidth;
-      const vh = window.innerHeight;
-      const x1 = Math.max(r.left, 0);
-      const y1 = Math.max(r.top, 0);
-      const x2 = Math.min(r.right, vw);
-      const y2 = Math.min(r.bottom, vh);
-      if (x2 <= x1 || y2 <= y1)
-        return { id, problem: 'is outside the viewport' };
-      // A sticky or fixed bar that is not the focused element's own
-      // container, that covers all of its visible part, and that is painted
-      // over it there (the topmost element at the middle of that part is the
-      // bar's, not the focused element's: a bar painted under it hides
-      // nothing).
-      const top = document.elementFromPoint((x1 + x2) / 2, (y1 + y2) / 2);
-      for (const bar of document.querySelectorAll('body *')) {
-        const style = getComputedStyle(bar);
-        if (style.position !== 'sticky' && style.position !== 'fixed') continue;
-        if (bar.contains(el) || el.contains(bar)) continue;
-        if (style.visibility === 'hidden' || style.display === 'none') continue;
-        const b = bar.getBoundingClientRect();
-        if (b.width === 0 || b.height === 0) continue;
-        if (top && el.contains(top)) continue;
-        if (b.left <= x1 && b.top <= y1 && b.right >= x2 && b.bottom >= y2)
-          return {
-            id,
-            problem: `is hidden under <${bar.tagName.toLowerCase()}.${bar.classList[0] ?? ''}>`,
-          };
-      }
-      return { id, problem: null };
-    });
-    if (!stop) continue;
-    if (stop.id === first) break;
-    first ??= stop.id;
-    if (stop.problem)
-      problems.push(`2.4.11: focus stop ${i + 1} ${stop.id} ${stop.problem}`);
-  }
-  return problems;
+  const forward = await focusPass(page, 'Tab', '2.4.11', 60);
+  const back = await focusPass(
+    page,
+    'Shift+Tab',
+    '2.4.11 (back)',
+    forward.stops,
+  );
+  return [...forward.problems, ...back.problems];
 }
 
 async function runningAnimations(page: Page) {
