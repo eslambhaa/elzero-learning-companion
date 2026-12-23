@@ -69,6 +69,7 @@ import {
   roadmapTrackKeySchema,
   submissionCreateSchema,
   submissionResponseSchema,
+  type AssignmentResults,
 } from '@elzero/shared';
 import { registerContentAdmin } from './content-admin.js';
 import { registerAdminRoles } from './admin-roles.js';
@@ -1191,10 +1192,26 @@ export function createApp({
                   'Assignment not found.',
                 );
           const { latestSubmission, ...read } = result.assignment;
+          // #41 41b: the learner's check and review results for their
+          // latest submission (none without one). A failed lookup sends null
+          // and leaves the rest of the answer as it is.
+          let results: AssignmentResults | null | undefined;
+          if (latestSubmission && assignments.results)
+            try {
+              results = await assignments.results(userId, latestSubmission.id);
+            } catch {
+              // The key, user and token stay out of the log.
+              request.log.error(
+                { category: 'assignment_results_failed' },
+                'assignment results failed',
+              );
+              results = null;
+            }
           return assignmentResponseSchema.parse({
             ...read,
             latestSubmission:
               latestSubmission && submissionResponse(latestSubmission),
+            ...(results !== undefined && { results }),
           });
         } catch {
           // The key, user and token stay out of the log.

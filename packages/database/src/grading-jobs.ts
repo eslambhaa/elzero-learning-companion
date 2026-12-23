@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  browserCheckOffered,
   checkCriterionById,
   gradingLimits,
   type GradingReport,
@@ -27,7 +28,8 @@ export type GradingJobCreateResult =
   | { outcome: 'active_conflict' }
   | { outcome: 'learner_limited'; retryAfterSeconds: number }
   | { outcome: 'global_limited'; retryAfterSeconds: number }
-  | { outcome: 'not_found' };
+  | { outcome: 'not_found' }
+  | { outcome: 'not_offered' };
 export type GradingJobReportResult =
   | { outcome: 'ok'; job: GradingJob }
   | { outcome: 'not_found' }
@@ -102,6 +104,17 @@ export function createGradingJobStore(db: Database): GradingJobStore {
         return { outcome: 'too_large' };
       if (typeof submissionId !== 'string' || !uuid.test(submissionId))
         return { outcome: 'not_found' };
+      // #41 41b (0042): only an assignment the page offers a browser check
+      // for gets a job; nothing is stored or counted otherwise.
+      const target = await call<{
+        assignmentKey: string;
+        courseKey: string;
+      } | null>(
+        sql`grading_private.check_target(${userId}::uuid, ${submissionId}::uuid)`,
+      );
+      if (!target) return { outcome: 'not_found' };
+      if (!browserCheckOffered(target.courseKey, target.assignmentKey))
+        return { outcome: 'not_offered' };
       const result = await call<
         | { outcome: 'ok'; job: StoredJob }
         | Exclude<GradingJobCreateResult, { outcome: 'ok' }>

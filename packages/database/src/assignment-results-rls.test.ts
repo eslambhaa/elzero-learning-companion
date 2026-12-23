@@ -295,9 +295,9 @@ test('AC8: no row changes', async () => {
 
 test('AC6: reviewer_review keeps its owner, ACL, definer, search path and volatility', async () => {
   const now = await fnInfo(replaced);
-  const { body: _before, ...keep } = replacedBefore;
-  const { body: _after, ...kept } = now;
-  assert.deepEqual({ ...kept }, { ...keep });
+  const withoutBody = (info: Row) =>
+    Object.fromEntries(Object.entries(info).filter(([key]) => key !== 'body'));
+  assert.deepEqual(withoutBody(now), withoutBody(replacedBefore));
   assert.notEqual(now.body, replacedBefore.body, 'the body changed');
   assert.equal(now.definer, true);
   assert.deepEqual(now.config, ['search_path=""']);

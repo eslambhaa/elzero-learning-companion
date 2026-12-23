@@ -150,12 +150,10 @@ const check = (over: Json = {}) => ({
   ...over,
 });
 const review = (over: Json = {}) => ({
-  id: reviewId,
   reason: 'assignment_submission',
   state: 'review_needed',
   dueAt: '2026-12-23T10:00:00.000Z',
   createdAt: '2026-12-20T10:00:00.000Z',
-  originalReviewId: null,
   ...over,
 });
 const scores = {
@@ -259,9 +257,9 @@ const copy = {
     reviewWaiting:
       'Waiting for a reviewer. The target is a reply within 72 hours.',
     reviewAudit: 'A reviewer scored your work and is finishing the review.',
-    reviewPass: 'The reviewer passed your submission.',
+    reviewPass: 'Your submission reached the pass mark in the human review.',
     reviewFail:
-      'Not passed yet. Read the feedback, improve your work and submit again.',
+      'Below the pass mark for now. Read the feedback, improve your work and submit again.',
     total: 'Score: 80 / 100',
     threshold: 'A pass needs 70 or more.',
     feedback: "Reviewer's feedback",

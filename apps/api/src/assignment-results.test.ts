@@ -158,13 +158,13 @@ async function createJob(sub: string, submissionId: string) {
   });
 }
 
-test('AC9: with no submission the answer carries empty results', async () => {
+test('AC9: with no submission the answer carries no results (as today)', async () => {
   const learner = await user();
   const response = await read(app, learner, 'css.assignment-01');
   assert.equal(response.statusCode, 200, response.body);
   const body = assignmentResponseSchema.parse(response.json());
   assert.equal(body.latestSubmission, null);
-  assert.deepEqual(body.results, { check: null, review: null });
+  assert.equal('results' in response.json(), false);
 });
 
 test('AC9: after a submission and a check the answer has the check and the waiting review', async () => {
@@ -185,7 +185,7 @@ test('AC9: after a submission and a check the answer has the check and the waiti
               ? { outcome }
               : {
                   outcome,
-                  criteria: [{ id: 'has-title', passed: false }],
+                  criteria: [{ id: 'has-title', label: 'x', passed: false }],
                 },
         })
       ).statusCode,
@@ -206,6 +206,13 @@ test('AC9: after a submission and a check the answer has the check and the waiti
   assert.equal(body.results.review?.state, 'review_needed');
   assert.equal(body.results.review?.reason, 'assignment_submission');
   assert.ok(!response.body.includes(learner), 'no learner id');
+  // The submission id stays the only id in the answer.
+  assert.deepEqual(
+    response.body.match(
+      /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi,
+    ),
+    [submissionId],
+  );
 });
 
 test('AC9: a failed results lookup sends results: null and the rest unchanged, logging the category only', async () => {
@@ -218,9 +225,7 @@ test('AC9: a failed results lookup sends results: null and the rest unchanged, l
   assert.equal(response.statusCode, 200, response.body);
   const body = assignmentResponseSchema.parse(response.json());
   assert.equal(body.results, null);
-  const { results: _a, ...rest } = body;
-  const { results: _b, ...expected } = good;
-  assert.deepEqual(rest, expected);
+  assert.deepEqual({ ...body, results: good.results }, good);
   assert.equal(body.latestSubmission?.id, submissionId);
   const text = brokenLogs.join('\n');
   assert.match(text, /assignment_results_failed/);

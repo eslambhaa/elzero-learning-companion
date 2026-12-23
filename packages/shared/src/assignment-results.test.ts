@@ -35,13 +35,12 @@ const check = {
   criteria: [{ id: 'has-title', label: 'The page has a title', passed: false }],
   checkedAt: '2026-12-20T10:00:00.000Z',
 };
+// No ids: the submission id stays the answer's only one.
 const waiting = {
-  id: reviewId,
   reason: 'assignment_submission',
   state: 'review_needed',
   dueAt: '2026-12-23T10:00:00.000Z',
   createdAt: '2026-12-20T10:00:00.000Z',
-  originalReviewId: null,
 };
 const finalized = {
   ...waiting,
@@ -68,7 +67,7 @@ test('AC2: results is optional, null or { check, review } with each part nullabl
   }
 });
 
-test('AC2: results is strict and never carries a reviewer, a verified check or a learner id', () => {
+test('AC2: results is strict and never carries a reviewer, a verified check or any id', () => {
   const bad = [
     { check: null },
     { review: null },
@@ -83,6 +82,8 @@ test('AC2: results is strict and never carries a reviewer, a verified check or a
     { check: null, review: { ...waiting, reviewerId: submissionId } },
     { check: null, review: { ...finalized, reviewer_id: submissionId } },
     { check: null, review: { ...waiting, userId: submissionId } },
+    { check: null, review: { ...waiting, id: reviewId } },
+    { check: null, review: { ...waiting, originalReviewId: null } },
   ];
   for (const results of bad) {
     assert.equal(

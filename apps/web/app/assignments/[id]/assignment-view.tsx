@@ -16,14 +16,16 @@ import {
 import type { CodeDraftResult } from '../../code-draft-sync';
 import type { StageAssignment } from '../../roadmap/stage-model';
 import { CheckRunner, type CheckActions } from './check-runner';
+import { ResultsSection } from './results-view';
 import { SubmissionForm } from './submission-form';
 
 // The assignment page (#83a, Figma Assignment frames). A server module: it
 // shows what GET /v1/assignments/:id returns, plus the group's other
 // assignments from the server catalog (titles and keys only). The assignment
 // text stays on its source; a submission is always shown as submitted and
-// unverified; no rubric, difficulty, XP, number, check or review outcome is
-// shown.
+// unverified; no difficulty, XP or number is shown. The learner's own check
+// and review results (#41 41b) show in the status card when the API sends
+// them: the check as unverified feedback, the review as the reviewer left it.
 
 export type AssignmentActions = CheckActions & {
   submit: (
@@ -131,11 +133,13 @@ function StatusCard({
   locale,
   t,
   timeZone,
+  hasBrowserCheck,
 }: {
   data: Data;
   locale: Locale;
   t: Text;
   timeZone: string | null;
+  hasBrowserCheck: boolean;
 }) {
   const latest = data.latestSubmission;
   return (
@@ -172,7 +176,17 @@ function StatusCard({
         <p>{t.card.empty}</p>
       )}
       <p className="hint">{t.card.notVerified}</p>
-      <p className="hint">{t.card.noResults}</p>
+      {/* An older API sends no results: the line of before #41 41b. */}
+      {data.results === undefined ? (
+        <p className="hint">{t.card.noResults}</p>
+      ) : (
+        <ResultsSection
+          results={data.results}
+          locale={locale}
+          timeZone={timeZone}
+          hasBrowserCheck={hasBrowserCheck}
+        />
+      )}
     </Card>
   );
 }
@@ -311,7 +325,13 @@ export function AssignmentView({
         <Source data={data} locale={locale} t={t} />
       </header>
       <div className="assignment-grid">
-        <StatusCard data={data} locale={locale} t={t} timeZone={timeZone} />
+        <StatusCard
+          data={data}
+          locale={locale}
+          t={t}
+          timeZone={timeZone}
+          hasBrowserCheck={hasBrowserCheck}
+        />
         <SubmissionForm
           locale={locale}
           submit={actions.submit.bind(null, assignmentKey)}

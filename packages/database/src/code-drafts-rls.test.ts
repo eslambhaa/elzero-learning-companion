@@ -180,11 +180,12 @@ test('AC1: journal has 0032_code_drafts once, idx 32, right after 0031_idempoten
     39: '0039_project_showcase',
     40: '0040_placement_practical',
     41: '0041_code_drafts_script',
+    42: '0042_assignment_results',
   };
   const later = entries.filter((e) => e.idx > entry.idx);
   assert.ok(
     later.every((e) => following[e.idx] === e.tag),
-    'only 0033_certificate_public_links, 0034_lesson_read_ids, 0035_content_removal, 0036_assignment_review, 0037_friend_challenges, 0038_planner_schedule, 0039_project_showcase, 0040_placement_practical and 0041_code_drafts_script come after 0032',
+    'only 0033_certificate_public_links, 0034_lesson_read_ids, 0035_content_removal, 0036_assignment_review, 0037_friend_challenges, 0038_planner_schedule, 0039_project_showcase, 0040_placement_practical, 0041_code_drafts_script and 0042_assignment_results come after 0032',
   );
   assert.equal(
     entries.find((e) => e.idx === 31)?.tag,

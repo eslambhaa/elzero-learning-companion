@@ -142,6 +142,18 @@ async function job(
   );
   return String(found[0].id);
 }
+// The created_at of a review, as the results give it (they carry no id).
+const createdOf = async (review: string) =>
+  new Date(
+    String(
+      (
+        await q(
+          "select to_jsonb(created_at) #>> '{}' as t from public.manual_reviews where id = $1",
+          [review],
+        )
+      ).rows[0].t,
+    ),
+  ).toISOString();
 const reviewOf = async (submission: string) =>
   String(
     (
@@ -165,7 +177,9 @@ test('AC4: a new submission has no check and its waiting review, state only', as
   assert.deepEqual(assignmentResultsSchema.parse(got), got);
   assert.equal(got.check, null);
   assert.ok(got.review);
-  assert.equal(got.review.id, await reviewOf(sub));
+  assert.equal(got.review.createdAt, await createdOf(await reviewOf(sub)));
+  assert.equal('id' in got.review, false, 'no review id');
+  assert.equal('originalReviewId' in got.review, false, 'no original id');
   assert.equal(got.review.reason, 'assignment_submission');
   assert.equal(got.review.state, 'review_needed');
   for (const key of ['total', 'verdict', 'scores', 'feedback', 'finalizedAt'])
@@ -211,11 +225,15 @@ test("AC4: the review is the newest one on any of the learner's submissions of t
   const second = await submit(learner, 'javascript.assignment-050');
   const waiting = await reviewOf(first);
   const got = await results(learner, second);
-  assert.equal(got.review?.id, waiting);
+  assert.equal(got.review?.createdAt, await createdOf(waiting));
   assert.equal(got.review?.state, 'review_needed');
   // Another assignment's review is not this one's.
   const elsewhere = await submit(learner, 'reactjs.assignment-01');
-  assert.notEqual((await results(learner, elsewhere)).review?.id, waiting);
+  assert.equal(
+    (await results(learner, elsewhere)).review?.createdAt,
+    await createdOf(await reviewOf(elsewhere)),
+  );
+  assert.notEqual(await reviewOf(elsewhere), waiting);
 });
 
 test('AC4: a finalized review gives total, verdict, scores and feedback, and nothing about the reviewer', async () => {
@@ -242,6 +260,7 @@ test('AC4: a finalized review gives total, verdict, scores and feedback, and not
   assert.ok(got.review.finalizedAt);
   const text = JSON.stringify(got);
   assert.ok(!text.includes(me), 'no reviewer id anywhere');
+  assert.ok(!text.includes(review), 'no review id anywhere');
   assert.ok(!/reviewer/i.test(Object.keys(got.review).join(' ')));
   // An appeal is newer, so it is the one shown.
   await asApi(() => reviews().appeal(learner, review));

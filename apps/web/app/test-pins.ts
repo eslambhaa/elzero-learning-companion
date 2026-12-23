@@ -31,8 +31,9 @@ export const fileText = {
     '42432bf6fd9186edfcc9cd69780084f2f46febd60b3cf192a83b59da59862b60',
   '../../../packages/database/src/manual-review.ts':
     '0634df9c1dd5acbac163a8c881aa4c0145e10b9bdc011174ff040643d995619e',
+  // re-taken for #41 41b (check and review results)
   '../../../packages/database/src/review-queue.ts':
-    '2187e27acd1e92fcf96ab23eeb2631a81e29c147b818b3cef102ab45573cba11',
+    'c89f68720bb52418c3d566bd2c21f4fbc4c4218ec54f1132a363837649e672ef',
   '../../../packages/database/src/xp.ts':
     '8c34cea2d81d0a3e05ddc66f4c55c8efb51eaed730170325976006d51d5d2ec6',
   '../../../packages/shared/src/admin-actions.ts':
@@ -45,8 +46,9 @@ export const fileText = {
     '24b8396865467fde7c578f1790ba973c0ee7f891338028ff1b7b27a8cb3eb942',
   '../../../packages/shared/src/manual-review.ts':
     '1392d03d208b7611d11c1974c670b974fbf47084361cad738785e6fe5d4a5dc2',
+  // re-taken for #41 41b (check and review results)
   '../../../packages/shared/src/review-queue.ts':
-    'e09ee7253a6ef326a5b66d48c332ff0b3169855f5f9b77564aca164604f4df80',
+    '9f94bc74408cbfa4a67f9df1ea640a66ac8f6f9fe877bdb9984786a1ff1b4776',
   '../../api/src/admin-actions.ts':
     '778254438d6bc262a1dc5129447df4b1e7af5f8b3dd02b8cd6292dec63206d40',
   '../../api/src/admin-roles.ts':
@@ -77,8 +79,9 @@ export const fileText = {
     'e72eadbddfa718a00780f75add6d2c6071dd07f4a37622fe78a8ff3f0a1c7925',
   './admin/reason-field.tsx':
     '6252fcc4e5609fce75c6d9569121b922a5fdb22d2b7a1ed325828b6f1e4d343a',
+  // re-taken for #41 41b (check and review results)
   './admin/reviews-copy.ts':
-    'bae7ff5ac69031e77fb1e88ed542208b580ad3315008005ed8d4c808ecd707a9',
+    '494279aa5e0851ceca426bf6048074c40eb16c370a4dcf5352884a89ad80b990',
   './admin/reviews/actions.ts':
     'fa66a6b11717a3dfeb3162bba08ed46b449e36584fd13a28c1bbae91da1ba0a5',
   './admin/reviews/refusal.tsx':
@@ -214,8 +217,9 @@ export const fileBytes = {
     'b634963a35aa13f4d68cb9286c3ba4912a1a96b1f94b7cee368924ce4e51b46a',
   // re-taken for 183c, then for #117 117b after merging #204 (the placement
   // practical section, before the 183c section)
+  // re-taken for #41 41b (check and review results)
   './styles.css':
-    '21be4a0bf59541b3165f03dad25cde888dfce24539da2fb0f362e2794330df86',
+    '23c0c1968b594210140417578e36a4821e7c9a019a596de22c6febafeebc6aca',
   './supabase-server.ts':
     '674fba0ae24ebfb1f0b8b1bbc3638d68bb5d3f97339497564117330804ec4cc2',
   './track-cards.tsx':
@@ -282,8 +286,9 @@ export const adminReviewsRestyle = {
     'c95195897db577370586fb6f03f896b0f21aa180f7b0ff5b1e7b240e9651ff9b',
     // review view: computed values and every handler
     '2a5068124c8b3add072ab9ec97c1181306a0ac2bbe104936f9ea745ec1779fe1',
+    // re-taken for #41 41b (check and review results)
     // review view: the facts, GitHub link, appeal and check notes
-    'f7d0719dc329fd0433a857bb24d200eacb239bb25f51933ab2fa4ceb9b1f164c',
+    '4abdd87e78c3b6f82bf884649c7371deaf5c7e6b0eef7c4cae8dda047a29803a',
     // review view: the status line and the error alert
     '65f6bd05472c84f6582e1af762d6fc04707a6154fedfebc4a48cb4504e9ab815',
     // review view: the finalized table and facts
@@ -428,8 +433,9 @@ export const pagesWake = {
     '0d4d1ff44f4221c1626ac8b7c68ba0370c86a739797bf891d3cc4d4ad8066b74',
   /** styles.css before the 183c section, trailing whitespace trimmed (taken on c25bf99) */
   // re-taken for #117 117b after merging #204: the 117b section sits above it
+  // re-taken for #41 41b (check and review results)
   stylesBefore183c:
-    '49e1cac5cefcbc2d4826ae17a50abcaf664d95aa5b012484c65cfabeebcac6b8',
+    '387e5c5f31ff668f706846f2e5b9547fdc3d3089e050a8038548b716c62b55bc',
   /** gateShape(): the page source before and after its waking gate */
   gate: {
     achievements: {
@@ -492,12 +498,14 @@ export const pagesWake = {
     // packages/ and apps/api/ re-taken for #187 187c (lesson instance);
     // packages/ again for the 187c review fix (stage check first); both
     // again for #125 125a (JavaScript exercises, 0041) after merging #206.
+    // re-taken for #41 41b (check and review results)
     '../../../packages/':
-      '50f2dd7d814f392978718dc4d3330226e3e6923dfee54a13de91693034b0b8fc',
+      '5364788ee73efdca3f39cf80f2ac8cbfcece9b728e6cced5120145ee994a468d',
     '../../../supabase/':
       '4bcc8e6cb20c752fa28e514617aac75b35f1084f64650eeb07d6c9c6b3c155c2',
+    // re-taken for #41 41b (check and review results)
     '../../api/':
-      '27ada4fe82962feef51228a9d88f748dd0ae6ac1eaef3b52670eacbce0538c0e',
+      'd7424f7483792bbb7603c85f6662a5a61dba07458479028074cdbd6ec391a52b',
     './dashboard/':
       '9a27a2ae201c54854e3af981780b245bd3fbc9d536e726c57dccbc8b3bfa4c87',
     './profile/':
@@ -512,7 +520,8 @@ export const pagesWake = {
   // re-taken for 183c, then for 187c after merging #204, then for #117 117b
   // after merging #204 and #206 (the placement practical web files), then for
   // #125 125a after merging #203 (js-case-reason.tsx added)
-  webTree: 'a0027fea83baff0b6b30a3e1d9d0b3051fa2e757f415d738ba0506624c639c7a',
+  // re-taken for #41 41b (check and review results)
+  webTree: '1aba275d4dbf7809296b3ad0304c830212f897c53d5ab315467c323286a6075b',
 } as const;
 
 /** planner-view.test.ts */
@@ -559,8 +568,9 @@ export const profileWake = {
   /** treeDigest(path): every git-tracked file under the folder, by relative path and bytes */
   trees: {
     // re-taken for #117 117b: the placement practicals list and review page
+    // re-taken for #41 41b (check and review results)
     './admin/':
-      '42a20099ff63fcd61699b3cb360c48b8eeb6a3172be7995f560d9e8a4b13f6b4',
+      '01c7bec6dd09a0d83baf2ad5ecee20e96f36874c295f1105f043394e3f31ad33',
     './learn/':
       'd0fe9dd91ed1912344508cc7ae9d4fee96acde94611952e3165276fb0a9c3ce9',
     './onboarding/':
