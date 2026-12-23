@@ -2292,9 +2292,9 @@ const unchanged: Record<string, string> = {
     'e72eadbddfa718a00780f75add6d2c6071dd07f4a37622fe78a8ff3f0a1c7925',
   './admin/reviews-copy.ts':
     'bae7ff5ac69031e77fb1e88ed542208b580ad3315008005ed8d4c808ecd707a9',
-  // re-taken for admin-unpublish and #123 web
+  // re-taken for admin-unpublish and #123 web, then for #84c (planner web)
   './api-client.ts':
-    '470659fa978cec6fe0e021052f4eccc1b3090939533209fd1dcef4b3c4558157',
+    'e63e6fd357d87e18d60af021c902255fb0797c93740426e64575182152dd43a4',
   './supabase-server.ts':
     '674fba0ae24ebfb1f0b8b1bbc3638d68bb5d3f97339497564117330804ec4cc2',
   './server-preferences.ts':

@@ -8967,6 +8967,175 @@ html[data-reduced-motion='true'] .mascot-launcher .ui-mascot {
     grid-area: group;
   }
 }
+/* Planner week plan and spaced review, part 84c of issue 84: the week's days
+   as tiles in API order, by the card's width (the card is the container):
+   4 columns from a 32rem card, 2 from a 17.5rem card, 1 below. That gives
+   1 column on phones, 4 on tablets and 2 or 4 in the two-column desktop
+   layout, with tiles at least about 119px wide. Today is on the accent
+   surface; the edit form's fields; each review item's due label and
+   actions. Appended at the end like the other later parts. */
+.planner-week-plan {
+  container-type: inline-size;
+}
+.planner-days {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+@container (min-width: 17.5rem) {
+  .planner-days {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container (min-width: 32rem) {
+  .planner-days {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.planner-day {
+  display: grid;
+  align-content: start;
+  gap: 0.25rem;
+  min-inline-size: 0;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-container-low);
+  overflow-wrap: anywhere;
+}
+.planner-day-today {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.planner-day-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 0.5rem;
+}
+.planner-day p {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+/* --muted on --accent-soft is below 4.5:1 in the dark theme, so today's
+   tile sets --text. It comes after .planner-day p (the same specificity),
+   so it wins; the name and minutes rules (0,2,0) still win over both. */
+.planner-day-today p {
+  color: var(--text);
+}
+.planner-day .planner-day-name {
+  color: var(--text);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+.planner-day .planner-day-minutes {
+  color: var(--text);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.planner-day-tag {
+  color: var(--accent);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.planner-day-streak {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+.planner-day-streak svg {
+  flex: none;
+  color: var(--success);
+}
+.planner-week-plan-toggle {
+  flex: none;
+}
+.planner-week-plan-form {
+  display: grid;
+  gap: 0.75rem;
+  padding-block-start: 0.75rem;
+  border-block-start: 1px solid var(--border);
+}
+.planner-week-plan-form[hidden],
+.planner-review-date[hidden] {
+  display: none;
+}
+.planner-week-plan-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.5rem), 1fr));
+  gap: 0.75rem;
+}
+.planner-week-plan-field {
+  display: grid;
+  gap: 0.25rem;
+  min-inline-size: 0;
+}
+.planner-week-plan-field label,
+.planner-review-date label {
+  font-size: 0.875rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.planner-week-plan-form input,
+.planner-review-actions input {
+  min-inline-size: 0;
+  min-block-size: 2.5rem;
+  padding-inline: 0.75rem;
+  border: 1px solid var(--outline);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+.planner-week-plan-form input[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+.planner-field-error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 0.8125rem;
+}
+.planner-week-plan-buttons,
+.planner-review-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.planner-review-due {
+  margin: 0;
+}
+.planner-review-actions {
+  display: grid;
+  flex: 1 1 100%;
+  gap: 0.5rem;
+  min-inline-size: 0;
+}
+/* The review card's status region stays mounted so a later notice is read
+   out; while empty it is out of the card's grid, so it adds no gap. */
+.planner-review-status:empty {
+  position: absolute;
+}
+.planner-review-date {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+@media (max-width: 920px) {
+  .planner-week-plan-form input,
+  .planner-review-actions input {
+    min-block-size: 44px;
+  }
+}
+.planner-page input:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
 
 /* Friend challenges (issue 123): the Challenges section inside the Friends
    card, between Requests and Your friends. Each item follows the dashboard

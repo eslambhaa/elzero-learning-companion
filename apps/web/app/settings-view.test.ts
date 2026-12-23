@@ -2166,8 +2166,8 @@ const sha = (path: string) =>
 const unchangedHashes: [string, string][] = [
   [
     './api-client.ts',
-    // re-taken for admin-unpublish and #123 web
-    '470659fa978cec6fe0e021052f4eccc1b3090939533209fd1dcef4b3c4558157',
+    // re-taken for admin-unpublish and #123 web, then for #84c (planner web)
+    'e63e6fd357d87e18d60af021c902255fb0797c93740426e64575182152dd43a4',
   ],
   [
     './api-preferences.ts',

@@ -45,6 +45,11 @@ import {
   progressResponseSchema,
   reviewQueueResponseSchema,
   weeklySummaryResponseSchema,
+  milestonesResponseSchema,
+  reviewItemResponseSchema,
+  reviewScheduleResponseSchema,
+  weekResponseSchema,
+  type ReviewAction,
   communityStatusSchema,
   leaderboardResponseSchema,
   type CommunityStatus,
@@ -1215,7 +1220,11 @@ export type StudyResult<T> =
 // time; the client sends only an action.
 async function studyRequest<T>(
   path: string,
-  init: { method: 'GET' | 'POST' | 'PATCH'; key?: string; body?: object },
+  init: {
+    method: 'GET' | 'POST' | 'PATCH' | 'PUT';
+    key?: string;
+    body?: object;
+  },
   parse: (value: unknown) => T | null,
 ): Promise<StudyResult<T>> {
   const base = process.env.NEXT_PUBLIC_API_URL;
@@ -1270,6 +1279,27 @@ export function updateStudySession(id: string, action: StudySessionAction) {
     `/v1/study-sessions/${encodeURIComponent(id)}`,
     { method: 'PATCH', body: { action } },
     parseSession,
+  );
+}
+
+// The planner's week plan and spaced review (#84c). The API decides the
+// learner and every date; the client sends only the minutes or the action.
+const parseWeek = (value: unknown) =>
+  weekResponseSchema.safeParse(value).data ?? null;
+const parseReviewItem = (value: unknown) =>
+  reviewItemResponseSchema.safeParse(value).data ?? null;
+export function saveWeekPlan(minutes: number[] | null) {
+  return studyRequest(
+    '/v1/habits/week-plan',
+    { method: 'PUT', body: { minutes } },
+    parseWeek,
+  );
+}
+export function saveReview(lessonKey: string, action: ReviewAction) {
+  return studyRequest(
+    `/v1/habits/review-schedule/${encodeURIComponent(lessonKey)}`,
+    { method: 'POST', body: action },
+    parseReviewItem,
   );
 }
 
@@ -1357,6 +1387,11 @@ export const getChallenges = () =>
   getRequest('challenges', challengesResponseSchema);
 export const getRewards = () => getRequest('rewards', rewardsResponseSchema);
 export const getStreak = () => getRequest('streak', streakResponseSchema);
+export const getWeek = () => getRequest('habits/week', weekResponseSchema);
+export const getReviewSchedule = () =>
+  getRequest('habits/review-schedule', reviewScheduleResponseSchema);
+export const getMilestones = () =>
+  getRequest('rewards/milestones', milestonesResponseSchema);
 
 // Community (B033). The API decides the learner, the 50% gate and every
 // write; the client sends only the alias and the explicit opt-in.
