@@ -502,9 +502,10 @@ export const pagesWake = {
     '../../../supabase/':
       '4bcc8e6cb20c752fa28e514617aac75b35f1084f64650eeb07d6c9c6b3c155c2',
     // apps/api/ re-taken for #112 112a + 112b (security hooks, log safety,
-    // production env check)
+    // production env check), then for the 112ab review fix (safe failure
+    // logs, B8)
     '../../api/':
-      '422fe3d4bd52b3e7d2326f867cf8fd7429bf1836c23ac9467f2d3bf2e1f80dc6',
+      '8cd5a9ad6c48e1bb84432e6e4d7595df66a261a692e69aa83ba91db402db0ba3',
     './dashboard/':
       '9a27a2ae201c54854e3af981780b245bd3fbc9d536e726c57dccbc8b3bfa4c87',
     './profile/':

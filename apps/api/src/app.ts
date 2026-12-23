@@ -108,7 +108,7 @@ import { registerRewards } from './rewards.js';
 import { registerCommunity } from './community.js';
 import { registerShowcase } from './showcase.js';
 import { registerModeration } from './moderation.js';
-import { redactedLogPaths, registerSecurity } from './security.js';
+import { failure, redactedLogPaths, registerSecurity } from './security.js';
 import {
   certificatePublicPath,
   createCertificateSharing,
@@ -597,7 +597,10 @@ export function createApp({
             await roadmap.get(request.userId, key.data),
           );
         } catch (error) {
-          request.log.error({ err: error }, 'roadmap lookup failed');
+          request.log.error(
+            { failure: failure(error) },
+            'roadmap lookup failed',
+          );
           return problem(
             request,
             reply,
@@ -667,7 +670,10 @@ export function createApp({
             },
           });
         } catch (error) {
-          request.log.error({ err: error }, 'profile lookup failed');
+          request.log.error(
+            { failure: failure(error) },
+            'profile lookup failed',
+          );
           return problem(
             request,
             reply,
@@ -691,7 +697,10 @@ export function createApp({
         reply: FastifyReply,
         error: unknown,
       ) => {
-        request.log.error({ err: error }, 'preferences request failed');
+        request.log.error(
+          { failure: failure(error) },
+          'preferences request failed',
+        );
         return problem(
           request,
           reply,

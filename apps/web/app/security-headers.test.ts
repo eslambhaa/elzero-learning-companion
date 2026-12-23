@@ -240,6 +240,39 @@ test('112a W7: a cross-site write is refused before any route; same-site and rea
         }),
       );
       assert.notEqual(sameSite.status, 403);
+      // Self-hosted (`next start`): nextUrl says localhost, but the browser
+      // asked for 127.0.0.1, so the Origin is compared with the Host header.
+      const selfHosted = await middleware(
+        new NextRequest('http://localhost:3000/auth/sign-out', {
+          method: 'POST',
+          headers: {
+            host: '127.0.0.1:3000',
+            origin: 'http://127.0.0.1:3000',
+          },
+        }),
+      );
+      assert.notEqual(selfHosted.status, 403);
+      const forwarded = await middleware(
+        new NextRequest('http://localhost:3000/auth/sign-out', {
+          method: 'POST',
+          headers: {
+            host: 'localhost:3000',
+            'x-forwarded-host': 'app.example',
+            origin: 'https://app.example',
+          },
+        }),
+      );
+      assert.notEqual(forwarded.status, 403);
+      const foreignWithHost = await middleware(
+        new NextRequest('http://localhost:3000/auth/sign-out', {
+          method: 'POST',
+          headers: {
+            host: '127.0.0.1:3000',
+            origin: 'https://evil.example',
+          },
+        }),
+      );
+      assert.equal(foreignWithHost.status, 403);
       const noOrigin = await middleware(
         request('/auth/sign-out', { method: 'POST' }),
       );

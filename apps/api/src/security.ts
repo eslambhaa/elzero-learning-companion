@@ -74,3 +74,18 @@ export const redactedLogPaths = [
   ),
   '*.headers["set-cookie"]',
 ];
+
+// #112 112b (item 8): the safe shape of a store failure for a log line: the
+// error's type and a message, never the stack or extra fields. A database
+// failure arrives wrapped by drizzle (DrizzleQueryError), whose message and
+// `query`/`params` fields hold the SQL and its values (a user id, a body
+// field); for that wrapper only the cause's message is kept.
+export function failure(error: unknown) {
+  if (!(error instanceof Error)) return { type: typeof error };
+  const type = error.constructor.name || error.name;
+  if ('query' in error || 'params' in error) {
+    const cause = error.cause instanceof Error ? error.cause.message : null;
+    return { type, message: cause ?? 'query failed' };
+  }
+  return { type, message: error.message };
+}

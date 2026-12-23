@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { before, test } from 'node:test';
 import {
   createLocalJWKSet,
@@ -207,6 +208,63 @@ test("112b B3: a store error's message and stack never reach the body; category 
   });
   assert.equal(withCategory(log, 'lesson_failed')[0]?.level, 50);
   assertClean(log, [emailSentinel, 'duplicate key'], 'lesson store error');
+  await app.close();
+});
+
+// drizzle-orm is a dependency of @elzero/database, not of the API; the test
+// takes the real error class from there.
+const { DrizzleQueryError } = createRequire(
+  new URL('../../../packages/database/package.json', import.meta.url),
+)('drizzle-orm') as {
+  DrizzleQueryError: new (
+    query: string,
+    params: unknown[],
+    cause?: Error,
+  ) => Error;
+};
+
+test("112b B8: a failed query's SQL and parameters never reach the log; its cause and type do", async () => {
+  const log: string[] = [];
+  const userSentinel = randomUUID();
+  const querySentinel = 'select-sentinel-from-user_preferences';
+  const queryFailure = async () => {
+    throw new DrizzleQueryError(
+      `${querySentinel} where user_id = $1`,
+      [userSentinel, 'SENTINEL-TZ'],
+      new Error('boom'),
+    );
+  };
+  const app = createApp(
+    loose({
+      auth,
+      logStream: { write: (line: string) => void log.push(line) },
+      profiles: { getOrCreate: queryFailure },
+      preferences: { get: queryFailure, update: queryFailure },
+      roadmap: { get: queryFailure },
+    }),
+  );
+  const headers = { authorization: `Bearer ${await sign(userSentinel)}` };
+  for (const [method, url, payload] of [
+    ['GET', '/v1/me', undefined],
+    ['GET', '/v1/me/preferences', undefined],
+    ['PATCH', '/v1/me/preferences', { locale: 'en' }],
+    ['GET', '/v1/tracks/test', undefined],
+  ] as const) {
+    log.length = 0;
+    const res = await app.inject({ method, url, headers, payload });
+    assert.equal(res.statusCode, 500, `${method} ${url}`);
+    const errors = lines(log).filter((line) => line.level === 50);
+    assert.equal(errors.length, 1, `${method} ${url}: one error line`);
+    assert.deepEqual(errors[0]?.failure, {
+      type: 'DrizzleQueryError',
+      message: 'boom',
+    });
+    assertClean(
+      log,
+      [userSentinel, 'SENTINEL-TZ', querySentinel, 'Failed query'],
+      `${method} ${url}`,
+    );
+  }
   await app.close();
 });
 

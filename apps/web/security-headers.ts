@@ -109,17 +109,29 @@ export function securityHeaders(options: {
 
 const safeMethods = new Set(['GET', 'HEAD', 'OPTIONS']);
 
-// A write (POST, PUT, PATCH, DELETE) whose Origin header names another site,
+// A write (POST, PUT, PATCH, DELETE) whose Origin header names another host,
 // or the opaque "null" origin, is cross-site. Next checks server actions
 // itself; this also covers the route handlers (/auth/*). A request with no
 // Origin header (not sent by a browser form or fetch) is left to the route.
+// The Origin's host is compared with the host the browser asked for
+// (x-forwarded-host, then host), as Next's server-action check does: on
+// `next start` request.nextUrl is built from the server's own hostname
+// (localhost), so a visit at 127.0.0.1 or a LAN address would be refused.
 export function crossSiteWrite(request: {
   method: string;
   headers: Headers;
-  nextUrl: { origin: string };
+  nextUrl: { host: string };
 }) {
   if (safeMethods.has(request.method.toUpperCase())) return false;
   const origin = request.headers.get('origin');
   if (origin === null) return false;
-  return origin !== request.nextUrl.origin;
+  const host =
+    request.headers.get('x-forwarded-host')?.split(',')[0]?.trim() ||
+    request.headers.get('host') ||
+    request.nextUrl.host;
+  try {
+    return new URL(origin).host !== host;
+  } catch {
+    return true;
+  }
 }
