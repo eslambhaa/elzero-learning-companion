@@ -15,6 +15,7 @@ import {
 import { renderToStaticMarkup } from 'react-dom/server';
 import { AppRouterContext } from 'next/dist/shared/lib/app-router-context.shared-runtime';
 import { habitsText } from './habits-view';
+import { dashboardWake, fileText } from './test-pins';
 
 // #179 (dashboard cold start and mobile layout), round 1. Spec:
 // .abdy/jobs/179/spec.md. Contract the tests read:
@@ -294,7 +295,7 @@ test('AC8: no existing dashboard string changes', async () => {
   // Digest of the en and ar entries on main (db0af52), in source order.
   assert.equal(
     sha(JSON.stringify([rest('en'), rest('ar')])),
-    'd01098232d684f68acb1365a955639fffb8ddff4425653e73de15eb828b7baf7',
+    dashboardWake.dashboardText,
   );
 });
 
@@ -563,7 +564,7 @@ test('AC2: api-client.ts changes only by wakeProbeTimeoutMs, probeApi and the he
     sha(JSON.stringify(entries)),
     // re-taken for #123 (friend challenges web) and #124: CommunityError and
     // communityCodes gain the challenge and showcase codes.
-    '39e01a5a0bea44b821139925fb9d31346c029d50315176209e1ab150f53663af',
+    dashboardWake.apiClientDeclarations,
     'every other declaration is byte for byte the main one',
   );
   const names = imports(client).filter(
@@ -598,7 +599,7 @@ test('AC2: api-client.ts changes only by wakeProbeTimeoutMs, probeApi and the he
   );
   assert.equal(
     sha(JSON.stringify(names)),
-    '3aae38b98afca1abe104de201a6944fe7e8fa860f5939d089f07a8e5f6e6a7a5',
+    dashboardWake.apiClientImports,
     'imports as on main, plus healthResponseSchema',
   );
 });
@@ -1872,7 +1873,7 @@ test('AC9: the retry button refreshes the router in a transition and is busy whi
   assert.match(view, /\bpartialNotice\b/);
   assert.equal(
     sha(read('./track-cards.tsx')),
-    '190f622b25589d9ec1a134e83e3c1f19fec6054f4d6e7e9fb841af47d9280947',
+    fileText['./track-cards.tsx'],
     'track-cards.tsx is not edited',
   );
 });
@@ -2056,7 +2057,7 @@ test('AC11: one #179 section appended at the end, after 85d; everything before i
   // sha256 of styles.css on main (db0af52), trailing whitespace trimmed.
   assert.equal(
     sha(all.slice(0, start).trimEnd()),
-    'e483df7ff58c8a18aa6c7c1e56c25591dd8bd4e222a8cdae98367aaaca6e240c',
+    dashboardWake.stylesBeforeAppend,
     'only added lines, at EOF',
   );
 });

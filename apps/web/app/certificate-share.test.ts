@@ -8,6 +8,7 @@ import * as React from 'react';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { AppRouterContext } from 'next/dist/shared/lib/app-router-context.shared-runtime';
+import { certificateShare } from './test-pins';
 
 // #128 (36c) AC21-AC25, AC28, AC30: the share card on /certificate, the
 // certificateShareAddress helper, setShareAction / setCertificateShare /
@@ -1078,11 +1079,11 @@ const newTopKeys = new Set([
 const existingDigest: Record<Locale, { count: number; digest: string }> = {
   en: {
     count: 76,
-    digest: '352353e0ce2c17e0fc51d2f418510b4e6f6d6707eb37fbcc0247b40d3f1baf99',
+    digest: certificateShare.existingCopy.en,
   },
   ar: {
     count: 76,
-    digest: 'b9dc7acb560b63bea78272fdff687c63de8dad404c4acd44c85cab123ed631ce',
+    digest: certificateShare.existingCopy.ar,
   },
 };
 const pairs = (value: unknown, prefix = ''): [string, string][] =>
