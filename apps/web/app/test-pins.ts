@@ -512,9 +512,9 @@ export const pagesWake = {
     // again for #40 40f + #112 112c (data-export store, rls-catalog test,
     // migration 0043_public_sequence_grants and the journal follower lists);
     // again for its round-2 fix (export values as stored, practical
-    // feedback, two-learner seed, the catalog query)
+    // feedback, two-learner seed, a note on the catalog query's case)
     '../../../packages/':
-      '2ef106ab82df320b5367b265e7f17997e9d6f542cfc43ee6b20938c002198fb6',
+      '859b26d1290d2cf7fc260b5af161117b9661f79a16a37bad823f25e41f481b60',
     '../../../supabase/':
       '4bcc8e6cb20c752fa28e514617aac75b35f1084f64650eeb07d6c9c6b3c155c2',
     // apps/api/ re-taken for #112 112a + 112b (security hooks, log safety,

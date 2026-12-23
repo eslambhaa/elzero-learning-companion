@@ -127,7 +127,11 @@ test('112c item 3: anon holds no table, column or sequence privilege and execute
     await rows(sql`select c.oid::regclass::text as name from pg_class c
       join pg_namespace n on n.oid = c.relnamespace
       where c.relkind = 'S' and n.nspname not like 'pg_%'
-        and has_sequence_privilege('anon', c.oid, 'usage, select, update')`),
+        -- The case keeps the call off non-sequences: Postgres may test the
+        -- conditions of a where clause in any order.
+        and case when c.relkind = 'S'
+          then has_sequence_privilege('anon', c.oid, 'usage, select, update')
+          else false end`),
     [],
   );
 });
@@ -189,7 +193,11 @@ test('112c item 3: authenticated holds exactly the listed table privileges, all 
     await rows(sql`select c.oid::regclass::text as name from pg_class c
       join pg_namespace n on n.oid = c.relnamespace
       where c.relkind = 'S' and n.nspname not like 'pg_%'
-        and has_sequence_privilege('authenticated', c.oid, 'usage, select, update')`),
+        -- The case keeps the call off non-sequences: Postgres may test the
+        -- conditions of a where clause in any order.
+        and case when c.relkind = 'S'
+          then has_sequence_privilege('authenticated', c.oid, 'usage, select, update')
+          else false end`),
     [],
   );
 });
