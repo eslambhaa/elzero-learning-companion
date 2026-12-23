@@ -3,6 +3,7 @@ import { getPreferences } from '../../server-preferences';
 import { getSignedInUserId } from '../../supabase-server';
 import { adminActionsCopy } from '../actions-copy';
 import { ActionsRefusal, refusalOf } from '../actions-refusal';
+import { adminWaking } from '../admin-waking';
 import { AdminNav } from '../admin-nav';
 import { adminCopy } from '../copy';
 import { findCertificateAction, revokeCertificateAction } from './actions';
@@ -22,6 +23,8 @@ export default async function AdminCertificates() {
     getSignedInUserId(),
   ]);
   const t = adminActionsCopy[locale].certificates;
+  const waking = await adminWaking(locale, t.title, [me]);
+  if (waking) return waking;
   const refusal = refusalOf(me);
   return (
     <div className="admin-page admin-content">

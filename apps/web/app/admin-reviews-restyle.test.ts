@@ -721,6 +721,14 @@ type Piece = {
   digest: string;
   what: string;
 };
+// 183d adds the waking gate right after the reads; the slice is compared
+// without it (exactly one gate).
+const withoutWaking = (text: string) => {
+  const gate =
+    /\n {2}const waking = await adminWaking\([^;]*\);\n {2}if \(waking\) return waking;/g;
+  assert.equal(text.match(gate)?.length, 1, 'the 183d waking gate, once');
+  return text.replace(gate, '');
+};
 const queueView = './admin/reviews/queue-view.tsx';
 const reviewView = './admin/reviews/[id]/review-view.tsx';
 const queuePageSrc = './admin/reviews/page.tsx';
@@ -732,6 +740,7 @@ const pieces: Piece[] = [
     path: queuePageSrc,
     from: 'export async function generateMetadata()',
     to: 'const reviewer = me.ok && me.data.roles.reviewer;',
+    normal: withoutWaking,
     inclusive: true,
     digest: adminReviewsRestyle.pieces[0],
   },
@@ -747,6 +756,7 @@ const pieces: Piece[] = [
     path: reviewPageSrc,
     from: 'const reviewPath =',
     to: 'const reviewer = me.ok && me.data.roles.reviewer;',
+    normal: withoutWaking,
     inclusive: true,
     digest: adminReviewsRestyle.pieces[2],
   },
@@ -1969,6 +1979,8 @@ test('AC5/AC32: the changed sources log nothing, fetch nothing, use no storage o
     [queuePageSrc]: [
       '../../api-client',
       '../../server-preferences',
+      // 183d: the waking panel on a cold start.
+      '../admin-waking',
       '../admin-nav',
       '../reviews-copy',
       '../copy',
@@ -1992,6 +2004,8 @@ test('AC5/AC32: the changed sources log nothing, fetch nothing, use no storage o
     './admin/reviews/placement/[attemptId]/page.tsx': [
       '../../../../api-client',
       '../../../../server-preferences',
+      // 183d: the waking panel on a cold start.
+      '../../../admin-waking',
       '../../../admin-nav',
       '../../../copy',
       '../../../placement-reviews-copy',
@@ -2020,6 +2034,8 @@ test('AC5/AC32: the changed sources log nothing, fetch nothing, use no storage o
       // #41: the task link's URL from the server-only catalog.
       '../../../roadmap/stage-catalog',
       '../../../server-preferences',
+      // 183d: the waking panel on a cold start.
+      '../../admin-waking',
       '../../admin-nav',
       '../../reviews-copy',
       '../../copy',

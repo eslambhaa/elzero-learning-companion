@@ -4,6 +4,7 @@ import {
   getPlacementReviews,
 } from '../../api-client';
 import { getPreferences } from '../../server-preferences';
+import { adminWaking } from '../admin-waking';
 import { AdminNav } from '../admin-nav';
 import { adminCopy } from '../copy';
 import { adminReviewsCopy } from '../reviews-copy';
@@ -30,6 +31,8 @@ export default async function AdminReviews() {
     getPlacementReviews(),
   ]);
   const t = adminReviewsCopy[locale];
+  const waking = await adminWaking(locale, t.title, [me, result, placement]);
+  if (waking) return waking;
   const reviewer = me.ok && me.data.roles.reviewer;
   return (
     <div className="admin-page admin-content">

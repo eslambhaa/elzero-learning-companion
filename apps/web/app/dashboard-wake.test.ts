@@ -567,6 +567,17 @@ test('AC2: api-client.ts changes only by wakeProbeTimeoutMs, probeApi and the he
     assert.ok(decls.has(name), `${name} is declared`);
     decls.delete(name);
   }
+  // 183d: contentAdminRequest gains a read and a write overload, and reads
+  // answer AdminReadError (AdminResult and contentAdminRequest change too:
+  // the digest below is re-taken).
+  for (const name of [
+    'AdminReadError',
+    'contentAdminRequest#2',
+    'contentAdminRequest#3',
+  ]) {
+    assert.ok(decls.has(name), `${name} is declared`);
+    decls.delete(name);
+  }
   const entries = [...decls].sort(([a], [b]) => a.localeCompare(b));
   // Every other declaration as on main (db0af52): 141 of them.
   assert.equal(entries.length, 141, 'no declaration added or removed');
