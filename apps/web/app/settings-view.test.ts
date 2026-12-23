@@ -25,6 +25,7 @@ import {
 } from '@elzero/shared';
 import { habitsText } from './habits-view';
 import { notificationsText, switchCopy } from './notifications-view';
+import { fileText } from './test-pins';
 
 // #85a: the settings page /settings. Spec: .abdy/jobs/85/spec.md.
 // Contract (beyond the spec text, which names the files):
@@ -2166,37 +2167,22 @@ const sha = (path: string) =>
 const unchangedHashes: [string, string][] = [
   [
     './api-client.ts',
-    // re-taken for admin-unpublish and #123 web
-    '470659fa978cec6fe0e021052f4eccc1b3090939533209fd1dcef4b3c4558157',
+    // re-taken for admin-unpublish and #123 web, then for #84c (planner web) and #124
+    fileText['./api-client.ts'],
   ],
-  [
-    './api-preferences.ts',
-    '5407e12530ceb8300bfcbc7077c9919886794446d4331939f3f6a223257e043a',
-  ],
-  [
-    './content.ts',
-    '8950b6dd696c31c172e303e9fb14814669f2c7b94f7c9483988909ea94f945c0',
-  ],
-  [
-    './notifications-view.ts',
-    'b66f226d644610f84c4125480a965ac0d58590b080132e6db453bc7e4b60c6cd',
-  ],
-  [
-    './dashboard/actions.ts',
-    'bcbd8eba490f02566a60ed3c7bf3f8577abf1a8abe7b63fb03400349c8b5452b',
-  ],
+  ['./api-preferences.ts', fileText['./api-preferences.ts']],
+  ['./content.ts', fileText['./content.ts']],
+  ['./notifications-view.ts', fileText['./notifications-view.ts']],
+  ['./dashboard/actions.ts', fileText['./dashboard/actions.ts']],
   [
     './dashboard/release-history.tsx',
-    '16cbe784c7e8cf603364524969457fa7887c1b94806e11e482eba21d37626277',
+    fileText['./dashboard/release-history.tsx'],
   ],
   [
     './dashboard/notifications-card.tsx',
-    '685760750e42b79f1cfa91875ee62224bb4d46d0e03b18d2b1d4ab04d7507135',
+    fileText['./dashboard/notifications-card.tsx'],
   ],
-  [
-    './onboarding/actions.ts',
-    'b5a4d63f3c8fea8ffcfd10f4994fcc88e943e079ea0d8bd03f388dcd897b9e95',
-  ],
+  ['./onboarding/actions.ts', fileText['./onboarding/actions.ts']],
 ];
 
 test('AC28: the reused modules stay unchanged (imports only)', () => {

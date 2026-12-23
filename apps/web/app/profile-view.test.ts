@@ -20,6 +20,7 @@ import {
   type ProgressResponse,
   type RewardsResponse,
 } from '@elzero/shared';
+import { fileBytes, profileView } from './test-pins';
 
 // #85d: the private profile page /profile. Spec: .abdy/jobs/85d/spec.md.
 // Contract (beyond the spec text, which names the files):
@@ -2057,7 +2058,7 @@ test('AC29: :root and the dark tokens are unchanged, and links keep the 3px focu
   const all = css();
   assert.equal(
     sha(all.slice(0, all.indexOf('\nbody {'))),
-    '4761c4954ef3ff76238a2da581ee930dad4aa6080dce7b5502129d123f835cb5',
+    profileView.stylesTokens,
   );
   const focus = declsOf(parse(withoutComments(all))).filter(
     (d) =>
@@ -2372,63 +2373,37 @@ const dirDigest = (path: string) => {
 const unchangedFiles: [string, string][] = [
   [
     './api-client.ts',
-    // re-taken for admin-unpublish and #123 web
-    '470659fa978cec6fe0e021052f4eccc1b3090939533209fd1dcef4b3c4558157',
+    // re-taken for admin-unpublish and #123 web, then for #84c (planner web) and #124
+    fileBytes['./api-client.ts'],
   ],
-  [
-    './content.ts',
-    '8950b6dd696c31c172e303e9fb14814669f2c7b94f7c9483988909ea94f945c0',
-  ],
-  [
-    './page-content.tsx',
-    'd32f1ae20873a0e5fd46d3e710dfa4ce9ea09a2d8060c6fc16a16225ca20be67',
-  ],
-  [
-    './api-preferences.ts',
-    '5407e12530ceb8300bfcbc7077c9919886794446d4331939f3f6a223257e043a',
-  ],
-  [
-    './server-preferences.ts',
-    'fb04fd4c06b2865c9a7d7537d20ffc5c535856b36c40724667095c6aab8c6631',
-  ],
-  [
-    './supabase-server.ts',
-    '674fba0ae24ebfb1f0b8b1bbc3638d68bb5d3f97339497564117330804ec4cc2',
-  ],
-  [
-    '../middleware.ts',
-    '7d910667cf994c6ca03d1a8eba3208897433c063d0fb15b8268787b5a5427d47',
-  ],
-  [
-    './preferences.ts',
-    'a341ed07b8a6f218795eb9a7194cc9fc78beda387805317d90f4cd75e68a119e',
-  ],
+  ['./content.ts', fileBytes['./content.ts']],
+  ['./page-content.tsx', fileBytes['./page-content.tsx']],
+  ['./api-preferences.ts', fileBytes['./api-preferences.ts']],
+  ['./server-preferences.ts', fileBytes['./server-preferences.ts']],
+  ['./supabase-server.ts', fileBytes['./supabase-server.ts']],
+  ['../middleware.ts', fileBytes['../middleware.ts']],
+  ['./preferences.ts', fileBytes['./preferences.ts']],
 ];
 // ./achievements/ and ./progress/ changed in #183b, through page.tsx and
 // the copy file only (pinned there file by file).
 const unchangedDirs: [string, string][] = [
   [
     './achievements/',
-    '3e5883c18717badf5d241b5a2bf36799e4174ded9d4f3400649ba2e913724204',
+    // re-taken for #84c (the milestone and 7-day badge tiles)
+    profileView.dirs['./achievements/'],
   ],
-  [
-    './settings/',
-    '51436df1e29497f4576561197ff8a8e2f1d2f3f1c5c416642ebab14b1ea4a0a9',
-  ],
+  ['./settings/', profileView.dirs['./settings/']],
   [
     './community/',
-    // re-taken for #123 (friend challenges web, committed tree)
-    '5d9f4802a4e2b78ba05f0aa75949aaaf4185fb345b96a37d59e698dd973b71e6',
+    // re-taken for #123 (friend challenges web) and #124 (project showcase), committed tree
+    profileView.dirs['./community/'],
   ],
   [
     // #176: the certificate share race cases changed this folder.
     './certificate/',
-    'a86b390751f71be44c30cb200d9a132db61a99329a92f561b72540443e06be56',
+    profileView.dirs['./certificate/'],
   ],
-  [
-    './progress/',
-    '5d47e7f9a36653294e0b8c2566884481eb82c62dff44ec4eaf8ce3b0e902ca15',
-  ],
+  ['./progress/', profileView.dirs['./progress/']],
 ];
 
 test('AC34: the reused web modules and the neighbouring page folders are unchanged', () => {

@@ -8967,6 +8967,392 @@ html[data-reduced-motion='true'] .mascot-launcher .ui-mascot {
     grid-area: group;
   }
 }
+/* Planner week plan and spaced review, part 84c of issue 84: the week's days
+   as tiles in API order, by the card's width (the card is the container):
+   4 columns from a 32rem card, 2 from a 17.5rem card, 1 below. That gives
+   1 column on phones, 4 on tablets and 2 or 4 in the two-column desktop
+   layout, with tiles at least about 119px wide. Today is on the accent
+   surface; the edit form's fields; each review item's due label and
+   actions. Appended at the end like the other later parts. */
+.planner-week-plan {
+  container-type: inline-size;
+}
+.planner-days {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+@container (min-width: 17.5rem) {
+  .planner-days {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container (min-width: 32rem) {
+  .planner-days {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.planner-day {
+  display: grid;
+  align-content: start;
+  gap: 0.25rem;
+  min-inline-size: 0;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-container-low);
+  overflow-wrap: anywhere;
+}
+.planner-day-today {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.planner-day-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 0.5rem;
+}
+.planner-day p {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+/* --muted on --accent-soft is below 4.5:1 in the dark theme, so today's
+   tile sets --text. It comes after .planner-day p (the same specificity),
+   so it wins; the name and minutes rules (0,2,0) still win over both. */
+.planner-day-today p {
+  color: var(--text);
+}
+.planner-day .planner-day-name {
+  color: var(--text);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+.planner-day .planner-day-minutes {
+  color: var(--text);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.planner-day-tag {
+  color: var(--accent);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.planner-day-streak {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+.planner-day-streak svg {
+  flex: none;
+  color: var(--success);
+}
+.planner-week-plan-toggle {
+  flex: none;
+}
+.planner-week-plan-form {
+  display: grid;
+  gap: 0.75rem;
+  padding-block-start: 0.75rem;
+  border-block-start: 1px solid var(--border);
+}
+.planner-week-plan-form[hidden],
+.planner-review-date[hidden] {
+  display: none;
+}
+.planner-week-plan-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.5rem), 1fr));
+  gap: 0.75rem;
+}
+.planner-week-plan-field {
+  display: grid;
+  gap: 0.25rem;
+  min-inline-size: 0;
+}
+.planner-week-plan-field label,
+.planner-review-date label {
+  font-size: 0.875rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.planner-week-plan-form input,
+.planner-review-actions input {
+  min-inline-size: 0;
+  min-block-size: 2.5rem;
+  padding-inline: 0.75rem;
+  border: 1px solid var(--outline);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+.planner-week-plan-form input[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+.planner-field-error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 0.8125rem;
+}
+.planner-week-plan-buttons,
+.planner-review-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.planner-review-due {
+  margin: 0;
+}
+.planner-review-actions {
+  display: grid;
+  flex: 1 1 100%;
+  gap: 0.5rem;
+  min-inline-size: 0;
+}
+/* The review card's status region stays mounted so a later notice is read
+   out; while empty it is out of the card's grid, so it adds no gap. */
+.planner-review-status:empty {
+  position: absolute;
+}
+.planner-review-date {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+@media (max-width: 920px) {
+  .planner-week-plan-form input,
+  .planner-review-actions input {
+    min-block-size: 44px;
+  }
+}
+.planner-page input:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+
+/* Project showcase and moderation, issue 124: the showcase and "your
+   projects" cards on /community, the suspended card, and /admin/moderation.
+   They reuse the community and admin card language; no Figma frame exists
+   for them. Status is always a word in a chip, never colour alone. */
+.showcase-card,
+.my-showcase-card {
+  display: grid;
+  gap: 0.75rem;
+  min-inline-size: 0;
+}
+.showcase-lead {
+  margin: 0;
+}
+.showcase-list,
+.my-showcase-list,
+.moderation-list {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.showcase-item,
+.my-showcase-item,
+.moderation-item,
+.moderation-hold {
+  display: grid;
+  gap: 0.5rem;
+  min-inline-size: 0;
+  padding-block: 0.875rem;
+  padding-inline: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+.showcase-title,
+.moderation-item-head h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+}
+.showcase-meta,
+.moderation-meta,
+.moderation-alias,
+.moderation-count,
+.moderation-entry-title,
+.my-showcase-note {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.moderation-entry-title {
+  color: var(--text);
+  font-weight: 600;
+}
+.showcase-actions,
+.my-showcase-actions,
+.moderation-actions,
+.moderation-confirm-actions,
+.showcase-paging,
+.moderation-paging {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+}
+.showcase-link,
+.moderation-link {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 44px;
+  padding-inline: 0.875rem;
+  border: 1px solid var(--border);
+  border-radius: 9999px;
+  background: var(--surface);
+  color: var(--accent);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.showcase-link:hover,
+.moderation-link:hover {
+  border-color: var(--accent);
+}
+.showcase-link:focus-visible,
+.moderation-link:focus-visible,
+.moderation-paging a:focus-visible,
+.moderation-messages:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+.showcase-yours,
+.showcase-chip,
+.moderation-chip,
+.moderation-kind {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 0.25rem;
+  margin-inline-start: 0;
+  padding-block: 0.25rem;
+  padding-inline: 0.625rem;
+  border-radius: 8px;
+  background: var(--surface-container-high);
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.showcase-chip svg,
+.moderation-effect svg {
+  flex: none;
+  inline-size: 1rem;
+  block-size: 1rem;
+}
+.showcase-yours {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+.showcase-chip-warning,
+.moderation-chip-warning,
+.moderation-chip-suspended {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+.my-showcase-item {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+.my-showcase-who {
+  display: grid;
+  gap: 0.375rem;
+  min-inline-size: 0;
+}
+.my-showcase-suspended {
+  display: grid;
+  gap: 0.5rem;
+}
+.my-showcase-suspended h3,
+.moderation-holds h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+.community-suspended {
+  max-inline-size: 42rem;
+}
+.moderation-messages:empty {
+  display: none;
+}
+.moderation-notice {
+  margin: 0;
+  padding-block: 0.75rem;
+  padding-inline: 1rem;
+  border-radius: 12px;
+  background: var(--success-soft);
+  color: var(--success);
+}
+.moderation-queue,
+.moderation-holds {
+  display: grid;
+  gap: 0.75rem;
+}
+.moderation-item-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.moderation-details {
+  margin: 0;
+  padding-block: 0.5rem;
+  padding-inline: 0.75rem;
+  border-inline-start: 3px solid var(--border);
+  background: var(--surface-container-low);
+  color: var(--text);
+  white-space: pre-wrap;
+}
+.moderation-entry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.moderation-confirm {
+  display: grid;
+  gap: 0.75rem;
+  padding-block: 0.75rem;
+  padding-inline: 0.75rem;
+  border-radius: 12px;
+  background: var(--surface-container);
+}
+.moderation-effect {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin: 0;
+  color: var(--warning);
+  font-weight: 600;
+}
+@media (max-width: 920px) {
+  .showcase-actions .ui-button,
+  .my-showcase-actions .ui-button,
+  .moderation-actions .ui-button,
+  .moderation-confirm-actions .ui-button,
+  .showcase-paging a,
+  .moderation-paging a {
+    min-block-size: 44px;
+  }
+  .my-showcase-item {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 
 /* Friend challenges (issue 123): the Challenges section inside the Friends
    card, between Requests and Your friends. Each item follows the dashboard

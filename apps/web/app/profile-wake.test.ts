@@ -22,6 +22,7 @@ import {
   progressResponseSchema,
   rewardsResponseSchema,
 } from '@elzero/shared';
+import { fileBytes, profileWake } from './test-pins';
 
 // #183 (server-waking state for signed-in pages, starting with /profile),
 // round 1. Spec: .abdy/jobs/183/spec.md. Q1 is not answered, so the default
@@ -593,7 +594,7 @@ test('AC2: the #179 logic moves into server-waking.tsx verbatim (code; comment l
   // dashboard/dashboard-waking.tsx on main (86f4f93), same slice.
   assert.equal(
     sha(logic(source)),
-    'fb41e94c598d0ffe72893357a4fb1e0db1335497ddb5f609ee8d69e9d3f5a37a',
+    profileWake.wakingLogic,
     'refs, effects, deadline, round guard, unsettled calls and the signed-out reload are unchanged',
   );
   assert.match(
@@ -694,8 +695,8 @@ test('AC3: DashboardWaking({ locale }) returns <ServerWaking> with the dashboard
 test('AC4: <DashboardWaking> renders byte for byte as on main, in both languages (ids normalised)', async () => {
   // Rendered on main (86f4f93) with this harness before any change.
   const main = {
-    en: 'b7ece81b16fba3a1e54324afcd8481f1f31daa68d92da0a9b7530ae8dd1ca744',
-    ar: '303c5cf3b440a719a46e5acf8843de8fddbfe3c6bdae2e9f5d60356d28cf0c6a',
+    en: profileWake.dashboardWaking.en,
+    ar: profileWake.dashboardWaking.ar,
   };
   for (const locale of locales) {
     const html = await renderDashboardWaking(locale);
@@ -708,60 +709,33 @@ test('AC4: <DashboardWaking> renders byte for byte as on main, in both languages
 
 // Digests on main (86f4f93), raw bytes.
 const unchanged: [string, string][] = [
-  [
-    './dashboard/actions.ts',
-    'bcbd8eba490f02566a60ed3c7bf3f8577abf1a8abe7b63fb03400349c8b5452b',
-  ],
-  [
-    './dashboard/retry-button.tsx',
-    'dc2bdf6db234565ed876502655380b59b6d6980285811ee87883f5b965a33e9b',
-  ],
-  [
-    './dashboard/dashboard-copy.ts',
-    '3937ff4e3847a6ad33ce6443044de0f60ded03b7d71270e6253e4f99123e2fd0',
-  ],
+  ['./dashboard/actions.ts', fileBytes['./dashboard/actions.ts']],
+  ['./dashboard/retry-button.tsx', fileBytes['./dashboard/retry-button.tsx']],
+  ['./dashboard/dashboard-copy.ts', fileBytes['./dashboard/dashboard-copy.ts']],
   [
     './dashboard/dashboard-view.tsx',
-    '96714f06f734adef24ea3c793d724068bddc0801793ccd1611e9627812db7213',
+    fileBytes['./dashboard/dashboard-view.tsx'],
   ],
   [
     './dashboard/dashboard-header.tsx',
-    '5e66cf7a704adb909b1dc8f6c50f19bc79dae8f0298b71924dcb862799a3ba9b',
+    fileBytes['./dashboard/dashboard-header.tsx'],
   ],
-  [
-    './dashboard/page.tsx',
-    '2223d463afa37034d66873c5ed0b8c5ea8e05cd39a6d16d936ffe429282b30ac',
-  ],
-  [
-    './dashboard/loading.tsx',
-    '95d796341915c03f8e1bc7875879c4a09738f21ce903a180caf46ca020ee970b',
-  ],
-  [
-    './api-reachability.ts',
-    '360f40e73ffbdb3122f67413b8330fe1bf23923177678609d97adba98e325e1f',
-  ],
+  ['./dashboard/page.tsx', fileBytes['./dashboard/page.tsx']],
+  ['./dashboard/loading.tsx', fileBytes['./dashboard/loading.tsx']],
+  ['./api-reachability.ts', fileBytes['./api-reachability.ts']],
   [
     './api-client.ts',
-    // re-taken for admin-unpublish and #123 web
-    '470659fa978cec6fe0e021052f4eccc1b3090939533209fd1dcef4b3c4558157',
+    // re-taken for admin-unpublish and #123 web, then for #84c (planner web) and #124
+    fileBytes['./api-client.ts'],
   ],
-  [
-    './track-cards.tsx',
-    '190f622b25589d9ec1a134e83e3c1f19fec6054f4d6e7e9fb841af47d9280947',
-  ],
+  ['./track-cards.tsx', fileBytes['./track-cards.tsx']],
   [
     './styles.css',
-    // re-taken for #123 (friend challenges web)
-    '8ea7b0032677faebf6fe7085bb1ee840bfa1a23a9a234c3b970fb30f8377c5dd',
+    // re-taken for #123 (friend challenges web), then for #84c (planner web) and #124
+    fileBytes['./styles.css'],
   ],
-  [
-    './layout.tsx',
-    '038e8fafa98f3d5d594e0675727c0383c2f8a3feef504b46acb39f6f946dbd07',
-  ],
-  [
-    './shell.tsx',
-    'b634963a35aa13f4d68cb9286c3ba4912a1a96b1f94b7cee368924ce4e51b46a',
-  ],
+  ['./layout.tsx', fileBytes['./layout.tsx']],
+  ['./shell.tsx', fileBytes['./shell.tsx']],
 ];
 
 test('AC5 and AC17: the reused modules, the dashboard page and the stylesheet are byte-identical to main', () => {
@@ -782,7 +756,7 @@ test('AC14: the profile folder still holds the four files, and loading.tsx is un
   ]);
   assert.equal(
     sha(readFileSync(new URL('./profile/loading.tsx', import.meta.url))),
-    'dc30da77c4c521d4ba65c1f4592351c0010286366afdd97c5e480bb0dc0b4c67',
+    fileBytes['./profile/loading.tsx'],
   );
 });
 
@@ -860,22 +834,21 @@ function treeDigest(path: string): string {
 const unchangedTrees: [string, string][] = [
   [
     './planner/',
-    '14d4267687a6c1f6bdd422be9b2ccc9e0bc5e5ca0186a7eb1b26bf8ebfb316e2',
+    // re-taken for #84c (planner web: week plan and spaced review)
+    profileWake.trees['./planner/'],
   ],
   [
     './learn/',
     // re-taken for assignments-live (#41)
-    '16da04d18d7e640537c7b8cd85e20ba8bcd3cbde4b1e0ef214b86c47f8aa0f0c',
+    profileWake.trees['./learn/'],
   ],
   [
     './admin/',
     // re-taken for admin-unpublish and assignments-live (#41)
-    '1dad7e525359a07449d8bc5e0175e4d9bcaa0ef4aae62df014022ca99fde1d6c',
+    // re-taken for #124 (/admin/moderation, committed tree; round 3 double-click guard)
+    profileWake.trees['./admin/'],
   ],
-  [
-    './onboarding/',
-    '5b36f5e48a510d0254fe703d4a5c5835f309ccc3d2d35fcd31f3c102f2f57f26',
-  ],
+  ['./onboarding/', profileWake.trees['./onboarding/']],
 ];
 
 test('AC18: the other neighbouring page folders are unchanged', () => {
@@ -1265,7 +1238,7 @@ test('AC11: no other profile string changes', async () => {
   // The en and ar entries on main (86f4f93), in source order.
   assert.equal(
     sha(JSON.stringify([rest('en'), rest('ar')])),
-    '1caf7df589924a53b8ceb81064f4db11bf3a8f81d1d9ba96ae7870e9a3c53fc2',
+    profileWake.profileText,
   );
 });
 

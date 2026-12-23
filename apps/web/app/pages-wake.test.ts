@@ -27,6 +27,7 @@ import {
   etaResponseSchema,
   lessonNoteResponseSchema,
   lessonResponseSchema,
+  milestonesResponseSchema,
   preferencesResponseSchema,
   progressResponseSchema,
   reviewQueueResponseSchema,
@@ -35,6 +36,7 @@ import {
   streakResponseSchema,
   weeklySummaryResponseSchema,
 } from '@elzero/shared';
+import { fileBytes, pagesWake } from './test-pins';
 
 // #183b (the waking panel on /progress, /achievements and a signed-in
 // /learn/[lesson]), round 1. Spec: .abdy/jobs/183b/spec.md (one PR, ACs 1-20;
@@ -500,88 +502,41 @@ function gateShape(
 // Digests on main (6de74c2). The spec names habits-view.tsx; the module is
 // habits-view.ts.
 const unchanged: [string, string][] = [
-  [
-    './server-waking.tsx',
-    '24742434dfadfdbd7ba3840a3e28141ec67f7f907243e36cbda7a59bd3c5e001',
-  ],
-  [
-    './waking-copy.ts',
-    '4eadbe788b0dc756a20d8be8ff62956c8ad39325f1600c3d01330a122ea8756b',
-  ],
-  [
-    './api-reachability.ts',
-    '360f40e73ffbdb3122f67413b8330fe1bf23923177678609d97adba98e325e1f',
-  ],
+  ['./server-waking.tsx', fileBytes['./server-waking.tsx']],
+  ['./waking-copy.ts', fileBytes['./waking-copy.ts']],
+  ['./api-reachability.ts', fileBytes['./api-reachability.ts']],
   [
     './api-client.ts',
-    // re-taken for admin-unpublish and #123 web
-    '470659fa978cec6fe0e021052f4eccc1b3090939533209fd1dcef4b3c4558157',
+    // re-taken for admin-unpublish and #123 web, then for #84c (planner web) and #124
+    fileBytes['./api-client.ts'],
   ],
-  [
-    './supabase-server.ts',
-    '674fba0ae24ebfb1f0b8b1bbc3638d68bb5d3f97339497564117330804ec4cc2',
-  ],
-  [
-    './server-preferences.ts',
-    'fb04fd4c06b2865c9a7d7537d20ffc5c535856b36c40724667095c6aab8c6631',
-  ],
-  [
-    './track-cards.tsx',
-    '190f622b25589d9ec1a134e83e3c1f19fec6054f4d6e7e9fb841af47d9280947',
-  ],
-  [
-    './habits-blocks.tsx',
-    '90de7a58a3e05b1b83c77992fd8e13e4ba5b95abca28e68901c70d3f1970c4fb',
-  ],
-  [
-    './habits-view.ts',
-    'b45288d14c195b46fb8859162b35c4e124993bc053543a9a5b30b082aad6820e',
-  ],
+  ['./supabase-server.ts', fileBytes['./supabase-server.ts']],
+  ['./server-preferences.ts', fileBytes['./server-preferences.ts']],
+  ['./track-cards.tsx', fileBytes['./track-cards.tsx']],
+  ['./habits-blocks.tsx', fileBytes['./habits-blocks.tsx']],
+  ['./habits-view.ts', fileBytes['./habits-view.ts']],
   [
     './styles.css',
-    // re-taken for assignments-live (#41): the assignment links' styles and #123 web
-    '8ea7b0032677faebf6fe7085bb1ee840bfa1a23a9a234c3b970fb30f8377c5dd',
+    // re-taken for assignments-live (#41): the assignment links' styles and #123 web, then for #84c (planner web) and #124
+    fileBytes['./styles.css'],
   ],
-  [
-    './layout.tsx',
-    '038e8fafa98f3d5d594e0675727c0383c2f8a3feef504b46acb39f6f946dbd07',
-  ],
-  [
-    './shell.tsx',
-    'b634963a35aa13f4d68cb9286c3ba4912a1a96b1f94b7cee368924ce4e51b46a',
-  ],
-  [
-    '../middleware.ts',
-    '7d910667cf994c6ca03d1a8eba3208897433c063d0fb15b8268787b5a5427d47',
-  ],
-  [
-    './progress/progress-view.tsx',
-    '2c7d9c84661b24c9590d4c9275fd81516ddf726677ead3c63bf9d7db8055770a',
-  ],
-  [
-    './progress/loading.tsx',
-    '6454cbb802f5090525bc66f262158a58bed32c0adfec02664e8bb02347853715',
-  ],
+  ['./layout.tsx', fileBytes['./layout.tsx']],
+  ['./shell.tsx', fileBytes['./shell.tsx']],
+  ['../middleware.ts', fileBytes['../middleware.ts']],
+  ['./progress/progress-view.tsx', fileBytes['./progress/progress-view.tsx']],
+  ['./progress/loading.tsx', fileBytes['./progress/loading.tsx']],
   [
     './achievements/achievements-view.tsx',
-    '5d1220241cab79bd5be573a6667b825db4c0ae93c60d9a7a672aae341253008a',
+    // re-taken for #84c (the milestone and 7-day badge tiles)
+    fileBytes['./achievements/achievements-view.tsx'],
   ],
-  [
-    './achievements/loading.tsx',
-    '124831b460e2ab6fb5511741a297f177774af140cfacf5e43a2affcfaa3d097e',
-  ],
-  [
-    './learn/[lesson]/actions.ts',
-    'fd5967cf95b5dec24fc61c0a2eeb2f7b9d7d236e4c72948e850a2822a3fce96c',
-  ],
+  ['./achievements/loading.tsx', fileBytes['./achievements/loading.tsx']],
+  ['./learn/[lesson]/actions.ts', fileBytes['./learn/[lesson]/actions.ts']],
   [
     './learn/[lesson]/lesson-notes.tsx',
-    '3de1a702ac0a90a8a1f2a943b27791b434e2d061566aa18db21ded7239288f4d',
+    fileBytes['./learn/[lesson]/lesson-notes.tsx'],
   ],
-  [
-    './learn/[lesson]/loading.tsx',
-    'c42cda1c9de8161bd5cbe1deaf68133df3d9a9009da755a24de11e2dbda3a332',
-  ],
+  ['./learn/[lesson]/loading.tsx', fileBytes['./learn/[lesson]/loading.tsx']],
 ];
 
 const skipped = (name: string) =>
@@ -676,12 +631,12 @@ test('AC1: the shared, dashboard and page files the spec names are byte-identica
 test('AC1: every file in dashboard/ and profile/ is byte-identical to main', () => {
   assert.equal(
     treeDigest('./dashboard/'),
-    '9a27a2ae201c54854e3af981780b245bd3fbc9d536e726c57dccbc8b3bfa4c87',
+    pagesWake.trees['./dashboard/'],
     'dashboard/',
   );
   assert.equal(
     treeDigest('./profile/'),
-    '3cb3b03f99d7533fcb56940742545d9740fefca7e6cd572218f3cb4e4095ca08',
+    pagesWake.trees['./profile/'],
     'profile/',
   );
 });
@@ -690,10 +645,15 @@ test('AC1: under apps/web/app/, tests aside, only the six files of §4 change (n
   assert.equal(
     treeDigest(
       './',
-      (rel) => !/\.test\.tsx?$/.test(rel) && !changedFiles.includes(rel),
+      // test-pins.ts holds the expected digests (test data, like the tests):
+      // left out so that re-taking any pin never re-takes this one.
+      (rel) =>
+        !/\.test\.tsx?$/.test(rel) &&
+        rel !== 'test-pins.ts' &&
+        !changedFiles.includes(rel),
     ),
-    // re-taken for #41 assignments-live + #176 (merge) and #123 web (committed tree)
-    'e4f420df24642e32ff02925b836d7889f598728d58569c1953d984e830519db6',
+    // re-taken for #41 assignments-live + #176 (merge) and #123 web (committed tree), then for #84c (planner web) and #124
+    pagesWake.webTree,
   );
   for (const path of changedFiles)
     assert.ok(existsSync(new URL(path, import.meta.url)), path);
@@ -729,8 +689,8 @@ test('AC2: progress/page.tsx keeps the gate and the five reads, then checks allU
     progressGate,
     '  const summaries =',
     {
-      head: 'd4554c309ac9d1e935c9c4957972f09c55c66b9406cec7ceae09c62722b4d907',
-      tail: '2db1e8225bfe52ce7c81307e909c4c82fd6779c2fcbd1e4dcd520cbe850e8cc4',
+      head: pagesWake.gate.progress.head,
+      tail: pagesWake.gate.progress.tail,
     },
   );
   assert.equal((branch.match(/<ServerWaking\b/g) ?? []).length, 1);
@@ -828,7 +788,7 @@ test('AC3: no other progress string changes and no other key is added', async ()
   // The en and ar entries on main (6de74c2), in source order.
   assert.equal(
     sha(JSON.stringify([rest('en'), rest('ar')])),
-    'f23332e6e86e19668cbea68aa15e8a79a5bf80bdda6fd31354ef0e7ceba28d60',
+    pagesWake.progressText,
   );
 });
 
@@ -872,12 +832,13 @@ test('AC4: the progress waking markup is the progress section, its header, and o
 
 // --- AC 5-7: /achievements ---------------------------------------------------------
 
+// #84c Part B adds the milestone badges read, a fifth read the gate covers.
 const achievementsReads =
-  /const \[rewards, streak, saved, roadmap\] = await Promise\.all\(\[[\s\S]*?\]\);\n/;
+  /const \[rewards, streak, saved, roadmap, milestones\] = await Promise\.all\(\[[\s\S]*?\]\);\n/;
 const achievementsGate =
-  /if \(\s*allUnavailable\(\[\s*rewards,\s*streak,\s*saved,\s*roadmap,?\s*\]\)\s*\)/;
+  /if \(\s*allUnavailable\(\[\s*rewards,\s*streak,\s*saved,\s*roadmap,\s*milestones,?\s*\]\)\s*\)/;
 
-test('AC5: achievements/page.tsx keeps the gate and the four reads, then checks allUnavailable over all four before the stage names', () => {
+test('AC5: achievements/page.tsx keeps the gate and the five reads (#84c), then checks allUnavailable over all five before the stage names', () => {
   const page = read('./achievements/page.tsx');
   assert.doesNotMatch(page, /['"]use (client|server)['"]/);
   assert.doesNotMatch(page, /<button\b|Date\.now\(\)/);
@@ -891,6 +852,7 @@ test('AC5: achievements/page.tsx keeps the gate and the four reads, then checks 
     'getStreak',
     'getSavedPreferences',
     'getRoadmap',
+    'getMilestones',
   ])
     assert.equal(page.split(`${name}(`).length - 1, 1, `${name}( once`);
   const branch = gateShape(
@@ -899,8 +861,9 @@ test('AC5: achievements/page.tsx keeps the gate and the four reads, then checks 
     achievementsGate,
     '  const stageNames',
     {
-      head: '1402ee0dd724b3988be51460623df41cccde443bc03fa3a94919c6443477a7cd',
-      tail: '17d9242e9d7920f2c9a748716711a31c1bc8cbbcbb82759c1e0a2f3bd91a1e27',
+      // re-taken for #84c (the milestones read and prop)
+      head: pagesWake.gate.achievements.head,
+      tail: pagesWake.gate.achievements.tail,
     },
   );
   assert.equal((branch.match(/<ServerWaking\b/g) ?? []).length, 1);
@@ -926,6 +889,7 @@ test('AC5: achievements/page.tsx keeps the gate and the four reads, then checks 
 test('AC5: achievements/page.tsx adds only the waking imports and AchievementsHeader', () => {
   assert.deepEqual(importsOf(read('./achievements/page.tsx')), {
     '../api-client': [
+      'getMilestones',
       'getRewards',
       'getRoadmap',
       'getSavedPreferences',
@@ -986,14 +950,18 @@ test('AC6: achievementsText gains loadFailedTitle and loadFailedBody, exactly, i
 test('AC6: no other achievements string changes and no other key is added', async () => {
   const t = (await load('./achievements/achievements-copy'))
     .achievementsText as Copy;
+  // #84c Part B adds the milestone badge keys; every other entry is main's.
+  const milestoneKeys =
+    /^(milestone(Before|After|DescriptionBefore|DescriptionAfter)|streakBadgeDescription|recordedBefore|milestonesFailed)$/;
   const rest = (locale: Locale) =>
     Object.entries(t[locale]).filter(
-      ([key]) => !/^loadFailed(Title|Body)$/.test(key),
+      ([key]) =>
+        !/^loadFailed(Title|Body)$/.test(key) && !milestoneKeys.test(key),
     );
   // The en and ar entries on main (6de74c2), in source order.
   assert.equal(
     sha(JSON.stringify([rest('en'), rest('ar')])),
-    '0d4d1ff44f4221c1626ac8b7c68ba0370c86a739797bf891d3cc4d4ad8066b74',
+    pagesWake.achievementsText,
   );
 });
 
@@ -1145,7 +1113,7 @@ test('AC8: text gains exactly loadFailedTitle and loadFailedBody in en and ar, a
         '',
       ),
     ),
-    '33e6d563097ade26b66e30534b987a7a7be637598071a39524b726235f9b4925',
+    pagesWake.lessonViewText,
   );
 });
 
@@ -1181,29 +1149,23 @@ test('AC8: LessonWaking({ locale }) returns <ServerWaking> with the eight keys a
 // fixtures, ids normalised; sha256 of each string.
 const viewDigests: Record<Locale, Record<string, string>> = {
   en: {
-    unauthenticated:
-      '3c64a567760444d737875bd511d027d73b34d49269cf0ebcf0b04f1980e8992d',
-    notFound:
-      'a034cc828029934d34dfaa97c22b1ddffde1c24480a14dbbc386fcab4e479d8f',
-    locked: 'a5a4e3cbab05a5b53fe3650b79339671f15c636d5ffbcaad5f39c77e9be8d536',
-    unavailable:
-      '3727608c85d43fa073d78dd5af2cdeccff3dac0a9cfbb33e0e96b1f57d346c9e',
-    failed: 'b532bc429a7ac4aef13b1aab8183d159492d091850c16f0bba6bbf388aee5c2e',
+    unauthenticated: pagesWake.lessonView.en.unauthenticated,
+    notFound: pagesWake.lessonView.en.notFound,
+    locked: pagesWake.lessonView.en.locked,
+    unavailable: pagesWake.lessonView.en.unavailable,
+    failed: pagesWake.lessonView.en.failed,
     // re-taken for assignments-live (#41): the Assignments pill links our
     // first assignment and a small link opens Elzero.
-    ok: '7b18ee826bfdfbcee8bcc97c4abccf7b797f743147a73e3980dbf789345e26e9',
+    ok: pagesWake.lessonView.en.ok,
   },
   ar: {
-    unauthenticated:
-      '8b84982e4c8c3e42f056c22fd292463621ffb6e57788a752be179d58ee67ec6d',
-    notFound:
-      '2e1f344310126182116fba231a67a7a24fa82960e648d41eaa8290d0e019c798',
-    locked: 'e3ece26762daa9a26134d34f4eb0173b26dc3730369a8303104e80040f7c3e15',
-    unavailable:
-      '83c7902ad79b59df0cceeccc12aa2b0e6b7a7a04efbe2821cf8949cb49974bd2',
-    failed: 'e8dae5f485fd585c0afa9c8dd2081df92ba247eb1f013c89f52f7a5fe25745db',
+    unauthenticated: pagesWake.lessonView.ar.unauthenticated,
+    notFound: pagesWake.lessonView.ar.notFound,
+    locked: pagesWake.lessonView.ar.locked,
+    unavailable: pagesWake.lessonView.ar.unavailable,
+    failed: pagesWake.lessonView.ar.failed,
     // re-taken for assignments-live (#41), as en.
-    ok: '5c1d5ce5a7eb53a9b76c8624aff63a1da41b17ac0ed7eda43e443d1b360c2ecd',
+    ok: pagesWake.lessonView.ar.ok,
   },
 };
 // The lesson-view.test.ts fixtures (its lesson(), group() and savedNote()).
@@ -1319,8 +1281,8 @@ test('AC10: learn/[lesson]/page.tsx keeps its one Promise.all, then returns <Les
     lessonGate,
     '  // The group comes from',
     {
-      head: '504ff3c5bb3375ec0a39a7caff1efe58e6b1e0bacae2c9cbf05941a287e2864c',
-      tail: 'e32029bbd0155bfb093ac576db4e1ab01b4278c9669d63c1476962c70ffd4398',
+      head: pagesWake.gate.lesson.head,
+      tail: pagesWake.gate.lesson.tail,
     },
   );
   assert.ok(blank(branch.replace(lessonGate, '')), 'the gate alone');
@@ -1494,6 +1456,15 @@ const fixtures: Record<string, () => unknown> = {
       lastAttributedDate: '2026-11-01',
       ruleVersion: 1,
     }),
+  '/v1/rewards/milestones': () =>
+    milestonesResponseSchema.parse({
+      configVersion: 1,
+      milestones: [10, 25, 50, 100].map((threshold) => ({
+        threshold,
+        recordedAt: null,
+      })),
+      streak: { days: 7, earned: false },
+    }),
   '/v1/me/preferences': () =>
     preferencesResponseSchema.parse({
       locale: 'en',
@@ -1537,6 +1508,8 @@ const achievementsPaths = [
   '/v1/streak',
   '/v1/me/preferences',
   '/v1/tracks/front-end',
+  // #84c Part B.
+  '/v1/rewards/milestones',
 ];
 /** Every read answers 200 with its fixture, except the ones overridden. */
 const answering =
@@ -1822,11 +1795,11 @@ test('AC13: /progress signed out: ProgressSignedOut and no fetch', async () => {
 
 // --- AC 14: /achievements -----------------------------------------------------------
 
-test('AC14: all four achievements reads time out: the waking panel, four fetches and no /health', async () => {
+test('AC14: all five achievements reads time out: the waking panel, five fetches and no /health', async () => {
   for (const locale of locales) {
     const { html, calls } = await runAchievements(timeout, locale);
     assert.ok(hasWaking(html), `${locale}: waking`);
-    assert.equal(calls.length, 4, 'the four reads, once each');
+    assert.equal(calls.length, 5, 'the five reads (#84c), once each');
     assert.deepEqual(calls.map(pathOf).sort(), [...achievementsPaths].sort());
     assert.ok(calls.every((c) => c.method === 'GET'));
     assert.ok(!calls.some((c) => pathOf(c) === '/health'), 'no probe');
@@ -1880,7 +1853,7 @@ test('AC14: only the saved preferences answer: the view, no panel', async () => 
       onlyAnswering('/v1/me/preferences'),
       locale,
     );
-    assert.equal(calls.length, 4);
+    assert.equal(calls.length, 5);
     assert.ok(!hasWaking(html), `${locale}: no panel`);
     assert.ok(hasClass(html, 'achievements-grid'), 'the view');
   }
@@ -1985,33 +1958,15 @@ test('AC20: no inline style, no route segment config and no query parameter in t
 
 test('AC20: the lockfile, package manifests, env examples and next.config.ts are byte-identical to main', () => {
   for (const [path, digest] of [
-    [
-      '../../../pnpm-lock.yaml',
-      '94f7d57ad24836077bc0d7cb703f556d48cb62e4c1e169f9f51138603d65f933',
-    ],
-    [
-      '../../../package.json',
-      'c20dbf57a589e665b3876a128ab38e08bd553eb3d6ee612a3cc0a8ebeeae4595',
-    ],
-    [
-      '../package.json',
-      'c88cb8c520f7d827d5e15b67e55a228713375f5f8823e6e4dbe1b91308042429',
-    ],
-    [
-      '../next.config.ts',
-      '06be79247af6b1b2a2306219b25e7ca338c7e9c8091de007019e3df12ccdce1b',
-    ],
-    [
-      '../.env.example',
-      '17cd2ebe8194f0986195591c7e0c9a221af4f7fa7accdfc1b181e2c33437953e',
-    ],
-    [
-      '../../api/.env.example',
-      '15f6fce8ea52742e2c553fcf708f73d19b662d10b458f38ad160ed81f34fbd1e',
-    ],
+    ['../../../pnpm-lock.yaml', fileBytes['../../../pnpm-lock.yaml']],
+    ['../../../package.json', fileBytes['../../../package.json']],
+    ['../package.json', fileBytes['../package.json']],
+    ['../next.config.ts', fileBytes['../next.config.ts']],
+    ['../.env.example', fileBytes['../.env.example']],
+    ['../../api/.env.example', fileBytes['../../api/.env.example']],
     [
       '../../../packages/database/.env.example',
-      '4977fb45040767d0eb79584c57854a96447c7608bb4ca7879c5a20b1617ee064',
+      fileBytes['../../../packages/database/.env.example'],
     ],
   ] as const)
     assert.equal(fileSha(path), digest, `${path} is unchanged`);
@@ -2025,23 +1980,17 @@ test('AC20: the lockfile, package manifests, env examples and next.config.ts are
 
 test('AC20: supabase/, .github/, apps/api/ and packages/ are unchanged (build output aside)', () => {
   for (const [path, digest] of [
-    [
-      '../../../supabase/',
-      '4bcc8e6cb20c752fa28e514617aac75b35f1084f64650eeb07d6c9c6b3c155c2',
-    ],
-    [
-      '../../../.github/',
-      '766473b8f4cc4d45f71574e68ae0815aad2cd0956092b159a0fcc7cf84276c92',
-    ],
+    ['../../../supabase/', pagesWake.trees['../../../supabase/']],
+    ['../../../.github/', pagesWake.trees['../../../.github/']],
     [
       '../../api/',
-      // re-taken for #41 assignments-live + #176 + #123 + #84c + #124 (merge) + #124 showcase_mine fix + #117 117a
-      'c6c22f7910ffe4942a1343d40dd556a76fa08b57a7174b80b1b678cdddfba94b',
+      // re-taken for #41 assignments-live + #176 + #123 + #84c + #124 (merge) + #124 showcase_mine fix
+      pagesWake.trees['../../api/'],
     ],
     [
       '../../../packages/',
-      // re-taken for #41 assignments-live + #176 + #123 + #84c + #124 (merge) + #124 showcase_mine fix + #117 117a
-      '8bcdf6003319671ee862bd7661e5c0fcaafe75eda741073f050fc7f1434b98a4',
+      // re-taken for #41 assignments-live + #176 + #123 + #84c + #124 (merge) + #124 showcase_mine fix
+      pagesWake.trees['../../../packages/'],
     ],
   ] as const)
     assert.equal(treeDigest(path), digest, `${path} is unchanged`);

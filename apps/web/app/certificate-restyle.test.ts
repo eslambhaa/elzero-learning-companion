@@ -14,6 +14,7 @@ import {
 } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { AppRouterContext } from 'next/dist/shared/lib/app-router-context.shared-runtime';
+import { fileText } from './test-pins';
 
 // #85b: the certificate page /certificate and the public verification pages
 // restyled to the Figma Certificate frames. Spec: .abdy/jobs/85b/spec.md.
@@ -1312,21 +1313,17 @@ test('AC1: the view keeps its props, copy, download and verify address logic', (
 const sha = (text: string) => createHash('sha256').update(text).digest('hex');
 // Digests of files AC 1 and AC 32 keep unedited, as on abdy/85 (b926117).
 const unchanged: Record<string, string> = {
-  './certificate/print.ts':
-    'e69847fbe9d7c0274d928d6eff4801d7cffd4bf4ac0a9480b1f67f71c7944f7f',
+  './certificate/print.ts': fileText['./certificate/print.ts'],
   // #128 (36c) adds setShareAction; round 5 makes it name the shown
   // certificate and link.
-  './certificate/actions.ts':
-    '69bfaa1cd1c24b2953f51909614cfae60a73a8b9272d090da92834b3a1b094b4',
+  './certificate/actions.ts': fileText['./certificate/actions.ts'],
   './certificates/verify/actions.ts':
-    'f382f46b8771cb975d5afbc900a3921e79d001237fe98ef936568c354b69023e',
+    fileText['./certificates/verify/actions.ts'],
   './certificates/verify/verify-limit.ts':
-    '318cbeec13bebe9c8c6f8c13e7606503bc1b539461bcf9bd9d7ae5b552d6d928',
+    fileText['./certificates/verify/verify-limit.ts'],
   // #128 (36c) adds the certificateShare page key.
-  './content.ts':
-    '8950b6dd696c31c172e303e9fb14814669f2c7b94f7c9483988909ea94f945c0',
-  './page-content.tsx':
-    'd32f1ae20873a0e5fd46d3e710dfa4ce9ea09a2d8060c6fc16a16225ca20be67',
+  './content.ts': fileText['./content.ts'],
+  './page-content.tsx': fileText['./page-content.tsx'],
 };
 
 test('AC32: print.ts, both actions.ts, verify-limit.ts, content.ts and page-content.tsx are unchanged', () => {
