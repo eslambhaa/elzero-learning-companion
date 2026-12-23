@@ -96,6 +96,10 @@ export const plannerText = {
     writeFailed: 'That did not work. Try again.',
     writeRateLimited: 'Too many changes. Wait a moment and try again.',
     writeUnavailable: 'The planner service is unavailable.',
+    // The waking panel's "couldn't load" line (183c).
+    loadFailedTitle: "Your study planner couldn't load",
+    loadFailedBody:
+      'The server answered, but your study planner could not be loaded. Try again in a moment.',
   },
   ar: {
     eyebrow: 'العادات ووقت التركيز',
@@ -172,6 +176,9 @@ export const plannerText = {
     writeFailed: 'لم تنجح العملية. حاول مرة أخرى.',
     writeRateLimited: 'تغييرات كثيرة. انتظر لحظة ثم حاول مرة أخرى.',
     writeUnavailable: 'خدمة المخطط غير متاحة.',
+    loadFailedTitle: 'تعذّر تحميل مخطط المذاكرة',
+    loadFailedBody:
+      'استجاب الخادم، لكن تعذّر تحميل مخطط المذاكرة. حاول مرة أخرى بعد قليل.',
   },
 } as const;
 
