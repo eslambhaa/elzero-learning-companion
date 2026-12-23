@@ -61,11 +61,11 @@ test('#84c A30 A31: docs/environments.md has a "Planner schedule migration" sect
     migrations.every(
       ([line, i]) =>
         i <= mine ||
-        /showcase|placement practical|code drafts script|assignment results/i.test(
+        /showcase|placement practical|code drafts script|assignment results|public sequence grants/i.test(
           line,
         ),
     ),
-    'the last migration section (0039, 0040, 0041 and 0042 may follow)',
+    'the last migration section (0039 to 0043 may follow)',
   );
 });
 
