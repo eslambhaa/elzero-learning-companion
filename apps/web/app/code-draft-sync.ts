@@ -124,6 +124,35 @@ export function codeDraftRestore(
   return 'conflict';
 }
 
+// The copy the sync starts from. Fields the learner edited before the sync
+// started (the account draft still loading, or no submission yet) are that
+// copy, based on no version: the stored local copy may not have caught up
+// with them yet, and without them the sync would have nothing to send and
+// count the fields as saved (#125). Otherwise the stored local copy.
+export function codeDraftStartCopy<
+  Local extends CodeDraftContent & { baseVersion: number | null },
+>(
+  local: Local | null,
+  edited: CodeDraftContent | null,
+): Local | (CodeDraftContent & { baseVersion: null }) | null {
+  if (!edited) return local;
+  return { ...copyContent(edited), baseVersion: null };
+}
+
+// Whether the fields still need a save: the sync has unsent content, or the
+// fields differ from the content the server confirmed (with no confirmed
+// content, whenever they hold any). "Saved to your account" shows only
+// when this is false, so it never shows for content no save sent (#125).
+export function codeDraftUnsynced(
+  state: Pick<CodeDraftSyncState, 'unsynced' | 'confirmed'>,
+  fields: CodeDraftContent,
+) {
+  if (state.unsynced) return true;
+  return state.confirmed
+    ? !sameContent(fields, state.confirmed)
+    : codeDraftHasContent(fields);
+}
+
 // The visible status: another account signed in (sync stopped; with a
 // warning to copy the text first when the latest content is kept nowhere),
 // then a conflict, then a save in flight, then content kept nowhere (the account
@@ -159,8 +188,9 @@ export function codeDraftSyncStatus({
 }
 
 export type CodeDraftSyncState = {
-  // The last version the server confirmed.
+  // The last version the server confirmed, and its content when known.
   baseVersion: number;
+  confirmed: CodeDraftContent | null;
   saving: boolean;
   // The server's draft while the conflict view is open.
   conflict: CodeDraft | null;
@@ -188,6 +218,7 @@ export function sameCodeDraftSyncState(
   if (!a || !b) return false;
   return (
     a.baseVersion === b.baseVersion &&
+    a.confirmed === b.confirmed &&
     a.saving === b.saving &&
     a.conflict === b.conflict &&
     a.mine === b.mine &&
@@ -547,6 +578,7 @@ export function createCodeDraftSync({
     state(): CodeDraftSyncState {
       return {
         baseVersion: base,
+        confirmed: known,
         saving,
         conflict,
         mine,

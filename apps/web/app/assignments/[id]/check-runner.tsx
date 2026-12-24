@@ -47,8 +47,10 @@ import {
   codeDraftHasContent,
   codeDraftKeepLocal,
   codeDraftRestore,
+  codeDraftStartCopy,
   codeDraftSyncStatus,
   codeDraftSyncText,
+  codeDraftUnsynced,
   createCodeDraftSync,
   sameCodeDraftSyncState,
   type CodeDraftContent,
@@ -335,6 +337,8 @@ export function CheckRunner({
     initialDraftStatus(editorScope),
   );
   const edited = React.useRef(false);
+  // The fields as of the last edit, for a sync that starts after it.
+  const fields = React.useRef<CodeDraftContent>({ html: '', css: '' });
   const sync = React.useRef<CodeDraftSync | null>(null);
   const [synced, setSynced] = React.useState<CodeDraftSyncState | null>(null);
   // The fields were filled from the account; shown until the next edit.
@@ -662,11 +666,17 @@ export function CheckRunner({
           css: local.css,
           writeId: local.writeId,
         };
+      // Edits made before this start are what the sync reconciles, never
+      // left out of it: the stored copy may not hold them yet (#125).
+      const copy = codeDraftStartCopy(
+        local,
+        edited.current ? fields.current : null,
+      );
       const save = actions.saveDraft;
       const created = createCodeDraftSync({
         baseVersion: server ? server.version : (local?.baseVersion ?? 0),
         confirmed: server,
-        content: !server && local ? local : null,
+        content: !server && copy ? copy : null,
         save: (body) =>
           save
             ? save(assignmentKey, editorScope, body)
@@ -678,35 +688,35 @@ export function CheckRunner({
       });
       sync.current = created;
       if (!server) {
-        if (local) fill(local);
+        if (copy) fill(copy);
         // Another account signed in before the load: stop now and keep
         // the local copy. Otherwise, with a local copy in the fields, read
         // the account again a few times, then reconcile as on a load.
         if (otherAccount) created.stopForOtherAccount();
-        else if (local) created.recover();
+        else if (copy) created.recover();
         showSync(created.state());
         return;
       }
-      switch (codeDraftRestore(local, server)) {
+      switch (codeDraftRestore(copy, server)) {
         case 'server':
           fill(server);
           setRestored(true);
           break;
         case 'clear':
-          removeLocal(local!);
+          removeLocal(copy!);
           fill(server);
           if (codeDraftHasContent(server)) setRestored(true);
           break;
         case 'sync':
           // Saved after the usual pause; a remount before then (React's
           // development double effects) cancels it, so it is sent once.
-          fill(local!);
-          created.edit(local!);
+          fill(copy!);
+          created.edit(copy!);
           break;
         case 'conflict':
           // The sync keeps the local copy as "This device" beside the view.
-          fill(local!);
-          created.edit(local!);
+          fill(copy!);
+          created.edit(copy!);
           created.openConflict(server);
           break;
       }
@@ -744,6 +754,7 @@ export function CheckRunner({
     }
     // A JS exercise keeps its script with the HTML and CSS (#125).
     const content = isJs ? { html, css, script } : { html, css };
+    fields.current = content;
     const current = sync.current;
     if (!current) {
       writer.schedule(draftKey, content);
@@ -828,13 +839,17 @@ export function CheckRunner({
   // after a failed one, unsent content gets the unsaved warning instead.
   // Another account: "Reload", or "copy your changes first" when the latest
   // content has neither a local copy nor an account save.
+  // "Saved" needs the server to have confirmed exactly what the fields hold,
+  // not only a sync with nothing left to send (#125).
+  const typed = isJs ? { html, css, script } : { html, css };
+  const unsynced = synced ? codeDraftUnsynced(synced, typed) : touched;
   const syncStatus: CodeDraftSyncStatus | null =
     scopeMoved || synced?.accountChanged
       ? codeDraftSyncStatus({
           accountChanged: true,
           conflict: false,
           syncing: false,
-          unsynced: synced ? synced.unsynced : touched,
+          unsynced,
           localFailed: draft === 'unsaved',
           html,
           css,
@@ -842,19 +857,14 @@ export function CheckRunner({
         })
       : !synced
         ? null
-        : restored && !synced.unsynced && !conflict
+        : restored && !unsynced && !conflict
           ? 'restored'
-          : !touched &&
-              !synced.unsynced &&
-              !conflict &&
-              !html &&
-              !css &&
-              !script
+          : !touched && !unsynced && !conflict && !html && !css && !script
             ? null
             : codeDraftSyncStatus({
                 conflict: conflict !== null,
                 syncing: synced.saving,
-                unsynced: synced.unsynced,
+                unsynced,
                 localFailed: draft === 'unsaved',
                 html,
                 css,

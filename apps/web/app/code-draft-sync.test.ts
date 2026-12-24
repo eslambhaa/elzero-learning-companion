@@ -1247,6 +1247,7 @@ test('R2 C: the sync state compares equal when nothing visible changed', () => {
   const draft = serverDraft('x', '', 1);
   const state = {
     baseVersion: 1,
+    confirmed: null,
     saving: false,
     conflict: draft,
     mine: null,
@@ -1260,6 +1261,7 @@ test('R2 C: the sync state compares equal when nothing visible changed', () => {
   assert.equal(sameCodeDraftSyncState(state, null), false);
   for (const change of [
     { baseVersion: 2 },
+    { confirmed: { html: 'x', css: '' } },
     { saving: true },
     { conflict: null },
     { unsynced: false },
@@ -1993,7 +1995,7 @@ test('R3 7: the page retries the load only when a local copy filled the fields',
   const runner = runnerTsx();
   assert.match(
     runner,
-    /if \(otherAccount\) created\.stopForOtherAccount\(\);\s*else if \(local\) created\.recover\(\);/,
+    /if \(otherAccount\) created\.stopForOtherAccount\(\);\s*else if \(copy\) created\.recover\(\);/,
   );
   assert.match(runner, /\s+load,\n\s+removeLocal,/);
 });
@@ -2162,7 +2164,11 @@ test('R4 2: another account with nothing kept says to copy the changes before re
   const runner = runnerTsx();
   assert.match(
     runner,
-    /accountChanged: true,\s*conflict: false,\s*syncing: false,\s*unsynced: synced \? synced\.unsynced : touched,\s*localFailed: draft === 'unsaved',/,
+    /accountChanged: true,\s*conflict: false,\s*syncing: false,\s*unsynced,\s*localFailed: draft === 'unsaved',/,
+  );
+  assert.match(
+    runner,
+    /const unsynced = synced \? codeDraftUnsynced\(synced, typed\) : touched;/,
   );
   const red = cssRules().find(({ selector }) =>
     selector.includes("[data-state='accountChangedUnsaved']"),
