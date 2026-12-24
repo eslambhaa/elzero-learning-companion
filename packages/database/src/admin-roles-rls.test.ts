@@ -165,12 +165,13 @@ test('AC1: journal has idx 25 / 0025_admin_roles as the last entry, after 0024_c
     41: '0041_code_drafts_script',
     42: '0042_assignment_results',
     43: '0043_public_sequence_grants',
+    44: '0044_code_submissions',
   };
   assert.ok(
     journal.entries
       .filter((e) => e.idx > 25)
       .every((e) => later[e.idx] === e.tag),
-    'only 0026_review_queue, 0027_admin_actions, 0028_notifications, 0029_analytics, 0030_audit_uuid_ids, 0031_idempotency_key_retention, 0032_code_drafts, 0033_certificate_public_links, 0034_lesson_read_ids, 0035_content_removal, 0036_assignment_review, 0037_friend_challenges, 0038_planner_schedule, 0039_project_showcase, 0040_placement_practical, 0041_code_drafts_script, 0042_assignment_results and 0043_public_sequence_grants after 0025',
+    'only 0026_review_queue, 0027_admin_actions, 0028_notifications, 0029_analytics, 0030_audit_uuid_ids, 0031_idempotency_key_retention, 0032_code_drafts, 0033_certificate_public_links, 0034_lesson_read_ids, 0035_content_removal, 0036_assignment_review, 0037_friend_challenges, 0038_planner_schedule, 0039_project_showcase, 0040_placement_practical, 0041_code_drafts_script, 0042_assignment_results, 0043_public_sequence_grants and 0044_code_submissions after 0025',
   );
   assert.equal(
     journal.entries.filter((e) => e.idx === 25).length,

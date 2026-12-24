@@ -41,6 +41,7 @@ const allowed: Record<number, string> = {
   41: '0041_code_drafts_script',
   42: '0042_assignment_results',
   43: '0043_public_sequence_grants',
+  44: '0044_code_submissions',
 };
 const roles = ['anon', 'authenticated', 'service_role', 'elzero_api'] as const;
 const replaced = 'manual_review_private.reviewer_review(uuid, uuid)';
@@ -202,7 +203,7 @@ after(() => database?.close());
 
 // --- journal and file ---------------------------------------------------------------
 
-test(`AC8: journal has ${tag} once, idx ${idx}, when ${when}, with breakpoints, followed only by 0043_public_sequence_grants`, () => {
+test(`AC8: journal has ${tag} once, idx ${idx}, when ${when}, with breakpoints, followed only by 0043_public_sequence_grants and 0044_code_submissions`, () => {
   const entries = journal();
   const mine = entries.filter((e) => e.tag === tag);
   assert.equal(mine.length, 1);
@@ -213,7 +214,7 @@ test(`AC8: journal has ${tag} once, idx ${idx}, when ${when}, with breakpoints, 
   assert.equal(entry.breakpoints, true);
   assert.ok(
     entries.filter((e) => e.idx > idx).every((e) => allowed[e.idx] === e.tag),
-    'only 0043_public_sequence_grants follows 0042',
+    'only 0043_public_sequence_grants and 0044_code_submissions follow 0042',
   );
   for (const e of entries)
     if (allowed[e.idx] !== undefined)
