@@ -74,7 +74,19 @@ export const reviewerWorkSchema = z
     review: manualReviewReviewerSchema,
     assignment: queueAssignmentSchema
       .extend({
-        githubUrl: z.string().url(),
+        // A code submission (on-platform task) has no link and carries the
+        // learner's code, read-only for the reviewer; a link submission has
+        // a link and no code.
+        githubUrl: z.string().url().nullable(),
+        code: z
+          .object({
+            html: z.string().max(50000),
+            css: z.string().max(50000),
+            script: z.string().max(50000),
+          })
+          .strict()
+          .nullable()
+          .optional(),
         submittedAt: z.string().datetime(),
       })
       .strict(),

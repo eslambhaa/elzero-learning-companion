@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { assignmentResultsSchema } from './assignment-results.js';
+import { codeDraftFieldSchema } from './code-drafts.js';
 import { contentKeySchema, contentTitleSchema } from './content-registry.js';
 
 export const assignmentKeySchema = contentKeySchema;
@@ -63,30 +64,61 @@ export const githubRepositoryUrlSchema = z
     return normalized;
   });
 
-export const submissionCreateSchema = z
+// The code a learner submits from the in-app editor (on-platform tasks):
+// inert text, stored and returned, never run on the server. The same limits
+// as a code draft (#126).
+export const submissionCodeSchema = z
   .object({
-    assignmentKey: assignmentKeySchema,
-    githubUrl: githubRepositoryUrlSchema,
+    html: codeDraftFieldSchema,
+    css: codeDraftFieldSchema,
+    script: codeDraftFieldSchema,
   })
   .strict();
+export type SubmissionCode = z.infer<typeof submissionCodeSchema>;
+
+// A submission is a GitHub link or the code written on the platform (one or
+// the other, never both).
+export const submissionCreateSchema = z.union([
+  z
+    .object({
+      assignmentKey: assignmentKeySchema,
+      githubUrl: githubRepositoryUrlSchema,
+    })
+    .strict(),
+  z
+    .object({
+      assignmentKey: assignmentKeySchema,
+      code: submissionCodeSchema,
+    })
+    .strict(),
+]);
 export type SubmissionCreate = z.infer<typeof submissionCreateSchema>;
 
-// A submission is a learner's link that nobody has reviewed; a response
-// claiming any other state is invalid.
+// A submission is a learner's link or code that nobody has reviewed; a
+// response claiming any other state is invalid. A code submission has no
+// link (githubUrl null); a link submission always has one.
 export const submissionSchema = z
   .object({
     id: submissionIdSchema,
     assignmentKey: assignmentKeySchema,
     status: z.literal('submitted'),
-    evidenceSource: z.literal('github_url'),
+    evidenceSource: z.enum(['github_url', 'code']),
     verificationStatus: z.literal('unverified'),
     githubUrl: z
       .string()
       .max(500)
-      .refine((value) => normalizeGithubRepositoryUrl(value) === value),
+      .refine((value) => normalizeGithubRepositoryUrl(value) === value)
+      .nullable(),
     submittedAt: z.string().datetime(),
   })
-  .strict();
+  .strict()
+  .refine(
+    (value) =>
+      value.evidenceSource === 'code'
+        ? value.githubUrl === null
+        : value.githubUrl !== null,
+    'A link submission has a link; a code submission has none',
+  );
 export type Submission = z.infer<typeof submissionSchema>;
 export const submissionResponseSchema = z
   .object({ submission: submissionSchema })

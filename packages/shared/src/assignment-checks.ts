@@ -15,6 +15,11 @@
 // - css-rule-count: min (the learner's stylesheet has at least min rules).
 // - css-property: property, value? (a style rule, also inside @media or
 //   @supports, declares the property; with value, the normalized value).
+// - attribute-value: tag, attribute, value, min? (at least min, default 1,
+//   tag elements have the attribute with this value, compared trimmed,
+//   lowercased and with runs of spaces as one; on-platform tasks).
+// - comment-count: min, max? (the number of HTML comments in the page is in
+//   [min, max]; on-platform tasks).
 //
 // JavaScript kinds (#125, format 'js'). The learner's JS runs only in a Web
 // Worker inside the sandboxed check frame (apps/web/app/js-check.ts); the
@@ -54,6 +59,7 @@
 // An assignment without a definition uses the generic criteria.
 import { z } from 'zod';
 import { contentKeySchema } from './content-registry.js';
+import { htmlAssignmentCheckDefinitions } from './html-assignment-checks.js';
 
 const name = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
 const tagSchema = z.string().min(1).max(30).regex(name);
@@ -160,6 +166,12 @@ function refineCount(
   check: { kind: string; min?: number; max?: number },
   ctx: z.RefinementCtx,
 ) {
+  if (
+    check.kind === 'comment-count' &&
+    check.max !== undefined &&
+    (check.min ?? 0) > check.max
+  )
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'min > max' });
   if (check.kind !== 'element-count') return;
   if (check.min === undefined && check.max === undefined)
     ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Needs min or max' });
@@ -193,6 +205,22 @@ const checkKindSchema = z.discriminatedUnion('kind', [
   elementTextSchema,
   attributeCheckSchema,
   anyElementSchema,
+  z
+    .object({
+      kind: z.literal('attribute-value'),
+      tag: tagSchema,
+      attribute: attributeSchema,
+      value: cssValueSchema,
+      min: z.number().int().min(1).max(100).optional(),
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal('comment-count'),
+      min: countSchema,
+      max: countSchema.optional(),
+    })
+    .strict(),
   z
     .object({
       kind: z.literal('css-rule-count'),
@@ -458,6 +486,10 @@ export const assignmentCheckCatalog: AssignmentCheckCatalog =
           },
         ],
       },
+      // On-platform exercises of the HTML course, one per assignment slot,
+      // our own words (html-assignment-checks.ts; tasks in
+      // assignment-tasks.ts). Pending the owner's content review.
+      ...htmlAssignmentCheckDefinitions,
       // #125 125a: three sample JavaScript definitions, our own words (no
       // Elzero task text, #9 rights rule). Pending the owner's content
       // review, like the #109 definitions.

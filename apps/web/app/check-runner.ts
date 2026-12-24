@@ -34,7 +34,8 @@ export const contentBytes = (html: string, css: string, script = '') =>
 // Runs inside the iframe after the learner's markup is parsed. One fixed
 // interpreter for the closed set of check kinds (#109): the criteria are
 // data, read from the JSON literal at the end, never code. It reads the DOM
-// through getElementsByTagName, attributes, textContent and the CSSOM only,
+// through getElementsByTagName, attributes, textContent, childNodes (to count
+// comments) and the CSSOM only,
 // builds no selector and writes no markup, and posts { id, passed } per
 // criterion, in criteria order, to the parent.
 const interpreterScript = `(function (criteria) {
@@ -72,6 +73,26 @@ const interpreterScript = `(function (criteria) {
     }
     return !!c.every;
   }
+  function attributeValue(c) {
+    var els = tags(d, c.tag);
+    var need = typeof c.min === 'number' ? c.min : 1;
+    var n = 0;
+    for (var i = 0; i < els.length; i++)
+      if (els[i].hasAttribute(c.attribute) &&
+        norm(els[i].getAttribute(c.attribute)) === norm(c.value)) n++;
+    return n >= need;
+  }
+  function comments(node, depth) {
+    var n = 0;
+    var kids = node.childNodes || [];
+    for (var i = 0; i < kids.length; i++) {
+      var k = kids[i];
+      if (k && k.nodeType === 8) n++;
+      else if (k && k.nodeType === 1 && depth < 200) n += comments(k, depth + 1);
+    }
+    return n;
+  }
+  function commentCount(c) { return inRange(comments(d, 0), c); }
   function anyElement(c) {
     for (var i = 0; i < c.tags.length; i++)
       if (tags(d, c.tags[i]).length > 0) return true;
@@ -113,6 +134,8 @@ const interpreterScript = `(function (criteria) {
       case 'element-text': return elementText(c);
       case 'attribute': return attribute(c);
       case 'any-element': return anyElement(c);
+      case 'attribute-value': return attributeValue(c);
+      case 'comment-count': return commentCount(c);
       case 'css-rule-count': return cssRuleCount(c);
       case 'css-property': return cssProperty(c);
       default: return false;
