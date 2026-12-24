@@ -563,7 +563,7 @@ export const pagesWake = {
     // #41 (the Reactjs playlist in lesson-videos.ts and its lesson test)
     // re-taken for 0044 (code submissions)
     '../../api/':
-      '53deeccb5a3bd2f5133aceaf79cd15a18a6135e4d768cc068eb107ceae659913',
+      'ccf06ae07911ab1942876ff28f6ab7ef74a84906eca0644afdd5a49965931a0c',
     './dashboard/':
       '9a27a2ae201c54854e3af981780b245bd3fbc9d536e726c57dccbc8b3bfa4c87',
     './profile/':
@@ -594,7 +594,7 @@ export const pagesWake = {
   // for #125 round 2 (check-runner.tsx, code-draft-sync.ts, code-editor.ts:
   // typed fields start on version 0, 'clear' drops the replaced copy)
   // re-taken for 0044 (code submissions)
-  webTree: '1961b31dd05c106ad38ec51e162e5db5031d94df4e69921c9d1d6431f05d8dbb',
+  webTree: 'd89f53fb8c2b1cd2a7cfd9648c91265115358df30877015bffaf36c68157d510',
 } as const;
 
 /** planner-view.test.ts */
