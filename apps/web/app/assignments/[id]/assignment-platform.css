@@ -58,3 +58,8 @@
 .check-runner-saved {
   font-weight: 600;
 }
+/* The editor now shows before any submission (0044): its Run and Submit
+   code buttons keep the 44 px phone target of the page's other buttons. */
+.assignment-page .check-runner-controls .ui-button {
+  min-block-size: 2.75rem;
+}
