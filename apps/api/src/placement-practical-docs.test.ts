@@ -63,7 +63,7 @@ test('AC26: docs/environments.md has a "Placement practical migration" section a
     migrations.every(
       ([line, i]) =>
         i <= mine ||
-        /code drafts script|assignment results|public sequence grants/i.test(
+        /code drafts script|assignment results|public sequence grants|code submissions/i.test(
           line,
         ),
     ),

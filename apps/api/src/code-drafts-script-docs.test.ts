@@ -49,7 +49,7 @@ test('AC12: docs/environments.md has a "Code drafts script migration" section, t
   assert.ok(
     migrations.every(
       ([line, i]) =>
-        i <= mine || /assignment results|public sequence grants/i.test(line),
+        i <= mine || /assignment results|public sequence grants|code submissions/i.test(line),
     ),
     'the last migration section (0042 and 0043 may follow)',
   );

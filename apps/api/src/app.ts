@@ -69,8 +69,9 @@ import {
   releaseComparisonQuerySchema,
   releaseComparisonResponseSchema,
   roadmapTrackKeySchema,
-  submissionCreateSchema,
+  submissionCreateSchemaFor,
   submissionResponseSchema,
+  taskFor,
   type AssignmentResults,
 } from '@elzero/shared';
 import { registerContentAdmin } from './content-admin.js';
@@ -1305,7 +1306,8 @@ export function createApp({
           );
         }
       });
-      // A submitted, unverified GitHub link for the verified token's user,
+      // A submitted, unverified GitHub link or on-platform code (0044) for
+      // the verified token's user,
       // recorded unless the server finds the assignment's stage locked.
       const submissionFailed = (
         request: FastifyRequest,
@@ -1352,7 +1354,9 @@ export function createApp({
           const key = idempotencyKeySchema.safeParse(
             request.headers['idempotency-key'],
           );
-          const body = submissionCreateSchema.safeParse(request.body);
+          const body = submissionCreateSchemaFor(request.body).safeParse(
+            request.body,
+          );
           if (!key.success || !body.success)
             return problem(
               request,
@@ -1371,11 +1375,29 @@ export function createApp({
           try {
             const userId = request.userId;
             if (!userId) throw new Error('Unauthenticated submission request.');
-            const result = await assignments.submit(
-              userId,
-              body.data,
-              key.data,
-            );
+            // A link, or the code of an on-platform task (0044). Code is
+            // taken only for an assignment that has a task here; it is
+            // stored as inert text and never run by the API.
+            let result;
+            if ('code' in body.data) {
+              if (!taskFor(body.data.assignmentKey))
+                return problem(
+                  request,
+                  reply,
+                  400,
+                  'invalid_request',
+                  'The request is invalid.',
+                  [{ path: 'body.code', code: 'not_on_platform' }],
+                );
+              if (!assignments.submitCode)
+                return submissionsUnavailable(request, reply);
+              result = await assignments.submitCode(
+                userId,
+                body.data,
+                key.data,
+              );
+            } else
+              result = await assignments.submit(userId, body.data, key.data);
             switch (result.outcome) {
               case 'not_found':
                 return problem(

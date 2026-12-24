@@ -77,21 +77,29 @@ export const submissionCodeSchema = z
 export type SubmissionCode = z.infer<typeof submissionCodeSchema>;
 
 // A submission is a GitHub link or the code written on the platform (one or
-// the other, never both).
+// the other, never both). A body with a `code` key is read as code, any
+// other as a link, so a validation error names the field that is wrong.
+export const submissionLinkCreateSchema = z
+  .object({
+    assignmentKey: assignmentKeySchema,
+    githubUrl: githubRepositoryUrlSchema,
+  })
+  .strict();
+export const submissionCodeCreateSchema = z
+  .object({
+    assignmentKey: assignmentKeySchema,
+    code: submissionCodeSchema,
+  })
+  .strict();
 export const submissionCreateSchema = z.union([
-  z
-    .object({
-      assignmentKey: assignmentKeySchema,
-      githubUrl: githubRepositoryUrlSchema,
-    })
-    .strict(),
-  z
-    .object({
-      assignmentKey: assignmentKeySchema,
-      code: submissionCodeSchema,
-    })
-    .strict(),
+  submissionLinkCreateSchema,
+  submissionCodeCreateSchema,
 ]);
+export function submissionCreateSchemaFor(body: unknown) {
+  return body !== null && typeof body === 'object' && 'code' in body
+    ? submissionCodeCreateSchema
+    : submissionLinkCreateSchema;
+}
 export type SubmissionCreate = z.infer<typeof submissionCreateSchema>;
 
 // A submission is a learner's link or code that nobody has reviewed; a
