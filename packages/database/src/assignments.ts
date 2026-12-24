@@ -1,4 +1,8 @@
-import { normalizeGithubRepositoryUrl } from '@elzero/shared';
+import {
+  normalizeGithubRepositoryUrl,
+  submissionCodeSchema,
+  type SubmissionCode,
+} from '@elzero/shared';
 import { sql } from 'drizzle-orm';
 import { readAssignmentResults } from './assignment-results.js';
 import type { Database, UserTransaction } from './index.js';
@@ -9,9 +13,10 @@ export type AssignmentSubmission = {
   id: string;
   assignmentKey: string;
   status: 'submitted';
-  evidenceSource: 'github_url';
+  // 'code' (0044): written in the in-app editor; it has no link.
+  evidenceSource: 'github_url' | 'code';
   verificationStatus: 'unverified';
-  githubUrl: string;
+  githubUrl: string | null;
   submittedAt: Date;
 };
 export type AssignmentRead = {
@@ -71,9 +76,13 @@ function isAssignmentKey(value: unknown): value is string {
 }
 
 function submission(stored: StoredSubmission): AssignmentSubmission {
+  const linked =
+    stored.evidenceSource === 'github_url' &&
+    typeof stored.githubUrl === 'string';
+  const coded = stored.evidenceSource === 'code' && stored.githubUrl === null;
   if (
     stored.status !== 'submitted' ||
-    stored.evidenceSource !== 'github_url' ||
+    !(linked || coded) ||
     stored.verificationStatus !== 'unverified'
   )
     throw new Error('Unexpected assignment submission record.');
@@ -135,11 +144,24 @@ async function resolveAssignment(
 // therefore run before the outcome check, so that this race is retried
 // instead of telling the learner the assignment does not exist. Any mismatch
 // throws the attempt away.
+// The write is the link (record_submission) or the code (submit_code, 0044).
+type Evidence = { githubUrl: string } | { code: SubmissionCode };
+function recordStatement(
+  userId: string,
+  assignmentKey: string,
+  evidence: Evidence,
+  idempotencyKey: string,
+) {
+  if ('githubUrl' in evidence)
+    return sql`assignment_private.record_submission(${userId}::uuid, ${assignmentKey}, ${evidence.githubUrl}, ${idempotencyKey}) as result`;
+  const { html, css, script } = evidence.code;
+  return sql`assignment_private.submit_code(${userId}::uuid, ${assignmentKey}, ${html}, ${css}, ${script}, ${idempotencyKey}) as result`;
+}
 async function recordChecked(
   tx: UserTransaction,
   userId: string,
   assignmentKey: string,
-  githubUrl: string,
+  evidence: Evidence,
   idempotencyKey: string,
 ): Promise<SubmissionResult> {
   const checked = await resolveAssignment(tx, assignmentKey);
@@ -154,9 +176,7 @@ async function recordChecked(
 
   const [row] = await tx
     .select({ result: sql<Recorded>`result` })
-    .from(
-      sql`assignment_private.record_submission(${userId}::uuid, ${assignmentKey}, ${githubUrl}, ${idempotencyKey}) as result`,
-    );
+    .from(recordStatement(userId, assignmentKey, evidence, idempotencyKey));
   const recorded = row?.result;
   if (!recorded) throw new Error('Submission was not recorded.');
   const current = await resolveAssignment(tx, assignmentKey);
@@ -177,6 +197,38 @@ async function recordChecked(
 }
 
 export function createAssignmentStore(db: Database) {
+  // Checks the stage and records the link or code. It is refused only when
+  // the stage is locked, as lessons (#81b), and awards no XP, streak or
+  // stage outcome.
+  async function record(
+    userId: string,
+    assignmentKey: unknown,
+    evidence: Evidence,
+    idempotencyKey: string,
+  ): Promise<SubmissionResult> {
+    checkUser(userId);
+    if (typeof idempotencyKey !== 'string' || !key.test(idempotencyKey))
+      throw new Error('Invalid idempotency key.');
+    if (!isAssignmentKey(assignmentKey)) return { outcome: 'not_found' };
+    // A release published between the stage check and the record rolls the
+    // attempt back; the retry checks the stage of the new version.
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        // The second lookup needs a fresh snapshot per statement.
+        return await db.transaction(
+          (tx) =>
+            recordChecked(tx, userId, assignmentKey, evidence, idempotencyKey),
+          { isolationLevel: 'read committed' },
+        );
+      } catch (error) {
+        if (!(error instanceof VersionChanged)) throw error;
+        if (attempt === 2)
+          throw new Error(
+            'The published version changed during the submission.',
+          );
+      }
+    }
+  }
   return {
     // The server must supply the verified learner identity. The assignment is
     // read as the API role; the stage gate runs as that learner. Only a
@@ -230,33 +282,27 @@ export function createAssignmentStore(db: Database) {
           ? normalizeGithubRepositoryUrl(input.githubUrl)
           : null;
       if (githubUrl === null) throw new Error('Invalid GitHub URL.');
-      if (!isAssignmentKey(input.assignmentKey))
-        return { outcome: 'not_found' };
-      const assignmentKey = input.assignmentKey;
-      // A release published between the stage check and the record rolls the
-      // attempt back; the retry checks the stage of the new version.
-      for (let attempt = 1; ; attempt += 1) {
-        try {
-          // The second lookup needs a fresh snapshot per statement.
-          return await db.transaction(
-            (tx) =>
-              recordChecked(
-                tx,
-                userId,
-                assignmentKey,
-                githubUrl,
-                idempotencyKey,
-              ),
-            { isolationLevel: 'read committed' },
-          );
-        } catch (error) {
-          if (!(error instanceof VersionChanged)) throw error;
-          if (attempt === 2)
-            throw new Error(
-              'The published version changed during the submission.',
-            );
-        }
-      }
+      return record(userId, input.assignmentKey, { githubUrl }, idempotencyKey);
+    },
+    // Records the code written in the in-app editor as a submitted,
+    // unverified submission (0044), with the same stage rule, review and
+    // replay as a link. The code is inert text: stored, never run here.
+    async submitCode(
+      userId: string,
+      input: { assignmentKey: string; code: SubmissionCode },
+      idempotencyKey: string,
+    ): Promise<SubmissionResult> {
+      checkUser(userId);
+      if (typeof idempotencyKey !== 'string' || !key.test(idempotencyKey))
+        throw new Error('Invalid idempotency key.');
+      const code = submissionCodeSchema.safeParse(input.code);
+      if (!code.success) throw new Error('Invalid submission code.');
+      return record(
+        userId,
+        input.assignmentKey,
+        { code: code.data },
+        idempotencyKey,
+      );
     },
     // Returns the submission only to its owner, including for archived versions.
     async getSubmission(
@@ -284,9 +330,13 @@ export function createAssignmentStore(db: Database) {
   };
 }
 // results is optional for stores that predate it (#41 41b): the API then
-// answers without results, as an older API does.
+// answers without results, as an older API does. submitCode (0044) is
+// optional the same way: without it the API refuses code submissions as
+// unavailable.
 export type AssignmentStore = Omit<
   ReturnType<typeof createAssignmentStore>,
-  'results'
+  'results' | 'submitCode'
 > &
-  Partial<Pick<ReturnType<typeof createAssignmentStore>, 'results'>>;
+  Partial<
+    Pick<ReturnType<typeof createAssignmentStore>, 'results' | 'submitCode'>
+  >;

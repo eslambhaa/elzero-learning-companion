@@ -81,6 +81,7 @@ import {
 } from '../../react-check';
 import { JsCaseReason } from '../../js-case-reason';
 import type { Locale } from '../../preferences';
+import { keepSubmissionKey, type CodeSubmitResult } from './assignment-copy';
 import { CodeEditorField } from './code-editor';
 
 // The server actions in ./actions, passed down by the page. The draft
@@ -99,7 +100,13 @@ export type CheckActions = {
     expectedUserId: unknown,
     body: unknown,
   ) => Promise<CodeDraftResult>;
+  // An on-platform task (0044): submits the editor's code (already bound to
+  // the assignment) with an idempotency key.
+  submitCode?: (code: unknown, key: unknown) => Promise<CodeSubmitResult>;
 };
+
+// The starter code an on-platform task opens with (0044).
+export type CheckStarter = { html: string; css: string; script: string };
 
 const text = {
   en: {
@@ -137,7 +144,26 @@ const text = {
         'Could not reach the check service. Check your connection, then try again.',
       failed: 'Something went wrong. Try again.',
     },
-    noSubmission: 'Submit this assignment first, then open its check.',
+    localNote: 'Run checks your code here, in your browser, and saves nothing.',
+    submitNote: 'Submit code saves it as your submission.',
+    localTimeout: 'The check could not finish. Run it again.',
+    submitCode: 'Submit code',
+    submitting: 'Submitting…',
+    submitted: 'Your code was saved as an unverified submission.',
+    submitErrors: {
+      unauthenticated: 'Your session ended. Sign in, then try again.',
+      invalid:
+        'This code could not be submitted. Check its size, then try again.',
+      locked: 'Complete the earlier stages first. Your code was not saved.',
+      accessUnknown:
+        'This stage cannot take your code right now. Your code was not saved.',
+      notFound: 'This assignment was not found. Your code was not saved.',
+      conflict: 'The code could not be saved. Submit it again.',
+      rateLimited: 'Too many submissions for now. Try again later.',
+      unavailable:
+        'Could not reach the service. Check your connection, then try again. Your code is not saved yet.',
+      failed: 'Something went wrong. Your code is not saved yet. Try again.',
+    },
   },
   ar: {
     title: 'الفحص التلقائي',
@@ -174,9 +200,32 @@ const text = {
         'تعذّر الوصول إلى خدمة الفحص. تحقّق من اتصالك ثم حاول مرة أخرى.',
       failed: 'حدث خطأ ما. حاول مرة أخرى.',
     },
-    noSubmission: 'سلّم هذا التكليف أولًا، ثم افتح الفحص الخاص به.',
+    localNote: 'زر التشغيل يفحص كودك هنا في متصفحك ولا يحفظ شيئًا.',
+    submitNote: 'زر تسليم الكود يحفظه كتسليم لك.',
+    localTimeout: 'تعذّر إكمال الفحص. شغّله مرة أخرى.',
+    submitCode: 'تسليم الكود',
+    submitting: 'جارٍ التسليم…',
+    submitted: 'حُفظ كودك كتسليم غير موثّق.',
+    submitErrors: {
+      unauthenticated: 'انتهت جلستك. سجّل الدخول ثم أعد المحاولة.',
+      invalid: 'تعذّر تسليم هذا الكود. تحقّق من حجمه ثم أعد المحاولة.',
+      locked: 'أكمل المراحل السابقة أولًا. لم يُحفظ كودك.',
+      accessUnknown: 'لا تستقبل هذه المرحلة كودك الآن. لم يُحفظ كودك.',
+      notFound: 'لم يُعثر على هذا التكليف. لم يُحفظ كودك.',
+      conflict: 'تعذّر حفظ الكود. سلّمه مرة أخرى.',
+      rateLimited: 'عدد التسليمات كبير الآن. حاول لاحقًا.',
+      unavailable:
+        'تعذّر الوصول إلى الخدمة. تحقّق من اتصالك ثم حاول مرة أخرى. لم يُحفظ كودك بعد.',
+      failed: 'حدث خطأ ما. لم يُحفظ كودك بعد. حاول مرة أخرى.',
+    },
   },
 };
+
+// The submit outcome before any submit, and after an edit (0044).
+const idleSubmit = { status: 'idle' } as const;
+
+// A run with no check job (0044): its id is made here, never by the server.
+const isLocalRun = (id: string) => id.startsWith('local-');
 
 // A finished check is never shown in a pass (success) style: it is
 // unverified feedback.
@@ -290,6 +339,7 @@ export function CheckRunner({
   assignmentKey,
   scope,
   draft: loadedDraft,
+  starter,
   actions,
 }: {
   locale: Locale;
@@ -298,6 +348,9 @@ export function CheckRunner({
   scope: string | null;
   // The learner's draft in their account, as the page loaded it (#126).
   draft?: CodeDraftResult;
+  // An on-platform task's starter (0044): the fields open with it until a
+  // draft is restored or the learner edits.
+  starter?: CheckStarter;
   actions: CheckActions;
 }) {
   const t = text[locale];
@@ -320,12 +373,29 @@ export function CheckRunner({
   const r = reactCheckText[locale];
   const scriptLabel = isReact ? r.script : j.script;
   const hintId = React.useId();
-  const [html, setHtml] = React.useState('');
-  const [css, setCss] = React.useState('');
+  const [html, setHtml] = React.useState(starter?.html ?? '');
+  const [css, setCss] = React.useState(starter?.css ?? '');
   // Empty for an HTML/CSS assignment.
-  const [script, setScript] = React.useState('');
+  const [script, setScript] = React.useState(starter?.script ?? '');
   // The preview follows the fields once typing pauses.
-  const [shown, setShown] = React.useState({ html: '', css: '' });
+  const [shown, setShown] = React.useState({
+    html: starter?.html ?? '',
+    css: starter?.css ?? '',
+  });
+  // An on-platform task (0044): Run checks locally only (no submission, no
+  // job), and Submit code saves the code, then records its check job.
+  const onPlatform = actions.submitCode !== undefined;
+  const [submitState, setSubmitState] = React.useState<
+    | { status: 'idle' | 'saving' | 'saved' }
+    | {
+        status: 'error';
+        error: Exclude<CodeSubmitResult, { ok: true }>['error'];
+      }
+  >({ status: 'idle' });
+  // The idempotency key of the last submit and the code it sent: a retry of
+  // a try that may have reached the API, with the same code, reuses it.
+  const submitKey = React.useRef<{ key: string; code: string } | null>(null);
+  const [localNotice, setLocalNotice] = React.useState(false);
   // The draft (#126) is kept in the learner's account. Until the server has
   // the latest content, a local copy is kept per learner and assignment.
   // The editor keeps the account it opened with (#126 round 4): the key,
@@ -413,10 +483,25 @@ export function CheckRunner({
   }, []);
 
   // Reports a finished run: the results, or an error (pending) without
-  // them. The server replaces each label with its own catalog text.
+  // them. The server replaces each label with its own catalog text. A local
+  // run (no job) only shows them.
   const finish = React.useCallback(
     (id: string, found: CheckResult[] | null) => {
       if (found) setResults(found);
+      if (isLocalRun(id)) {
+        setDoc(null);
+        runningJob.current = null;
+        setStored([]);
+        setLocalNotice(found === null);
+        setView(
+          found === null
+            ? 'idle'
+            : found.every((r) => r.passed)
+              ? 'passed'
+              : 'failed',
+        );
+        return;
+      }
       const reported = found?.map(({ id: key, passed }) => ({
         id: key,
         label: key,
@@ -494,6 +579,7 @@ export function CheckRunner({
     const timer = setTimeout(() => {
       window.removeEventListener('message', onMessage);
       if (runningJob.current !== id) return;
+      if (isLocalRun(id)) return finish(id, null);
       void safe.report(id, { outcome: 'error' }).then(settle);
     }, checkTimeoutMs);
     window.addEventListener('message', onMessage);
@@ -503,9 +589,16 @@ export function CheckRunner({
     };
   }, [doc, safe, settle, criteria, isJs, finish, finishJs]);
 
-  const run = async () => {
-    if (!submissionId || view === 'running' || view === 'needs_review') return;
+  // Runs the check. With no submission to report on, or for an on-platform
+  // task, it runs locally only: nothing is sent or stored (0044). Otherwise,
+  // and for a just submitted on-platform task (forSubmission), it records a
+  // check job as before.
+  const run = async (forSubmission?: string) => {
+    const target = forSubmission ?? (onPlatform ? null : submissionId);
+    if (view === 'running') return;
+    if (!forSubmission && target && view === 'needs_review') return;
     setError(null);
+    setLocalNotice(false);
     setResults(null);
     setStored([]);
     setJsResults(null);
@@ -517,6 +610,10 @@ export function CheckRunner({
       return;
     }
     setView('running');
+    if (!target) {
+      runningJob.current = `local-${newNonce()}`;
+      return startFrame(runningJob.current);
+    }
     // A pending job is retried; otherwise a new job is created.
     let id = jobId.current;
     let started: ApiCheckResult | null = null;
@@ -537,7 +634,7 @@ export function CheckRunner({
     }
     if (!id) {
       const created = await safe.start({
-        submissionId,
+        submissionId: target,
         contentBytes: contentBytes(html, css, script),
       });
       if (!created.ok) return settle(created);
@@ -547,6 +644,12 @@ export function CheckRunner({
     if (!started) return settle({ ok: false, error: 'failed' });
     if (!started.ok) return settle(started);
     runningJob.current = id;
+    return startFrame(id);
+  };
+
+  // Puts the run's check document in the frame (the code goes by
+  // postMessage for JS and React); the frame's answer settles it.
+  const startFrame = async (id: string) => {
     if (isReact) {
       // JSX to JS here, string to string; the frame gets only the harness,
       // the code and the runtime go by postMessage.
@@ -570,6 +673,36 @@ export function CheckRunner({
       runRuntime.current = undefined;
       setDoc(jsCheckDocument(newNonce()));
     } else setDoc(checkDocument(html, css, newNonce(), criteria));
+  };
+
+  // Saves the code as the submission of an on-platform task (0044), then
+  // records its check job (the same run, reported for the new submission).
+  const submit = async () => {
+    const send = actions.submitCode;
+    if (!send || view === 'running' || submitState.status === 'saving') return;
+    if (contentBytes(html, css, script) > gradingLimits.maxSubmissionBytes) {
+      setError('tooLarge');
+      return;
+    }
+    const code = { html, css, script: isJs ? script : '' };
+    const sent = JSON.stringify(code);
+    const last = submitKey.current;
+    const lastError = submitState.status === 'error' ? submitState.error : null;
+    if (!last || !keepSubmissionKey(lastError, last.code === sent))
+      submitKey.current = { key: crypto.randomUUID(), code: sent };
+    setSubmitState({ status: 'saving' });
+    const result = await settleAction<CodeSubmitResult>(
+      () => send(code, submitKey.current!.key),
+      { ok: false, error: 'unavailable' },
+    );
+    if (!result.ok) {
+      setSubmitState({ status: 'error', error: result.error });
+      return;
+    }
+    setSubmitState({ status: 'saved' });
+    // A new submission gets its own job.
+    jobId.current = null;
+    await run(result.submissionId);
   };
 
   React.useEffect(() => {
@@ -599,11 +732,9 @@ export function CheckRunner({
   // the account could not be read, the local copy fills the fields and saves
   // use its base version (fields typed first: version 0); the server's
   // version check keeps that safe.
-  // It runs once per editor, the first time a submission exists: a later
-  // submission (a new id after revalidation) keeps the same sync and its
-  // unsent content, so the effect depends on whether there is a
-  // submission, not on its id.
-  const hasSubmission = submissionId !== null;
+  // It runs once per editor: the editor shows without a submission (0044),
+  // and a later submission (a new id after revalidation) keeps the same sync
+  // and its unsent content.
   // A page render for another account than the editor opened with stops the
   // sync for good (it runs before the restore below, which then starts
   // stopped).
@@ -613,7 +744,7 @@ export function CheckRunner({
     sync.current?.stopForOtherAccount();
   }, [scopeMoved]);
   React.useEffect(() => {
-    if (!draftKey || !hasSubmission) return;
+    if (!draftKey) return;
     let live = true;
     // This tab is done with `done` (accepted by the server, or dropped for
     // the other device's): the local copy goes if it is this tab's record.
@@ -745,7 +876,7 @@ export function CheckRunner({
     };
     // Once per editor (see above); later loads would override the learner's
     // edits.
-  }, [draftKey, hasSubmission]);
+  }, [draftKey]);
 
   React.useEffect(() => {
     if (!draftKey || !edited.current) {
@@ -827,6 +958,8 @@ export function CheckRunner({
     edited.current = true;
     setTouched(true);
     setRestored(false);
+    // An edit makes the last submit outcome stale (a save in flight stays).
+    setSubmitState((prev) => (prev.status === 'saving' ? prev : idleSubmit));
     // The last run's rendered markup is no longer what the fields hold.
     setJsPreview(null);
     set(value);
@@ -842,6 +975,13 @@ export function CheckRunner({
   // "Saved" needs the server to have confirmed exactly what the fields hold,
   // not only a sync with nothing left to send (#125).
   const typed = isJs ? { html, css, script } : { html, css };
+  // The untouched starter of an on-platform task is not a draft: no status.
+  const atStarter =
+    !touched &&
+    starter !== undefined &&
+    html === starter.html &&
+    css === starter.css &&
+    (!isJs || script === starter.script);
   const unsynced = synced ? codeDraftUnsynced(synced, typed) : touched;
   const syncStatus: CodeDraftSyncStatus | null =
     scopeMoved || synced?.accountChanged
@@ -855,7 +995,7 @@ export function CheckRunner({
           css,
           script,
         })
-      : !synced
+      : !synced || (atStarter && !conflict)
         ? null
         : restored && !unsynced && !conflict
           ? 'restored'
@@ -888,14 +1028,6 @@ export function CheckRunner({
   // During a run the same frame shows the check document; it goes back to
   // the preview when the run settles.
   const frameDoc = doc ?? previewDoc;
-
-  if (!submissionId)
-    return (
-      <Card className="check-runner">
-        <h2>{t.title}</h2>
-        <p role="status">{t.noSubmission}</p>
-      </Card>
-    );
 
   // Why each JS case was not met, by id (text only): the sentence, and the
   // run's detail apart.
@@ -1036,16 +1168,44 @@ export function CheckRunner({
           )}
         </section>
       )}
+      {(onPlatform || !submissionId) && (
+        <p className="code-editor-hint">
+          {onPlatform ? `${t.localNote} ${t.submitNote}` : t.localNote}
+        </p>
+      )}
       <div className="check-runner-controls">
         <Button
           type="button"
+          variant={onPlatform ? 'tonal' : undefined}
           onClick={() => void run()}
-          aria-disabled={running || view === 'needs_review'}
+          aria-disabled={
+            running ||
+            (!onPlatform && submissionId !== null && view === 'needs_review')
+          }
         >
-          {view === 'pending' ? t.retry : t.run}
+          {view === 'pending' && !onPlatform ? t.retry : t.run}
         </Button>
+        {onPlatform && (
+          <Button
+            type="button"
+            onClick={() => void submit()}
+            aria-disabled={running || submitState.status === 'saving'}
+            aria-busy={submitState.status === 'saving' || undefined}
+          >
+            {submitState.status === 'saving' ? t.submitting : t.submitCode}
+          </Button>
+        )}
       </div>
       <div aria-live="polite">
+        {submitState.status === 'saved' && (
+          <p className="check-runner-saved">{t.submitted}</p>
+        )}
+        {submitState.status === 'error' && (
+          <p className="check-runner-error">
+            {t.submitErrors[submitState.error]}
+          </p>
+        )}
+        {localNotice && <p>{t.localTimeout}</p>}
         {error && <p className="check-runner-error">{t.errors[error]}</p>}
         {jsNotice && <p>{j[jsNotice]}</p>}
         {view === 'pending' && <p>{t.pendingHelp}</p>}

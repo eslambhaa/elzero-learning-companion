@@ -326,11 +326,15 @@ export const assignmentSubmissions = pgTable(
     contentItemId: uuid('content_item_id').notNull(),
     stageVersionId: uuid('stage_version_id').notNull(),
     status: text('status', { enum: ['submitted'] }).notNull(),
-    evidenceSource: text('evidence_source', { enum: ['github_url'] }).notNull(),
+    // 0044: 'code' for a submission written in the in-app editor, which has
+    // no link (github_url null) and a row in assignment_submission_code.
+    evidenceSource: text('evidence_source', {
+      enum: ['github_url', 'code'],
+    }).notNull(),
     verificationStatus: text('verification_status', {
       enum: ['unverified'],
     }).notNull(),
-    githubUrl: text('github_url').notNull(),
+    githubUrl: text('github_url'),
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()
       .defaultNow(),

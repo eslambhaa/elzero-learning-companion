@@ -59,7 +59,12 @@ type StoredQueue = {
 };
 type StoredWork = {
   review: Stored & { rubric_version_id?: string | null };
-  assignment: StoredAssignment & { githubUrl: string; submittedAt: string };
+  assignment: StoredAssignment & {
+    githubUrl: string | null;
+    submittedAt: string;
+    // 0044: the code of a code submission, else null (absent before 0044).
+    code?: { html: string; css: string; script: string } | null;
+  };
   rubric: { key: string; maxPoints: number; position: number }[];
   passThreshold: number;
   check: {
@@ -102,6 +107,7 @@ const workOf = (value: StoredWork): ReviewerWork => ({
   assignment: {
     ...assignment(value.assignment),
     githubUrl: value.assignment.githubUrl,
+    code: value.assignment.code ?? null,
     submittedAt: iso(value.assignment.submittedAt),
   },
   rubric: value.rubric.map(({ key, maxPoints, position }) => ({

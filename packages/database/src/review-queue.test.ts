@@ -794,6 +794,8 @@ test('AC9: reviewer_review gives the holder the review, assignment, rubric, thre
   assert.equal('user_id' in row, false, 'no learner id');
   const assignment = work.assignment as Json;
   assert.deepEqual(Object.keys(assignment).sort(), [
+    // 0044: the code of a code submission, null for a link.
+    'code',
     'githubUrl',
     'key',
     'submittedAt',
@@ -804,6 +806,7 @@ test('AC9: reviewer_review gives the holder the review, assignment, rubric, thre
   assert.equal(assignment.titleAr, 'صفحة شخصية');
   assert.equal(assignment.titleEn, 'Profile page');
   assert.equal(assignment.githubUrl, sub.githubUrl);
+  assert.equal(assignment.code, null);
   assert.ok(!Number.isNaN(time(assignment.submittedAt)));
   assert.deepEqual(work.rubric, rubricV1);
   assert.equal(work.passThreshold, 70);

@@ -309,6 +309,13 @@
       "when": 1767398400000,
       "tag": "0043_public_sequence_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1767484800000,
+      "tag": "0044_code_submissions",
+      "breakpoints": true
     }
   ]
 }

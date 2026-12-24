@@ -304,7 +304,7 @@ test('42f: the release gate has the spec rows, in order, ending with the owner s
     /acceptance map has no blocking GAP/,
     /#112 security report is signed/,
     /#41 content is published and reviewed/,
-    /Migrations 0035 to 0043 are applied in one `db:migrate` run, in number order/,
+    /Migrations 0035 to 0044 are applied in one `db:migrate` run, in number order/,
     /restore drill is done on staging data/,
     /uptime schedule is on/,
     /rights review is answered/,

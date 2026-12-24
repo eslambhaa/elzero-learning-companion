@@ -32,8 +32,9 @@ export const fileText = {
   '../../../packages/database/src/manual-review.ts':
     '0634df9c1dd5acbac163a8c881aa4c0145e10b9bdc011174ff040643d995619e',
   // re-taken for #41 41b (check and review results)
+  // re-taken for 0044 (code submissions)
   '../../../packages/database/src/review-queue.ts':
-    'c89f68720bb52418c3d566bd2c21f4fbc4c4218ec54f1132a363837649e672ef',
+    '62492aa0aca57432825252a995932385cfb863847609cdd09039fc94a5e37565',
   '../../../packages/database/src/xp.ts':
     '8c34cea2d81d0a3e05ddc66f4c55c8efb51eaed730170325976006d51d5d2ec6',
   '../../../packages/shared/src/admin-actions.ts':
@@ -47,8 +48,9 @@ export const fileText = {
   '../../../packages/shared/src/manual-review.ts':
     '1392d03d208b7611d11c1974c670b974fbf47084361cad738785e6fe5d4a5dc2',
   // re-taken for #41 41b (check and review results)
+  // re-taken for 0044 (code submissions)
   '../../../packages/shared/src/review-queue.ts':
-    '9f94bc74408cbfa4a67f9df1ea640a66ac8f6f9fe877bdb9984786a1ff1b4776',
+    '04df275d69e4014a54d23b8f04934a5f34e8b48460eb876f8ffc5becb0fd4a49',
   '../../api/src/admin-actions.ts':
     '778254438d6bc262a1dc5129447df4b1e7af5f8b3dd02b8cd6292dec63206d40',
   '../../api/src/admin-roles.ts':
@@ -81,8 +83,9 @@ export const fileText = {
   './admin/reason-field.tsx':
     '6252fcc4e5609fce75c6d9569121b922a5fdb22d2b7a1ed325828b6f1e4d343a',
   // re-taken for #41 41b (check and review results)
+  // re-taken for 0044 (code submissions)
   './admin/reviews-copy.ts':
-    '494279aa5e0851ceca426bf6048074c40eb16c370a4dcf5352884a89ad80b990',
+    '6c7eec4bc2237c749dcd006debc1b83f798487b33312690521b8463b7dd9593d',
   './admin/reviews/actions.ts':
     'fa66a6b11717a3dfeb3162bba08ed46b449e36584fd13a28c1bbae91da1ba0a5',
   './admin/reviews/refusal.tsx':
@@ -301,9 +304,10 @@ export const adminReviewsRestyle = {
     'c95195897db577370586fb6f03f896b0f21aa180f7b0ff5b1e7b240e9651ff9b',
     // review view: computed values and every handler
     '2a5068124c8b3add072ab9ec97c1181306a0ac2bbe104936f9ea745ec1779fe1',
-    // re-taken for #41 41b (check and review results)
+    // re-taken for #41 41b (check and review results), then for 0044
+    // (code submissions)
     // review view: the facts, GitHub link, appeal and check notes
-    '4abdd87e78c3b6f82bf884649c7371deaf5c7e6b0eef7c4cae8dda047a29803a',
+    '190a33a42a885e4e3dddb8770528101e4f3429779ba40815a3c1cdeae34567db',
     // review view: the status line and the error alert
     '65f6bd05472c84f6582e1af762d6fc04707a6154fedfebc4a48cb4504e9ab815',
     // review view: the finalized table and facts
@@ -536,8 +540,9 @@ export const pagesWake = {
     // merging #212; again for #112 112d (drizzle-orm ^0.45.2 in
     // packages/database) after merging #213; again for #41 (the Reactjs
     // playlist tests in content-inventory.test.ts)
+    // re-taken for 0044 (code submissions)
     '../../../packages/':
-      '9bb20ba858903b9ed54f7de71fa9c4036366361b1f8c5d8bfb4739a4fb6d143b',
+      '03f5b3c3cea6c49a83d1d380115f7880d3f3a6fd376793d3f32e5f01e9585ad4',
     '../../../supabase/':
       '4bcc8e6cb20c752fa28e514617aac75b35f1084f64650eeb07d6c9c6b3c155c2',
     // apps/api/ re-taken for #112 112a + 112b (security hooks, log safety,
@@ -556,8 +561,9 @@ export const pagesWake = {
     // again for its review round 1 (docs test link pattern and reviewed-list
     // check, planner.test.ts log check on learner fields only); again for
     // #41 (the Reactjs playlist in lesson-videos.ts and its lesson test)
+    // re-taken for 0044 (code submissions)
     '../../api/':
-      'f6d159bccfffbf0fec817582862da118081afabfdbb267ac93147330350e4a72',
+      'ccf06ae07911ab1942876ff28f6ab7ef74a84906eca0644afdd5a49965931a0c',
     './dashboard/':
       '9a27a2ae201c54854e3af981780b245bd3fbc9d536e726c57dccbc8b3bfa4c87',
     './profile/':
@@ -587,7 +593,8 @@ export const pagesWake = {
   // reach the draft sync, and "Saved" needs the confirmed content); again
   // for #125 round 2 (check-runner.tsx, code-draft-sync.ts, code-editor.ts:
   // typed fields start on version 0, 'clear' drops the replaced copy)
-  webTree: '1e5646384b3a01a6ff863fb3f098b7e6b9d31362359d97e50a8fe8fbb0722438',
+  // re-taken for 0044 (code submissions)
+  webTree: 'c1f05e3f32cf099df73c081f7ab19b0f04d21de9e7de423ec503a4faab82b103',
 } as const;
 
 /** planner-view.test.ts */
@@ -638,8 +645,9 @@ export const profileWake = {
     // re-taken for #117 117b: the placement practicals list and review page,
     // then for 183d (admin-waking.tsx, waking-copy.ts and the page gates)
     // re-taken for #41 41b (check and review results) after merging #207
+    // re-taken for 0044 (code submissions)
     './admin/':
-      'b3a6271ddd37df5741152a188e13c9b765ec46dc3967af30ab35231e587be385',
+      '90a1997aeed4db0704205fb3aee14ca926b7e315d9f2c1d48efe322ba396db07',
     // re-taken for #40 40c (learn/[lesson]/layout.tsx, the page title)
     './learn/':
       '757477080fb3b36d655c476240faf029bb6b1b8d86da869a4d42d612e03b5c17',

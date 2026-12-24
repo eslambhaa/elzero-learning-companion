@@ -14,6 +14,7 @@ import {
   reportCheck,
   saveDraft,
   startCheck,
+  submitCode,
   submitLink,
 } from './actions';
 import { assignmentText, hasBrowserCheck } from './assignment-copy';
@@ -94,6 +95,7 @@ export default async function Assignment({
         start: startCheck,
         report: reportCheck,
         submit: submitLink,
+        submitCode,
         loadDraft,
         saveDraft,
       }}

@@ -81,6 +81,10 @@ export const adminReviewsCopy = {
       newTab: '(opens in a new tab)',
       task: 'Read the task on Elzero Web School',
       urlLabel: 'Submission URL',
+      codeTitle: "The learner's code (submitted on the platform)",
+      codeNote:
+        "Read-only text. It is never run on this page; the check result above came from the learner's browser.",
+      codeParts: { html: 'HTML', css: 'CSS', script: 'JavaScript' },
       checkStopped: (attempts: string) =>
         `The automated check stopped after ${attempts} attempts.`,
       // An assignment_submission review's check (#41 41b): the learner's own
@@ -214,6 +218,14 @@ export const adminReviewsCopy = {
       newTab: '(يُفتح في علامة تبويب جديدة)',
       task: 'اقرأ نص التكليف على موقع أكاديمية الزيرو',
       urlLabel: 'رابط التسليم',
+      codeTitle: 'كود المتعلّم (سُلّم على المنصة)',
+      codeNote:
+        'نص للقراءة فقط، ولا يُشغَّل في هذه الصفحة. نتيجة الفحص أعلاه جاءت من متصفح المتعلّم.',
+      codeParts: {
+        html: 'كود HTML',
+        css: 'كود CSS',
+        script: 'كود JavaScript',
+      },
       checkStopped: (attempts: string) =>
         `توقّف الفحص الآلي بعد ${attempts} محاولات.`,
       checkBrowser: (status: 'passed' | 'failed', attempts: string) =>
