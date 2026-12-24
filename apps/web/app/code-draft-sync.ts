@@ -124,6 +124,60 @@ export function codeDraftRestore(
   return 'conflict';
 }
 
+// The copy the sync starts from. Fields the learner edited before the sync
+// started (the account draft still loading, or no submission yet) are that
+// copy, based on no version: the stored local copy may not have caught up
+// with them yet, and without them the sync would have nothing to send and
+// count the fields as saved (#125). Otherwise the stored local copy.
+export function codeDraftStartCopy<
+  Local extends CodeDraftContent & { baseVersion: number | null },
+>(
+  local: Local | null,
+  edited: CodeDraftContent | null,
+): Local | (CodeDraftContent & { baseVersion: null }) | null {
+  if (!edited) return local;
+  return { ...copyContent(edited), baseVersion: null };
+}
+
+// The version the sync starts on: the account draft's when it loaded;
+// otherwise the start copy's base, so typed fields (based on no version)
+// start on 0. An older stored copy's base is never theirs: on that base a
+// save would overwrite an account draft the learner never saw, where on 0
+// it gets a conflict, and a later read opens the conflict view.
+export function codeDraftStartBase(
+  server: { version: number } | null,
+  copy: { baseVersion: number | null } | null,
+) {
+  return server ? server.version : (copy?.baseVersion ?? 0);
+}
+
+// The server already holds the start copy's content ('clear'): the copy
+// goes, and so does the record loaded from storage when typed fields
+// replaced it (it is a different record, so removing the copy leaves it,
+// and a later visit would show it as a conflict).
+export function codeDraftClearLocal<Copy>(
+  local: Copy | null,
+  copy: Copy,
+  removeLocal: (done: Copy) => unknown,
+) {
+  removeLocal(copy);
+  if (local !== null && local !== copy) removeLocal(local);
+}
+
+// Whether the fields still need a save: the sync has unsent content, or the
+// fields differ from the content the server confirmed (with no confirmed
+// content, whenever they hold any). "Saved to your account" shows only
+// when this is false, so it never shows for content no save sent (#125).
+export function codeDraftUnsynced(
+  state: Pick<CodeDraftSyncState, 'unsynced' | 'confirmed'>,
+  fields: CodeDraftContent,
+) {
+  if (state.unsynced) return true;
+  return state.confirmed
+    ? !sameContent(fields, state.confirmed)
+    : codeDraftHasContent(fields);
+}
+
 // The visible status: another account signed in (sync stopped; with a
 // warning to copy the text first when the latest content is kept nowhere),
 // then a conflict, then a save in flight, then content kept nowhere (the account
@@ -159,8 +213,9 @@ export function codeDraftSyncStatus({
 }
 
 export type CodeDraftSyncState = {
-  // The last version the server confirmed.
+  // The last version the server confirmed, and its content when known.
   baseVersion: number;
+  confirmed: CodeDraftContent | null;
   saving: boolean;
   // The server's draft while the conflict view is open.
   conflict: CodeDraft | null;
@@ -188,6 +243,7 @@ export function sameCodeDraftSyncState(
   if (!a || !b) return false;
   return (
     a.baseVersion === b.baseVersion &&
+    a.confirmed === b.confirmed &&
     a.saving === b.saving &&
     a.conflict === b.conflict &&
     a.mine === b.mine &&
@@ -547,6 +603,7 @@ export function createCodeDraftSync({
     state(): CodeDraftSyncState {
       return {
         baseVersion: base,
+        confirmed: known,
         saving,
         conflict,
         mine,

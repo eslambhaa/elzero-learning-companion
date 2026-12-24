@@ -582,8 +582,12 @@ export const pagesWake = {
   // re-taken for #40 40c (shell.tsx, styles.css, and the lesson and
   // assignment segment layouts that give those pages a title), again for
   // the 40c phone scroll padding in styles.css, again after merging #213;
-  // again for #41 (page.tsx reads the lesson total from the inventory)
-  webTree: '5f7ee6dae08461a08983715c0af043fdf3b4d657af014f731ad56e7a0524d6f0',
+  // again for #41 (page.tsx reads the lesson total from the inventory);
+  // again for #125 (check-runner.tsx and code-draft-sync.ts: typed edits
+  // reach the draft sync, and "Saved" needs the confirmed content); again
+  // for #125 round 2 (check-runner.tsx, code-draft-sync.ts, code-editor.ts:
+  // typed fields start on version 0, 'clear' drops the replaced copy)
+  webTree: '1e5646384b3a01a6ff863fb3f098b7e6b9d31362359d97e50a8fe8fbb0722438',
 } as const;
 
 /** planner-view.test.ts */
