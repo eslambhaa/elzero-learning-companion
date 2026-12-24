@@ -131,6 +131,15 @@ test('the JavaScript check runs in the browser and meets its criteria', async ({
   ).toBeVisible({ timeout: 45_000 });
   await runner.scrollIntoViewIfNeeded();
   await shot(page, '1-js-check');
+  await expect(runner.getByText('Saved to your account')).toBeVisible({
+    timeout: 20_000,
+  });
+  const draft = await api(`/v1/assignments/${key}/draft`, await token('FULL'));
+  console.log(
+    `[draft] GET draft -> ${draft.status} script=${JSON.stringify(draft.body?.draft?.script ?? draft.body?.script ?? null).slice(0, 80)}`,
+  );
+  expect(draft.status).toBe(200);
+  await shot(page, '1b-js-draft-saved');
   await violations(page);
   await expect(runner.getByText('All checks met')).toBeVisible();
 });
