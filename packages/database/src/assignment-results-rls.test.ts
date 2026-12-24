@@ -397,14 +397,18 @@ test('AC8: docs/environments.md describes 0042 after the 0041 section, with chec
   const migrations = headings
     .map((line, i) => [line, i] as const)
     .filter(([line]) => /^### .* migration\s*$/.test(line));
-  // Only the 0043 section (#112 112c) may follow it.
+  // Only the 0043 section (#112 112c) and the 0044 section (code
+  // submissions) may follow it, in that order.
   const after0042 = migrations
     .filter(([, i]) => i > mine)
     .map(([line]) => line);
   assert.deepEqual(
     after0042,
-    after0042.length ? ['### Public sequence grants migration'] : [],
-    'the last one, or followed only by the 0043 section',
+    [
+      '### Public sequence grants migration',
+      '### Code submissions migration',
+    ].slice(0, after0042.length),
+    'the last one, or followed only by the 0043 and 0044 sections',
   );
   const body = section();
   for (const name of [

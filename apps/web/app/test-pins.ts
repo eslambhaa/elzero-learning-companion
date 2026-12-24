@@ -542,7 +542,7 @@ export const pagesWake = {
     // playlist tests in content-inventory.test.ts)
     // re-taken for 0044 (code submissions)
     '../../../packages/':
-      '67183b13e0ceac58c1143473c6eb530c8e7fd256b94335854d05fa3fd63b3b62',
+      '03f5b3c3cea6c49a83d1d380115f7880d3f3a6fd376793d3f32e5f01e9585ad4',
     '../../../supabase/':
       '4bcc8e6cb20c752fa28e514617aac75b35f1084f64650eeb07d6c9c6b3c155c2',
     // apps/api/ re-taken for #112 112a + 112b (security hooks, log safety,
