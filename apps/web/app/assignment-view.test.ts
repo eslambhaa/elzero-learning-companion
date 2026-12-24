@@ -625,8 +625,16 @@ test('AC3 and AC21: actions keeps startCheck and reportCheck, revalidates the pa
     [...source.matchAll(/export\s+(?:async\s+)?function\s+(\w+)/g)]
       .map((m) => m[1])
       .sort(),
-    // #126 AC24 adds the two draft actions.
-    ['loadDraft', 'reportCheck', 'saveDraft', 'startCheck', 'submitLink'],
+    // #126 AC24 adds the two draft actions; 0044 adds submitCode (the
+    // editor's code as the submission of an on-platform task).
+    [
+      'loadDraft',
+      'reportCheck',
+      'saveDraft',
+      'startCheck',
+      'submitCode',
+      'submitLink',
+    ],
   );
 });
 
@@ -1470,17 +1478,15 @@ test('AC13 and AC18: a thrown request shows "unavailable" and keeps the key; foc
 // --- AC 15: check runner ---------------------------------------------------
 
 test('AC15: the view feeds the runner the latest submission id, or null', async () => {
+  // 0044: the editor and Run show without a submission too; with none, Run
+  // checks locally only and says so.
   const none = await render();
   const runner = byClass(none, 'check-runner');
-  assert.ok(
-    textOf(runner).includes(
-      'Submit this assignment first, then open its check.',
-    ),
-  );
+  assert.ok(!textOf(runner).includes('Submit this assignment first'));
+  assert.match(runner, /<button\b[^>]*>[\s\S]*?Run check[\s\S]*?<\/button>/);
+  assert.ok(textOf(runner).includes('in your browser, and saves nothing'));
   const ar = byClass(await render({ locale: 'ar' }), 'check-runner');
-  assert.ok(
-    textOf(ar).includes('سلّم هذا التكليف أولًا، ثم افتح الفحص الخاص به.'),
-  );
+  assert.ok(textOf(ar).includes('تشغيل الفحص'));
   const html = await render({ result: submitted() });
   const live = byClass(html, 'check-runner');
   assert.ok(!textOf(live).includes('Submit this assignment first'));

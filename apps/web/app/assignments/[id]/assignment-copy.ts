@@ -7,6 +7,10 @@ import type { Locale } from '../../preferences';
 // zone or the request. A submission is only ever "submitted, unverified": no
 // line here says it passed or was verified.
 
+/** What the code submit action returns to the editor (0044). */
+export type CodeSubmitResult =
+  { ok: true; submissionId: string } | { ok: false; error: SubmissionError };
+
 /** What the submit action returns to the form. */
 export type SubmitState =
   | { status: 'idle' }
@@ -43,6 +47,8 @@ export const assignmentText = {
       empty: 'There is no submission for this assignment yet.',
       link: 'Link',
       submittedOn: 'Submitted on',
+      code: 'Code',
+      codeOnPlatform: 'Written and submitted on this platform',
       notVerified:
         'A GitHub link is never verified automatically, and a submission alone is not a pass.',
       noResults:
@@ -54,6 +60,15 @@ export const assignmentText = {
     },
     group: {
       title: 'Assignments in this group',
+    },
+    // On-platform tasks (0044): our own exercise, solved in the editor.
+    task: {
+      title: 'Your task',
+      checks: 'What the check looks for',
+      notOnPlatform:
+        'This assignment is not on the platform yet. Read it on its source, solve it in your own repository and submit a GitHub link.',
+      original: 'Original assignment on ',
+      optionalLink: 'Optional: also send a GitHub link',
     },
     // The learner's check and review results (#41 41b). A browser check is
     // unverified feedback; only the human review decides.
@@ -156,6 +171,8 @@ export const assignmentText = {
       empty: 'لا يوجد تسليم لهذا التكليف بعد.',
       link: 'الرابط',
       submittedOn: 'تاريخ التسليم',
+      code: 'الكود',
+      codeOnPlatform: 'كُتب وسُلّم على هذه المنصة',
       notVerified: 'رابط GitHub لا يُوثَّق تلقائيًا، والتسليم وحده ليس نجاحًا.',
       noResults:
         'يذهب رابطك إلى مراجع بشري. نتائج الفحص والمراجعة لا تظهر في هذه الصفحة بعد.',
@@ -166,6 +183,14 @@ export const assignmentText = {
     },
     group: {
       title: 'تكليفات هذه المجموعة',
+    },
+    task: {
+      title: 'المطلوب منك',
+      checks: 'ما يتحقق منه الفحص',
+      notOnPlatform:
+        'هذا التكليف غير متاح على المنصة بعد. اقرأه على مصدره، وحلّه في مستودعك، ثم سلّم رابط GitHub.',
+      original: 'التكليف الأصلي على ',
+      optionalLink: 'اختياري: أرسل رابط GitHub أيضًا',
     },
     results: {
       title: 'نتائج الفحص والمراجعة',

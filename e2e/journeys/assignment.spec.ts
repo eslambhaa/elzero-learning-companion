@@ -34,6 +34,8 @@ test('AC-05 a submitted GitHub link is "Submitted, unverified" with no pass and 
   await page.goto(`/assignments/${key}`);
   await expect(page.getByText('Not submitted yet')).toBeVisible();
   await hydrated(page.locator('form.assignment-form'));
+  // On an on-platform task the GitHub link is optional and folded (0044).
+  await page.getByText('Optional: also send a GitHub link').click();
   await page
     .getByLabel('GitHub repository link')
     .fill('https://github.com/example-learner/e2e-ac05');

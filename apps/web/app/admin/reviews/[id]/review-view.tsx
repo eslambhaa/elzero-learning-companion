@@ -341,25 +341,52 @@ export function ReviewWorkView({
           <dt>{r.submittedLabel}</dt>
           <dd>{time(work.assignment.submittedAt)}</dd>
         </div>
-        <div>
-          <dt>{r.urlLabel}</dt>
-          <dd>
-            <bdi dir="ltr" className="mono">
-              {work.assignment.githubUrl}
-            </bdi>
-          </dd>
-        </div>
+        {work.assignment.githubUrl !== null && (
+          <div>
+            <dt>{r.urlLabel}</dt>
+            <dd>
+              <bdi dir="ltr" className="mono">
+                {work.assignment.githubUrl}
+              </bdi>
+            </dd>
+          </div>
+        )}
       </dl>
-      <p>
-        <a
-          href={work.assignment.githubUrl}
-          target="_blank"
-          rel="noopener noreferrer nofollow"
-          referrerPolicy="no-referrer"
-        >
-          {r.github} <span className="visually-hidden">{r.newTab}</span>
-        </a>
-      </p>
+      {work.assignment.githubUrl !== null && (
+        <p>
+          <a
+            href={work.assignment.githubUrl}
+            target="_blank"
+            rel="noopener noreferrer nofollow"
+            referrerPolicy="no-referrer"
+          >
+            {r.github} <span className="visually-hidden">{r.newTab}</span>
+          </a>
+        </p>
+      )}
+      {/* A code submission (0044): the code as plain text, never run. */}
+      {work.assignment.code && (
+        <div role="group" aria-labelledby="review-code-title">
+          <h3 id="review-code-title">{r.codeTitle}</h3>
+          <p className="hint">{r.codeNote}</p>
+          {(['html', 'css', 'script'] as const)
+            .filter((part) => work.assignment.code![part] !== '')
+            .map((part) => (
+              <div key={part}>
+                <p id={`review-code-${part}`}>{r.codeParts[part]}</p>
+                <div
+                  className="code-draft-text"
+                  role="region"
+                  aria-labelledby={`review-code-${part}`}
+                  tabIndex={0}
+                  dir="ltr"
+                >
+                  <pre className="mono">{work.assignment.code![part]}</pre>
+                </div>
+              </div>
+            ))}
+        </div>
+      )}
       {taskUrl && (
         <p>
           <a href={taskUrl} target="_blank" rel="noopener noreferrer">

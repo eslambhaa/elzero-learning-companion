@@ -323,7 +323,9 @@ test('AC16: hasBrowserCheck is true for html and css and for a key with its own 
     ['jest', 'jest.assignment-01', false],
     ['typescript', 'typescript.assignment-01', false],
     ['sass', 'sass.assignment-01', false],
-    ['HTML', 'html.assignment-01', false],
+    // The course key is matched exactly (html.assignment-NN keys have their
+    // own on-platform definitions since 0044, so another key stands here).
+    ['HTML', 'css.assignment-99', false],
     ['', '', false],
     ['javascript', 'local-smoke-assignment', true],
     ['mystery', 'local-smoke-assignment', true],

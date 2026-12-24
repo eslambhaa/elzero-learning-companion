@@ -1,6 +1,12 @@
 import Link from 'next/link';
 import { Banner, Card, StatusBadge } from '@elzero/ui';
-import type { AssignmentResponse } from '@elzero/shared';
+import {
+  assignmentTaskLabel,
+  checksFor,
+  taskFor,
+  type AssignmentResponse,
+  type AssignmentTask,
+} from '@elzero/shared';
 import type { AssignmentResult } from '../../api-client';
 import { localizedTitle } from '../../lesson-player';
 import type { Locale } from '../../preferences';
@@ -11,6 +17,7 @@ import {
   rangeText,
   retrievedOnText,
   submittedOnText,
+  type CodeSubmitResult,
   type SubmitState,
 } from './assignment-copy';
 import type { CodeDraftResult } from '../../code-draft-sync';
@@ -27,12 +34,18 @@ import { SubmissionForm } from './submission-form';
 // and review results (#41 41b) show in the status card when the API sends
 // them: the check as unverified feedback, the review as the reviewer left it.
 
-export type AssignmentActions = CheckActions & {
+export type AssignmentActions = Omit<CheckActions, 'submitCode'> & {
   submit: (
     assignmentKey: unknown,
     previous: SubmitState,
     form: FormData,
   ) => Promise<SubmitState>;
+  // The editor's code as a submission of an on-platform task (0044).
+  submitCode?: (
+    assignmentKey: unknown,
+    code: unknown,
+    key: unknown,
+  ) => Promise<CodeSubmitResult>;
 };
 
 type Text = (typeof assignmentText)[Locale];
@@ -92,7 +105,18 @@ function Chip({ data, locale, t }: { data: Data; locale: Locale; t: Text }) {
   );
 }
 
-function Source({ data, locale, t }: { data: Data; locale: Locale; t: Text }) {
+function Source({
+  data,
+  locale,
+  t,
+  original = false,
+}: {
+  data: Data;
+  locale: Locale;
+  t: Text;
+  // An on-platform task: the link names the original assignment.
+  original?: boolean;
+}) {
   const { source } = data.assignment;
   return (
     <div className="assignment-source">
@@ -105,7 +129,7 @@ function Source({ data, locale, t }: { data: Data; locale: Locale; t: Text }) {
             rel="noopener noreferrer"
           >
             <span>
-              {t.source.read}
+              {original ? t.task.original : t.source.read}
               <bdi>{source.sourceName}</bdi>
             </span>
             <span className="visually-hidden"> {t.newTab}</span>
@@ -154,19 +178,27 @@ function StatusCard({
       />
       {latest ? (
         <dl className="assignment-facts">
-          <div>
-            <dt>{t.card.link}</dt>
-            <dd>
-              <a
-                href={latest.githubUrl}
-                target="_blank"
-                rel="noopener noreferrer nofollow"
-              >
-                <bdi dir="ltr">{latest.githubUrl}</bdi>
-                <span className="visually-hidden"> {t.newTab}</span>
-              </a>
-            </dd>
-          </div>
+          {latest.githubUrl === null ? (
+            // A code submission (0044): no link to show.
+            <div>
+              <dt>{t.card.code}</dt>
+              <dd>{t.card.codeOnPlatform}</dd>
+            </div>
+          ) : (
+            <div>
+              <dt>{t.card.link}</dt>
+              <dd>
+                <a
+                  href={latest.githubUrl}
+                  target="_blank"
+                  rel="noopener noreferrer nofollow"
+                >
+                  <bdi dir="ltr">{latest.githubUrl}</bdi>
+                  <span className="visually-hidden"> {t.newTab}</span>
+                </a>
+              </dd>
+            </div>
+          )}
           <div>
             <dt>{t.card.submittedOn}</dt>
             <dd>{submittedOnText(locale, latest.submittedAt, timeZone)}</dd>
@@ -187,6 +219,41 @@ function StatusCard({
           hasBrowserCheck={hasBrowserCheck}
         />
       )}
+    </Card>
+  );
+}
+
+/**
+ * The on-platform task (0044): our own exercise text, the label that it is
+ * not Elzero's text, and what the check looks for (the criteria labels).
+ */
+function TaskCard({
+  task,
+  locale,
+  t,
+}: {
+  task: AssignmentTask;
+  locale: Locale;
+  t: Text;
+}) {
+  return (
+    <Card
+      className="habits-card assignment-task-card"
+      aria-labelledby="assignment-task-title"
+    >
+      <CardHead
+        id="assignment-task-title"
+        icon={<ChecklistIcon />}
+        title={t.task.title}
+      />
+      <p className="assignment-task-text">{task[locale]}</p>
+      <p className="hint">{assignmentTaskLabel[locale]}</p>
+      <h3 className="assignment-task-checks-title">{t.task.checks}</h3>
+      <ul className="assignment-task-checks">
+        {checksFor(task.assignmentKey).map((criterion) => (
+          <li key={criterion.id}>{criterion[locale]}</li>
+        ))}
+      </ul>
     </Card>
   );
 }
@@ -308,6 +375,17 @@ export function AssignmentView({
     );
   const { data } = result;
   const latestSubmission = data.latestSubmission;
+  // An assignment with an on-platform task (0044) is solved here: task,
+  // editor with its starter, local Run, Submit code; the GitHub link is
+  // optional and folded; the original assignment link stays.
+  const task = hasBrowserCheck ? taskFor(assignmentKey) : undefined;
+  const submitLink = (
+    <SubmissionForm
+      locale={locale}
+      submit={actions.submit.bind(null, assignmentKey)}
+      hasSubmission={latestSubmission !== null}
+    />
+  );
   return (
     <section className="page-content assignment-page">
       <header className="assignment-header">
@@ -322,9 +400,19 @@ export function AssignmentView({
             <StatusBadge tone="neutral">{t.status.none}</StatusBadge>
           )}
         </p>
-        <Source data={data} locale={locale} t={t} />
+        {!task && <Source data={data} locale={locale} t={t} />}
       </header>
-      <div className="assignment-grid">
+      {!task && (
+        <div className="assignment-not-on-platform">
+          <Banner tone="info">{t.task.notOnPlatform}</Banner>
+        </div>
+      )}
+      <div
+        className={
+          task ? 'assignment-grid assignment-grid-platform' : 'assignment-grid'
+        }
+      >
+        {task && <TaskCard task={task} locale={locale} t={t} />}
         <StatusCard
           data={data}
           locale={locale}
@@ -332,11 +420,7 @@ export function AssignmentView({
           timeZone={timeZone}
           hasBrowserCheck={hasBrowserCheck}
         />
-        <SubmissionForm
-          locale={locale}
-          submit={actions.submit.bind(null, assignmentKey)}
-          hasSubmission={latestSubmission !== null}
-        />
+        {!task && submitLink}
         {/* One editor per account and assignment (#126 round 4): another
             account remounts it with fresh state; a new submission keeps it
             and its unsent edits. */}
@@ -348,16 +432,28 @@ export function AssignmentView({
             assignmentKey={assignmentKey}
             scope={scope}
             draft={draft}
+            starter={task?.starter}
             actions={{
               start: actions.start,
               report: actions.report,
               loadDraft: actions.loadDraft,
               saveDraft: actions.saveDraft,
+              submitCode:
+                task && actions.submitCode
+                  ? actions.submitCode.bind(null, assignmentKey)
+                  : undefined,
             }}
           />
         ) : (
           <ReviewNote t={t} />
         )}
+        {task && (
+          <details className="assignment-optional-link">
+            <summary>{t.task.optionalLink}</summary>
+            {submitLink}
+          </details>
+        )}
+        {task && <Source data={data} locale={locale} t={t} original />}
         {siblings.length >= 2 && (
           <GroupNav
             t={t}
