@@ -3,8 +3,12 @@ import { expect, hydrated, signedInAs, test } from '../support/test';
 
 // #125 with #126: the script of a JavaScript exercise is saved to the
 // learner's account. "Saved to your account" (matched exactly: the
-// not-yet-saved status contains the same words) shows only once a save of
-// the typed script went out, and the API then returns that script.
+// not-yet-saved status contains the same words) shows only once the account
+// answered a save of the typed script, and the API then returns that
+// script. The page gets the account draft with its HTML and shows the
+// fields only with a submission, so the sync starts as the fields appear:
+// edits made before it starts are covered by the unit tests
+// (apps/web/app/js-draft-save.test.ts).
 // Seeded @example.test learner only.
 
 signedInAs('FULL');
@@ -31,11 +35,25 @@ test('a typed JavaScript draft is saved to the account before the page says so',
   // A fresh script per attempt, so a retry never reads an earlier one.
   const marker = `e2e_draft_${Date.now()}`;
   const script = `// ${marker}\nfunction sum(a, b) {\n  return a + b;\n}`;
+  // The first save of the typed script (a server action POST) is held until
+  // the page has been checked while no save has been answered: the status
+  // must not say saved before the account confirms the script.
   const saves: string[] = [];
-  page.on('request', (request) => {
-    const body = request.postData() ?? '';
-    if ('next-action' in request.headers() && body.includes(marker))
+  let release: (() => Promise<void>) | null = null;
+  const held = new Promise<void>((resolve) => {
+    void page.route(`**/assignments/**`, async (route) => {
+      const request = route.request();
+      const body = request.postData() ?? '';
+      const isSave =
+        request.method() === 'POST' &&
+        'next-action' in request.headers() &&
+        body.includes(marker);
+      if (!isSave) return route.fallback();
       saves.push(body);
+      if (release || saves.length > 1) return route.fallback();
+      release = () => route.fallback();
+      resolve();
+    });
   });
 
   await page.goto(`/assignments/${key}`);
@@ -43,10 +61,14 @@ test('a typed JavaScript draft is saved to the account before the page says so',
   const field = runner.getByLabel('JavaScript', { exact: true });
   await hydrated(field);
   await field.fill(script);
+  const saved = runner.getByText('Saved to your account', { exact: true });
 
-  await expect(
-    runner.getByText('Saved to your account', { exact: true }),
-  ).toBeVisible({ timeout: 20_000 });
+  await held;
+  await expect(runner.getByText('Saving…', { exact: true })).toBeVisible();
+  await expect(saved).toHaveCount(0);
+  await release!();
+
+  await expect(saved).toBeVisible({ timeout: 20_000 });
   expect(saves.length, 'a save of the typed script went out').toBeGreaterThan(
     0,
   );

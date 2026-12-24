@@ -1591,8 +1591,8 @@ test('R3 2: the check runner owns records by write id, not by text', () => {
     runner,
     /writeOwnCodeDraft\(storage, key, owner\.current, value\)/,
   );
-  assert.match(runner, /owner\.current\.loaded = \{/);
-  assert.match(runner, /writeId: local\.writeId/);
+  // The loaded record's reference keeps its write id (and its script).
+  assert.match(runner, /owner\.current\.loaded = codeDraftLoadedRef\(local\)/);
 });
 
 test('R3 3: "Keep the other device\'s" reads the account again and reopens the view with a newer draft', () =>

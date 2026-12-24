@@ -139,6 +139,31 @@ export function codeDraftStartCopy<
   return { ...copyContent(edited), baseVersion: null };
 }
 
+// The version the sync starts on: the account draft's when it loaded;
+// otherwise the start copy's base, so typed fields (based on no version)
+// start on 0. An older stored copy's base is never theirs: on that base a
+// save would overwrite an account draft the learner never saw, where on 0
+// it gets a conflict, and a later read opens the conflict view.
+export function codeDraftStartBase(
+  server: { version: number } | null,
+  copy: { baseVersion: number | null } | null,
+) {
+  return server ? server.version : (copy?.baseVersion ?? 0);
+}
+
+// The server already holds the start copy's content ('clear'): the copy
+// goes, and so does the record loaded from storage when typed fields
+// replaced it (it is a different record, so removing the copy leaves it,
+// and a later visit would show it as a conflict).
+export function codeDraftClearLocal<Copy>(
+  local: Copy | null,
+  copy: Copy,
+  removeLocal: (done: Copy) => unknown,
+) {
+  removeLocal(copy);
+  if (local !== null && local !== copy) removeLocal(local);
+}
+
 // Whether the fields still need a save: the sync has unsent content, or the
 // fields differ from the content the server confirmed (with no confirmed
 // content, whenever they hold any). "Saved to your account" shows only

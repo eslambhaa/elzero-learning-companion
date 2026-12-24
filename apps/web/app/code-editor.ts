@@ -333,6 +333,14 @@ export const newDraftOwner = (): DraftOwner => ({ loaded: null, last: null });
 
 const isRecord = (stored: CodeDraft, ref: DraftRecordRef | null) =>
   ref !== null && stored.writeId === ref.writeId && sameText(stored, ref);
+// The reference to a record read from storage, its script included (a JS
+// record whose script is left out never matches its own reference).
+export const codeDraftLoadedRef = (stored: CodeDraft): DraftRecordRef => ({
+  html: stored.html,
+  css: stored.css,
+  ...withScript(stored),
+  writeId: stored.writeId,
+});
 export const ownsCodeDraft = (stored: CodeDraft, owner: DraftOwner) =>
   isRecord(stored, owner.loaded) || isRecord(stored, owner.last);
 

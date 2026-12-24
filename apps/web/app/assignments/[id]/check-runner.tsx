@@ -29,6 +29,7 @@ import {
 import {
   browserStorage,
   codeDraftKey,
+  codeDraftLoadedRef,
   codeEditorText,
   createDraftWriter,
   draftSaveDelayMs,
@@ -47,6 +48,8 @@ import {
   codeDraftHasContent,
   codeDraftKeepLocal,
   codeDraftRestore,
+  codeDraftClearLocal,
+  codeDraftStartBase,
   codeDraftStartCopy,
   codeDraftSyncStatus,
   codeDraftSyncText,
@@ -594,7 +597,8 @@ export function CheckRunner({
   // Restores the draft once the editor shows: from the account, from the
   // local copy (then saved), or the conflict view when both changed. When
   // the account could not be read, the local copy fills the fields and saves
-  // use its base version; the server's version check keeps that safe.
+  // use its base version (fields typed first: version 0); the server's
+  // version check keeps that safe.
   // It runs once per editor, the first time a submission exists: a later
   // submission (a new id after revalidation) keeps the same sync and its
   // unsent content, so the effect depends on whether there is a
@@ -659,13 +663,8 @@ export function CheckRunner({
       const storage = browserStorage();
       const local = storage ? readCodeDraft(storage, draftKey) : null;
       // The record read on load is this tab's too (an older one with no
-      // write id included).
-      if (local)
-        owner.current.loaded = {
-          html: local.html,
-          css: local.css,
-          writeId: local.writeId,
-        };
+      // write id included), with its script: a JS record is matched by it.
+      if (local) owner.current.loaded = codeDraftLoadedRef(local);
       // Edits made before this start are what the sync reconciles, never
       // left out of it: the stored copy may not hold them yet (#125).
       const copy = codeDraftStartCopy(
@@ -674,7 +673,8 @@ export function CheckRunner({
       );
       const save = actions.saveDraft;
       const created = createCodeDraftSync({
-        baseVersion: server ? server.version : (local?.baseVersion ?? 0),
+        // Typed fields start on 0, never on an older stored copy's base.
+        baseVersion: codeDraftStartBase(server, copy),
         confirmed: server,
         content: !server && copy ? copy : null,
         save: (body) =>
@@ -703,7 +703,7 @@ export function CheckRunner({
           setRestored(true);
           break;
         case 'clear':
-          removeLocal(copy!);
+          codeDraftClearLocal(local, copy!, removeLocal);
           fill(server);
           if (codeDraftHasContent(server)) setRestored(true);
           break;
