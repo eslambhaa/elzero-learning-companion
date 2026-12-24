@@ -17,3 +17,15 @@ overrides:
 audit:
   ignore:
     - GHSA-mrhx-c7xc-m3w5
+# A form submit could stay pending after the server answered (e2e AC-05,
+# AC-01, AC-24). The React that next 15.5.29 bundles for the App Router
+# (19.2.0-canary-0bdb9206) drops a ping that arrives during the render phase
+# after the render suspended with delay; a Flight chunk pings that way when
+# its row arrived while React yielded, so the transition never committed.
+# The patch backports React 19.3's fix (record the ping in
+# workInProgressRootPingedLanes) to each react-dom build next bundles.
+# apps/web/app/transition-ping.test.ts reproduces the hang. Remove the patch
+# with an upgrade to a next whose bundled React has the fix (16.5 has it;
+# 15.5.31 and 16.0.0 do not).
+patchedDependencies:
+  next@15.5.29: patches/next@15.5.29.patch
