@@ -115,6 +115,12 @@ test('the JavaScript check runs in the browser and meets its criteria', async ({
   page,
 }) => {
   watchCsp(page);
+  page.on('request', (r) => {
+    if ('next-action' in r.headers())
+      console.log(
+        `[draft] action request: ${(r.postData() ?? '').slice(0, 300)}`,
+      );
+  });
   const key = 'javascript.assignment-002';
   await submitted(key, await token('FULL'));
   await page.goto(`/assignments/${key}`);
@@ -136,7 +142,7 @@ test('the JavaScript check runs in the browser and meets its criteria', async ({
   });
   const draft = await api(`/v1/assignments/${key}/draft`, await token('FULL'));
   console.log(
-    `[draft] GET draft -> ${draft.status} script=${JSON.stringify(draft.body?.draft?.script ?? draft.body?.script ?? null).slice(0, 80)}`,
+    `[draft] GET draft -> ${draft.status} ${JSON.stringify(draft.body).slice(0, 400)}`,
   );
   expect(draft.status).toBe(200);
   await shot(page, '1b-js-draft-saved');
