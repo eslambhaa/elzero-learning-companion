@@ -536,8 +536,9 @@ export const pagesWake = {
     // merging #212; again for #112 112d (drizzle-orm ^0.45.2 in
     // packages/database) after merging #213; again for #41 (the Reactjs
     // playlist tests in content-inventory.test.ts)
+    // re-taken for #41 (the AC-09 test in placement-practical.test.ts)
     '../../../packages/':
-      '9bb20ba858903b9ed54f7de71fa9c4036366361b1f8c5d8bfb4739a4fb6d143b',
+      '28d6cd796f60c2049f917bf1dc0a7a51f66e3649424f3ae85f7cb1d937260f17',
     '../../../supabase/':
       '4bcc8e6cb20c752fa28e514617aac75b35f1084f64650eeb07d6c9c6b3c155c2',
     // apps/api/ re-taken for #112 112a + 112b (security hooks, log safety,
