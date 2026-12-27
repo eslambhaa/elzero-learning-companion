@@ -22,7 +22,9 @@
 --   (new): records one submitted, unverified code submission and its code,
 --   like record_submission (0031): the same published-version lock, the
 --   same per-learner key lock, retention (24 hours, 100 keys) and replay
---   rules. The API checks stage access first, as for links, and opens the
+--   rules. It refuses new code (storage_full, nothing kept) once the
+--   learner's stored code would pass 10 MB, so that one learner cannot fill
+--   the database. The API checks stage access first, as for links, and opens the
 --   human review in the same transaction. Security definer with an empty
 --   search path, revoked from every role and granted to elzero_api only.
 -- - manual_review_private.reviewer_review(uuid, uuid) is replaced with
@@ -109,6 +111,7 @@ declare
   created uuid;
   key_ttl constant interval := interval '24 hours';
   key_cap constant integer := 100;
+  storage_cap constant bigint := 10485760; -- bytes of code per learner
 begin
   if actor is null or assignment_key is null or request_key is null
     or code_html is null or code_css is null or code_script is null
@@ -150,6 +153,18 @@ begin
     return jsonb_build_object('outcome', 'key_conflict');
   end if;
   if stored.submission_id is null then
+    -- The learner's key lock above is held, so parallel submits cannot pass
+    -- the cap together. A replay stores nothing and is never refused.
+    if (select coalesce(sum(octet_length(c.html) + octet_length(c.css) + octet_length(c.script)), 0)
+        from public.assignment_submission_code c
+        join public.assignment_submissions s on s.id = c.submission_id
+        where s.user_id = actor)
+      + octet_length(code_html) + octet_length(code_css) + octet_length(code_script)
+      > storage_cap then
+      delete from assignment_private.idempotency_keys k
+        where k.user_id = actor and k.idempotency_key = request_key;
+      return jsonb_build_object('outcome', 'storage_full');
+    end if;
     insert into public.assignment_submissions (user_id, content_version_id, content_item_id,
       stage_version_id, status, evidence_source, verification_status, github_url)
       values (actor, version, item, stage, 'submitted', 'code', 'unverified', null)

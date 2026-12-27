@@ -158,7 +158,8 @@ const text = {
       accessUnknown:
         'This stage cannot take your code right now. Your code was not saved.',
       notFound: 'This assignment was not found. Your code was not saved.',
-      conflict: 'The code could not be saved. Submit it again.',
+      conflict:
+        'The code could not be saved. Submit it again. If it fails again, your submitted code has reached its storage limit; you can still send a GitHub link.',
       rateLimited: 'Too many submissions for now. Try again later.',
       unavailable:
         'Could not reach the service. Check your connection, then try again. Your code is not saved yet.',
@@ -212,7 +213,8 @@ const text = {
       locked: 'أكمل المراحل السابقة أولًا. لم يُحفظ كودك.',
       accessUnknown: 'لا تستقبل هذه المرحلة كودك الآن. لم يُحفظ كودك.',
       notFound: 'لم يُعثر على هذا التكليف. لم يُحفظ كودك.',
-      conflict: 'تعذّر حفظ الكود. سلّمه مرة أخرى.',
+      conflict:
+        'تعذّر حفظ الكود. سلّمه مرة أخرى. إن تكرر ذلك فقد بلغ كودك المُسلَّم حد التخزين، ويمكنك إرسال رابط GitHub.',
       rateLimited: 'عدد التسليمات كبير الآن. حاول لاحقًا.',
       unavailable:
         'تعذّر الوصول إلى الخدمة. تحقّق من اتصالك ثم حاول مرة أخرى. لم يُحفظ كودك بعد.',

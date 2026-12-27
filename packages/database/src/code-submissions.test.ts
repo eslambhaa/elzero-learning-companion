@@ -191,6 +191,57 @@ test('a key reused for other code, another assignment or a link is a conflict', 
   );
 });
 
+test("a learner's stored code is capped at 10 MB; replays, links and other learners are not refused", async () => {
+  const learner = await user();
+  const key = randomUUID();
+  // 450 KB of 3-byte characters; 23 of them are just under the cap.
+  const wide = '\u20ac'.repeat(50_000);
+  const big = { html: wide, css: wide, script: wide };
+  const first = await submitCode(learner, 'html.assignment-01', big, key);
+  assert.ok(first.outcome === 'ok');
+  await q(
+    `with copies as (
+       insert into public.assignment_submissions (user_id, content_version_id,
+         content_item_id, stage_version_id, status, evidence_source,
+         verification_status, github_url)
+       select s.user_id, s.content_version_id, s.content_item_id,
+         s.stage_version_id, s.status, s.evidence_source,
+         s.verification_status, s.github_url
+         from public.assignment_submissions s, generate_series(1, 22)
+        where s.id = $1 returning id)
+     insert into public.assignment_submission_code (submission_id, html, css, script)
+       select copies.id, c.html, c.css, c.script
+         from copies, public.assignment_submission_code c where c.submission_id = $1`,
+    [first.submission.id],
+  );
+  const stored = async () =>
+    (
+      await q(
+        `select (select count(*)::int from public.assignment_submissions where user_id = $1) as rows,
+          (select count(*)::int from assignment_private.idempotency_keys where user_id = $1) as keys`,
+        [learner],
+      )
+    ).rows[0];
+  const before = await stored();
+  const refused = randomUUID();
+  assert.deepEqual(
+    await submitCode(learner, 'html.assignment-01', big, refused),
+    { outcome: 'storage_full' },
+  );
+  assert.deepEqual(await stored(), before, 'nothing is kept');
+  const replay = await submitCode(learner, 'html.assignment-01', big, key);
+  assert.ok(replay.outcome === 'ok');
+  assert.equal(replay.submission.id, first.submission.id);
+  // The refused key is free again, small code still fits, and so do a link
+  // and another learner's code.
+  for (const result of [
+    await submitCode(learner, 'html.assignment-01', code, refused),
+    await submitLink(learner, 'html.assignment-01', randomUUID()),
+    await submitCode(await user(), 'html.assignment-01', big),
+  ])
+    assert.equal(result.outcome, 'ok');
+});
+
 test('unknown items and lessons store nothing; bad input throws', async () => {
   const learner = await user();
   assert.deepEqual(await submitCode(learner, 'html.assignment-99'), {
@@ -547,7 +598,7 @@ test('the documented reversal puts back the 0036 open_review and the 0042 review
       `create or replace function manual_review_private.${name}(`,
     );
     const body = source.slice(from, source.indexOf('\n$$;', from) + 4);
-    const line = `-- here: the manual_review_private.${name} function of ${file}`;
+    const line = `paste here: the manual_review_private.${name} function of ${file}`;
     assert.ok(script.includes(line), line);
     script = script.replace(line, () => body);
     return { name, body };

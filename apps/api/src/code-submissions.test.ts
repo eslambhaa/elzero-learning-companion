@@ -151,6 +151,32 @@ test('201 stores the code of an on-platform task as a code submission with no li
   );
 });
 
+test('409 submission_storage_full once the stored code of the learner reaches the cap', async () => {
+  const user = await newUser();
+  const body = { assignmentKey: 'html.assignment-01', code };
+  const first = await post(user, body);
+  assert.equal(first.statusCode, 201, first.body);
+  await database.client.exec('set session authorization postgres');
+  await database.client.query(
+    `with copies as (
+       insert into public.assignment_submissions (user_id, content_version_id,
+         content_item_id, stage_version_id, status, evidence_source,
+         verification_status, github_url)
+       select s.user_id, s.content_version_id, s.content_item_id,
+         s.stage_version_id, s.status, s.evidence_source,
+         s.verification_status, s.github_url
+         from public.assignment_submissions s, generate_series(1, 70)
+        where s.id = $1 returning id)
+     insert into public.assignment_submission_code (submission_id, html, css, script)
+       select id, repeat('a', 50000), repeat('a', 50000), repeat('a', 50000) from copies`,
+    [first.json().submission.id],
+  );
+  await database.client.exec('set session authorization elzero_api');
+  const full = await post(user, body);
+  assert.equal(full.statusCode, 409, full.body);
+  assert.equal(full.json().code, 'submission_storage_full');
+});
+
 test('400 not_on_platform for code to an assignment without a task here', async () => {
   const user = await newUser();
   const response = await post(user, {

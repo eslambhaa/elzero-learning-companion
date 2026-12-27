@@ -1423,6 +1423,14 @@ export function createApp({
                   'idempotency_key_reused',
                   'This idempotency key was used for another submission.',
                 );
+              case 'storage_full':
+                return problem(
+                  request,
+                  reply,
+                  409,
+                  'submission_storage_full',
+                  'Your stored code submissions reached the size limit.',
+                );
             }
             return reply.code(201).send(
               submissionResponseSchema.parse({

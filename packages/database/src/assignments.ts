@@ -45,7 +45,7 @@ export type AssignmentReadResult =
   | { outcome: 'not_found' | 'locked' };
 export type SubmissionResult =
   | { outcome: 'ok'; submission: AssignmentSubmission }
-  | { outcome: 'not_found' | 'locked' | 'key_conflict' };
+  | { outcome: 'not_found' | 'locked' | 'key_conflict' | 'storage_full' };
 export type SubmissionReadResult =
   | { outcome: 'ok'; submission: AssignmentSubmission }
   | { outcome: 'not_found' };
@@ -59,7 +59,7 @@ type Resolved = Omit<AssignmentRead, 'latestSubmission'> & {
   latestSubmission: StoredSubmission | null;
 };
 type Recorded =
-  | { outcome: 'not_found' | 'key_conflict' }
+  | { outcome: 'not_found' | 'key_conflict' | 'storage_full' }
   | { outcome: 'ok'; submission: StoredSubmission };
 
 // Same format as contentKeySchema in @elzero/shared.
