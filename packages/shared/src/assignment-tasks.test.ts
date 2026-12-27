@@ -113,7 +113,7 @@ test('the task catalog refuses a repeated key and extra fields', () => {
   );
 });
 
-test('attribute-value and comment-count checks', () => {
+test('attribute-value, comment-count and named-fields checks', () => {
   const accepts = (value: unknown) =>
     assert.equal(
       checkSchema.safeParse(value).success,
@@ -159,6 +159,10 @@ test('attribute-value and comment-count checks', () => {
     attribute: 'onclick()',
     value: 'a',
   });
+  accepts({ kind: 'named-fields', min: 2 });
+  refuses({ kind: 'named-fields' });
+  refuses({ kind: 'named-fields', min: 0 });
+  refuses({ kind: 'named-fields', min: 2, tag: 'input' });
   accepts({ kind: 'comment-count', min: 2 });
   accepts({ kind: 'comment-count', min: 0, max: 0 });
   refuses({ kind: 'comment-count', min: 3, max: 1 });

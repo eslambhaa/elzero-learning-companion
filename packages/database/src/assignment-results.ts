@@ -12,9 +12,9 @@ import type { assignmentCheckJobs } from './schema.js';
 // #41 part 41b: the learner's results on the assignment page. The newest
 // check job of their submission and the newest review of their submissions
 // of the same assignment (item and version) are read as the learner, so RLS
-// limits both to their own rows; a resubmission while a review waits opens
-// no review of its own (0036), so the review may sit on an earlier
-// submission. The review itself comes from learner_review as the API role:
+// limits both to their own rows; a waiting unclaimed review moves to the
+// newest submission (0044), but before 0044, or once claimed, the review may
+// sit on an earlier submission. The review itself comes from learner_review as the API role:
 // state only until it is finalized, never the reviewer. No migration.
 
 type JobState = (typeof assignmentCheckJobs.$inferSelect)['state'];

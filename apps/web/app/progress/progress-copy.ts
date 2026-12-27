@@ -32,7 +32,7 @@ export const progressText = {
     quizNote:
       'Quiz results are not recorded yet, so no quiz counts as completed.',
     evidenceTitle: 'Evidence',
-    githubUrl: 'GitHub link submissions',
+    githubUrl: 'Assignment submissions',
     verified: 'Verified records',
     unverified: 'Unverified records',
     evidenceNote:
@@ -80,7 +80,7 @@ export const progressText = {
     quizzes: 'الاختبارات',
     quizNote: 'نتائج الاختبارات لا تُسجَّل بعد، لذلك لا يُحسب أي اختبار مكتملًا.',
     evidenceTitle: 'الأدلة',
-    githubUrl: 'تسليمات برابط GitHub',
+    githubUrl: 'تسليمات التكليفات',
     verified: 'سجلات موثّقة',
     unverified: 'سجلات غير موثّقة',
     evidenceNote: 'لا نوثّق درجات Elzero أو روابط GitHub تلقائيًا.',

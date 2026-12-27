@@ -202,8 +202,9 @@ export const fileBytes = {
     'dc2bdf6db234565ed876502655380b59b6d6980285811ee87883f5b965a33e9b',
   './habits-blocks.tsx':
     '90de7a58a3e05b1b83c77992fd8e13e4ba5b95abca28e68901c70d3f1970c4fb',
+  // re-taken for 0044 (submission count labels)
   './habits-view.ts':
-    'b45288d14c195b46fb8859162b35c4e124993bc053543a9a5b30b082aad6820e',
+    '1ced780113c13dd0a207febb37eb4171a759688cb878039a7a2c045df6b3e8bd',
   './layout.tsx':
     '038e8fafa98f3d5d594e0675727c0383c2f8a3feef504b46acb39f6f946dbd07',
   './learn/[lesson]/actions.ts':
@@ -507,8 +508,9 @@ export const pagesWake = {
   lessonViewText:
     '8cc484a6acf5effee11b63ffc361072d92d27529363a9f0d9466d410685aff1f',
   /** JSON of the en and ar progress entries without loadFailed* */
+  // re-taken for 0044 (submission count labels)
   progressText:
-    'f23332e6e86e19668cbea68aa15e8a79a5bf80bdda6fd31354ef0e7ceba28d60',
+    '148fb5143b4e177a2e9b51780dae6936e9da24430e8b82222736051609542400',
   /**
    * treeDigest(path): every git-tracked file under the folder (build output
    * aside), by relative path and bytes
@@ -542,7 +544,7 @@ export const pagesWake = {
     // playlist tests in content-inventory.test.ts)
     // re-taken for 0044 (code submissions)
     '../../../packages/':
-      '03f5b3c3cea6c49a83d1d380115f7880d3f3a6fd376793d3f32e5f01e9585ad4',
+      '1df93165e54c5473c376002c8c311231eab696d0966524c7989b3ed554eee839',
     '../../../supabase/':
       '4bcc8e6cb20c752fa28e514617aac75b35f1084f64650eeb07d6c9c6b3c155c2',
     // apps/api/ re-taken for #112 112a + 112b (security hooks, log safety,
@@ -563,11 +565,12 @@ export const pagesWake = {
     // #41 (the Reactjs playlist in lesson-videos.ts and its lesson test)
     // re-taken for 0044 (code submissions)
     '../../api/':
-      'ccf06ae07911ab1942876ff28f6ab7ef74a84906eca0644afdd5a49965931a0c',
+      '771778c26957cc9f08c0d0933ab206c9dd28de171d36d184f6c27590816397b9',
     './dashboard/':
       '9a27a2ae201c54854e3af981780b245bd3fbc9d536e726c57dccbc8b3bfa4c87',
+    // re-taken for 0044 (submission count labels)
     './profile/':
-      '3cb3b03f99d7533fcb56940742545d9740fefca7e6cd572218f3cb4e4095ca08',
+      '84602c018ad2ad534290ccfd5fc9e3e4a4b223c5962af7dd8d7fdfa07d103bbc',
   },
   /**
    * treeDigest('./', keep): apps/web/app/ minus *.test.ts(x), the six
@@ -594,7 +597,7 @@ export const pagesWake = {
   // for #125 round 2 (check-runner.tsx, code-draft-sync.ts, code-editor.ts:
   // typed fields start on version 0, 'clear' drops the replaced copy)
   // re-taken for 0044 (code submissions)
-  webTree: 'c1f05e3f32cf099df73c081f7ab19b0f04d21de9e7de423ec503a4faab82b103',
+  webTree: '10196cf7d8a46b8e9664a78bbb2c78fff6e17b335e6fa4f21eaf38f2691759b0',
 } as const;
 
 /** planner-view.test.ts */
@@ -618,8 +621,9 @@ export const profileView = {
     './community/':
       '302bc2917b307d506fdf426ecd28f3d0cfaafc30890417f210fb619ac190f107',
     // re-taken for 183c
+    // re-taken for 0044 (submission count labels)
     './progress/':
-      '7d920480793ed7b8cd18c14e3e56f576780cc3bf9002ee786a5acb55c126862a',
+      '4f921bb26b027fb590f6b34737bc926f00fa990df053026c34d31697add9e7f0',
     // re-taken for 183c, then for #40 40f (the export button and the
     // export and deletion copy)
     './settings/':
@@ -638,8 +642,9 @@ export const profileWake = {
     en: 'b7ece81b16fba3a1e54324afcd8481f1f31daa68d92da0a9b7530ae8dd1ca744',
   },
   /** JSON of the en and ar profile entries without the added keys */
+  // re-taken for 0044 (submission count labels)
   profileText:
-    '1caf7df589924a53b8ceb81064f4db11bf3a8f81d1d9ba96ae7870e9a3c53fc2',
+    '46696588a4ee5567d36ab398870e8a1c69b6058a4c4ad0f2128f27b4e36f3304',
   /** treeDigest(path): every git-tracked file under the folder, by relative path and bytes */
   trees: {
     // re-taken for #117 117b: the placement practicals list and review page,

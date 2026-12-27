@@ -29,14 +29,23 @@
 --   create or replace (same owner, ACL, security definer and search path):
 --   the reviewer's view of a submission now carries its code (or null), so
 --   a reviewer can read code submissions. Nothing else in it changes.
+-- - manual_review_private.open_review(uuid, text) is replaced the same way:
+--   the learner's waiting unclaimed assignment_submission review moves to
+--   their newest submission of the assignment, instead of staying on the
+--   first one (0036). Code is a frozen copy, so the reviewer would otherwise
+--   grade old code. This changes link resubmissions too: the reviewer now
+--   sees the newest link. The review keeps its id, due date and place in the
+--   queue. A claimed or finalized review, an appeal and the other reasons
+--   never move. Reviews already waiting stay as they are until the learner's
+--   next submission of that assignment.
 -- Check jobs keep their submission_id foreign key: a code submission takes
 -- check jobs like a link submission. Drizzle runs this file in one
 -- transaction, so a failure changes nothing.
 -- Down path (owner only), before any code submission exists: the reversal
 -- script in docs/environments.md, "Code submissions migration", puts back
--- the 0042 reviewer_review, drops submit_code, the code table, the
--- code_digest column and the new checks, restores both not null columns
--- and the 'github_url' only check, and removes the record with
+-- the 0036 open_review and the 0042 reviewer_review, drops submit_code, the
+-- code table, the code_digest column and the new checks, restores both not
+-- null columns and the 'github_url' only check, and removes the record with
 --   delete from drizzle.__drizzle_migrations where created_at = 1767484800000;
 alter table public.assignment_submissions
   drop constraint assignment_submissions_evidence_source_check,
@@ -216,5 +225,78 @@ begin
     'passThreshold', (select m.pass_threshold from public.manual_review_config m
       order by m.version desc limit 1),
     'check', check_data);
+end
+$$;
+--> statement-breakpoint
+-- As 0036, except for an assignment submission: only the learner's newest
+-- submission of the assignment key (by created_at, then id, as the
+-- assignment page picks it) opens a review or takes over the unclaimed one.
+-- An older one (a replayed key) returns the review of the newest and opens
+-- none. Removing a reviewer's account can leave two unclaimed reviews; the
+-- newest moves, which is the one the learner's results show. A move writes
+-- no audit row.
+create or replace function manual_review_private.open_review(submission uuid, review_reason text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  owner_id uuid;
+  assignment_key text;
+  newest uuid;
+  saved public.manual_reviews%rowtype;
+begin
+  if submission is null or review_reason is null
+    or review_reason not in ('project_submission', 'check_failed', 'assignment_submission') then
+    raise exception 'review_invalid: invalid review request';
+  end if;
+  select s.user_id into owner_id from public.assignment_submissions s where s.id = submission;
+  if not found then raise exception 'review_not_found: submission'; end if;
+  if review_reason = 'assignment_submission' then
+    select i.item_key into assignment_key
+      from public.assignment_submissions s
+      join public.content_items i
+        on i.id = s.content_item_id and i.content_version_id = s.content_version_id
+      where s.id = submission;
+    perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(
+      'manual_review_private.open_review:' || owner_id::text || ':' || assignment_key, 0));
+    select * into saved from public.manual_reviews r
+      where r.submission_id = submission and r.reason = review_reason;
+    if found then return to_jsonb(saved); end if;
+    select s.id into newest from public.assignment_submissions s
+      join public.content_items i
+        on i.id = s.content_item_id and i.content_version_id = s.content_version_id
+      where s.user_id = owner_id and i.item_key = assignment_key
+      order by s.created_at desc, s.id desc
+      limit 1;
+    if newest <> submission then
+      submission := newest;
+      select * into saved from public.manual_reviews r
+        where r.submission_id = submission and r.reason = review_reason;
+      if found then return to_jsonb(saved); end if;
+    end if;
+    select r.* into saved from public.manual_reviews r
+      join public.assignment_submissions s on s.id = r.submission_id
+      join public.content_items i
+        on i.id = s.content_item_id and i.content_version_id = s.content_version_id
+      where r.user_id = owner_id and r.reason = 'assignment_submission'
+        and r.state = 'review_needed' and r.reviewer_id is null
+        and i.item_key = assignment_key
+      order by r.created_at desc, r.id desc
+      limit 1
+      for update of r;
+    if found then
+      update public.manual_reviews r set submission_id = submission
+        where r.id = saved.id returning * into saved;
+      return to_jsonb(saved);
+    end if;
+  end if;
+  insert into public.manual_reviews (user_id, submission_id, reason, due_at)
+    values (owner_id, submission, review_reason, now() + interval '72 hours')
+    on conflict (submission_id, reason) do nothing returning * into saved;
+  if found then
+    perform manual_review_private.write_audit(saved.id, null, 'created', null, saved.state);
+    return to_jsonb(saved);
+  end if;
+  select * into saved from public.manual_reviews r
+    where r.submission_id = submission and r.reason = review_reason;
+  return to_jsonb(saved);
 end
 $$;

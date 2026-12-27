@@ -353,6 +353,222 @@ test('a code submission takes check jobs, and the reviewer reads its code', asyn
   assert.equal(linkWork.assignment.code, null);
 });
 
+// --- 0044 open_review: the waiting review follows the newest submission ---------
+
+const task = 'html.assignment-01';
+const v2 = { ...code, html: '<h1>Version two</h1>' };
+const v3 = { ...code, html: '<h1>Version three</h1>' };
+const link = (learner: string) => submitLink(learner, task, randomUUID());
+// The id of a stored attempt, moved `age` hours back, so that the order of
+// the attempts never depends on the clock resolution.
+async function attempt(result: ReturnType<typeof submitCode>, age: number) {
+  const done = await result;
+  assert.ok(done.outcome === 'ok', JSON.stringify(done));
+  await q(
+    `update public.assignment_submissions
+        set created_at = now() - make_interval(hours => $2) where id = $1`,
+    [done.submission.id, age],
+  );
+  return done.submission.id;
+}
+const reviewsOf = async (userId: string) =>
+  (
+    await q(
+      `select id, submission_id, reason, reviewer_id, due_at, created_at
+         from public.manual_reviews where user_id = $1 order by created_at, id`,
+      [userId],
+    )
+  ).rows;
+async function newReviewer() {
+  const id = await user();
+  await q('select manual_review_private.set_reviewer($1, true)', [id]);
+  return id;
+}
+async function claim(actor: string, review: unknown) {
+  const claimed = await asApi(() =>
+    createManualReviewStore(database.db).claim(actor, String(review)),
+  );
+  assert.equal(claimed.outcome, 'ok', JSON.stringify(claimed));
+}
+// What the reviewer who holds the review reads.
+async function shown(actor: string, review: unknown) {
+  const { rows } = await q(
+    'select manual_review_private.reviewer_review($1, $2) as r',
+    [actor, review],
+  );
+  const { githubUrl, code: read } = (rows[0].r as { assignment: Row })
+    .assignment;
+  return { githubUrl, code: read };
+}
+
+test('open_review: v1 then v2 leaves one review in its place in the queue, and the reviewer reads v2', async () => {
+  const learner = await user();
+  await attempt(submitCode(learner, task), 2);
+  const [waiting] = await reviewsOf(learner);
+  const second = await attempt(submitCode(learner, task, v2), 1);
+  assert.deepEqual(await reviewsOf(learner), [
+    { ...waiting, submission_id: second },
+  ]);
+  const { rows } = await q(
+    'select action from public.manual_review_audit where review_id = $1',
+    [waiting.id],
+  );
+  assert.deepEqual(rows, [{ action: 'created' }], 'the move is not audited');
+  const reviewer = await newReviewer();
+  await claim(reviewer, waiting.id);
+  assert.deepEqual(await shown(reviewer, waiting.id), {
+    githubUrl: null,
+    code: v2,
+  });
+});
+
+for (const [name, first, second, expected] of [
+  ['link then code', link, submitCode, { githubUrl: null, code }],
+  ['code then link', submitCode, link, { githubUrl: url, code: null }],
+  ['link then link', link, link, { githubUrl: url, code: null }],
+] as const)
+  test(`open_review: ${name} shows the reviewer the newest one`, async () => {
+    const learner = await user();
+    await attempt(first(learner, task), 2);
+    const newest = await attempt(second(learner, task), 1);
+    const reviews = await reviewsOf(learner);
+    assert.deepEqual(
+      reviews.map((r) => r.submission_id),
+      [newest],
+    );
+    const reviewer = await newReviewer();
+    await claim(reviewer, reviews[0].id);
+    assert.deepEqual(await shown(reviewer, reviews[0].id), expected);
+  });
+
+test('open_review: a replay of the first key writes nothing, before and after the claim', async () => {
+  const learner = await user();
+  const firstKey = randomUUID();
+  await attempt(submitCode(learner, task, code, firstKey), 2);
+  const second = await attempt(submitCode(learner, task, v2), 1);
+  const replay = async () => {
+    const before = await reviewsOf(learner);
+    assert.deepEqual(
+      before.map((r) => r.submission_id),
+      [second],
+    );
+    const again = await submitCode(learner, task, code, firstKey);
+    assert.equal(again.outcome, 'ok');
+    assert.deepEqual(await reviewsOf(learner), before);
+  };
+  await replay();
+  await claim(await newReviewer(), (await reviewsOf(learner))[0].id);
+  await replay();
+});
+
+test('open_review: v3 after the claim opens a new review; the claimed one and its appeal keep v2', async () => {
+  const learner = await user();
+  await attempt(submitCode(learner, task), 4);
+  const second = await attempt(submitCode(learner, task, v2), 3);
+  const reviewer = await newReviewer();
+  const graded = String((await reviewsOf(learner))[0].id);
+  await claim(reviewer, graded);
+  const third = await attempt(submitCode(learner, task, v3), 2);
+  let reviews = await reviewsOf(learner);
+  assert.equal(reviews.length, 2);
+  assert.equal(
+    reviews.find((r) => r.id !== graded)?.submission_id,
+    third,
+    'a new review on v3',
+  );
+  assert.deepEqual((await shown(reviewer, graded)).code, v2);
+  await asApi(async () => {
+    const store = createManualReviewStore(database.db);
+    const scores = {
+      correctness: 10,
+      structure_semantics: 10,
+      styling_responsive: 10,
+      code_quality: 10,
+    };
+    for (const done of [
+      await store.saveScores(reviewer, graded, scores, 'ok'),
+      await store.finalize(reviewer, graded),
+      await store.appeal(learner, graded),
+    ])
+      assert.equal(done.outcome, 'ok', JSON.stringify(done));
+  });
+  // A newer attempt moves the waiting review, never the unclaimed appeal.
+  const fourth = await attempt(submitCode(learner, task), 1);
+  reviews = await reviewsOf(learner);
+  assert.equal(reviews.length, 3);
+  const appeal = reviews.find((r) => r.reason === 'appeal');
+  assert.equal(appeal?.submission_id, second);
+  assert.equal(reviews.find((r) => r.id === graded)?.submission_id, second);
+  assert.equal(
+    reviews.find((r) => r.id !== graded && r.reason !== 'appeal')
+      ?.submission_id,
+    fourth,
+  );
+  const other = await newReviewer();
+  await claim(other, appeal?.id);
+  assert.deepEqual((await shown(other, appeal?.id)).code, v2);
+});
+
+test('open_review: of two unclaimed reviews the newest one moves', async () => {
+  const learner = await user();
+  const first = await attempt(submitCode(learner, task), 3);
+  const old = (await reviewsOf(learner))[0].id;
+  await claim(await newReviewer(), old);
+  await attempt(submitCode(learner, task, v2), 2);
+  // As when the reviewer's account is removed (on delete set null).
+  await q(
+    `update public.manual_reviews set reviewer_id = null,
+        created_at = created_at - interval '1 hour' where id = $1`,
+    [old],
+  );
+  const third = await attempt(submitCode(learner, task, v3), 1);
+  assert.deepEqual(
+    (await reviewsOf(learner)).map((r) => [r.id === old, r.submission_id]),
+    [
+      [true, first],
+      [false, third],
+    ],
+  );
+});
+
+test('the documented reversal puts back the 0036 open_review and the 0042 reviewer_review', async () => {
+  const docs = readFileSync(
+    new URL('../../../docs/environments.md', import.meta.url),
+    'utf8',
+  );
+  const section = docs.slice(docs.indexOf('### Code submissions migration'));
+  let script = /```sql\n(begin;\n[\s\S]*?\ncommit;)\n```/.exec(section)![1];
+  const bodies = [
+    ['open_review', '0036_assignment_review.sql'],
+    ['reviewer_review', '0042_assignment_results.sql'],
+  ].map(([name, file]) => {
+    const source = readFileSync(`${migrationsFolder}/${file}`, 'utf8');
+    const from = source.indexOf(
+      `create or replace function manual_review_private.${name}(`,
+    );
+    const body = source.slice(from, source.indexOf('\n$$;', from) + 4);
+    const line = `-- here: the manual_review_private.${name} function of ${file}`;
+    assert.ok(script.includes(line), line);
+    script = script.replace(line, () => body);
+    return { name, body };
+  });
+  const fresh = await createTestDatabase();
+  try {
+    await fresh.client.exec(script);
+    for (const { name, body } of bodies) {
+      const { rows } = await fresh.client.query<{ prosrc: string }>(
+        `select prosrc from pg_proc where proname = $1
+          and pronamespace = 'manual_review_private'::regnamespace`,
+        [name],
+      );
+      assert.equal(rows.length, 1);
+      assert.ok(body.includes(`$$${rows[0].prosrc}$$`), name);
+    }
+  } finally {
+    await fresh.close();
+  }
+});
+
 test('the data export carries the code of the learner own code submissions only', async () => {
   const a = await user();
   const b = await user();

@@ -115,7 +115,8 @@ export const assignmentTaskCatalog: AssignmentTaskCatalog =
         3,
         'Explain your page with comments: add an h1 and a paragraph, and write at least two HTML comments that say what each part of the page is for.',
         'اشرح صفحتك بالتعليقات: أضف عنوان h1 وفقرة، واكتب تعليقين HTML على الأقل يوضّحان وظيفة كل جزء من الصفحة.',
-        page('Comments', write),
+        // No placeholder comment: the check counts comments.
+        page('Comments', ''),
       ),
       task(
         4,

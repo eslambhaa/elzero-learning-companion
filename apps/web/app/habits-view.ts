@@ -41,7 +41,7 @@ export const habitsText = {
     streakUnavailable: "Streak isn't available right now.",
     evidence: 'By evidence',
     selfReport: 'Self-reported lessons',
-    githubUrl: 'Submitted GitHub links (unverified)',
+    githubUrl: 'Submitted assignments (unverified)',
     timerNote:
       'Focus time is an estimate. It is not evidence of learning and earns no XP.',
     etaTitle: 'Estimated finish',
@@ -76,7 +76,7 @@ export const habitsText = {
     streakUnavailable: 'سلسلة الأيام غير متاحة الآن.',
     evidence: 'حسب نوع الدليل',
     selfReport: 'دروس بإقرار ذاتي',
-    githubUrl: 'روابط GitHub مرسلة (غير موثقة)',
+    githubUrl: 'تكليفات مرسلة (غير موثقة)',
     timerNote: 'وقت التركيز تقديري. ليس دليلًا على التعلم ولا يمنح نقاط خبرة.',
     etaTitle: 'موعد الإنهاء التقديري',
     etaOk:

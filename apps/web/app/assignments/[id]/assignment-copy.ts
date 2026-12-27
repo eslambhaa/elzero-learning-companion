@@ -50,9 +50,9 @@ export const assignmentText = {
       code: 'Code',
       codeOnPlatform: 'Written and submitted on this platform',
       notVerified:
-        'A GitHub link is never verified automatically, and a submission alone is not a pass.',
+        'A submission is never verified automatically, and submitting alone is not a pass.',
       noResults:
-        'Your link goes to a human reviewer. Check and review results are not shown on this page yet.',
+        'Your submission goes to a human reviewer. Check and review results are not shown on this page yet.',
     },
     review: {
       title: 'Human review',
@@ -173,9 +173,9 @@ export const assignmentText = {
       submittedOn: 'تاريخ التسليم',
       code: 'الكود',
       codeOnPlatform: 'كُتب وسُلّم على هذه المنصة',
-      notVerified: 'رابط GitHub لا يُوثَّق تلقائيًا، والتسليم وحده ليس نجاحًا.',
+      notVerified: 'لا يُوثَّق التسليم تلقائيًا، والتسليم وحده ليس نجاحًا.',
       noResults:
-        'يذهب رابطك إلى مراجع بشري. نتائج الفحص والمراجعة لا تظهر في هذه الصفحة بعد.',
+        'يذهب تسليمك إلى مراجع بشري. نتائج الفحص والمراجعة لا تظهر في هذه الصفحة بعد.',
     },
     review: {
       title: 'مراجعة بشرية',

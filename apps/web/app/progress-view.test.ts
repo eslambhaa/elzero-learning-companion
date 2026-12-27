@@ -866,7 +866,7 @@ test('AC13: the evidence card lists GitHub submissions and verified/unverified r
   assert.deepEqual(
     pairs(box).map(([label, value]) => [label, value]),
     [
-      ['GitHub link submissions', '3'],
+      ['Assignment submissions', '3'],
       ['Verified records', '2'],
       ['Unverified records', '8'],
     ],
@@ -878,7 +878,7 @@ test('AC13: the evidence card lists GitHub submissions and verified/unverified r
   assert.deepEqual(
     pairs(ar).map(([label, value]) => [label, value]),
     [
-      ['تسليمات برابط GitHub', '3'],
+      ['تسليمات التكليفات', '3'],
       ['سجلات موثّقة', '2'],
       ['سجلات غير موثّقة', '8'],
     ],

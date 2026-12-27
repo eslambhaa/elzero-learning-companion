@@ -297,8 +297,8 @@ test('AC8 (S2, round 2): a resubmission while the review is unclaimed is stored 
   let open = await reviewsOf(learner);
   assert.deepEqual(
     open.map((r) => [r.submission_id, r.reason, r.state]),
-    [[one.submission.id, 'assignment_submission', 'review_needed']],
-    'one review, on the first attempt',
+    [[two.submission.id, 'assignment_submission', 'review_needed']],
+    'one review, on the newest attempt',
   );
   // Another assignment gets its own review.
   const other = await submit(learner, 'absent.other');
@@ -321,7 +321,7 @@ test('AC8 (S2, round 2): a resubmission while the review is unclaimed is stored 
   assert.deepEqual(
     open.map((r) => r.submission_id),
     [
-      one.submission.id,
+      two.submission.id,
       other.outcome === 'ok' ? other.submission.id : null,
       three.outcome === 'ok' ? three.submission.id : null,
     ],

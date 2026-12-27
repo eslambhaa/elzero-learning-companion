@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { extname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 // #39 (39a) AC17: no third-party analytics or session replay. The build
 // fails if apps/web or apps/api depends on a known tracker package, or if
@@ -9,7 +10,7 @@ import { extname, join } from 'node:path';
 // from, or calls, a known tracker. Analytics stay first-party aggregates
 // (docs/architecture.md "Product analytics").
 const root = new URL('../../../', import.meta.url);
-const path = (relative: string) => new URL(relative, root).pathname;
+const path = (relative: string) => fileURLToPath(new URL(relative, root));
 
 // Package names, matched exactly or as a scope.
 const deniedPackages: RegExp[] = [

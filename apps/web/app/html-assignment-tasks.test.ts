@@ -192,6 +192,96 @@ test('attribute-value and comment-count in the interpreter', () => {
   );
 });
 
+const missed = (assignmentKey: string, markup: string) =>
+  run(assignmentKey, markup)
+    .filter((r) => !r.passed)
+    .map((r) => r.id);
+
+test('a class criterion matches one class of several, never a part of one', () => {
+  assert.deepEqual(
+    missed(
+      'html.assignment-10',
+      '<p id="intro">a</p><p class="note big">b</p><p class="big\n note">c</p>',
+    ),
+    [],
+  );
+  assert.deepEqual(
+    missed(
+      'html.assignment-18',
+      '<div class="card big"><h3>A</h3><p>b</p></div>',
+    ),
+    [],
+  );
+  assert.deepEqual(
+    missed(
+      'html.assignment-20',
+      '<div class="big header">a</div><div class="content wide">b</div><div class="footer dark">c</div>',
+    ),
+    [],
+  );
+  assert.deepEqual(
+    missed(
+      'html.assignment-18',
+      '<div class="cardboard my-card"><h3>A</h3><p>b</p></div>',
+    ),
+    ['html-18-card'],
+  );
+  // Any other attribute is still compared whole.
+  assert.deepEqual(
+    missed(
+      'html.assignment-10',
+      '<p id="intro two">a</p><p class="note">b</p><p class="note">c</p>',
+    ),
+    ['html-10-id-intro'],
+  );
+});
+
+test('#25 counts named fields only: buttons need no name and are not fields', () => {
+  const form = (fields: string) =>
+    missed(
+      'html.assignment-25',
+      `<form action="/go" method="post">${fields}</form>`,
+    );
+  const two = '<input name="user"><input type="email" name="mail">';
+  for (const good of [
+    `${two}<input type="submit" value="Send">`,
+    `${two}<input type="reset"><input type="image" src="a.png"><input type="BUTTON"><button>Go</button>`,
+    '<input name="user"><textarea name="message"></textarea>',
+    '<select name="city"><option>Cairo</option></select><input name="user">',
+  ])
+    assert.deepEqual(form(good), [], good);
+  for (const bad of [
+    '',
+    '<input name="user">',
+    '<input name="user"><input type="submit" name="go">',
+    '<input name="user"><input name=" ">',
+    `${two}<input type="text">`,
+  ])
+    assert.deepEqual(form(bad), ['html-25-named-fields'], bad);
+  assert.deepEqual(
+    missed(
+      'html.assignment-25',
+      `<form action="/go" method="post"></form>${two}`,
+    ),
+    ['html-25-named-fields'],
+    'fields outside the form',
+  );
+});
+
+test('#3: the starter plus one comment of the learner still misses the two comments', () => {
+  const { starter } = assignmentTaskCatalog.tasks.find(
+    (t) => t.assignmentKey === 'html.assignment-03',
+  )!;
+  const add = (body: string) =>
+    missed(
+      'html.assignment-03',
+      starter.html.replace('</body>', `${body}</body>`),
+    );
+  const rest = '<h1>A</h1><p>b</p><!-- the heading -->';
+  assert.deepEqual(add(rest), ['html-03-two-comments']);
+  assert.deepEqual(add(`${rest}<!-- the text -->`), []);
+});
+
 test('every HTML task has a reference solution that meets every criterion', () => {
   for (const { assignmentKey } of assignmentTaskCatalog.tasks) {
     const solution = htmlAssignmentSolutions[assignmentKey];

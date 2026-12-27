@@ -73,14 +73,40 @@ const interpreterScript = `(function (criteria) {
     }
     return !!c.every;
   }
+  function sameValue(c, v) {
+    if (c.attribute !== 'class') return norm(v) === norm(c.value);
+    var have = norm(v).split(' ');
+    return norm(c.value).split(' ').every(function (name) {
+      return have.indexOf(name) >= 0;
+    });
+  }
   function attributeValue(c) {
     var els = tags(d, c.tag);
     var need = typeof c.min === 'number' ? c.min : 1;
     var n = 0;
     for (var i = 0; i < els.length; i++)
       if (els[i].hasAttribute(c.attribute) &&
-        norm(els[i].getAttribute(c.attribute)) === norm(c.value)) n++;
+        sameValue(c, els[i].getAttribute(c.attribute))) n++;
     return n >= need;
+  }
+  function namedFields(c) {
+    var forms = tags(d, 'form');
+    var buttons = ['submit', 'button', 'reset', 'image'];
+    for (var f = 0; f < forms.length; f++) {
+      var named = 0;
+      var unnamed = 0;
+      ['input', 'select', 'textarea'].forEach(function (tag) {
+        var els = tags(forms[f], tag);
+        for (var i = 0; i < els.length; i++) {
+          if (tag === 'input' &&
+            buttons.indexOf(norm(els[i].getAttribute('type'))) >= 0) continue;
+          if (trimmed(els[i].getAttribute('name'))) named++;
+          else unnamed++;
+        }
+      });
+      if (unnamed === 0 && named >= c.min) return true;
+    }
+    return false;
   }
   function comments(node, depth) {
     var n = 0;
@@ -136,6 +162,7 @@ const interpreterScript = `(function (criteria) {
       case 'any-element': return anyElement(c);
       case 'attribute-value': return attributeValue(c);
       case 'comment-count': return commentCount(c);
+      case 'named-fields': return namedFields(c);
       case 'css-rule-count': return cssRuleCount(c);
       case 'css-property': return cssProperty(c);
       default: return false;

@@ -17,9 +17,14 @@
 //   @supports, declares the property; with value, the normalized value).
 // - attribute-value: tag, attribute, value, min? (at least min, default 1,
 //   tag elements have the attribute with this value, compared trimmed,
-//   lowercased and with runs of spaces as one; on-platform tasks).
+//   lowercased and with runs of spaces as one; on-platform tasks). A class
+//   attribute is a list: it matches when it holds every class of the value.
 // - comment-count: min, max? (the number of HTML comments in the page is in
 //   [min, max]; on-platform tasks).
+// - named-fields: min (a form holds at least min fields and each of its
+//   fields has a non-blank name; a field is an input, select or textarea,
+//   but not an input of type submit, button, reset or image; on-platform
+//   tasks).
 //
 // JavaScript kinds (#125, format 'js'). The learner's JS runs only in a Web
 // Worker inside the sandboxed check frame (apps/web/app/js-check.ts); the
@@ -219,6 +224,12 @@ const checkKindSchema = z.discriminatedUnion('kind', [
       kind: z.literal('comment-count'),
       min: countSchema,
       max: countSchema.optional(),
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal('named-fields'),
+      min: z.number().int().min(1).max(100),
     })
     .strict(),
   z

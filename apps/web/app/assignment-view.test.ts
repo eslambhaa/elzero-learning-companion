@@ -1090,12 +1090,12 @@ test('AC10 and AC18: the grid holds status, submit and check in that order; h2s 
 
 const honesty = {
   en: [
-    'A GitHub link is never verified automatically, and a submission alone is not a pass.',
-    'Your link goes to a human reviewer. Check and review results are not shown on this page yet.',
+    'A submission is never verified automatically, and submitting alone is not a pass.',
+    'Your submission goes to a human reviewer. Check and review results are not shown on this page yet.',
   ],
   ar: [
-    'رابط GitHub لا يُوثَّق تلقائيًا، والتسليم وحده ليس نجاحًا.',
-    'يذهب رابطك إلى مراجع بشري. نتائج الفحص والمراجعة لا تظهر في هذه الصفحة بعد.',
+    'لا يُوثَّق التسليم تلقائيًا، والتسليم وحده ليس نجاحًا.',
+    'يذهب تسليمك إلى مراجع بشري. نتائج الفحص والمراجعة لا تظهر في هذه الصفحة بعد.',
   ],
 };
 

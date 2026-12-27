@@ -304,7 +304,7 @@ test('42f: the release gate has the spec rows, in order, ending with the owner s
     /acceptance map has no blocking GAP/,
     /#112 security report is signed/,
     /#41 content is published and reviewed/,
-    /Migrations 0035 to 0044 are applied in one `db:migrate` run, in number order/,
+    /Migrations 0035 to 0044 are applied, in number order/,
     /restore drill is done on staging data/,
     /uptime schedule is on/,
     /rights review is answered/,
@@ -365,7 +365,9 @@ test('42f: the migration row covers every migration from 0035 to the newest', ()
   const newest = numbers.at(-1)!;
   const row = gateRows[3]!;
   assert.match(row.name, new RegExp(`0035 to ${newest}\\b`));
-  assert.match(row.state, new RegExp(`\\b0035 to ${newest}\\b`));
+  // The state names what is applied and what is still waiting.
+  assert.match(row.state, /\b0035 to 0043 are applied, 0044 is not\b/);
+  assert.match(row.state, /`verify:staging`, not run in full since/);
   // The order rule from the final-approval log.
   assert.match(row.state, /one `?db:migrate`?|Run the Step 2 command once/);
   assert.match(row.state, /Never apply one ahead of a lower number/);
