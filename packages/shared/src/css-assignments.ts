@@ -923,13 +923,16 @@ export const cssAssignments: CssAssignment[] = [
       is('display', '.team', 'display: flex'),
       is('basis', '.member', 'flex-basis: 100px'),
       is('leader', '.leader', 'align-self: flex-end', {
-        value: ['flex-end', 'end'],
+        // Chromium computes flow-end for it.
+        value: ['flex-end', 'end', 'flow-end'],
       }),
       c(
         'others',
         'The first member is not moved to the bottom',
         'العضو الأول لا يتحرك إلى الأسفل',
-        computed('.member@1', 'align-self', { not: ['flex-end', 'end'] }),
+        computed('.member@1', 'align-self', {
+          not: ['flex-end', 'end', 'flow-end'],
+        }),
       ),
     ],
   ),

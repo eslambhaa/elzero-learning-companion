@@ -547,7 +547,7 @@ export const pagesWake = {
     // re-taken for 0044 (code submissions)
     // re-taken for #41 (the CSS on-platform exercises)
     '../../../packages/':
-      '5a1bd38c1673d600f83ea9f06b9dada3c8fb8352717830de7361179bfdd9c5af',
+      'aab218b8043f7aa2c8651f499b3366d3ab348c2d5e66680defc6b21fdd9dcd37',
     '../../../supabase/':
       '4bcc8e6cb20c752fa28e514617aac75b35f1084f64650eeb07d6c9c6b3c155c2',
     // apps/api/ re-taken for #112 112a + 112b (security hooks, log safety,

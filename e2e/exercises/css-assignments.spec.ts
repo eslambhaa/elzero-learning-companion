@@ -62,9 +62,11 @@ async function computedFor(
   ids: string[],
 ) {
   await page.setContent(`<!doctype html><style>${css}</style>${html}`);
-  const checks = checksFor(assignmentKey).filter(({ id }) => ids.includes(id));
+  const checks = checksFor(assignmentKey)
+    .filter(({ id }) => ids.includes(id))
+    .map(({ id, check }) => ({ id, check: check as Record<string, string> }));
   return page.evaluate(
-    (missedChecks) =>
+    (missedChecks: { id: string; check: Record<string, string> }[]) =>
       missedChecks.map(({ id, check }) => {
         if (check.kind !== 'css-computed') return id;
         const { tag = '*', class: name, id: own, pseudo, property } = check;
@@ -75,7 +77,7 @@ async function computedFor(
           getComputedStyle(
             element,
             pseudo ? `::${pseudo}` : null,
-          ).getPropertyValue(property),
+          ).getPropertyValue(property!),
         ).join(' | ')}`;
       }),
     checks,
