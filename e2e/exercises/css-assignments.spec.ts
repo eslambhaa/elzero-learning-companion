@@ -52,6 +52,36 @@ async function missed(
   return results!.filter((r) => !r.passed).map((r) => r.id);
 }
 
+// What the browser computed for the missed css-computed criteria, for the
+// failure message.
+async function computedFor(
+  page: Page,
+  { assignmentKey }: AssignmentTask,
+  html: string,
+  css: string,
+  ids: string[],
+) {
+  await page.setContent(`<!doctype html><style>${css}</style>${html}`);
+  const checks = checksFor(assignmentKey).filter(({ id }) => ids.includes(id));
+  return page.evaluate(
+    (missedChecks) =>
+      missedChecks.map(({ id, check }) => {
+        if (check.kind !== 'css-computed') return id;
+        const { tag = '*', class: name, id: own, pseudo, property } = check;
+        const found = document.querySelectorAll(
+          `${tag}${name ? `.${name}` : ''}${own ? `#${own}` : ''}`,
+        );
+        return `${id}: ${Array.from(found, (element) =>
+          getComputedStyle(
+            element,
+            pseudo ? `::${pseudo}` : null,
+          ).getPropertyValue(property),
+        ).join(' | ')}`;
+      }),
+    checks,
+  );
+}
+
 test('every CSS task has one reference solution', () => {
   expect(Object.keys(cssAssignmentSolutions)).toEqual(
     tasks.map((task) => task.assignmentKey),
@@ -70,7 +100,12 @@ for (const [name, width] of [
       }) => {
         const { css, html = task.starter.html } =
           cssAssignmentSolutions[task.assignmentKey]!;
-        expect(await missed(page, task, html, css)).toEqual([]);
+        const failed = await missed(page, task, html, css);
+        expect(
+          failed.length
+            ? await computedFor(page, task, html, css, failed)
+            : failed,
+        ).toEqual([]);
         expect(
           await missed(page, task, task.starter.html, task.starter.css),
         ).not.toEqual([]);
