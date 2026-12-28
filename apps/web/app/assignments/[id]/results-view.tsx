@@ -19,7 +19,11 @@ type Review = NonNullable<AssignmentResults['review']>;
 const numbersOf = (locale: Locale) =>
   new Intl.NumberFormat(locale === 'ar' ? 'ar-EG' : 'en');
 
-function checkLine(t: Text['check'], status: Check['status']) {
+function checkLine(
+  t: Text['check'],
+  status: Check['status'],
+  onPlatform: boolean,
+) {
   switch (status) {
     case 'passed':
       return t.met;
@@ -29,7 +33,7 @@ function checkLine(t: Text['check'], status: Check['status']) {
       return t.stopped;
     default:
       // queued, running and pending (an interrupted run) are not finished.
-      return t.running;
+      return onPlatform ? t.runningOnPlatform : t.running;
   }
 }
 
@@ -37,10 +41,12 @@ function CheckPart({
   check,
   locale,
   timeZone,
+  onPlatform,
 }: {
   check: Check | null;
   locale: Locale;
   timeZone: string | null;
+  onPlatform: boolean;
 }) {
   const t = assignmentText[locale].results.check;
   return (
@@ -49,7 +55,7 @@ function CheckPart({
       aria-labelledby="assignment-results-check-title"
     >
       <h4 id="assignment-results-check-title">{t.title}</h4>
-      <p>{check ? checkLine(t, check.status) : t.none}</p>
+      <p>{check ? checkLine(t, check.status, onPlatform) : t.none}</p>
       {check && check.criteria.length > 0 && (
         <ul className="assignment-results-list">
           {check.criteria.map((criterion) => (
@@ -179,11 +185,13 @@ export function ResultsSection({
   locale,
   timeZone,
   hasBrowserCheck,
+  onPlatform,
 }: {
   results: AssignmentResults | null;
   locale: Locale;
   timeZone: string | null;
   hasBrowserCheck: boolean;
+  onPlatform: boolean;
 }) {
   const t = assignmentText[locale].results;
   return (
@@ -201,6 +209,7 @@ export function ResultsSection({
               check={results.check}
               locale={locale}
               timeZone={timeZone}
+              onPlatform={onPlatform}
             />
           )}
           <ReviewPart

@@ -83,6 +83,9 @@ export const assignmentText = {
         none: 'No browser check has run on your latest submission yet.',
         running:
           'Your last check has not finished. Run it again from the check on this page.',
+        // An on-platform task (0044): Run is local after a reload.
+        runningOnPlatform:
+          'Your last check has not finished. Submit your code again to check it.',
         met: 'Your last check met every criterion it checks.',
         notMet: 'Your last check found criteria that are not met yet.',
         stopped:
@@ -201,6 +204,7 @@ export const assignmentText = {
           'ملاحظات غير موثّقة من متصفحك: لا تعني نجاح التكليف أبدًا. القرار لمراجع بشري.',
         none: 'لم يُجرَ فحص في المتصفح على آخر تسليم لك بعد.',
         running: 'لم ينتهِ فحصك الأخير. أعد تشغيله من الفحص في هذه الصفحة.',
+        runningOnPlatform: 'لم ينتهِ فحصك الأخير. سلّم الكود مرة أخرى لفحصه.',
         met: 'حقّق فحصك الأخير كل المعايير التي يفحصها.',
         notMet: 'وجد فحصك الأخير معايير لم تتحقق بعد.',
         stopped: 'توقّف فحصك الأخير بعد عدة محاولات وذهب إلى مراجع بشري.',

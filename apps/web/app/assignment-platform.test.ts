@@ -173,6 +173,7 @@ function data(
   assignmentKey: string,
   courseKey: string,
   latestSubmission: unknown = null,
+  results?: unknown,
 ): AssignmentResponse {
   return assignmentResponseSchema.parse({
     assignment: {
@@ -189,6 +190,7 @@ function data(
     course: { key: courseKey, titleAr: null, titleEn: courseKey },
     group: null,
     latestSubmission,
+    ...(results ? { results } : {}),
   });
 }
 const actions = {
@@ -203,6 +205,7 @@ async function render(
     assignmentKey?: string;
     course?: string;
     latestSubmission?: unknown;
+    results?: unknown;
     hasBrowserCheck?: boolean;
   } = {},
 ) {
@@ -220,6 +223,7 @@ async function render(
           assignmentKey,
           over.course ?? 'html',
           over.latestSubmission ?? null,
+          over.results,
         ),
       },
       timeZone: 'Africa/Cairo',
@@ -325,23 +329,51 @@ test('an assignment without a task keeps the link view and says it is not on the
   assert.ok(textOf(ar).includes('هذا التكليف غير متاح على المنصة بعد.'));
 });
 
+const submittedAt = '2026-12-13T22:30:00.000Z';
+const codeSubmission = {
+  id: '3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b',
+  assignmentKey: key,
+  status: 'submitted',
+  evidenceSource: 'code',
+  verificationStatus: 'unverified',
+  githubUrl: null,
+  submittedAt,
+};
+
 test('a code submission shows on the status card without a link', async () => {
-  const html = await render({
-    latestSubmission: {
-      id: '3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b',
-      assignmentKey: key,
-      status: 'submitted',
-      evidenceSource: 'code',
-      verificationStatus: 'unverified',
-      githubUrl: null,
-      submittedAt: '2026-12-13T22:30:00.000Z',
-    },
-  });
+  const html = await render({ latestSubmission: codeSubmission });
   const status = byClass(html, 'assignment-status-card');
   assert.ok(textOf(status).includes('Written and submitted on this platform'));
   assert.doesNotMatch(status, /href="https:\/\/github\.com/);
   assert.ok(textOf(html).includes('Submitted, unverified'));
   assert.doesNotMatch(textOf(html), /\bPassed\b|\bVerified\b/);
+});
+
+test('an unfinished check of a code submission says to submit the code again', async () => {
+  const results = {
+    check: {
+      status: 'pending',
+      attemptCount: 1,
+      resultSource: 'browser',
+      verificationStatus: 'unverified',
+      verified: false,
+      criteria: [],
+      checkedAt: submittedAt,
+    },
+    review: null,
+  };
+  for (const [locale, line] of [
+    ['en', 'Submit your code again to check it.'],
+    ['ar', 'سلّم الكود مرة أخرى لفحصه.'],
+  ] as const) {
+    const html = await render({
+      locale,
+      latestSubmission: codeSubmission,
+      results,
+    });
+    const text = textOf(byClass(html, 'assignment-results-check'));
+    assert.ok(text.includes(line), text);
+  }
 });
 
 type SubmitCode = (

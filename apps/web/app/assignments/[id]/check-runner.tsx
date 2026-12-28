@@ -131,6 +131,8 @@ const text = {
     },
     pendingHelp:
       'The check could not finish. This is not a fail. Run it again when you are ready.',
+    pendingResubmit:
+      'The check of your submitted code did not finish. This is not a fail. Submit the code again to check it.',
     reviewHelp:
       'The check could not finish after several tries. A reviewer will look at your submission.',
     errors: {
@@ -188,6 +190,8 @@ const text = {
     },
     pendingHelp:
       'تعذّر إكمال الفحص. هذا ليس رسوبًا. أعد تشغيله عندما تكون جاهزًا.',
+    pendingResubmit:
+      'لم يكتمل فحص الكود الذي سلّمته. هذا ليس رسوبًا. سلّم الكود مرة أخرى لفحصه.',
     reviewHelp:
       'تعذّر إكمال الفحص بعد عدة محاولات. سيراجع أحد المراجعين تسليمك.',
     errors: {
@@ -397,6 +401,15 @@ export function CheckRunner({
   // The idempotency key of the last submit and the code it sent: a retry of
   // a try that may have reached the API, with the same code, reuses it.
   const submitKey = React.useRef<{ key: string; code: string } | null>(null);
+  // The submitted code whose check has not finished: while the fields still
+  // hold it, Run retries that check instead of a local run.
+  const [unchecked, setUnchecked] = React.useState<{
+    submissionId: string;
+    code: string;
+  } | null>(null);
+  const content = { html, css, script: isJs ? script : '' };
+  const retryId =
+    unchecked?.code === JSON.stringify(content) ? unchecked.submissionId : null;
   const [localNotice, setLocalNotice] = React.useState(false);
   // The draft (#126) is kept in the learner's account. Until the server has
   // the latest content, a local copy is kept per learner and assignment.
@@ -481,6 +494,7 @@ export function CheckRunner({
     const next = checkView(result.data.job.status);
     // A final job is done; the next run creates a new one.
     jobId.current = next === 'pending' ? result.data.job.id : null;
+    if (next !== 'pending') setUnchecked(null);
     setView(next);
   }, []);
 
@@ -593,10 +607,10 @@ export function CheckRunner({
 
   // Runs the check. With no submission to report on, or for an on-platform
   // task, it runs locally only: nothing is sent or stored (0044). Otherwise,
-  // and for a just submitted on-platform task (forSubmission), it records a
-  // check job as before.
+  // and for a just submitted on-platform task (forSubmission) or its
+  // unfinished check (retryId), it records a check job as before.
   const run = async (forSubmission?: string) => {
-    const target = forSubmission ?? (onPlatform ? null : submissionId);
+    const target = forSubmission ?? (onPlatform ? retryId : submissionId);
     if (view === 'running') return;
     if (!forSubmission && target && view === 'needs_review') return;
     setError(null);
@@ -686,15 +700,14 @@ export function CheckRunner({
       setError('tooLarge');
       return;
     }
-    const code = { html, css, script: isJs ? script : '' };
-    const sent = JSON.stringify(code);
+    const sent = JSON.stringify(content);
     const last = submitKey.current;
     const lastError = submitState.status === 'error' ? submitState.error : null;
     if (!last || !keepSubmissionKey(lastError, last.code === sent))
       submitKey.current = { key: crypto.randomUUID(), code: sent };
     setSubmitState({ status: 'saving' });
     const result = await settleAction<CodeSubmitResult>(
-      () => send(code, submitKey.current!.key),
+      () => send(content, submitKey.current!.key),
       { ok: false, error: 'unavailable' },
     );
     if (!result.ok) {
@@ -704,6 +717,7 @@ export function CheckRunner({
     setSubmitState({ status: 'saved' });
     // A new submission gets its own job.
     jobId.current = null;
+    setUnchecked({ submissionId: result.submissionId, code: sent });
     await run(result.submissionId);
   };
 
@@ -1185,7 +1199,9 @@ export function CheckRunner({
             (!onPlatform && submissionId !== null && view === 'needs_review')
           }
         >
-          {view === 'pending' && !onPlatform ? t.retry : t.run}
+          {(onPlatform ? retryId && !running : view === 'pending')
+            ? t.retry
+            : t.run}
         </Button>
         {onPlatform && (
           <Button
@@ -1210,7 +1226,9 @@ export function CheckRunner({
         {localNotice && <p>{t.localTimeout}</p>}
         {error && <p className="check-runner-error">{t.errors[error]}</p>}
         {jsNotice && <p>{j[jsNotice]}</p>}
-        {view === 'pending' && <p>{t.pendingHelp}</p>}
+        {view === 'pending' && (
+          <p>{onPlatform && !retryId ? t.pendingResubmit : t.pendingHelp}</p>
+        )}
         {view === 'needs_review' && <p>{t.reviewHelp}</p>}
         {results && (view === 'passed' || view === 'failed') && (
           <section aria-label={t.results}>

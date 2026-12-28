@@ -158,12 +158,14 @@ function StatusCard({
   t,
   timeZone,
   hasBrowserCheck,
+  onPlatform,
 }: {
   data: Data;
   locale: Locale;
   t: Text;
   timeZone: string | null;
   hasBrowserCheck: boolean;
+  onPlatform: boolean;
 }) {
   const latest = data.latestSubmission;
   return (
@@ -217,6 +219,7 @@ function StatusCard({
           locale={locale}
           timeZone={timeZone}
           hasBrowserCheck={hasBrowserCheck}
+          onPlatform={onPlatform}
         />
       )}
     </Card>
@@ -419,6 +422,7 @@ export function AssignmentView({
           t={t}
           timeZone={timeZone}
           hasBrowserCheck={hasBrowserCheck}
+          onPlatform={task !== undefined}
         />
         {!task && submitLink}
         {/* One editor per account and assignment (#126 round 4): another

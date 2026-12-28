@@ -87,6 +87,21 @@ test('a learner solves an HTML assignment on the platform and submits the code w
     'Run stores no submission',
   ).toBeNull();
 
+  // The report of the submission's check is lost on the way, once.
+  let lost = 0;
+  await page.route('**/assignments/**', async (route) => {
+    const request = route.request();
+    if (
+      lost === 0 &&
+      request.method() === 'POST' &&
+      /"outcome":"passed"/.test(request.postData() ?? '')
+    ) {
+      lost += 1;
+      return route.abort('failed');
+    }
+    return route.fallback();
+  });
+
   // Submit code saves it as an unverified submission, with no GitHub link.
   await runner.getByRole('button', { name: 'Submit code' }).click();
   await expect(
@@ -107,7 +122,15 @@ test('a learner solves an HTML assignment on the platform and submits the code w
     verificationStatus: 'unverified',
     githubUrl: null,
   });
-  // The submit recorded the check of the code, as unverified feedback.
+  // Its check did not finish; with the same code, the button retries it.
+  const retry = runner.getByRole('button', { name: 'Retry check' });
+  await expect(retry).toBeVisible();
+  expect(lost, 'one report was lost').toBe(1);
+  expect(
+    (await api(`/v1/assignments/${key}`, bearer)).body.results?.check?.status,
+  ).not.toBe('passed');
+  await retry.click();
+  // The check of the code is recorded, as unverified feedback.
   await expect
     .poll(
       async () =>
