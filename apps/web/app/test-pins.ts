@@ -542,9 +542,10 @@ export const pagesWake = {
     // merging #212; again for #112 112d (drizzle-orm ^0.45.2 in
     // packages/database) after merging #213; again for #41 (the Reactjs
     // playlist tests in content-inventory.test.ts)
+    // re-taken for #41 (the AC-09 test in placement-practical.test.ts)
     // re-taken for 0044 (code submissions)
     '../../../packages/':
-      '210b1ae85334737a9ed2676215810dfa8e889563b8226f5c2dfb0f4f396b7755',
+      '6aaff8d8938d33e310690b5ae885b253367563052ec07de398e1b9c1e4e90114',
     '../../../supabase/':
       '4bcc8e6cb20c752fa28e514617aac75b35f1084f64650eeb07d6c9c6b3c155c2',
     // apps/api/ re-taken for #112 112a + 112b (security hooks, log safety,
@@ -565,7 +566,7 @@ export const pagesWake = {
     // #41 (the Reactjs playlist in lesson-videos.ts and its lesson test)
     // re-taken for 0044 (code submissions)
     '../../api/':
-      '41257258ee22e1776ff45b24766c145dc4a159dfdbb65bd1fcc3111640ea21c3',
+      '5a603cc0e57877d6546e53f046294b136cc6473b43b8852c1467631cd8b15dfa',
     './dashboard/':
       '9a27a2ae201c54854e3af981780b245bd3fbc9d536e726c57dccbc8b3bfa4c87',
     // re-taken for 0044 (submission count labels)

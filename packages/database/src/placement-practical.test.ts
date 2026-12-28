@@ -3,6 +3,7 @@ import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as database_ from './index.js';
 import { createTestDatabase } from './testing.js';
+import { createXpStore } from './xp.js';
 
 // #117 Part 117a (spec .abdy/jobs/117/spec2.md §4.1, §4.3, AC1-AC11): the
 // practical part of a placement attempt is reviewed by people. Migration
@@ -794,4 +795,101 @@ test('deleting a reviewer who holds a claim puts the review back in the queue; d
     audit: 0,
     results: 0,
   });
+});
+
+test('AC-09: a placement pass records no lesson completion, stage badge or extra XP for the skipped stage', async () => {
+  // The skipped html stage, published with a lesson and an assignment.
+  const add = async (text: string, params: unknown[] = []) =>
+    (await q<{ id: string }>(`${text} returning id`, params)).rows[0].id;
+  const track = await add(
+    "insert into public.tracks (key) values ('front-end')",
+  );
+  const version = await add(
+    "insert into public.content_versions (track_id, label) values ($1, 'v')",
+    [track],
+  );
+  const stage = await add(
+    `insert into public.stage_versions (content_version_id, stage_key, position, title_en)
+     values ($1, 'html', 1, 'html')`,
+    [version],
+  );
+  const item = (kind: string, position: number) =>
+    add(
+      `insert into public.content_items
+        (stage_version_id, content_version_id, item_key, kind, position, title_en)
+       values ($1, $2, $3, $4, $5, $3)`,
+      [stage, version, `html.${kind}-01`, kind, position],
+    );
+  const lesson = await item('lesson', 1);
+  await item('assignment', 2);
+  await q(
+    "update public.content_versions set status = 'published' where id = $1",
+    [version],
+  );
+  const recorded = async (who: string) => {
+    const { rows } = await q(
+      `select
+        (select count(*)::int from public.lesson_progress where user_id = $1) lessons,
+        (select count(*)::int from public.stage_progress where user_id = $1) stages,
+        (select count(*)::int from public.assignment_submissions where user_id = $1) submissions,
+        (select count(*)::int from public.learner_milestones where user_id = $1) milestones`,
+      [who],
+    );
+    await database.client.exec('set session authorization elzero_api');
+    try {
+      const badges = await createXpStore(database.db).badgesFor(who);
+      return { ...rows[0], badges };
+    } finally {
+      await database.client.exec('set session authorization postgres');
+    }
+  };
+
+  // Control: a learner who did complete the stage is seen by the same reads.
+  const finisher = await user();
+  await q(
+    `insert into public.lesson_progress (user_id, content_version_id, content_item_id,
+      stage_version_id, evidence_source, verification_status)
+     values ($1, $2, $3, $4, 'self_report', 'unverified')`,
+    [finisher, version, lesson, stage],
+  );
+  await q(
+    `insert into public.stage_progress
+      (user_id, content_version_id, stage_version_id, source, outcome)
+     values ($1, $2, $3, 'server', 'completed_learning')`,
+    [finisher, version, stage],
+  );
+  assert.deepEqual(await recorded(finisher), {
+    lessons: 1,
+    stages: 1,
+    submissions: 0,
+    milestones: 0,
+    badges: ['stage_complete:html'],
+  });
+
+  const { learner, id } = await submitted();
+  const actor = await reviewer();
+  await api((s) => s.claim(actor, id));
+  const result = await api((s) =>
+    s.finalize(actor, id, { 'pp-practical': all(three, 3) }, null),
+  );
+  assert.equal(result.verdict, 'pass');
+  const unlocks = await q(
+    'select stage_key, attempt_id from public.placement_unlocks where user_id = $1',
+    [learner],
+  );
+  assert.deepEqual(unlocks.rows, [{ stage_key: 'html', attempt_id: id }]);
+  assert.deepEqual(await recorded(learner), {
+    lessons: 0,
+    stages: 0,
+    submissions: 0,
+    milestones: 0,
+    badges: ['placement_passed'],
+  });
+  const xp = await q(
+    'select event_kind, source_id from public.xp_ledger where user_id = $1',
+    [learner],
+  );
+  assert.deepEqual(xp.rows, [
+    { event_kind: 'placement_pass', source_id: 'html' },
+  ]);
 });
