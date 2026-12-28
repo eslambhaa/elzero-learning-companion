@@ -26,6 +26,42 @@
     grid-area: source;
   }
 }
+/* The editor card matches the cards beside it. */
+.assignment-page .check-runner {
+  border: 1px solid var(--border);
+  border-radius: 16px;
+}
+/* The empty message area takes no row gap; it stays for screen readers. */
+.assignment-page .check-runner-controls:has(+ [aria-live]:empty) {
+  margin-block-end: -1rem;
+}
+/* On phones Run and Submit code share one row. */
+@media (max-width: 719px) {
+  .assignment-page .check-runner-controls .ui-button {
+    flex: 1 1 0;
+    padding-inline: 0.75rem;
+  }
+}
+/* The new-tab icon stays beside the link's text. */
+.assignment-source .dashboard-pill {
+  flex-wrap: nowrap;
+}
+/* The badge is a flex box, which drops the spaces between its parts. */
+.assignment-chips .ui-status-badge {
+  gap: 0.3rem;
+}
+/* The last row: the group's heading lines up with the GitHub summary, its
+   buttons with the original link. */
+@media (min-width: 1100px) {
+  .assignment-grid-platform > .assignment-group-nav {
+    gap: 1.25rem;
+  }
+  .assignment-grid-platform > .assignment-group-nav h2 {
+    display: flex;
+    align-items: center;
+    min-block-size: 2.75rem;
+  }
+}
 .assignment-task-text {
   margin: 0;
   line-height: 1.6;

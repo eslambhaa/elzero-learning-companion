@@ -1,0 +1,84 @@
+/* Spacing of the signed-in shell and the private profile, loaded after
+   styles.css, which its tests keep append only. The same variables and
+   logical properties; no new token. */
+
+/* The canvas sheet already insets its content; the public pages' wide block
+   padding only pushed every page down. */
+.academy-canvas main {
+  padding-block: 1.5rem 2rem;
+}
+
+/* The end of the sidebar: one row where the avatar opens the profile and the
+   icon signs out. Collapsed, the icon sits under the avatar. */
+.sidebar-account {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.is-expanded .sidebar-account {
+  flex-direction: row;
+  align-items: center;
+}
+/* The phone drawer always shows the labels. */
+@media (max-width: 920px) {
+  .sidebar-account {
+    flex-direction: row;
+    align-items: center;
+  }
+}
+.sidebar-account form {
+  flex: none;
+}
+.sidebar-account > .nav-item {
+  min-inline-size: 0;
+}
+.sidebar-account > .nav-item .shell-icon {
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+/* The profile: one gap between all its cards. */
+.profile-columns > .profile-main,
+.profile-columns > .profile-side {
+  gap: 1.25rem;
+}
+.profile-identity > .profile-identity-text {
+  gap: 0.75rem;
+}
+@media (max-width: 719px) {
+  .profile-card.profile-identity {
+    align-items: start;
+  }
+}
+/* The name and email: a quiet label over its value, side by side when they
+   fit. */
+.profile-identity .profile-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 2rem;
+}
+.profile-identity .profile-facts > div {
+  gap: 0;
+}
+.profile-identity .profile-facts dt {
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+.profile-identity .profile-facts dd {
+  color: var(--text);
+  font-size: 1rem;
+  font-weight: 650;
+}
+.profile-tile .profile-figure {
+  color: var(--text);
+}
+/* What others can see: its facts side by side where the card is wide. */
+.profile-visibility .profile-facts {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 1rem;
+}
+.profile-visibility .profile-facts > div {
+  align-content: start;
+}

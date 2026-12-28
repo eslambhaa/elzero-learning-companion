@@ -100,6 +100,7 @@ stub('./supabase-server.ts', {
   }),
   getSignedIn: async () => state.signedIn,
   getSignedInUserId: async () => null,
+  getSignedInIdentity: async () => null,
 });
 stub('./server-preferences.ts', {
   getPreferences: async () => ({

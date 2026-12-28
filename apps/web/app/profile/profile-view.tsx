@@ -14,6 +14,7 @@ import {
 } from '../achievements/achievements-copy';
 import { publishedDateText } from '../settings/settings-copy';
 import type { AdminRoleResult } from '../api-client';
+import type { SignedInIdentity } from '../supabase-server';
 import { RetryButton } from '../dashboard/retry-button';
 import type { Locale } from '../preferences';
 import { wakingText } from '../waking-copy';
@@ -27,7 +28,7 @@ import {
 // The private profile page (85d of #85, Figma Profile frames). A server
 // module: the page settles the five reads and this view only renders them.
 // Each card handles its own results, so one failed read never blanks another
-// card. Nothing is simulated: no name, initials or email, no project list,
+// card. Nothing is simulated: no project list,
 // no scores, no public profile and no edit form. Every number comes from
 // Intl in a <bdi>, every date from the saved zone (UTC when none).
 
@@ -109,10 +110,12 @@ function CardHead({
 
 function IdentityCard({
   locale,
+  identity,
   rewards,
   community,
 }: {
   locale: Locale;
+  identity: SignedInIdentity | null;
   rewards: Result<RewardsResponse>;
   community: Result<CommunityStatus | null>;
 }) {
@@ -146,7 +149,26 @@ function IdentityCard({
       </span>
       <div className="profile-identity-text">
         <h2 id="profile-identity-title">{t.identityTitle}</h2>
-        <p className="profile-muted">{t.privacy}</p>
+        {(identity?.name || identity?.email) && (
+          <dl className="profile-facts">
+            {identity.name && (
+              <div>
+                <dt>{t.name}</dt>
+                <dd>
+                  <bdi>{identity.name}</bdi>
+                </dd>
+              </div>
+            )}
+            {identity.email && (
+              <div>
+                <dt>{t.email}</dt>
+                <dd>
+                  <bdi dir="ltr">{identity.email}</bdi>
+                </dd>
+              </div>
+            )}
+          </dl>
+        )}
         {chips.length > 0 && (
           <ul className="profile-chips" aria-label={t.summary}>
             {chips}
@@ -157,6 +179,7 @@ function IdentityCard({
         ) : (
           !rewards.ok && <p className="profile-muted">{t.rewardsFailed}</p>
         )}
+        <p className="profile-muted">{t.privacy}</p>
       </div>
       <Link className="profile-action" href="/settings">
         {t.settings}
@@ -406,6 +429,24 @@ function VisibilityCard({
   );
 }
 
+/** The way to the grading queue, only for a reviewer; see AdminCard. */
+function ReviewerCard({ locale }: { locale: Locale }) {
+  const t = profileText[locale];
+  return (
+    <Card className="profile-card" aria-labelledby="profile-reviewer-title">
+      <CardHead
+        id="profile-reviewer-title"
+        icon="check"
+        title={t.reviewerTitle}
+      />
+      <p className="profile-muted">{t.reviewerLead}</p>
+      <Link className="profile-action" href="/admin/reviews">
+        {t.reviewerOpen}
+      </Link>
+    </Card>
+  );
+}
+
 /**
  * The way to the admin workspace (#181), only for an admin account. The page
  * passes the server's GET /v1/admin/me answer; the link hides nothing the API
@@ -427,6 +468,7 @@ function AdminCard({ locale, href }: { locale: Locale; href: string }) {
 /** The signed-in page: the header, then the main and side columns. */
 export function ProfileView({
   locale,
+  identity = null,
   rewards,
   progress,
   community,
@@ -436,6 +478,7 @@ export function ProfileView({
   retry = false,
 }: {
   locale: Locale;
+  identity?: SignedInIdentity | null;
   rewards: Result<RewardsResponse>;
   progress: Result<ProgressResponse>;
   community: Result<CommunityStatus | null>;
@@ -460,6 +503,7 @@ export function ProfileView({
         <div className="profile-main">
           <IdentityCard
             locale={locale}
+            identity={identity}
             rewards={rewards}
             community={community}
           />
@@ -468,20 +512,23 @@ export function ProfileView({
             rewards={rewards}
             progress={progress}
           />
+          <VisibilityCard
+            locale={locale}
+            community={community}
+            certificate={certificate}
+          />
         </div>
         <div className="profile-side">
           {adminHref && <AdminCard locale={locale} href={adminHref} />}
+          {admin?.ok && admin.data.roles.reviewer && (
+            <ReviewerCard locale={locale} />
+          )}
           <EvidenceCard
             locale={locale}
             rewards={rewards}
             progress={progress}
             certificate={certificate}
             timeZone={timeZone}
-          />
-          <VisibilityCard
-            locale={locale}
-            community={community}
-            certificate={certificate}
           />
         </div>
       </div>

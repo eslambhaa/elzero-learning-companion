@@ -44,3 +44,24 @@ export async function getSignedInUserId() {
     return null;
   }
 }
+// The name and email of the sign-in account, or null when signed out. Only for
+// showing them back to that learner on their own private profile.
+export async function getSignedInIdentity(): Promise<SignedInIdentity | null> {
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) return null;
+  try {
+    const { data, error } = await supabase.auth.getUser();
+    if (error || !data.user) return null;
+    const { full_name: fullName, name } = data.user.user_metadata;
+    const shown = [fullName, name].find(
+      (value): value is string => typeof value === 'string' && !!value.trim(),
+    );
+    return {
+      name: shown?.trim().slice(0, 100) ?? null,
+      email: data.user.email || null,
+    };
+  } catch {
+    return null;
+  }
+}
+export type SignedInIdentity = { name: string | null; email: string | null };

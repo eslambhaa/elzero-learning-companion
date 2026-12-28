@@ -63,7 +63,6 @@ export const content = {
     signIn: 'Sign in',
     signedIn: 'Signed in',
     signOut: 'Sign out',
-    learningSetup: 'Learning setup',
     onboarding: 'Set up your learning',
     onboardingLabel: 'Getting started',
     onboardingDescription:
@@ -152,7 +151,6 @@ export const content = {
     signIn: 'تسجيل الدخول',
     signedIn: 'تم تسجيل الدخول',
     signOut: 'تسجيل الخروج',
-    learningSetup: 'إعدادات التعلّم',
     onboarding: 'جهّز رحلة تعلّمك',
     onboardingLabel: 'البداية',
     onboardingDescription:
