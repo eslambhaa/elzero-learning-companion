@@ -57,6 +57,9 @@ loader._resolveFilename = function (request, ...rest) {
 const sessionValue = 'session-value';
 const session: { value: string | null } = { value: sessionValue };
 const requireHere = createRequire(import.meta.url);
+// The sign-in name and email the page reads for the learner.
+type Identity = { name: string | null; email: string | null } | null;
+const identity: { value: Identity } = { value: null };
 const supabaseServer = fileURLToPath(
   new URL('./supabase-server.ts', import.meta.url),
 );
@@ -77,6 +80,7 @@ requireHere.cache[supabaseServer] = {
     }),
     getSignedIn: async () => session.value !== null,
     getSignedInUserId: async () => null,
+    getSignedInIdentity: async () => identity.value,
   },
 } as never;
 // next/headers outside a request: a cookie jar.
@@ -400,6 +404,7 @@ const savedData = () =>
 
 type Props = {
   locale?: Locale;
+  identity?: Identity;
   rewards?: Result<RewardsResponse>;
   progress?: Result<ProgressResponse>;
   community?: Result<CommunityStatus>;
@@ -457,7 +462,7 @@ const t = {
     loading: 'Loading your profile…',
     identity: 'Your private profile',
     privacy:
-      'Your sign-in name and email are not shown here and are never published.',
+      'Your sign-in name and email are shown to you only and are never published.',
     summary: 'Account summary',
     level: (n: string) => `Level ${n}`,
     xp: (n: string) => `${n} XP`,
@@ -529,7 +534,8 @@ const t = {
     lead: 'لا يرى هذه الصفحة أحد غيرك. لا توجد نسخة عامة من ملفك.',
     loading: 'جارٍ تحميل ملفك الشخصي…',
     identity: 'ملفك الخاص',
-    privacy: 'لا يظهر هنا اسمك أو بريدك من حساب تسجيل الدخول، ولا يُنشران أبدًا.',
+    privacy:
+      'اسمك وبريدك من حساب تسجيل الدخول يظهران لك وحدك، ولا يُنشران أبدًا.',
     summary: 'ملخص حسابك',
     level: (n: string) => `المستوى ${n}`,
     xp: (n: string) => `${n} XP`,
@@ -789,10 +795,10 @@ test('AC2: loading.tsx shows the header and a status line, with no animation', a
 
 // --- AC 3: shell ------------------------------------------------------------------
 
-test('AC3: the shell rail has a Profile link to /profile before Settings, with both copy values', () => {
+test('AC3: the shell rail ends with Settings, then one row of Profile and sign out, with both copy values', () => {
   const shell = read('./shell.tsx');
   const entry =
-    /<li>\s*\{\s*navEntry\(\s*\{\s*icon:\s*'user',\s*href:\s*'\/profile',?\s*\},\s*s\.profile,?\s*\)\s*\}\s*<\/li>/;
+    /\{\s*navEntry\(\s*\{\s*icon:\s*'user',\s*href:\s*'\/profile',?\s*\},\s*s\.profile,?\s*\)\s*\}\s*<form method="post" action="\/auth\/sign-out">/;
   assert.match(shell, entry, 'the Profile rail item');
   assert.equal(
     (shell.match(/href:\s*'\/profile'/g) ?? []).length,
@@ -805,7 +811,9 @@ test('AC3: the shell rail has a Profile link to /profile before Settings, with b
   const settingsAt = bottom.indexOf('<li>{config}</li>');
   assert.ok(profileAt >= 0, 'Profile is in the bottom group');
   assert.ok(settingsAt >= 0, 'Settings stays in the bottom group');
-  assert.ok(profileAt < settingsAt, 'Profile comes before Settings');
+  assert.ok(settingsAt < profileAt, 'Settings stays above the avatar row');
+  assert.match(bottom, /aria-label=\{t\.signOut\}/, 'the icon has a name');
+  assert.doesNotMatch(bottom, /href="\/onboarding"/, 'no second setup link');
   assert.match(
     shell,
     /navEntry\(\s*\{\s*icon:\s*'settings',\s*href:\s*'\/settings'\s*\},\s*s\.settings\s*\)/,
@@ -928,6 +936,54 @@ test('AC7-AC9: the identity card holds the avatar (icon only), the h2, the priva
       order,
       'DOM order',
     );
+  }
+});
+
+test('the identity card shows the sign-in name and email to the learner, and nothing for a missing one', async () => {
+  const labels = {
+    en: ['Name', 'Email'],
+    ar: ['الاسم', 'البريد الإلكتروني'],
+  } as const;
+  for (const locale of locales) {
+    const both = card(
+      await render({
+        locale,
+        identity: { name: 'Sample <b>', email: 'learner@example.test' },
+      }),
+      t[locale].identity,
+    );
+    assert.ok(both.includes('<bdi>Sample &lt;b&gt;</bdi>'), 'plain text');
+    assert.ok(both.includes('<bdi dir="ltr">learner@example.test</bdi>'));
+    for (const label of labels[locale])
+      assert.ok(both.includes(`<dt>${label}</dt>`), label);
+    const emailOnly = card(
+      await render({
+        locale,
+        identity: { name: null, email: 'learner@example.test' },
+      }),
+      t[locale].identity,
+    );
+    assert.ok(!emailOnly.includes(`<dt>${labels[locale][0]}</dt>`));
+    for (const none of [null, { name: null, email: null }])
+      assert.doesNotMatch(
+        card(await render({ locale, identity: none }), t[locale].identity),
+        /<dl\b/,
+      );
+  }
+});
+
+test('the page passes the sign-in name and email to the view', async () => {
+  const mod = await load(`${DIR}page`);
+  const Page = mod.default as () => Promise<ReactElement>;
+  resetCookies('en');
+  identity.value = { name: 'Sample Learner', email: 'learner@example.test' };
+  try {
+    const { result } = await withFetch(pageApi, async () => wrap(await Page()));
+    const shown = textOf(card(result, t.en.identity));
+    assert.ok(shown.includes('Sample Learner'));
+    assert.ok(shown.includes('learner@example.test'));
+  } finally {
+    identity.value = null;
   }
 });
 

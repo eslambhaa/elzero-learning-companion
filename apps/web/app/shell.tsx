@@ -508,9 +508,6 @@ export function Shell({
               </nav>
               <div className="sidebar-bottom">
                 <ul className="nav-group">
-                  <li>
-                    {navEntry({ icon: 'user', href: '/profile' }, s.profile)}
-                  </li>
                   <li>{config}</li>
                 </ul>
                 <div
@@ -520,29 +517,17 @@ export function Shell({
                 >
                   {signedIn ? (
                     <>
-                      <Link
-                        className="nav-item"
-                        href="/onboarding"
-                        title={t.learningSetup}
-                      >
-                        <span className="shell-icon shell-avatar">
-                          <AppIcon name="user" size={22} />
-                        </span>
-                        <span className="shell-nav-label">
-                          {t.learningSetup}
-                          <small>{t.signedIn}</small>
-                        </span>
-                      </Link>
+                      {navEntry({ icon: 'user', href: '/profile' }, s.profile)}
                       <form method="post" action="/auth/sign-out">
                         <button
                           type="submit"
                           className="nav-item"
                           title={t.signOut}
+                          aria-label={t.signOut}
                         >
                           <span className="shell-icon">
                             <AppIcon name="logout" className="flip-rtl" />
                           </span>
-                          <span className="shell-nav-label">{t.signOut}</span>
                         </button>
                       </form>
                     </>

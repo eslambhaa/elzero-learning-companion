@@ -54,6 +54,7 @@ requireHere.cache[supabaseServer] = {
     }),
     getSignedIn: async () => session.value !== null,
     getSignedInUserId: async () => null,
+    getSignedInIdentity: async () => null,
   },
 } as never;
 const jar = new Map<string, string>();
@@ -361,6 +362,12 @@ test('AC3 and AC11: an admin gets one small card, first in the side column, in b
     for (const [roles, expected] of table) {
       const html = await render(locale, me(roles));
       const side = children(byClass(html, 'profile-side'));
+      // A reviewer also gets the grading queue card, after the admin card.
+      if (roles.reviewer)
+        assert.match(
+          side.splice(1, 1)[0]!,
+          /aria-labelledby="profile-reviewer-title"/,
+        );
       assert.equal(side.length, 3, `${locale}: admin, evidence, visibility`);
       const card = side[0]!;
       assert.equal(card, cardOf(html), 'the first side child is the card');
@@ -457,6 +464,8 @@ test('AC4: without the admin role, on any failure or with no prop, the render eq
     const plain = await render(locale, undefined, true);
     const c = copy[locale];
     for (const input of nullCases) {
+      const roles = (input as ReturnType<typeof me> | undefined)?.data?.roles;
+      if (roles?.reviewer) continue; // the grading queue card, below
       const html = await render(locale, input);
       assert.equal(html, plain, `${locale}: ${JSON.stringify(input)}`);
     }
@@ -467,6 +476,28 @@ test('AC4: without the admin role, on any failure or with no prop, the render eq
     assert.doesNotMatch(plain, /profile-admin-title/);
     assert.doesNotMatch(plain, /role="alert"/);
   }
+});
+
+test('a reviewer gets one card with the way to the grading queue, in both languages', async () => {
+  const words = {
+    en: ['Assignment reviews', 'Open the grading queue'],
+    ar: ['مراجعة التكليفات', 'افتح قائمة المراجعة'],
+  } as const;
+  for (const locale of locales)
+    for (const roles of staffOnly.filter((r) => r.reviewer)) {
+      const html = await render(locale, me(roles));
+      const side = children(byClass(html, 'profile-side'));
+      assert.equal(side.length, 3, 'reviews, evidence, visibility');
+      const [title, open] = words[locale];
+      assert.ok(
+        side[0]!.includes(`<h2 id="profile-reviewer-title">${title}</h2>`),
+      );
+      assert.deepEqual(
+        links(side[0]!).map((l) => [l.href, l.text]),
+        [['/admin/reviews', open]],
+      );
+      assert.doesNotMatch(html, /profile-admin-title/);
+    }
 });
 
 // --- AC 5: copy ----------------------------------------------------------------
@@ -574,7 +605,7 @@ test('AC1: signed in, the server answer of GET /v1/admin/me decides the link', a
     );
     const rolesOnly = await runPage({ ...none, admin: true });
     assert.match(cardOf(rolesOnly.html), /href="\/admin\/roles"/);
-    for (const roles of [{ ...none, reviewer: true, editor: true }, null]) {
+    for (const roles of [{ ...none, moderator: true, editor: true }, null]) {
       const { html } = await runPage(roles);
       assert.doesNotMatch(html, /profile-admin-title|href="\/admin/);
       assert.ok(!textOf(html).includes(copy[locale].adminTitle));

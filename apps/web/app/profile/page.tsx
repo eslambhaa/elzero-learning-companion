@@ -9,7 +9,7 @@ import {
 import { allUnavailable, someFailed } from '../api-reachability';
 import { getPreferences } from '../server-preferences';
 import { ServerWaking } from '../server-waking';
-import { getSignedIn } from '../supabase-server';
+import { getSignedIn, getSignedInIdentity } from '../supabase-server';
 import { wakingText } from '../waking-copy';
 import { profileText } from './profile-copy';
 import { ProfileHeader, ProfileSignedOut, ProfileView } from './profile-view';
@@ -36,6 +36,8 @@ export default async function Profile() {
     getSignedIn(),
   ]);
   if (!signedIn) return <ProfileSignedOut locale={locale} />;
+  // Runs beside the reads below; it never rejects.
+  const identity = getSignedInIdentity();
   const [rewards, progress, community, certificate, saved, admin] =
     await Promise.all([
       getRewards(),
@@ -66,6 +68,7 @@ export default async function Profile() {
   return (
     <ProfileView
       locale={locale}
+      identity={await identity}
       rewards={rewards}
       progress={progress}
       community={community}

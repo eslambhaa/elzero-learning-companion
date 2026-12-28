@@ -3,8 +3,8 @@ import type { AdminMeResponse, RewardsResponse } from '@elzero/shared';
 import type { AdminRoleResult } from '../api-client';
 
 // Copy and pure helpers for the private profile page (85d of #85). Nothing
-// here reads the clock, the network or the device. There is no profile name:
-// the sign-in name and email are never shown. Numbers arrive already
+// here reads the clock, the network or the device. The sign-in name and email
+// are shown to their own learner only. Numbers arrive already
 // formatted in the locale's digits; aliases sit in an LTR <bdi>.
 
 const bdi = (text: string) => createElement('bdi', null, text);
@@ -21,7 +21,9 @@ export const profileText = {
     loading: 'Loading your profile…',
     identityTitle: 'Your private profile',
     privacy:
-      'Your sign-in name and email are not shown here and are never published.',
+      'Your sign-in name and email are shown to you only and are never published.',
+    name: 'Name',
+    email: 'Email',
     summary: 'Account summary',
     level: (n: string): ReactNode => join('Level ', bdi(n)),
     xp: (n: string): ReactNode => join(bdi(n), ' XP'),
@@ -84,6 +86,10 @@ export const profileText = {
     adminLead:
       'Your account holds the admin role. Each admin page checks it again.',
     adminOpen: 'Open the admin workspace',
+    reviewerTitle: 'Assignment reviews',
+    reviewerLead:
+      'Your account holds the reviewer role. Submissions of other learners wait for you in the grading queue.',
+    reviewerOpen: 'Open the grading queue',
     loadFailedTitle: "Your profile couldn't load",
     loadFailedBody:
       'The server answered, but your profile could not be loaded. Try again in a moment.',
@@ -96,7 +102,10 @@ export const profileText = {
     privateChip: 'الملف خاص',
     loading: 'جارٍ تحميل ملفك الشخصي…',
     identityTitle: 'ملفك الخاص',
-    privacy: 'لا يظهر هنا اسمك أو بريدك من حساب تسجيل الدخول، ولا يُنشران أبدًا.',
+    privacy:
+      'اسمك وبريدك من حساب تسجيل الدخول يظهران لك وحدك، ولا يُنشران أبدًا.',
+    name: 'الاسم',
+    email: 'البريد الإلكتروني',
     summary: 'ملخص حسابك',
     level: (n: string): ReactNode => join('المستوى ', bdi(n)),
     xp: (n: string): ReactNode => join(bdi(n), ' XP'),
@@ -156,6 +165,10 @@ export const profileText = {
     adminTitle: 'مساحة الإدارة',
     adminLead: 'يحمل حسابك دور المسؤول، وتتحقق كل صفحة إدارة منه مرة أخرى.',
     adminOpen: 'افتح مساحة الإدارة',
+    reviewerTitle: 'مراجعة التكليفات',
+    reviewerLead:
+      'يحمل حسابك دور المراجع. تنتظرك تسليمات المتعلمين الآخرين في قائمة المراجعة.',
+    reviewerOpen: 'افتح قائمة المراجعة',
     loadFailedTitle: 'تعذّر تحميل ملفك الشخصي',
     loadFailedBody:
       'استجاب الخادم، لكن تعذّر تحميل ملفك الشخصي. حاول مرة أخرى بعد قليل.',

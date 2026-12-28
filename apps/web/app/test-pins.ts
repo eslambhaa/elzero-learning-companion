@@ -112,7 +112,7 @@ export const fileText = {
   './community/actions.ts':
     'ca20ad2b5933f24eb53bc762c8bcf295a69ef8ecf120e7572925462853b57a28',
   './content.ts':
-    '8950b6dd696c31c172e303e9fb14814669f2c7b94f7c9483988909ea94f945c0',
+    '9f7d782b31abf2fffe8f79d3b7ddb92f7e128562dc45bb41866bb74d66221682',
   './dashboard/actions.ts':
     'bcbd8eba490f02566a60ed3c7bf3f8577abf1a8abe7b63fb03400349c8b5452b',
   './dashboard/notifications-card.tsx':
@@ -133,9 +133,9 @@ export const fileText = {
     'fb04fd4c06b2865c9a7d7537d20ffc5c535856b36c40724667095c6aab8c6631',
   // re-taken for #40 40c (language buttons named from their visible text)
   './shell.tsx':
-    '041b0c40c72652ab202ecd109027c73faaea8ca5047c64c39ee17df331cde246',
+    'a49c32f2d2eeb4a228738c86ccceafcc87a29a8f739b6e8532649ab2ba68c74f',
   './supabase-server.ts':
-    '674fba0ae24ebfb1f0b8b1bbc3638d68bb5d3f97339497564117330804ec4cc2',
+    '058c15ee4d8fb0dd2a24364b4af7178872bf320b16481a479694a194193b151a',
   './track-cards.tsx':
     '190f622b25589d9ec1a134e83e3c1f19fec6054f4d6e7e9fb841af47d9280947',
 } as const;
@@ -185,7 +185,7 @@ export const fileBytes = {
   './api-reachability.ts':
     '360f40e73ffbdb3122f67413b8330fe1bf23923177678609d97adba98e325e1f',
   './content.ts':
-    '8950b6dd696c31c172e303e9fb14814669f2c7b94f7c9483988909ea94f945c0',
+    '9f7d782b31abf2fffe8f79d3b7ddb92f7e128562dc45bb41866bb74d66221682',
   './dashboard/actions.ts':
     'bcbd8eba490f02566a60ed3c7bf3f8577abf1a8abe7b63fb03400349c8b5452b',
   './dashboard/dashboard-copy.ts':
@@ -230,7 +230,7 @@ export const fileBytes = {
     '24742434dfadfdbd7ba3840a3e28141ec67f7f907243e36cbda7a59bd3c5e001',
   // re-taken for #40 40c (language buttons named from their visible text)
   './shell.tsx':
-    '041b0c40c72652ab202ecd109027c73faaea8ca5047c64c39ee17df331cde246',
+    'a49c32f2d2eeb4a228738c86ccceafcc87a29a8f739b6e8532649ab2ba68c74f',
   // re-taken for 183c, then for #117 117b after merging #204 (the placement
   // practical section, before the 183c section), then for 183d (the console
   // output section, last)
@@ -238,9 +238,9 @@ export const fileBytes = {
   // re-taken for #40 40c (the accessibility section, last), again for its
   // phone scroll padding below the sticky top bar (2.4.11, Shift+Tab)
   './styles.css':
-    '084e77c51c1c0708af3b0e1c3058ad580d480a784ab4198200f3fb67e47165b3',
+    'f5a6551364f16efc4c42fefda7b115174909853ea5587aabbe900df7b4f31979',
   './supabase-server.ts':
-    '674fba0ae24ebfb1f0b8b1bbc3638d68bb5d3f97339497564117330804ec4cc2',
+    '058c15ee4d8fb0dd2a24364b4af7178872bf320b16481a479694a194193b151a',
   './track-cards.tsx':
     '190f622b25589d9ec1a134e83e3c1f19fec6054f4d6e7e9fb841af47d9280947',
   './waking-copy.ts':
@@ -598,7 +598,7 @@ export const pagesWake = {
   // for #125 round 2 (check-runner.tsx, code-draft-sync.ts, code-editor.ts:
   // typed fields start on version 0, 'clear' drops the replaced copy)
   // re-taken for 0044 (code submissions)
-  webTree: '860d2e44535fc305fbc692ae698bb50ae3967f6b7b41ec6b40469ea60d8eb447',
+  webTree: '8dc6dea3943151ac1cf6432a4ad22c4007e70d9a013c4e42e484286b1dd4fec9',
 } as const;
 
 /** planner-view.test.ts */
@@ -645,7 +645,7 @@ export const profileWake = {
   /** JSON of the en and ar profile entries without the added keys */
   // re-taken for 0044 (submission count labels)
   profileText:
-    '46696588a4ee5567d36ab398870e8a1c69b6058a4c4ad0f2128f27b4e36f3304',
+    '621b2d30352550fd59572450a83d94a0e3626e4059fb078053ccfe7d306ec009',
   /** treeDigest(path): every git-tracked file under the folder, by relative path and bytes */
   trees: {
     // re-taken for #117 117b: the placement practicals list and review page,
