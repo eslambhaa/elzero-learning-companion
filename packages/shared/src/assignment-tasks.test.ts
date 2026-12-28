@@ -10,6 +10,7 @@ import {
   checksFor,
   formatFor,
   taskFor,
+  wroteCode,
 } from './index.js';
 
 // On-platform tasks (phase 1: the HTML course). The reference solutions and
@@ -96,6 +97,30 @@ test('taskFor finds a task by key and nothing for other courses', () => {
   );
   assert.equal(taskFor('css.assignment-01'), undefined);
   assert.equal(taskFor('javascript.assignment-002'), undefined);
+});
+
+test('the starter alone, or nothing, is not written code; wrong code is', () => {
+  for (const { assignmentKey, starter } of assignmentTaskCatalog.tasks) {
+    const html = (value: string) =>
+      wroteCode(starter, { ...starter, html: value });
+    assert.equal(wroteCode(starter, starter), false, assignmentKey);
+    assert.equal(html(''), false, assignmentKey);
+    assert.equal(html(' \n'), false, assignmentKey);
+    assert.equal(html(`\n${starter.html}  \n`), false, assignmentKey);
+    assert.equal(
+      html(starter.html.replace(/<!--[\s\S]*?-->/g, '')),
+      false,
+      `${assignmentKey} without the hint`,
+    );
+    for (const own of ['<b>', 'x', '<!-- mine -->'])
+      assert.equal(
+        html(starter.html.replace('</body>', `${own}</body>`)),
+        true,
+        `${assignmentKey} ${own}`,
+      );
+    assert.equal(html('<p>hi</p>'), true, assignmentKey);
+    assert.equal(wroteCode(starter, { ...starter, css: 'p {' }), true);
+  }
 });
 
 test('the task catalog refuses a repeated key and extra fields', () => {

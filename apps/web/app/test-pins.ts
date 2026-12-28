@@ -545,7 +545,7 @@ export const pagesWake = {
     // re-taken for #41 (the AC-09 test in placement-practical.test.ts)
     // re-taken for 0044 (code submissions)
     '../../../packages/':
-      '20f391988568c0b3211e3c6a6ef513b73a66765252624382594360d301c26ebc',
+      '6eaba62c99f30acd90d6537df175e2a50ce6ba102be3e764c599783a9e3d3f12',
     '../../../supabase/':
       '4bcc8e6cb20c752fa28e514617aac75b35f1084f64650eeb07d6c9c6b3c155c2',
     // apps/api/ re-taken for #112 112a + 112b (security hooks, log safety,
@@ -566,7 +566,7 @@ export const pagesWake = {
     // #41 (the Reactjs playlist in lesson-videos.ts and its lesson test)
     // re-taken for 0044 (code submissions)
     '../../api/':
-      '5a603cc0e57877d6546e53f046294b136cc6473b43b8852c1467631cd8b15dfa',
+      '47114c07938eddaeeb38f81c5053fee2547cbc8e74a8fbb9e9d99406bcf2895f',
     './dashboard/':
       '9a27a2ae201c54854e3af981780b245bd3fbc9d536e726c57dccbc8b3bfa4c87',
     // re-taken for 0044 (submission count labels)
@@ -598,7 +598,7 @@ export const pagesWake = {
   // for #125 round 2 (check-runner.tsx, code-draft-sync.ts, code-editor.ts:
   // typed fields start on version 0, 'clear' drops the replaced copy)
   // re-taken for 0044 (code submissions)
-  webTree: 'd7d0360afdb7df5a311ac04270977455ea02ecc7d831ef85d6e621f1f04e2a34',
+  webTree: '860d2e44535fc305fbc692ae698bb50ae3967f6b7b41ec6b40469ea60d8eb447',
 } as const;
 
 /** planner-view.test.ts */

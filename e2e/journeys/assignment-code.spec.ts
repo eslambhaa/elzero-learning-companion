@@ -86,6 +86,16 @@ test('a learner solves an HTML assignment on the platform and submits the code w
   const field = runner.getByLabel('HTML', { exact: true });
   await hydrated(field);
   await expect(field).toHaveValue(/Write your solution here/);
+  // The starter alone is not a submission.
+  await runner.getByRole('button', { name: 'Submit code' }).click();
+  await expect(
+    runner.getByText('Write your solution in the editor first.'),
+  ).toBeVisible();
+  expect(
+    (await api(`/v1/assignments/${key}`, bearer)).body.latestSubmission,
+    'the untouched starter is not stored',
+  ).toBeNull();
+
   // A tag left open is not met, though the browser closes it on its own.
   await field.fill(solution.replace('</h1>', ''));
   await runner.getByRole('button', { name: 'Run check' }).click();

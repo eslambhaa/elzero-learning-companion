@@ -390,6 +390,8 @@ test('submitCode refuses bad input and assignments without a task, with no reque
     ['css.assignment-01', code, attempt],
     ['Bad Key!', code, attempt],
     [key, { html: '', css: '' }, attempt],
+    [key, { html: '', css: '', script: '' }, attempt],
+    [key, taskFor(key)!.starter, attempt],
     [key, { ...code, html: 'x'.repeat(50001) }, attempt],
     [key, { ...code, extra: '' }, attempt],
     [key, code, 'short'],
