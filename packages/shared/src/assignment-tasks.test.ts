@@ -113,6 +113,26 @@ test('every HTML task has its own html-css check definition of 3 to 7 criteria',
   }
 });
 
+test('every React assignment of the inventory has a task, in its order, with 2 to 7 criteria', () => {
+  const course = inventory.courses.find((c) => c.courseKey === 'reactjs')!;
+  const tasks = assignmentTaskCatalog.tasks.filter((t) =>
+    t.assignmentKey.startsWith('reactjs.'),
+  );
+  assert.deepEqual(
+    tasks.map((t) => t.assignmentKey),
+    course.items
+      .filter((item) => item.kind === 'assignment')
+      .sort((a, b) => a.position - b.position)
+      .map((item) => item.itemKey),
+  );
+  for (const { assignmentKey, ar, starter } of tasks) {
+    const { length } = checksFor(assignmentKey);
+    assert.ok(length >= 2 && length <= 7, assignmentKey);
+    assert.equal(starter.html + starter.css, '', assignmentKey);
+    assert.doesNotMatch(ar, /[«»]/, assignmentKey);
+  }
+});
+
 const jsTasks = assignmentTaskCatalog.tasks.filter((t) =>
   t.assignmentKey.startsWith('javascript.'),
 );

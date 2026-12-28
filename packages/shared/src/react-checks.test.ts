@@ -64,6 +64,9 @@ test('§2.2: react-render takes a component name, JSON props and one DOM check',
     },
     { kind: 'any-element', tags: ['ul', 'ol'] },
     { kind: 'element-count', tag: 'li', min: 3, within: 'ul' },
+    { kind: 'element-is', tag: 'h1', text: 'Hi' },
+    { kind: 'element-is', class: 'price', nth: 1, attribute: 'id' },
+    { kind: 'element-is', tag: 'li', count: 0 },
   ])
     assert.ok(ok({ ...render, check }), check.kind);
   for (const component of ['App', 'Greeting', 'item_list', '$C', 'A1'])
@@ -107,7 +110,7 @@ test('§2.2: react-render props are one plain JSON object', () => {
   assert.ok(!ok({ ...render, props: deep }), 'too deep');
 });
 
-test('§2.2: the inner check is one of the four DOM kinds and keeps its own rules', () => {
+test('§2.2: the inner check is one of the DOM kinds and keeps its own rules', () => {
   for (const check of [
     { kind: 'css-rule-count', min: 1 },
     { kind: 'css-property', property: 'display' },
@@ -119,6 +122,10 @@ test('§2.2: the inner check is one of the four DOM kinds and keeps its own rule
     { kind: 'element-count', tag: 'h1', min: 3, max: 1 },
     { kind: 'element-count', tag: 'H1', min: 1 },
     { kind: 'nope' },
+    { kind: 'element-is', tag: 'h1' },
+    { kind: 'element-is', text: 'x' },
+    { kind: 'element-is', tag: 'h1', value: 'x' },
+    { kind: 'element-is', tag: 'h1', text: 'x', style: 'color' },
   ])
     assert.ok(!ok({ ...render, check }), JSON.stringify(check));
 });
@@ -163,11 +170,10 @@ const inventory = JSON.parse(
   courses: { courseKey: string; items: { itemKey: string; kind: string }[] }[];
 };
 
-test('§3: two sample definitions for Reactjs assignments, format react, validate', () => {
+test('§3: a definition for every Reactjs assignment of the inventory, format react, validates', () => {
   const react = assignmentCheckCatalog.definitions.filter(
     (d) => (d as { format?: string }).format === 'react',
   );
-  assert.equal(react.length, 2);
   const reactAssignments = new Set(
     inventory.courses
       .filter((c) => c.courseKey === 'reactjs')
@@ -175,6 +181,18 @@ test('§3: two sample definitions for Reactjs assignments, format react, validat
       .filter((i) => i.kind === 'assignment')
       .map((i) => i.itemKey),
   );
+  assert.deepEqual(
+    react.map((d) => d.assignmentKey),
+    [...reactAssignments].sort(),
+  );
+  // The ids of the two samples' first release stay.
+  const ids = react.flatMap((d) => d.criteria.map((c) => c.id));
+  for (const id of [
+    'react-greeting-one-h1',
+    'react-greeting-h1-text',
+    'react-item-list-three-items',
+  ])
+    assert.ok(ids.includes(id), id);
   for (const d of react) {
     assert.ok(reactAssignments.has(d.assignmentKey), d.assignmentKey);
     assert.ok(d.criteria.length > 0);
@@ -205,7 +223,7 @@ test('formatFor: react for a react definition', () => {
   assert.ok(react);
   assert.equal(s.formatFor?.(react.assignmentKey), 'react');
   assert.equal(
-    s.formatFor?.('reactjs.assignment-01'),
+    s.formatFor?.('reactjs.assignment-09'),
     'html-css',
     'no definition',
   );

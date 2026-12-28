@@ -862,11 +862,11 @@ test('AC18: the markup checks give the same answers as the HTML/CSS interpreter'
   assert.equal(react.reactDomCheck.includes('<'), false);
 });
 
-test('§3: the two sample React definitions pass a fitting solution and fail a wrong one', async () => {
+test('§3: a React definition passes a fitting solution and fails a wrong one, through the harness', async () => {
   const solutions: [string, string, string][] = [
     [
       'reactjs.assignment-05',
-      'function Greeting({ name }) { return <h1>Hello {name}</h1>; }',
+      'function Greeting({ name }) { return <h1>Hello, {name}</h1>; }',
       'function Greeting() { return <h2>Hello</h2>; }',
     ],
     [
