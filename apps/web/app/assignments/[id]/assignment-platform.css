@@ -70,3 +70,17 @@
 .assignment-page .check-runner-controls .ui-button {
   min-block-size: 2.75rem;
 }
+/* The group's assignments fill their row: two equal columns, and a last one
+   without a neighbour takes both. */
+.assignment-page .assignment-group-nav ol {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.assignment-page .assignment-group-nav li:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+.assignment-page .assignment-group-nav a {
+  display: flex;
+  justify-content: center;
+  text-align: center;
+}
