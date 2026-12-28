@@ -103,7 +103,7 @@ test('AC1: browserCheckOffered is true for html and css and for any key with a c
   assert.equal(browserCheckOffered('html', 'html.assignment-01'), true);
   assert.equal(browserCheckOffered('css', 'anything'), true);
   assert.equal(
-    browserCheckOffered('javascript', 'javascript.assignment-050'),
+    browserCheckOffered('javascript', 'javascript.assignment-120'),
     false,
   );
   assert.equal(browserCheckOffered('reactjs', 'reactjs.assignment-01'), false);

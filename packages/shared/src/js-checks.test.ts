@@ -137,7 +137,13 @@ test('AC11: a definition has format html-css (default) or js', () => {
   assert.deepEqual([...(s.jsCheckKinds ?? [])].sort(), [
     'js-call',
     'js-console',
+    'js-instance',
+    'js-page',
+    'js-rejects',
+    'js-resolves',
     'js-throws',
+    'js-uses',
+    'js-value',
   ]);
   assert.ok(
     checkDefinitionSchema.safeParse(
@@ -201,45 +207,84 @@ test('AC11: one id still names one criterion across formats', () => {
   assert.equal(twice.success, false, 'js-case-1 reused with a new check');
 });
 
-test('§3: three sample definitions for JavaScript assignments, format js, validate', () => {
-  const samples = assignmentCheckCatalog.definitions.filter((d) =>
+test('§3: the JavaScript definitions validate, format js, and use every kind', () => {
+  const definitions = assignmentCheckCatalog.definitions.filter((d) =>
     d.assignmentKey.startsWith('javascript.'),
   );
-  assert.equal(samples.length, 3);
-  assert.deepEqual(
-    samples.map((d) => d.assignmentKey),
-    [
-      'javascript.assignment-001',
-      'javascript.assignment-002',
-      'javascript.assignment-003',
-    ],
-  );
+  assert.equal(definitions.length, 119);
   const kinds = new Set<string>();
-  for (const sample of samples) {
-    assert.equal((sample as { format?: string }).format, 'js');
-    assert.ok(sample.criteria.length >= 1);
-    for (const criterion of sample.criteria) {
+  for (const { assignmentKey, format, criteria } of definitions) {
+    assert.equal(format, 'js');
+    for (const criterion of criteria) {
       assert.ok(criterion.check.kind.startsWith('js-'), criterion.id);
       assert.match(criterion.id, /^js-/, 'js ids start with js-');
       assert.ok(criterion.ar.trim() && criterion.en.trim());
       kinds.add(criterion.check.kind);
     }
-    assert.deepEqual(checksFor(sample.assignmentKey), sample.criteria);
+    assert.deepEqual(checksFor(assignmentKey), criteria);
   }
+  assert.deepEqual([...kinds].sort(), [...s.jsCheckKinds!].sort());
+  // The ids of the first three assignments' first release stay.
   assert.deepEqual(
-    [...kinds].sort(),
-    ['js-call', 'js-console', 'js-throws'],
-    'the samples use every kind',
+    [1, 2, 3].flatMap((n) =>
+      checksFor(`javascript.assignment-00${n}`).map((c) => c.id),
+    ),
+    [
+      'js-logs-ten-then-twenty',
+      'js-sum-two-numbers',
+      'js-sum-negative',
+      'js-check-age-adult',
+      'js-check-age-child',
+      'js-check-age-not-number',
+    ],
   );
   assert.ok(
     assignmentCheckCatalogSchema.safeParse(assignmentCheckCatalog).success,
   );
 });
 
+test('the newer js kinds take only what the runner reads', () => {
+  const load = { name: 'load', args: [1] };
+  assert.ok(ok({ kind: 'js-resolves', ...load, expect: 1 }));
+  assert.ok(!ok({ kind: 'js-resolves', ...load }), 'expect needed');
+  assert.ok(ok({ kind: 'js-rejects', ...load }));
+  assert.ok(!ok({ kind: 'js-rejects', ...load, expect: 1 }), 'strict');
+  assert.ok(ok({ kind: 'js-value', name: 'total', expect: [1] }));
+  assert.ok(!ok({ kind: 'js-value', name: '__elzeroRun', expect: 1 }));
+  const box = { kind: 'js-instance', name: 'Box', args: [], expect: 1 };
+  assert.ok(ok({ ...box, calls: [{ method: 'open', args: [1] }] }));
+  assert.ok(ok({ ...box, calls: [], property: 'size' }));
+  assert.ok(!ok({ ...box, calls: [{ method: 'a b', args: [] }] }));
+  assert.ok(ok({ kind: 'js-uses', words: ['for', '=>'] }));
+  assert.ok(!ok({ kind: 'js-uses', words: [] }));
+  assert.ok(!ok({ kind: 'js-uses', words: ['eval'] }), 'a closed list');
+  const page = { kind: 'js-page', class: 'box' };
+  assert.ok(ok({ ...page, count: 1 }));
+  assert.ok(ok({ ...page, events: [{ type: 'click', tag: 'a' }], text: 'x' }));
+  assert.ok(!ok(page), 'something to compare');
+  assert.ok(!ok({ kind: 'js-page', text: 'x' }), 'a target');
+  assert.ok(!ok({ ...page, style: 'color' }), 'a style needs a value');
+  assert.ok(!ok({ ...page, count: 1, value: 'x' }), 'a value of what');
+  assert.ok(!ok({ ...page, events: [{ type: 'paste', tag: 'a' }], count: 1 }));
+});
+
+test('a js-page check needs a definition with a page, and only a js one has it', () => {
+  const pageCheck = { kind: 'js-page', tag: 'p', count: 1 };
+  const one = definition('js', [pageCheck]);
+  assert.ok(!checkDefinitionSchema.safeParse(one).success);
+  assert.ok(checkDefinitionSchema.safeParse({ ...one, page: true }).success);
+  assert.ok(
+    !checkDefinitionSchema.safeParse({
+      ...definition(undefined, [genericCheckCriteria[1].check]),
+      page: true,
+    }).success,
+  );
+});
+
 test('formatFor: js for a js definition, html-css otherwise', () => {
   assert.equal(typeof s.formatFor, 'function');
   assert.equal(s.formatFor!('javascript.assignment-001'), 'js');
-  assert.equal(s.formatFor!('javascript.assignment-050'), 'html-css');
+  assert.equal(s.formatFor!('javascript.assignment-120'), 'html-css');
   assert.equal(s.formatFor!('local-smoke-assignment'), 'html-css');
   assert.equal(s.formatFor!('html.assignment-01'), 'html-css');
 });

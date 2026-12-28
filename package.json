@@ -29,6 +29,7 @@
     "autocannon": "9.0.0",
     "eslint": "^9.39.1",
     "globals": "^16.5.0",
+    "linkedom": "0.18.15",
     "prettier": "^3.7.4",
     "turbo": "^2.6.1",
     "typescript": "^5.9.3",

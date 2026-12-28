@@ -14,6 +14,7 @@ import { z } from 'zod';
 import { contentKeySchema } from './content-registry.js';
 import { codeDraftFieldSchema } from './code-drafts.js';
 import { cssAssignments } from './css-assignments.js';
+import { jsAssignments } from './js-assignments.js';
 
 export const assignmentTaskSchema = z
   .object({
@@ -325,6 +326,13 @@ export const assignmentTaskCatalog: AssignmentTaskCatalog =
         ar,
         starter,
       })),
+      // JavaScript: the learner writes a program.
+      ...jsAssignments.map(({ assignmentKey, en, ar, starter }) => ({
+        assignmentKey,
+        en,
+        ar,
+        starter,
+      })),
     ],
   });
 
@@ -347,6 +355,7 @@ export function wroteCode(
   const hints = [
     ...(starter.html.match(/<!--[\s\S]*?-->/g) ?? []),
     ...(starter.css.match(/\/\*[\s\S]*?\*\//g) ?? []),
+    ...(starter.script.match(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g) ?? []),
   ];
   const bare = ({ html, css, script }: AssignmentTask['starter']) =>
     hints
