@@ -52,7 +52,7 @@ export const assignmentText = {
       notVerified:
         'A submission is never verified automatically, and submitting alone is not a pass.',
       noResults:
-        'Your submission goes to a human reviewer. Check and review results are not shown on this page yet.',
+        'Your submission goes to a human reviewer. Check and review results show here after you submit.',
     },
     review: {
       title: 'Human review',
@@ -178,7 +178,7 @@ export const assignmentText = {
       codeOnPlatform: 'كُتب وسُلّم على هذه المنصة',
       notVerified: 'لا يُوثَّق التسليم تلقائيًا، والتسليم وحده ليس نجاحًا.',
       noResults:
-        'يذهب تسليمك إلى مراجع بشري. نتائج الفحص والمراجعة لا تظهر في هذه الصفحة بعد.',
+        'يذهب تسليمك إلى مراجع بشري. تظهر نتائج الفحص والمراجعة هنا بعد التسليم.',
     },
     review: {
       title: 'مراجعة بشرية',

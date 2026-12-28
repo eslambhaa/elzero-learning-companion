@@ -67,6 +67,20 @@ test('a learner solves an HTML assignment on the platform and submits the code w
   ).toBeVisible();
   await expect(page.getByLabel('GitHub repository link')).toBeHidden();
 
+  // Two columns and no more: a card without its own grid area would add
+  // one and squeeze the task (the group's other assignments once did).
+  const viewport = page.viewportSize();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(page.locator('.assignment-group-nav')).toBeVisible();
+  expect(
+    await page
+      .locator('.assignment-grid')
+      .evaluate(
+        (grid) => getComputedStyle(grid).gridTemplateColumns.split(' ').length,
+      ),
+  ).toBe(2);
+  if (viewport) await page.setViewportSize(viewport);
+
   // The editor is open with the starter, before any submission.
   const runner = page.locator('.check-runner');
   const field = runner.getByLabel('HTML', { exact: true });

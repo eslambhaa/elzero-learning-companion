@@ -1,16 +1,23 @@
-/* On-platform tasks (0044): the task card first, then the editor, the
-   folded GitHub form and the original assignment link in the main column,
-   beside the "Your submission" card. Below 1100px one column in DOM order. */
+/* On-platform tasks (0044). From 1100px: the task beside "Your submission",
+   then the editor over the full width, then the folded GitHub form and the
+   original assignment link beside the group's other assignments. Every child
+   needs its area here: one without a named area gets its own extra column.
+   Below 1100px one column in DOM order. */
 @media (min-width: 1100px) {
   .assignment-grid.assignment-grid-platform {
     grid-template-areas:
       'task status'
-      'check status'
-      'link status'
-      'source status';
+      'check check'
+      'link group'
+      'source group';
   }
   .assignment-grid-platform > .assignment-task-card {
     grid-area: task;
+  }
+  .assignment-grid-platform > .assignment-task-card,
+  .assignment-grid-platform > .assignment-status-card {
+    align-self: stretch;
+    align-content: start;
   }
   .assignment-grid-platform > .assignment-optional-link {
     grid-area: link;
