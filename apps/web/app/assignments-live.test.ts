@@ -293,8 +293,8 @@ test('AC4 (S5): the web keeps the accessUnknown kind and its mapping from stage_
 });
 
 const noResults = {
-  en: 'Your submission goes to a human reviewer. Check and review results are not shown on this page yet.',
-  ar: 'يذهب تسليمك إلى مراجع بشري. نتائج الفحص والمراجعة لا تظهر في هذه الصفحة بعد.',
+  en: 'Your submission goes to a human reviewer. Check and review results show here after you submit.',
+  ar: 'يذهب تسليمك إلى مراجع بشري. تظهر نتائج الفحص والمراجعة هنا بعد التسليم.',
 };
 
 test('AC11: card.noResults says the submission goes to a human reviewer, in both languages', async () => {

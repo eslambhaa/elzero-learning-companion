@@ -598,7 +598,7 @@ export const pagesWake = {
   // for #125 round 2 (check-runner.tsx, code-draft-sync.ts, code-editor.ts:
   // typed fields start on version 0, 'clear' drops the replaced copy)
   // re-taken for 0044 (code submissions)
-  webTree: '1079b5eb2bcf80ab4ac7c978da15240f403e7112b3607c9dad61ff65f018eca6',
+  webTree: '055cd429dd40fbdd87227e781b54f24af07658232acbbd59b5851cf14cc9ce09',
 } as const;
 
 /** planner-view.test.ts */
