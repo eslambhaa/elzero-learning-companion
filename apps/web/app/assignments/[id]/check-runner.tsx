@@ -81,6 +81,8 @@ import {
   reactSyntaxMessage,
 } from '../../react-check';
 import { JsCaseReason } from '../../js-case-reason';
+import { caretAt, type CodeLanguage } from '../../code-highlight';
+import { CourseIcon } from '../../course-icon';
 import type { Locale } from '../../preferences';
 import { keepSubmissionKey, type CodeSubmitResult } from './assignment-copy';
 import { CodeEditorField } from './code-editor';
@@ -112,6 +114,10 @@ export type CheckStarter = { html: string; css: string; script: string };
 const text = {
   en: {
     title: 'Automated check',
+    editor: 'Code editor',
+    files: 'Files',
+    preview: 'Preview',
+    caret: (line: number, column: number) => `Ln ${line}, Col ${column}`,
     notice:
       'The check runs only in your browser. Its result is unverified feedback, not a pass, and it never unlocks a stage.',
     html: 'HTML',
@@ -173,6 +179,10 @@ const text = {
   },
   ar: {
     title: 'الفحص التلقائي',
+    editor: 'محرر الكود',
+    files: 'الملفات',
+    preview: 'المعاينة',
+    caret: (line: number, column: number) => `سطر ${line}، عمود ${column}`,
     notice:
       'يعمل الفحص في متصفحك فقط. نتيجته ملاحظات غير موثّقة وليست نجاحًا، ولا تفتح أي مرحلة.',
     html: 'HTML',
@@ -247,6 +257,8 @@ const tones: Record<CheckView, 'neutral' | 'info'> = {
   pending: 'info',
   needs_review: 'info',
 };
+
+type FileKey = 'html' | 'css' | 'script';
 
 type SyncText = (typeof codeDraftSyncText)[Locale];
 
@@ -383,6 +395,13 @@ export function CheckRunner({
   const r = reactCheckText[locale];
   const scriptLabel = isReact ? r.script : j.script;
   const hintId = React.useId();
+  // The open file, and on a narrow editor whether the preview covers it. A
+  // task opens on the file its course is about.
+  const [file, setFile] = React.useState<FileKey>(
+    isJs ? 'script' : assignmentKey.startsWith('css.') ? 'css' : 'html',
+  );
+  const [previewOpen, setPreviewOpen] = React.useState(false);
+  const [caret, setCaret] = React.useState(0);
   const [html, setHtml] = React.useState(starter?.html ?? '');
   const [css, setCss] = React.useState(starter?.css ?? '');
   // Empty for an HTML/CSS assignment.
@@ -952,9 +971,17 @@ export function CheckRunner({
     }
   }, [conflict]);
 
+  const openFile = (key: FileKey) => {
+    setFile(key);
+    setPreviewOpen(false);
+    setCaret(0);
+  };
+
   const resolve = async (choice: 'mine' | 'theirs') => {
     const current = sync.current;
     if (!current) return;
+    // The focus goes to the HTML field; a hidden field cannot take it.
+    openFile('html');
     // Set before the choice: "Keep mine" closes the view at once, so the
     // focus effect may run before the choice returns.
     focusEditor.current = true;
@@ -1070,74 +1097,301 @@ export function CheckRunner({
   // The fields are read-only during a run and while the conflict view is
   // open, so nothing is overwritten before the learner chooses.
   const locked = running || conflict !== null;
+  // The files, each a tab over its field. Every field stays mounted, so a
+  // draft or an undo history is never lost by switching.
+  const files: {
+    key: FileKey;
+    name: string;
+    icon: string;
+    label: string;
+    language: CodeLanguage;
+    value: string;
+    set: (value: string) => void;
+  }[] = [
+    {
+      key: 'html',
+      name: 'index.html',
+      icon: 'HTML',
+      label: t.html,
+      language: 'html',
+      value: html,
+      set: setHtml,
+    },
+    {
+      key: 'css',
+      name: 'style.css',
+      icon: 'CSS',
+      label: t.css,
+      language: 'css',
+      value: css,
+      set: setCss,
+    },
+  ];
+  if (isJs)
+    files.push({
+      key: 'script',
+      name: isReact ? 'App.jsx' : 'script.js',
+      icon: isReact ? 'Reactjs' : 'JavaScript',
+      label: scriptLabel,
+      language: 'js',
+      value: script,
+      set: setScript,
+    });
+  const open = files.find(({ key }) => key === file)!;
+  const at = caretAt(open.value, Math.min(caret, open.value.length));
+  const dir = locale === 'ar' ? 'rtl' : 'ltr';
+  // Arrow keys, Home and End move between the file tabs.
+  const onTabKey = (event: React.KeyboardEvent<HTMLElement>) => {
+    const from = files.indexOf(open);
+    const moves: Record<string, number | undefined> = {
+      ArrowRight: (from + 1) % files.length,
+      ArrowLeft: (from + files.length - 1) % files.length,
+      Home: 0,
+      End: files.length - 1,
+    };
+    const to = moves[event.key];
+    if (to === undefined) return;
+    event.preventDefault();
+    openFile(files[to]!.key);
+    document.getElementById(`${hintId}-tab-${files[to]!.key}`)?.focus();
+  };
+  // The frame reads left to right in both languages, like the code in it;
+  // the text inside it keeps the page's direction.
   return (
-    <Card className="check-runner" aria-busy={running}>
-      <div className="check-runner-head">
-        <h2>{t.title}</h2>
-        <div role="status" aria-live="polite" aria-atomic="true">
-          <StatusBadge tone={tones[view]}>
-            {view === 'passed' || view === 'failed'
-              ? `${t.view[view]} · ${t.unverified}`
-              : t.view[view]}
-          </StatusBadge>
+    <Card className="check-runner" aria-busy={running} dir="ltr">
+      <div className="workbench-title">
+        <h2 dir={dir}>{t.editor}</h2>
+        <div className="check-runner-controls">
+          <Button
+            type="button"
+            variant={onPlatform ? 'tonal' : undefined}
+            onClick={() => void run()}
+            aria-disabled={
+              running ||
+              (!onPlatform && submissionId !== null && view === 'needs_review')
+            }
+          >
+            {(onPlatform ? retryId && !running : view === 'pending')
+              ? t.retry
+              : t.run}
+          </Button>
+          {onPlatform && (
+            <Button
+              type="button"
+              onClick={() => void submit()}
+              aria-disabled={running || submitState.status === 'saving'}
+              aria-busy={submitState.status === 'saving' || undefined}
+            >
+              {submitState.status === 'saving' ? t.submitting : t.submitCode}
+            </Button>
+          )}
         </div>
       </div>
-      <Banner tone="info">{t.notice}</Banner>
-      <div className="check-runner-inputs">
-        <CodeEditorField
-          label={t.html}
-          value={html}
-          fieldRef={htmlField}
-          onChange={edit(setHtml)}
-          readOnly={locked}
-          describedBy={hintId}
-        />
-        <CodeEditorField
-          label={t.css}
-          value={css}
-          onChange={edit(setCss)}
-          readOnly={locked}
-          describedBy={hintId}
-        />
-        {isJs && (
-          <CodeEditorField
-            label={scriptLabel}
-            value={script}
-            onChange={edit(setScript)}
-            readOnly={locked}
-            describedBy={hintId}
+      <div className="workbench-tabs">
+        <div role="tablist" aria-label={t.files} onKeyDown={onTabKey}>
+          {files.map(({ key, name, icon }) => (
+            <button
+              key={key}
+              id={`${hintId}-tab-${key}`}
+              className="workbench-tab"
+              type="button"
+              role="tab"
+              data-file={key}
+              aria-selected={key === file}
+              aria-controls={`${hintId}-file-${key}`}
+              tabIndex={key === file ? 0 : -1}
+              data-covered={previewOpen || undefined}
+              onClick={() => openFile(key)}
+            >
+              <CourseIcon name={icon} />
+              {name}
+            </button>
+          ))}
+        </div>
+        <button
+          className="workbench-tab workbench-preview-toggle"
+          type="button"
+          aria-pressed={previewOpen}
+          onClick={() => setPreviewOpen(!previewOpen)}
+        >
+          {t.preview}
+        </button>
+      </div>
+      <div className="workbench-body">
+        <div
+          className="workbench-files"
+          data-covered={previewOpen || undefined}
+        >
+          {files.map(({ key, label, language, value, set }) => (
+            <div
+              key={key}
+              id={`${hintId}-file-${key}`}
+              role="tabpanel"
+              aria-labelledby={`${hintId}-tab-${key}`}
+              hidden={key !== file}
+            >
+              <CodeEditorField
+                label={label}
+                language={language}
+                active={key === file}
+                value={value}
+                fieldRef={key === 'html' ? htmlField : undefined}
+                onChange={edit(set)}
+                onCaret={setCaret}
+                readOnly={locked}
+                describedBy={hintId}
+              />
+            </div>
+          ))}
+        </div>
+        <section
+          className="code-editor-preview"
+          data-open={previewOpen || undefined}
+          dir={dir}
+          aria-labelledby={`${hintId}-preview`}
+        >
+          <h3 id={`${hintId}-preview`}>{e.previewTitle}</h3>
+          {frameDoc ? (
+            <iframe
+              // A run always gets a fresh browsing context, and the preview
+              // starts over after it.
+              key={doc ? 'check' : 'preview'}
+              ref={frame}
+              className="code-editor-preview-frame"
+              title={e.previewTitle}
+              sandbox={checkSandbox}
+              srcDoc={frameDoc}
+              referrerPolicy="no-referrer"
+            />
+          ) : (
+            <p className="code-editor-preview-empty">
+              {preview === 'tooLarge' ? e.previewTooLarge : e.previewEmpty}
+            </p>
+          )}
+          <p className="code-editor-preview-note">
+            {previewSource.rendered ? r.renderedPreviewNote : e.previewNote}
+          </p>
+        </section>
+      </div>
+      <div className="workbench-panel" dir={dir}>
+        {/* Any conflict opens the view: a stale copy on load, a 409 from an
+          autosave, or a 409 after "Keep mine". */}
+        {conflict && (
+          <CodeDraftConflict
+            t={s}
+            fields={
+              isJs
+                ? { html: t.html, css: t.css, script: scriptLabel }
+                : { html: t.html, css: t.css }
+            }
+            // While the view is open the sync holds this device's content (script
+            // included); the fallback is never shown.
+            mine={synced?.mine ?? { html, css }}
+            theirs={conflict}
+            heading={conflictHeading}
+            busy={synced?.resolving ?? false}
+            failed={synced?.resolveFailed ?? false}
+            onResolve={(choice) => void resolve(choice)}
           />
         )}
+        <div className="check-runner-head">
+          <h3>{t.title}</h3>
+          <div role="status" aria-live="polite" aria-atomic="true">
+            <StatusBadge tone={tones[view]}>
+              {view === 'passed' || view === 'failed'
+                ? `${t.view[view]} · ${t.unverified}`
+                : t.view[view]}
+            </StatusBadge>
+          </div>
+        </div>
+        <Banner tone="info">{t.notice}</Banner>
+        <div aria-live="polite">
+          {submitState.status === 'saved' && (
+            <p className="check-runner-saved">{t.submitted}</p>
+          )}
+          {submitState.status === 'error' && (
+            <p className="check-runner-error">
+              {t.submitErrors[submitState.error]}
+            </p>
+          )}
+          {localNotice && <p>{t.localTimeout}</p>}
+          {error && <p className="check-runner-error">{t.errors[error]}</p>}
+          {jsNotice && <p>{j[jsNotice]}</p>}
+          {view === 'pending' && (
+            <p>{onPlatform && !retryId ? t.pendingResubmit : t.pendingHelp}</p>
+          )}
+          {view === 'needs_review' && <p>{t.reviewHelp}</p>}
+          {results && (view === 'passed' || view === 'failed') && (
+            <section aria-label={t.results}>
+              <ul className="check-runner-results">
+                {checkRows(
+                  stored.length > 0 ? stored : results,
+                  criteria,
+                  locale,
+                ).map(({ id, label, passed }) => (
+                  <li key={id}>
+                    <span>
+                      {label}
+                      {/* Why a JS case was not met, as text. */}
+                      {jsMessages.get(id)?.message && (
+                        <>
+                          <br />
+                          <JsCaseReason
+                            message={jsMessages.get(id)!.message!}
+                            detail={jsMessages.get(id)!.detail}
+                          />
+                        </>
+                      )}
+                    </span>
+                    <StatusBadge tone={passed ? 'success' : 'warning'}>
+                      {passed ? t.met : t.notMet}
+                    </StatusBadge>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </div>
+        {isJs && jsOutput && (
+          // The program's console output from the last run, as text only.
+          <section
+            className="code-editor-preview"
+            aria-labelledby={`${hintId}-console`}
+          >
+            <h3 id={`${hintId}-console`}>{j.consoleTitle}</h3>
+            {jsOutput.length > 0 ? (
+              <div
+                className="code-draft-text"
+                role="region"
+                aria-labelledby={`${hintId}-console`}
+                tabIndex={0}
+                dir="ltr"
+              >
+                <pre className="js-console-output">{jsOutput.join('\n')}</pre>
+              </div>
+            ) : (
+              <p className="code-editor-preview-empty">{j.consoleEmpty}</p>
+            )}
+          </section>
+        )}
+        {(onPlatform || !submissionId) && (
+          <p className="code-editor-hint">
+            {onPlatform ? `${t.localNote} ${t.submitNote}` : t.localNote}
+          </p>
+        )}
+        <div className="code-editor-notes">
+          <p id={hintId} className="code-editor-hint">
+            {e.tabHint}
+          </p>
+          {isJs && <p className="code-editor-hint">{j.workerNote}</p>}
+          {isReact && <p className="code-editor-hint">{r.firstRenderNote}</p>}
+          {draftKey && <p className="code-draft-hint">{s.hint}</p>}
+        </div>
       </div>
-      {/* Any conflict opens the view: a stale copy on load, a 409 from an
-          autosave, or a 409 after "Keep mine". */}
-      {conflict && (
-        <CodeDraftConflict
-          t={s}
-          fields={
-            isJs
-              ? { html: t.html, css: t.css, script: scriptLabel }
-              : { html: t.html, css: t.css }
-          }
-          // While the view is open the sync holds this device's content (script
-          // included); the fallback is never shown.
-          mine={synced?.mine ?? { html, css }}
-          theirs={conflict}
-          heading={conflictHeading}
-          busy={synced?.resolving ?? false}
-          failed={synced?.resolveFailed ?? false}
-          onResolve={(choice) => void resolve(choice)}
-        />
-      )}
-      <div className="code-editor-notes">
-        <p id={hintId} className="code-editor-hint">
-          {e.tabHint}
-        </p>
-        {isJs && <p className="code-editor-hint">{j.workerNote}</p>}
-        {isReact && <p className="code-editor-hint">{r.firstRenderNote}</p>}
-        {draftKey && <p className="code-draft-hint">{s.hint}</p>}
+      <div className="workbench-status">
         <p
           className="code-editor-status"
+          dir={dir}
           data-state={syncStatus ?? draft ?? undefined}
           role="status"
           aria-live="polite"
@@ -1148,131 +1402,10 @@ export function CheckRunner({
               ? e[draftStatusText[draft]]
               : null}
         </p>
-      </div>
-      <section
-        className="code-editor-preview"
-        aria-labelledby={`${hintId}-preview`}
-      >
-        <h3 id={`${hintId}-preview`}>{e.previewTitle}</h3>
-        {frameDoc ? (
-          <iframe
-            // A run always gets a fresh browsing context, and the preview
-            // starts over after it.
-            key={doc ? 'check' : 'preview'}
-            ref={frame}
-            className="code-editor-preview-frame"
-            title={e.previewTitle}
-            sandbox={checkSandbox}
-            srcDoc={frameDoc}
-            referrerPolicy="no-referrer"
-          />
-        ) : (
-          <p className="code-editor-preview-empty">
-            {preview === 'tooLarge' ? e.previewTooLarge : e.previewEmpty}
-          </p>
-        )}
-        <p className="code-editor-preview-note">
-          {previewSource.rendered ? r.renderedPreviewNote : e.previewNote}
+        <p className="workbench-caret" aria-hidden="true">
+          <span dir={dir}>{t.caret(at.line, at.column)}</span>
+          <span>{open.label}</span>
         </p>
-      </section>
-      {isJs && jsOutput && (
-        // The program's console output from the last run, as text only.
-        <section
-          className="code-editor-preview"
-          aria-labelledby={`${hintId}-console`}
-        >
-          <h3 id={`${hintId}-console`}>{j.consoleTitle}</h3>
-          {jsOutput.length > 0 ? (
-            <div
-              className="code-draft-text"
-              role="region"
-              aria-labelledby={`${hintId}-console`}
-              tabIndex={0}
-              dir="ltr"
-            >
-              <pre className="js-console-output">{jsOutput.join('\n')}</pre>
-            </div>
-          ) : (
-            <p className="code-editor-preview-empty">{j.consoleEmpty}</p>
-          )}
-        </section>
-      )}
-      {(onPlatform || !submissionId) && (
-        <p className="code-editor-hint">
-          {onPlatform ? `${t.localNote} ${t.submitNote}` : t.localNote}
-        </p>
-      )}
-      <div className="check-runner-controls">
-        <Button
-          type="button"
-          variant={onPlatform ? 'tonal' : undefined}
-          onClick={() => void run()}
-          aria-disabled={
-            running ||
-            (!onPlatform && submissionId !== null && view === 'needs_review')
-          }
-        >
-          {(onPlatform ? retryId && !running : view === 'pending')
-            ? t.retry
-            : t.run}
-        </Button>
-        {onPlatform && (
-          <Button
-            type="button"
-            onClick={() => void submit()}
-            aria-disabled={running || submitState.status === 'saving'}
-            aria-busy={submitState.status === 'saving' || undefined}
-          >
-            {submitState.status === 'saving' ? t.submitting : t.submitCode}
-          </Button>
-        )}
-      </div>
-      <div aria-live="polite">
-        {submitState.status === 'saved' && (
-          <p className="check-runner-saved">{t.submitted}</p>
-        )}
-        {submitState.status === 'error' && (
-          <p className="check-runner-error">
-            {t.submitErrors[submitState.error]}
-          </p>
-        )}
-        {localNotice && <p>{t.localTimeout}</p>}
-        {error && <p className="check-runner-error">{t.errors[error]}</p>}
-        {jsNotice && <p>{j[jsNotice]}</p>}
-        {view === 'pending' && (
-          <p>{onPlatform && !retryId ? t.pendingResubmit : t.pendingHelp}</p>
-        )}
-        {view === 'needs_review' && <p>{t.reviewHelp}</p>}
-        {results && (view === 'passed' || view === 'failed') && (
-          <section aria-label={t.results}>
-            <ul className="check-runner-results">
-              {checkRows(
-                stored.length > 0 ? stored : results,
-                criteria,
-                locale,
-              ).map(({ id, label, passed }) => (
-                <li key={id}>
-                  <span>
-                    {label}
-                    {/* Why a JS case was not met, as text. */}
-                    {jsMessages.get(id)?.message && (
-                      <>
-                        <br />
-                        <JsCaseReason
-                          message={jsMessages.get(id)!.message!}
-                          detail={jsMessages.get(id)!.detail}
-                        />
-                      </>
-                    )}
-                  </span>
-                  <StatusBadge tone={passed ? 'success' : 'warning'}>
-                    {passed ? t.met : t.notMet}
-                  </StatusBadge>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
       </div>
     </Card>
   );

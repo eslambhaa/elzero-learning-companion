@@ -642,10 +642,10 @@ test('AC4: the field scrolls inside a bounded height and the gutter follows', ()
   assert.match(area, /(^|[;\s])block-size\s*:\s*\d/);
   assert.match(area, /max-block-size\s*:/);
   assert.match(area, /overflow\s*:\s*auto/);
-  // The gutter follows the field's scroll, also after a new value.
+  // The gutter and the colours follow the field's scroll, also after a new value.
   const tsx = editorTsx();
-  assert.match(tsx, /onScroll=\{syncGutter\}/);
-  assert.match(tsx, /useLayoutEffect\(\(\) => syncGutter\(\), \[value/);
+  assert.match(tsx, /onScroll=\{syncScroll\}/);
+  assert.match(tsx, /useLayoutEffect\(\(\) => syncScroll\(\), \[value/);
 });
 
 // --- Draft status and flushing ---------------------------------------------
