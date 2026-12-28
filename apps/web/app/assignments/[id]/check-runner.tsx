@@ -5,6 +5,7 @@ import {
   checksFor,
   formatFor,
   gradingLimits,
+  wroteCode,
   type CodeDraft as ServerDraft,
   type StoredCheckCriterion,
 } from '@elzero/shared';
@@ -153,6 +154,8 @@ const text = {
     submitting: 'Submitting…',
     submitted: 'Your code was saved as an unverified submission.',
     submitErrors: {
+      nothingWritten:
+        'Write your solution in the editor first. Nothing was submitted.',
       unauthenticated: 'Your session ended. Sign in, then try again.',
       invalid:
         'This code could not be submitted. Check its size, then try again.',
@@ -212,6 +215,7 @@ const text = {
     submitting: 'جارٍ التسليم…',
     submitted: 'حُفظ كودك كتسليم غير موثّق.',
     submitErrors: {
+      nothingWritten: 'اكتب حلك في المحرر أولًا. لم يُسلَّم شيء.',
       unauthenticated: 'انتهت جلستك. سجّل الدخول ثم أعد المحاولة.',
       invalid: 'تعذّر تسليم هذا الكود. تحقّق من حجمه ثم أعد المحاولة.',
       locked: 'أكمل المراحل السابقة أولًا. لم يُحفظ كودك.',
@@ -395,7 +399,8 @@ export function CheckRunner({
     | { status: 'idle' | 'saving' | 'saved' }
     | {
         status: 'error';
-        error: Exclude<CodeSubmitResult, { ok: true }>['error'];
+        error:
+          Exclude<CodeSubmitResult, { ok: true }>['error'] | 'nothingWritten';
       }
   >({ status: 'idle' });
   // The idempotency key of the last submit and the code it sent: a retry of
@@ -700,9 +705,17 @@ export function CheckRunner({
       setError('tooLarge');
       return;
     }
+    // The starter alone, or nothing, is not a submission (the API agrees).
+    if (starter && !wroteCode(starter, content)) {
+      setSubmitState({ status: 'error', error: 'nothingWritten' });
+      return;
+    }
     const sent = JSON.stringify(content);
     const last = submitKey.current;
-    const lastError = submitState.status === 'error' ? submitState.error : null;
+    const lastError =
+      submitState.status === 'error' && submitState.error !== 'nothingWritten'
+        ? submitState.error
+        : null;
     if (!last || !keepSubmissionKey(lastError, last.code === sent))
       submitKey.current = { key: crypto.randomUUID(), code: sent };
     setSubmitState({ status: 'saving' });

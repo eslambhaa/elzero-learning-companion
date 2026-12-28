@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
 import { createAssignmentStore } from '@elzero/database';
 import { createTestDatabase } from '@elzero/database/testing';
-import { submissionResponseSchema } from '@elzero/shared';
+import { submissionResponseSchema, taskFor } from '@elzero/shared';
 import {
   createLocalJWKSet,
   exportJWK,
@@ -187,6 +187,26 @@ test('400 not_on_platform for code to an assignment without a task here', async 
   assert.deepEqual(response.json().details, [
     { path: 'body.code', code: 'not_on_platform' },
   ]);
+});
+
+test('400 nothing_written for the untouched starter or no code at all', async () => {
+  const user = await newUser();
+  const { starter } = taskFor('html.assignment-01')!;
+  for (const empty of [starter, { html: '', css: '', script: '' }]) {
+    const response = await post(user, {
+      assignmentKey: 'html.assignment-01',
+      code: empty,
+    });
+    assert.equal(response.statusCode, 400, response.body);
+    assert.deepEqual(response.json().details, [
+      { path: 'body.code', code: 'nothing_written' },
+    ]);
+  }
+  const wrong = await post(user, {
+    assignmentKey: 'html.assignment-01',
+    code: { ...starter, html: `${starter.html}<b>` },
+  });
+  assert.equal(wrong.statusCode, 201, wrong.body);
 });
 
 test('403 for a locked stage, 400 for a body with a link and code or bad code', async () => {

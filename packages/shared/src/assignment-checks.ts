@@ -25,6 +25,10 @@
 //   fields has a non-blank name; a field is an input, select or textarea,
 //   but not an input of type submit, button, reset or image; on-platform
 //   tasks).
+// - tags-closed: no parameters (in the code as typed, every element that is
+//   not void has its closing tag, in the right order, and every comment
+//   ends; the page works it out, because the parsed DOM has every tag
+//   closed; on-platform tasks).
 //
 // JavaScript kinds (#125, format 'js'). The learner's JS runs only in a Web
 // Worker inside the sandboxed check frame (apps/web/app/js-check.ts); the
@@ -232,6 +236,7 @@ const checkKindSchema = z.discriminatedUnion('kind', [
       min: z.number().int().min(1).max(100),
     })
     .strict(),
+  z.object({ kind: z.literal('tags-closed') }).strict(),
   z
     .object({
       kind: z.literal('css-rule-count'),

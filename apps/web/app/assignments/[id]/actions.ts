@@ -9,6 +9,7 @@ import {
   idempotencyKeySchema,
   submissionCodeSchema,
   taskFor,
+  wroteCode,
 } from '@elzero/shared';
 import {
   createCheckJob,
@@ -74,12 +75,10 @@ export async function submitCode(
   const assignment = assignmentKeySchema.safeParse(assignmentKey);
   const body = submissionCodeSchema.safeParse(code);
   const attempt = idempotencyKeySchema.safeParse(key);
-  if (
-    !assignment.success ||
-    !body.success ||
-    !attempt.success ||
-    !taskFor(assignment.data)
-  )
+  if (!assignment.success || !body.success || !attempt.success)
+    return { ok: false, error: 'invalid' };
+  const task = taskFor(assignment.data);
+  if (!task || !wroteCode(task.starter, body.data))
     return { ok: false, error: 'invalid' };
   const result = await createSubmission(
     { assignmentKey: assignment.data, code: body.data },

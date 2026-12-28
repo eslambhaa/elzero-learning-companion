@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { assignmentTaskCatalog, checksFor } from '@elzero/shared';
 import { htmlAssignmentSolutions } from '../test-fixtures/html-assignment-solutions';
-import { checkDocument } from './check-runner';
+import { checkDocument, tagsClosed } from './check-runner';
 
 // The HTML on-platform exercises run through the real check interpreter
 // (the script checkDocument puts in the frame), in node:vm against a small
@@ -147,7 +147,7 @@ function parse(markup: string) {
 
 function run(assignmentKey: string, markup: string) {
   const criteria = checksFor(assignmentKey);
-  const doc = checkDocument('', '', 'a1b2c3d4e5f6a7b8c9d0', criteria);
+  const doc = checkDocument(markup, '', 'a1b2c3d4e5f6a7b8c9d0', criteria);
   const script = /<script\b[^>]*>([\s\S]*?)<\/script>/i.exec(doc)![1]!;
   const posted: { results: { id: string; passed: boolean }[] }[] = [];
   const context: Record<string, unknown> = {
@@ -180,15 +180,15 @@ test('attribute-value and comment-count in the interpreter', () => {
   // class="note" twice (trimmed, lowercased); id="intro" missing.
   assert.deepEqual(
     results.map((r) => r.passed),
-    [false, true],
+    [false, true, true],
   );
   assert.deepEqual(
     run('html.assignment-03', markup).map((r) => r.passed),
-    [true, false, true],
+    [true, false, true, true],
   );
   assert.deepEqual(
     run('html.assignment-04', '<p>a</p><p>b</p>').map((r) => r.passed),
-    [true, false],
+    [true, false, true],
   );
 });
 
@@ -234,6 +234,47 @@ test('a class criterion matches one class of several, never a part of one', () =
     ),
     ['html-10-id-intro'],
   );
+});
+
+test('a tag the learner left open fails, though the browser closes it', () => {
+  const page = (body: string) =>
+    `<html lang="en"><head><title>T</title></head><body>${body}</body></html>`;
+  assert.deepEqual(
+    missed('html.assignment-02', page('<p>a <b>b</b></p><p>c</p>')),
+    [],
+  );
+  assert.deepEqual(
+    missed('html.assignment-02', page('<p>a <b>b</p><p>c</p>')),
+    ['html-02-tags-closed'],
+  );
+});
+
+test('tagsClosed reads the code as typed', () => {
+  for (const good of [
+    '',
+    'a < b and <3',
+    '<!doctype html><P>a<br>b<img src="x"/><hr /></p>',
+    '<!-- <b> --><!--><p title="a > b" id=\'x>y\'>c</p >',
+    "<p title=it's>a</p>",
+    '<title>a <b> c</title><textarea><p></textarea>',
+    '<svg><path d="M0 0"/></svg><ul><li>a</li></ul>',
+    '<p>a</p></b>',
+  ])
+    assert.equal(tagsClosed(good), true, good);
+  for (const bad of [
+    '<b>',
+    '<b/>',
+    '<p>a<p>',
+    '<b>a',
+    '<b>a</b',
+    '<b',
+    '<p><b>a</p></b>',
+    '<ul><li>a<li>b</ul>',
+    '<!-- a',
+    '<title>a',
+    '<p title="a>b</p>',
+  ])
+    assert.equal(tagsClosed(bad), false, bad);
 });
 
 test('#25 counts named fields only: buttons need no name and are not fields', () => {

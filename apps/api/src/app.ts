@@ -72,6 +72,7 @@ import {
   submissionCreateSchemaFor,
   submissionResponseSchema,
   taskFor,
+  wroteCode,
   type AssignmentResults,
 } from '@elzero/shared';
 import { registerContentAdmin } from './content-admin.js';
@@ -1380,7 +1381,8 @@ export function createApp({
             // stored as inert text and never run by the API.
             let result;
             if ('code' in body.data) {
-              if (!taskFor(body.data.assignmentKey))
+              const task = taskFor(body.data.assignmentKey);
+              if (!task)
                 return problem(
                   request,
                   reply,
@@ -1388,6 +1390,16 @@ export function createApp({
                   'invalid_request',
                   'The request is invalid.',
                   [{ path: 'body.code', code: 'not_on_platform' }],
+                );
+              // The starter alone, or nothing, is not a submission.
+              if (!wroteCode(task.starter, body.data.code))
+                return problem(
+                  request,
+                  reply,
+                  400,
+                  'invalid_request',
+                  'The request is invalid.',
+                  [{ path: 'body.code', code: 'nothing_written' }],
                 );
               if (!assignments.submitCode)
                 return submissionsUnavailable(request, reply);

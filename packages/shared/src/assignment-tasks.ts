@@ -328,3 +328,21 @@ export function taskFor(
 ): AssignmentTask | undefined {
   return catalog.tasks.find((t) => t.assignmentKey === assignmentKey);
 }
+
+// Whether the learner wrote anything: the code is not blank and is not just
+// the starter, whatever the spaces and with or without the starter's own
+// comments. It never judges the code: wrong code is still code.
+export function wroteCode(
+  starter: AssignmentTask['starter'],
+  code: AssignmentTask['starter'],
+): boolean {
+  const hints = starter.html.match(/<!--[\s\S]*?-->/g) ?? [];
+  const bare = ({ html, css, script }: AssignmentTask['starter']) =>
+    hints
+      .reduce(
+        (text, hint) => text.split(hint).join(''),
+        [html, css, script].join('\n'),
+      )
+      .replace(/\s+/g, '');
+  return bare(code) !== '' && bare(code) !== bare(starter);
+}
