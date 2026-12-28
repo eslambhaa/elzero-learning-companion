@@ -15,6 +15,7 @@ import { contentKeySchema } from './content-registry.js';
 import { codeDraftFieldSchema } from './code-drafts.js';
 import { cssAssignments } from './css-assignments.js';
 import { jsAssignments } from './js-assignments.js';
+import { reactAssignments } from './react-assignments.js';
 
 export const assignmentTaskSchema = z
   .object({
@@ -328,6 +329,13 @@ export const assignmentTaskCatalog: AssignmentTaskCatalog =
       })),
       // JavaScript: the learner writes a program.
       ...jsAssignments.map(({ assignmentKey, en, ar, starter }) => ({
+        assignmentKey,
+        en,
+        ar,
+        starter,
+      })),
+      // Reactjs: the learner writes components.
+      ...reactAssignments.map(({ assignmentKey, en, ar, starter }) => ({
         assignmentKey,
         en,
         ar,

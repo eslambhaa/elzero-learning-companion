@@ -79,7 +79,11 @@
 // render only, no clicks or state changes:
 // - react-render: component, props, check (the component the program
 //   defines, rendered to static markup with the JSON props, satisfies one
-//   DOM check: element-count, element-text, attribute or any-element).
+//   DOM check: element-count, element-text, attribute, any-element or
+//   element-is).
+// - element-is: target (tag, class, id, nth), count?, text?, attribute?,
+//   value? (the markup holds the target, and every one of it has the text or
+//   the attribute value). Only inside a react-render check.
 //
 // A definition's format is 'html-css' (the default, DOM and CSS kinds
 // only), 'js' (JavaScript kinds only) or 'react' (react-render only).
@@ -102,6 +106,7 @@ import { z } from 'zod';
 import { contentKeySchema } from './content-registry.js';
 import { cssAssignments } from './css-assignments.js';
 import { jsAssignments } from './js-assignments.js';
+import { reactAssignments } from './react-assignments.js';
 import { htmlAssignmentCheckDefinitions } from './html-assignment-checks.js';
 
 const name = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
@@ -225,24 +230,6 @@ function refineCount(
   )
     ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'min > max' });
 }
-const domCheckSchema = z
-  .discriminatedUnion('kind', [
-    elementCountSchema,
-    elementTextSchema,
-    attributeCheckSchema,
-    anyElementSchema,
-  ])
-  .superRefine(refineCount);
-// The props of a react-render check: one plain JSON object.
-const jsPropsSchema = z.custom<{ [key: string]: JsonValue }>(
-  (value) =>
-    value !== null &&
-    typeof value === 'object' &&
-    !Array.isArray(value) &&
-    isJson(value, 0),
-  { message: 'Not a JSON object' },
-);
-
 // The element a CSS kind looks at: a tag, class and/or id of the task's page.
 const cssNameSchema = z
   .string()
@@ -255,6 +242,49 @@ const cssTargetShape = {
   id: cssNameSchema.optional(),
   nth: z.number().int().min(1).max(100).optional(),
 };
+const elementIsSchema = z
+  .object({
+    kind: z.literal('element-is'),
+    ...cssTargetShape,
+    count: countSchema.optional(),
+    text: z.string().max(200).optional(),
+    attribute: attributeSchema.optional(),
+    value: z.string().max(200).optional(),
+  })
+  .strict();
+const domCheckSchema = z
+  .discriminatedUnion('kind', [
+    elementCountSchema,
+    elementTextSchema,
+    attributeCheckSchema,
+    anyElementSchema,
+    elementIsSchema,
+  ])
+  .superRefine((check, ctx) => {
+    refineCount(check, ctx);
+    if (check.kind !== 'element-is') return;
+    const issue = (message: string) =>
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message });
+    if (!check.tag && !check.class && !check.id) issue('Needs a target');
+    if (
+      check.count === undefined &&
+      check.text === undefined &&
+      check.attribute === undefined
+    )
+      issue('Needs something to compare');
+    if (check.value !== undefined && check.attribute === undefined)
+      issue('Needs an attribute');
+  });
+// The props of a react-render check: one plain JSON object.
+const jsPropsSchema = z.custom<{ [key: string]: JsonValue }>(
+  (value) =>
+    value !== null &&
+    typeof value === 'object' &&
+    !Array.isArray(value) &&
+    isJson(value, 0),
+  { message: 'Not a JSON object' },
+);
+
 export const cssPseudoElements = [
   'before',
   'after',
@@ -849,60 +879,13 @@ export const assignmentCheckCatalog: AssignmentCheckCatalog =
         ...(page && { page }),
         criteria,
       })),
-      // #125 125b: two sample React definitions, our own words (no Elzero
-      // task text, #9 rights rule). Pending the owner's content review, like
-      // the others. First render only.
-      {
-        assignmentKey: 'reactjs.assignment-05',
-        format: 'react',
-        criteria: [
-          {
-            id: 'react-greeting-one-h1',
-            en: 'Greeting with a name renders one h1 heading',
-            ar: 'المكوّن Greeting مع اسم يعرض عنوان h1 واحدًا',
-            check: {
-              kind: 'react-render',
-              component: 'Greeting',
-              props: { name: 'Sara' },
-              check: { kind: 'element-count', tag: 'h1', min: 1, max: 1 },
-            },
-          },
-          {
-            id: 'react-greeting-h1-text',
-            en: 'The h1 heading of Greeting has text',
-            ar: 'عنوان h1 في المكوّن Greeting فيه نص',
-            check: {
-              kind: 'react-render',
-              component: 'Greeting',
-              props: { name: 'Sara' },
-              check: { kind: 'element-text', tag: 'h1' },
-            },
-          },
-        ],
-      },
-      {
-        assignmentKey: 'reactjs.assignment-06',
-        format: 'react',
-        criteria: [
-          {
-            id: 'react-item-list-three-items',
-            en: 'ItemList with three items renders three li elements in a ul',
-            ar: 'المكوّن ItemList مع ثلاثة عناصر يعرض ثلاثة عناصر li داخل ul',
-            check: {
-              kind: 'react-render',
-              component: 'ItemList',
-              props: { items: ['Tea', 'Milk', 'Bread'] },
-              check: {
-                kind: 'element-count',
-                tag: 'li',
-                min: 3,
-                max: 3,
-                within: 'ul',
-              },
-            },
-          },
-        ],
-      },
+      // The Reactjs course's, the same way (react-assignments.ts).
+      // Assignments 5 and 6 began as the #125 125b samples and keep their ids.
+      ...reactAssignments.map(({ assignmentKey, criteria }) => ({
+        assignmentKey,
+        format: 'react' as const,
+        criteria,
+      })),
     ],
   });
 

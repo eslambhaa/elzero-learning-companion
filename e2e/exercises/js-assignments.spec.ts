@@ -12,6 +12,7 @@ import {
   readJsCheckMessage,
 } from '../../apps/web/app/js-check';
 import { loadPageRuntime } from '../../apps/web/app/js-page';
+import { runInFrame } from './run-frame';
 
 // The JavaScript exercises through the real run frame: the same sandboxed
 // srcdoc, its CSP and its blob Worker, with the code sent by postMessage as
@@ -25,35 +26,16 @@ async function run(page: Page, assignmentKey: string, code: string) {
   const criteria = checksFor(assignmentKey);
   const task = tasks.find((t) => t.assignmentKey === assignmentKey)!;
   const withPage = hasPage(assignmentKey);
-  const answer = await page.evaluate(
-    ({ srcdoc, sandbox, message }) =>
-      new Promise((resolve) => {
-        const frame = document.createElement('iframe');
-        frame.setAttribute('sandbox', sandbox);
-        window.addEventListener('message', function onMessage(event) {
-          if (event.source !== frame.contentWindow) return;
-          if (event.data?.type === 'elzero-js-ready') {
-            frame.contentWindow!.postMessage(message, '*');
-            return;
-          }
-          window.removeEventListener('message', onMessage);
-          frame.remove();
-          resolve(event.data);
-        });
-        frame.srcdoc = srcdoc;
-        document.body.append(frame);
-      }),
-    {
-      srcdoc: jsCheckDocument(newNonce()),
-      sandbox: checkSandbox,
-      message: jsRunMessage(
-        code,
-        criteria,
-        withPage ? (await pageRuntime)! : undefined,
-        withPage ? task.starter.html : undefined,
-        // Its own type is too deep for page.evaluate's.
-      ) as unknown as Record<string, string>,
-    },
+  const answer = await runInFrame(
+    page,
+    jsCheckDocument(newNonce()),
+    checkSandbox,
+    jsRunMessage(
+      code,
+      criteria,
+      withPage ? (await pageRuntime)! : undefined,
+      withPage ? task.starter.html : undefined,
+    ),
   );
   const result = readJsCheckMessage(answer, criteria);
   expect(result?.status, JSON.stringify(answer)).toBe('done');

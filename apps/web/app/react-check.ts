@@ -67,6 +67,7 @@ export function reactPreviewSource(
 
 // The DOM checks of #109 for the four kinds a react-render check takes,
 // with the same semantics as the HTML/CSS interpreter (check-runner.ts),
+// and element-is, which answers true or what the markup holds instead,
 // on the parsed document `d`. It holds no "<" character (it sits in the
 // harness script), so its comparisons are written with ">".
 export const reactDomCheck = `function (d, c) {
@@ -103,6 +104,31 @@ export const reactDomCheck = `function (d, c) {
       for (i = 0; i !== c.tags.length; i++)
         if (tags(d, c.tags[i]).length !== 0) return true;
       return false;
+    case 'element-is':
+      els = tags(d, typeof c.tag === 'string' ? c.tag : '*');
+      var found = [];
+      for (i = 0; i !== els.length; i++) {
+        var names = String(els[i].getAttribute('class') || '').split(/\\s+/);
+        if (typeof c['class'] === 'string' && names.indexOf(c['class']) === -1) continue;
+        if (typeof c.id === 'string' && els[i].getAttribute('id') !== c.id) continue;
+        found.push(els[i]);
+      }
+      if (typeof c.nth === 'number') found = found[c.nth - 1] ? [found[c.nth - 1]] : [];
+      if (typeof c.count === 'number') {
+        if (found.length !== c.count) return found.length + ' × ' + (c.tag || c['class'] || c.id);
+        if (c.count === 0) return true;
+      }
+      if (found.length === 0) return 'nothing';
+      for (i = 0; i !== found.length; i++) {
+        var own = trimmed(found[i].textContent).replace(/\\s+/g, ' ');
+        if (typeof c.text === 'string' && own !== c.text) return own || '(empty)';
+        if (typeof c.attribute !== 'string') continue;
+        var given = found[i].getAttribute(c.attribute);
+        if (given === null || given === undefined) return 'no ' + c.attribute;
+        if (typeof c.value === 'string' && trimmed(given) !== c.value)
+          return c.attribute + '="' + given + '"';
+      }
+      return true;
     default:
       return false;
   }
@@ -251,12 +277,17 @@ export const reactHarnessScript = `(function () {
           continue;
         }
         if (preview === null) preview = r.markup;
-        var passed = false;
+        var answer = false;
         try {
           var doc = new DOMParser().parseFromString(r.markup, 'text/html');
-          passed = domCheck(doc, cases[i].check && cases[i].check.check) === true;
+          answer = domCheck(doc, cases[i].check && cases[i].check.check);
         } catch (e) {}
-        results.push({ id: id, passed: passed });
+        var result = { id: id, passed: answer === true };
+        if (typeof answer === 'string') {
+          result.reason = 'pageDiffers';
+          result.detail = answer.slice(0, 300);
+        }
+        results.push(result);
       }
       var message = { type: 'elzero-js-check', status: 'done', results: results, output: [] };
       if (preview !== null) message.preview = preview;

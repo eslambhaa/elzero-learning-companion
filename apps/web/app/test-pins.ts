@@ -526,8 +526,9 @@ export const pagesWake = {
     // (both merged, and the checks workflow's pnpm audit step); again for
     // #112 112e (history-scan.yml, the manual full-history secret scan)
     // re-taken for #41 (the CSS on-platform exercises)
+    // re-taken for #41: the React exercises
     '../../../.github/':
-      '08d388ffe55e8eaddbd1805eb6440fe00d65f43c917de3fe23d9115ab14ba7d3',
+      '4fe2a6252a6dd771ce3c23bd5455c129f6fa40165af292d08b84143dad23f2f7',
     // packages/ and apps/api/ re-taken for #187 187c (lesson instance);
     // packages/ again for the 187c review fix (stage check first); both
     // again for #125 125a (JavaScript exercises, 0041) after merging #206.
@@ -549,8 +550,9 @@ export const pagesWake = {
     // re-taken for 0044 (code submissions)
     // re-taken for #41 (the CSS on-platform exercises)
     // re-taken for #41: the JavaScript exercises
+    // re-taken for #41: the React exercises
     '../../../packages/':
-      'f42f7487340afd1b46187f905adacc690a2f3c3c6fdf538a3fe9ecef4628022c',
+      '484b8cf733e3feef1f85b1c96847766f9fc2e32c2fb926d1cee2fc717fc68410',
     '../../../supabase/':
       '4bcc8e6cb20c752fa28e514617aac75b35f1084f64650eeb07d6c9c6b3c155c2',
     // apps/api/ re-taken for #112 112a + 112b (security hooks, log safety,
@@ -608,7 +610,8 @@ export const pagesWake = {
   // (code-highlight.ts, check-runner.tsx, code-editor.tsx, its styles)
   // re-taken for #41 (the CSS on-platform exercises)
   // re-taken for #41: the JavaScript exercises
-  webTree: 'd62e4a49ebb0ab0c2516eeb187741542b0365dfd1c92792d5503b2aaf5b30914',
+  // re-taken for #41: the React exercises
+  webTree: '0e0134c2535c07eb5f61bf4d1d325ede5bb3b96a677eb4c3f18a6f8bd7953065',
 } as const;
 
 /** planner-view.test.ts */
