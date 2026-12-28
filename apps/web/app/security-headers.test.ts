@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { extname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { NextRequest } from 'next/server';
 import { securityHeaders } from '../security-headers.ts';
 import { middleware } from '../middleware.ts';
@@ -299,8 +300,8 @@ function files(dir: string): string[] {
   });
 }
 test('112a W8: the browser never calls the API directly', () => {
-  const clients = files(new URL('.', import.meta.url).pathname).filter((file) =>
-    /^['"]use client['"]/m.test(readFileSync(file, 'utf8')),
+  const clients = files(fileURLToPath(new URL('.', import.meta.url))).filter(
+    (file) => /^['"]use client['"]/m.test(readFileSync(file, 'utf8')),
   );
   assert.ok(clients.length > 5, 'client components found');
   for (const file of clients) {

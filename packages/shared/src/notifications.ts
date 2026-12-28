@@ -198,8 +198,8 @@ export const notificationMessages: Record<
   weekly_summary: {
     title: { ar: 'ملخص أسبوعك', en: 'Your week in summary' },
     body: {
-      ar: 'خلصت {completedItems} عنصر ({selfReport} بتقرير ذاتي و{githubUrl} برابط GitHub)، وحوالي {timerMinutes} دقيقة مذاكرة (تقدير من المؤقت). السلسلة الحالية {streakCurrent} يوم، والأطول {streakLongest}.',
-      en: 'You completed {completedItems} items ({selfReport} self-reported, {githubUrl} with a GitHub link) and studied about {timerMinutes} minutes (timer estimate). Current streak {streakCurrent} days, longest {streakLongest}.',
+      ar: 'خلصت {completedItems} عنصر ({selfReport} بتقرير ذاتي و{githubUrl} بتسليم تكليف)، وحوالي {timerMinutes} دقيقة مذاكرة (تقدير من المؤقت). السلسلة الحالية {streakCurrent} يوم، والأطول {streakLongest}.',
+      en: 'You completed {completedItems} items ({selfReport} self-reported, {githubUrl} by submitting an assignment) and studied about {timerMinutes} minutes (timer estimate). Current streak {streakCurrent} days, longest {streakLongest}.',
     },
   },
 };

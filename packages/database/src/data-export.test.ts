@@ -222,6 +222,7 @@ test('40f: the export names every section once, in a fixed order', () => {
       'lessonNoteRevisions',
       'codeDrafts',
       'submissions',
+      'submissionCode',
       'checkJobs',
       'manualReviews',
       'placementAttempts',

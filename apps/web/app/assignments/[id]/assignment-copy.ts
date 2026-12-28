@@ -7,6 +7,10 @@ import type { Locale } from '../../preferences';
 // zone or the request. A submission is only ever "submitted, unverified": no
 // line here says it passed or was verified.
 
+/** What the code submit action returns to the editor (0044). */
+export type CodeSubmitResult =
+  { ok: true; submissionId: string } | { ok: false; error: SubmissionError };
+
 /** What the submit action returns to the form. */
 export type SubmitState =
   | { status: 'idle' }
@@ -43,10 +47,12 @@ export const assignmentText = {
       empty: 'There is no submission for this assignment yet.',
       link: 'Link',
       submittedOn: 'Submitted on',
+      code: 'Code',
+      codeOnPlatform: 'Written and submitted on this platform',
       notVerified:
-        'A GitHub link is never verified automatically, and a submission alone is not a pass.',
+        'A submission is never verified automatically, and submitting alone is not a pass.',
       noResults:
-        'Your link goes to a human reviewer. Check and review results are not shown on this page yet.',
+        'Your submission goes to a human reviewer. Check and review results are not shown on this page yet.',
     },
     review: {
       title: 'Human review',
@@ -54,6 +60,15 @@ export const assignmentText = {
     },
     group: {
       title: 'Assignments in this group',
+    },
+    // On-platform tasks (0044): our own exercise, solved in the editor.
+    task: {
+      title: 'Your task',
+      checks: 'What the check looks for',
+      notOnPlatform:
+        'This assignment is not on the platform yet. Read it on its source, solve it in your own repository and submit a GitHub link.',
+      original: 'Original assignment on ',
+      optionalLink: 'Optional: also send a GitHub link',
     },
     // The learner's check and review results (#41 41b). A browser check is
     // unverified feedback; only the human review decides.
@@ -68,6 +83,9 @@ export const assignmentText = {
         none: 'No browser check has run on your latest submission yet.',
         running:
           'Your last check has not finished. Run it again from the check on this page.',
+        // An on-platform task (0044): Run is local after a reload.
+        runningOnPlatform:
+          'Your last check has not finished. Submit your code again to check it.',
         met: 'Your last check met every criterion it checks.',
         notMet: 'Your last check found criteria that are not met yet.',
         stopped:
@@ -156,9 +174,11 @@ export const assignmentText = {
       empty: 'لا يوجد تسليم لهذا التكليف بعد.',
       link: 'الرابط',
       submittedOn: 'تاريخ التسليم',
-      notVerified: 'رابط GitHub لا يُوثَّق تلقائيًا، والتسليم وحده ليس نجاحًا.',
+      code: 'الكود',
+      codeOnPlatform: 'كُتب وسُلّم على هذه المنصة',
+      notVerified: 'لا يُوثَّق التسليم تلقائيًا، والتسليم وحده ليس نجاحًا.',
       noResults:
-        'يذهب رابطك إلى مراجع بشري. نتائج الفحص والمراجعة لا تظهر في هذه الصفحة بعد.',
+        'يذهب تسليمك إلى مراجع بشري. نتائج الفحص والمراجعة لا تظهر في هذه الصفحة بعد.',
     },
     review: {
       title: 'مراجعة بشرية',
@@ -166,6 +186,14 @@ export const assignmentText = {
     },
     group: {
       title: 'تكليفات هذه المجموعة',
+    },
+    task: {
+      title: 'المطلوب منك',
+      checks: 'ما يتحقق منه الفحص',
+      notOnPlatform:
+        'هذا التكليف غير متاح على المنصة بعد. اقرأه على مصدره، وحلّه في مستودعك، ثم سلّم رابط GitHub.',
+      original: 'التكليف الأصلي على ',
+      optionalLink: 'اختياري: أرسل رابط GitHub أيضًا',
     },
     results: {
       title: 'نتائج الفحص والمراجعة',
@@ -176,6 +204,7 @@ export const assignmentText = {
           'ملاحظات غير موثّقة من متصفحك: لا تعني نجاح التكليف أبدًا. القرار لمراجع بشري.',
         none: 'لم يُجرَ فحص في المتصفح على آخر تسليم لك بعد.',
         running: 'لم ينتهِ فحصك الأخير. أعد تشغيله من الفحص في هذه الصفحة.',
+        runningOnPlatform: 'لم ينتهِ فحصك الأخير. سلّم الكود مرة أخرى لفحصه.',
         met: 'حقّق فحصك الأخير كل المعايير التي يفحصها.',
         notMet: 'وجد فحصك الأخير معايير لم تتحقق بعد.',
         stopped: 'توقّف فحصك الأخير بعد عدة محاولات وذهب إلى مراجع بشري.',
