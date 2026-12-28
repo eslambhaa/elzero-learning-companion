@@ -18,8 +18,8 @@
 //    them (100 %), checked with community_private.full_track_pct. With the
 //    827 items of the inventory that is 413 (49.9 %), 414 (50.1 %) and 827.
 //
-// The learners with progress, the two new learners and the two AC-05
-// learners are deleted and created again on every run (their rows cascade), so a
+// The learners with progress, the two new learners, the two AC-05 learners
+// and the two on-platform journey learners are deleted and created again on every run (their rows cascade), so a
 // re-run starts from the same state. learner-a and learner-b come from
 // scripts/local/seed.mjs.
 import { readFileSync } from 'node:fs';
@@ -55,6 +55,10 @@ const accounts = [
   // with no submission instead of the one its first attempt saved.
   { label: 'ASSIGN_1', email: 'learner-assign-1@example.test', fresh: true },
   { label: 'ASSIGN_2', email: 'learner-assign-2@example.test', fresh: true },
+  // The on-platform journey (assignment-code.spec.ts): one learner per
+  // attempt, so a retry starts with no submission.
+  { label: 'CODE_1', email: 'learner-code-1@example.test', fresh: true },
+  { label: 'CODE_2', email: 'learner-code-2@example.test', fresh: true },
 ];
 // Load-test learners (40d): created once, onboarded, no progress.
 const loadLearners = Number(process.env.E2E_LOAD_LEARNERS ?? 50);

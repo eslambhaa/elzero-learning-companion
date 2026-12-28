@@ -15,6 +15,8 @@ const labels: Account[] = [
   'FULL',
   'ASSIGN_1',
   'ASSIGN_2',
+  'CODE_1',
+  'CODE_2',
 ];
 
 for (const label of labels)

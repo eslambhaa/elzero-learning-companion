@@ -927,8 +927,9 @@ test('R2 B4: a later submission keeps the sync (the restore runs once per editor
   const deps = runner.slice(at).match(/\}, \[([^\]]*)\]\);/);
   assert.ok(deps, 'the restore effect has a dependency list');
   assert.doesNotMatch(deps[1], /submissionId/, deps[1]);
-  assert.match(deps[1], /hasSubmission/);
-  assert.match(runner, /const hasSubmission = submissionId !== null;/);
+  // 0044: the editor shows without a submission, so the restore runs once
+  // per editor (its draft key) and a later submission never restarts it.
+  assert.equal(deps[1], 'draftKey');
 });
 
 test('R2 B5: the local copy stays while a save is in flight, even when the content equals the confirmed one', () => {
@@ -2042,8 +2043,9 @@ test('R4 1: the page keys the editor by account and assignment, not by submissio
   assert.match(runner, /key=\{`\$\{scope \?\? ''\}:\$\{assignmentKey\}`\}/);
   assert.doesNotMatch(runner, /key=\{[^}]*submission/i);
   // A new submission for the same account keeps the editor and its unsent
-  // edits: the restore still runs once per editor.
-  assert.match(runnerTsx(), /\}, \[draftKey, hasSubmission\]\);/);
+  // edits: the restore still runs once per editor (0044: once per draft
+  // key, as the editor no longer waits for a submission).
+  assert.match(runnerTsx(), /\}, \[draftKey\]\);/);
 });
 
 test('R4 1: the editor pins its account at mount for the key, the status, loads and saves', () => {
@@ -2067,12 +2069,11 @@ test('R4 1: another account in a later render stops the sync instead of starting
     /React\.useEffect\(\(\) => \{\s*if \(!scopeMoved\) return;\s*scopeChanged\.current = true;\s*sync\.current\?\.stopForOtherAccount\(\);\s*\}, \[scopeMoved\]\);/,
   );
   const restore = runner.search(
-    /React\.useEffect\(\(\) => \{\s*if \(!draftKey \|\| !hasSubmission\) return;/,
+    /React\.useEffect\(\(\) => \{\s*if \(!draftKey\) return;/,
   );
   assert.ok(stop > 0, 'the stop effect');
   assert.ok(stop < restore, 'it runs before the restore');
-  // A restore after the change (hasSubmission flipped in the same render, or
-  // the load settled later) starts stopped and ignores that account's draft.
+  // A restore after the change (the load settled later) starts stopped and ignores that account's draft.
   assert.match(
     runner,
     /scopeChanged\.current\s*\?\s*start\(null, true\)\s*:\s*start\(/,

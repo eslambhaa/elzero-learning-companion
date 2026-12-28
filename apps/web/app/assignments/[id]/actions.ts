@@ -7,6 +7,8 @@ import {
   githubRepositoryUrlSchema,
   gradingReportSchema,
   idempotencyKeySchema,
+  submissionCodeSchema,
+  taskFor,
 } from '@elzero/shared';
 import {
   createCheckJob,
@@ -18,7 +20,7 @@ import {
 } from '../../api-client';
 import { forEditorAccount, type CodeDraftResult } from '../../code-draft-sync';
 import { getSignedInUserId } from '../../supabase-server';
-import type { SubmitState } from './assignment-copy';
+import type { CodeSubmitResult, SubmitState } from './assignment-copy';
 
 // The check runner calls these; the API decides the owner from the session
 // token and the database decides every state, including needs_review.
@@ -59,6 +61,33 @@ export async function submitLink(
   if (!result.ok) return { status: 'error', error: result.error, value };
   revalidatePath(`/assignments/${encodeURIComponent(key.data)}`);
   return { status: 'saved' };
+}
+
+// Records the code in the editor as an unverified submission of an
+// on-platform task (0044). The view binds the route's key; the API checks
+// the task, the stage and the learner again. The code is inert text.
+export async function submitCode(
+  assignmentKey: unknown,
+  code: unknown,
+  key: unknown,
+): Promise<CodeSubmitResult> {
+  const assignment = assignmentKeySchema.safeParse(assignmentKey);
+  const body = submissionCodeSchema.safeParse(code);
+  const attempt = idempotencyKeySchema.safeParse(key);
+  if (
+    !assignment.success ||
+    !body.success ||
+    !attempt.success ||
+    !taskFor(assignment.data)
+  )
+    return { ok: false, error: 'invalid' };
+  const result = await createSubmission(
+    { assignmentKey: assignment.data, code: body.data },
+    attempt.data,
+  );
+  if (!result.ok) return { ok: false, error: result.error };
+  revalidatePath(`/assignments/${encodeURIComponent(assignment.data)}`);
+  return { ok: true, submissionId: result.data.submission.id };
 }
 
 // The learner's code editor draft (#126). The API decides the owner from the

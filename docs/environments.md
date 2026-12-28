@@ -1271,3 +1271,59 @@ grant all on sequence public.manual_review_audit_id_seq to anon, authenticated;
 delete from drizzle.__drizzle_migrations where created_at = 1767398400000;
 commit;
 ```
+
+### Code submissions migration
+
+Migration `0044_code_submissions` (solve the lesson assignments on the platform, phase 1) follows `0043_public_sequence_grants` (journal index 44, `when` 1767484800000), after 0035 to 0043. If main moves, renumber it. A learner can now submit the code written in the in-app editor as an assignment submission; a GitHub link becomes optional. It does these things and nothing else:
+
+- `public.assignment_submissions`: `evidence_source` also takes `'code'`; `github_url` becomes nullable, and the new check `assignment_submissions_evidence_link_check` ties it to the evidence (a `github_url` submission has a link, a `code` submission has none). The link format check stays. Every existing row is a `github_url` row with a link, so nothing is backfilled.
+- `public.assignment_submission_code` (new): the code of one code submission (`html`, `css`, `script`, at most 50,000 characters each), inert text that the server stores and returns and never runs. RLS is enabled and forced, every automatic grant is revoked, `authenticated` may read its columns only for its own submissions, and no client role may write it. Its rows go with their submission (`on delete cascade`).
+- `assignment_private.idempotency_keys`: `github_url` becomes nullable and a `code_digest` column (the SHA-256 of the submitted code) is added, with a check that each key holds exactly one of the two.
+- `assignment_private.submit_code(uuid, text, text, text, text, text)` (new): records one submitted, unverified code submission and its code, as `record_submission` (0031) does for a link: the same published-version lock, the same per-learner key lock, the 24-hour and 100-key retention, the replay of a known key and the conflict for a key reused with other code, a link or another assignment. One learner's stored code is capped at 10 MB: new code past that is refused (`409 submission_storage_full`) and nothing is stored, while links and replays still work. The API checks stage access first and opens the human review in the same transaction, as for a link. It is `security definer` with an empty search path, revoked from every role and granted to `elzero_api` only.
+- `manual_review_private.reviewer_review(uuid, uuid)` is replaced with `create or replace` (the 0042 body; owner, ACL, `security definer` and `search_path = ''` kept): the assignment in the reviewer's view now also carries `code` (the code of a code submission, null for a link), so a reviewer can read a code submission on `/admin/reviews/[id]`.
+- `manual_review_private.open_review(uuid, text)` is replaced with `create or replace` (the 0036 body; owner, ACL, `security definer` and `search_path = ''` kept): the learner's waiting unclaimed `assignment_submission` review moves to their newest submission of that assignment, where 0036 left it on the first one. Code is a frozen copy, so the reviewer would otherwise grade old code. **This changes link resubmissions too**: the reviewer now sees the newest link. The review keeps its id, due date and place in the queue, and the move writes no audit row. A claimed or finalized review, an appeal and the other reasons never move; a resubmission after the claim opens a new review, as before. A replayed key of an older submission moves and opens nothing. Reviews already waiting when 0044 is applied stay on their submission until the learner submits that assignment again. A stuck check of a superseded submission can show in the reviewer's checks list.
+
+Check jobs keep their `submission_id` foreign key: a code submission takes browser check jobs like a link submission. The data export adds a `submissionCode` section (the learner's own code, read under RLS). The migration runs in one transaction, so a failure changes nothing. It goes to the owner for review before merge; **it is not applied until the owner's final approval**, and the team never applies it.
+
+Deploy window: merge, wait until both Render (API) and Vercel (web) show the new deploy live, then apply 0044 in one `db:migrate` run. On the live database it is the only one waiting: a read-only check on 2026-12-27 found 0035 to 0043 applied (the full `verify:staging` check has not been run since). 0044 was applied there on 2026-12-28. On any other database the run also applies what is still missing there, in number order. Never apply 0044 ahead of a lower-numbered migration that is not yet applied: Drizzle runs only migrations whose `when` is later than the newest recorded one, so a lower number applied after 0044 is skipped for good. Until 0044 is applied, two things fail in the new API. "Submit code" on an on-platform task answers `500 internal_error` (the API calls `submit_code`, which does not exist yet): the page says the code was not saved and nothing is stored. The data export (`GET /v1/me/export`) also answers `500 internal_error` for every learner, because it reads `public.assignment_submission_code`; nothing is lost, and it works again once 0044 is applied. So apply 0044 right after both deploys are live. Links, local runs, drafts and reviews keep working, with the 0036 rule (a waiting review stays on the first submission).
+
+Owner steps: the same command as for 0042 above (`MIGRATION_DATABASE_URL='<your owner connection string>' pnpm --filter @elzero/database db:migrate`, typed by you, never pasted into chat or a file), then `verify:staging` as in the 0042 steps, then these checks:
+
+```sql
+select r.role, has_function_privilege(r.role,
+  'assignment_private.submit_code(uuid, text, text, text, text, text)', 'EXECUTE') as can_execute
+from (values ('anon'), ('authenticated'), ('service_role'), ('elzero_api')) as r(role)
+order by 1;
+
+select c.relrowsecurity, c.relforcerowsecurity
+from pg_class c where c.oid = 'public.assignment_submission_code'::regclass;
+
+select conname from pg_constraint
+where conrelid = 'public.assignment_submissions'::regclass
+  and conname in ('assignment_submissions_evidence_source_check',
+    'assignment_submissions_evidence_link_check')
+order by 1;
+```
+
+In the first, `can_execute` is `true` only for `elzero_api`. The second returns `true`, `true`. The third returns both names. `pnpm --filter @elzero/database test` runs the fixture checks (`src/code-submissions.test.ts`).
+
+To reverse it before any code submission exists (it deletes nothing else), first deploy the API and web from before this change, then run this script from the owner connection, with the two old function bodies pasted over its two `paste here:` lines (left in place, they are a syntax error and nothing changes): copy the `create or replace function manual_review_private.open_review( ... $$;` statement from `0036_assignment_review.sql` and the `create or replace function manual_review_private.reviewer_review( ... $$;` statement from `0042_assignment_results.sql`. Reviews that moved stay on the submission they moved to:
+
+```sql
+begin;
+paste here: the manual_review_private.open_review function of 0036_assignment_review.sql
+paste here: the manual_review_private.reviewer_review function of 0042_assignment_results.sql
+drop function assignment_private.submit_code(uuid, text, text, text, text, text);
+drop table public.assignment_submission_code;
+alter table assignment_private.idempotency_keys
+  drop constraint idempotency_keys_one_evidence_check,
+  drop column code_digest,
+  alter column github_url set not null;
+alter table public.assignment_submissions
+  drop constraint assignment_submissions_evidence_link_check,
+  drop constraint assignment_submissions_evidence_source_check,
+  add constraint assignment_submissions_evidence_source_check check (evidence_source = 'github_url'),
+  alter column github_url set not null;
+delete from drizzle.__drizzle_migrations where created_at = 1767484800000;
+commit;
+```

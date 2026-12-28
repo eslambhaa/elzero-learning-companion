@@ -61,7 +61,7 @@ test('#84c A30 A31: docs/environments.md has a "Planner schedule migration" sect
     migrations.every(
       ([line, i]) =>
         i <= mine ||
-        /showcase|placement practical|code drafts script|assignment results|public sequence grants/i.test(
+        /showcase|placement practical|code drafts script|assignment results|public sequence grants|code submissions/i.test(
           line,
         ),
     ),

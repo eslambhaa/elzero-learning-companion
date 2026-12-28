@@ -785,7 +785,8 @@ test('#84c A17: index.ts creates both stores, app.ts registers the modules after
 });
 
 test('#84c A17: the habits, rewards and XP modules and the pinned shared and database files are byte-identical', () => {
-  // sha256 on abdy/release 2b2ff69.
+  // sha256 on abdy/release 2b2ff69; shared notifications.ts re-taken for
+  // 0044 (the submission count label).
   const pins: Record<string, string> = {
     'apps/api/src/habits.ts':
       'c47694f0bea0f3af29c7ddd1dde44b06e8d9c0c82019c8c073b100208f93b68a',
@@ -804,7 +805,7 @@ test('#84c A17: the habits, rewards and XP modules and the pinned shared and dat
     'packages/shared/src/rewards.ts':
       '40a85569cf62a3beb6850e5635c70552909ae2a426b3f27a0674b2caed0c1916',
     'packages/shared/src/notifications.ts':
-      '43ea952495bd978b6e0f79ebe05ab2e014a01f85992092b6241af1836744a59c',
+      '933b114159675c457266aaedccf9fbe1812d2ae8ef61038cf9395255aea49a6f',
     'packages/shared/src/analytics.ts':
       '8570dd8f79213551d67fd4aa122a165512f687859152d9ba9dd8431a2516b237',
   };

@@ -33,7 +33,9 @@ export type Account =
   | 'HALF'
   | 'FULL'
   | 'ASSIGN_1'
-  | 'ASSIGN_2';
+  | 'ASSIGN_2'
+  | 'CODE_1'
+  | 'CODE_2';
 
 export function account(label: Account) {
   const v = values();

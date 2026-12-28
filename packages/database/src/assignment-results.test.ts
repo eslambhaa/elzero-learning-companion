@@ -223,7 +223,8 @@ test("AC4: the review is the newest one on any of the learner's submissions of t
   const learner = await user();
   const first = await submit(learner, 'javascript.assignment-050');
   const second = await submit(learner, 'javascript.assignment-050');
-  const waiting = await reviewOf(first);
+  assert.equal(await reviewOf(first).catch(() => null), null, 'it moved');
+  const waiting = await reviewOf(second);
   const got = await results(learner, second);
   assert.equal(got.review?.createdAt, await createdOf(waiting));
   assert.equal(got.review?.state, 'review_needed');
@@ -381,14 +382,14 @@ test('AC6: an assignment_submission review shows the newest finished job of its 
   });
 });
 
-test('AC6: a job of a later resubmission or another learner is not on the review', async () => {
+test('AC6: a job of a submission made after the claim is not on the review', async () => {
   const learner = await user();
   const first = await submit(learner, 'css.assignment-02');
   const review = await reviewOf(first);
-  const later = await submit(learner, 'css.assignment-02');
-  await job(learner, later, { state: 'passed', at: day(6) });
   const me = await reviewer();
   await asApi(() => reviews().claim(me, review));
+  const later = await submit(learner, 'css.assignment-02');
+  await job(learner, later, { state: 'passed', at: day(6) });
   assert.equal((await view(me, review)).check, null);
 });
 

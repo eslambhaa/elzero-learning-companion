@@ -31,6 +31,7 @@ export const dataExportSections = [
   'lessonNoteRevisions',
   'codeDrafts',
   'submissions',
+  'submissionCode',
   'checkJobs',
   'manualReviews',
   'placementAttempts',
@@ -163,6 +164,11 @@ function ownRows(userId: string): Record<string, SQL> {
       content_item_id, github_url, evidence_source, status,
       verification_status, created_at from public.assignment_submissions
       where ${me} order by created_at, id`,
+    // The code of the learner's code submissions (0044). The table has no
+    // user_id column: RLS alone scopes it to their own submissions.
+    submissionCode: sql`select submission_id, html, css, script, created_at
+      from public.assignment_submission_code
+      order by created_at, submission_id`,
     checkJobs: sql`select id, submission_id, content_item_id, state,
       attempt_count, criteria, result_source, verification_status, created_at,
       updated_at from public.assignment_check_jobs where ${me}
