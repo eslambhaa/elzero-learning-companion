@@ -8,23 +8,32 @@ import {
   nextEscaped,
   tabAction,
 } from '../../code-editor';
+import { highlight, type CodeLanguage } from '../../code-highlight';
 
-// One labelled HTML or CSS field with a line-number gutter (#35). Tab
+// One labelled code field with a line-number gutter (#35). Its colours are a
+// copy of the text painted behind the textarea, whose own text is clear. Tab
 // indents; Esc, then Tab, moves focus on, so the field never traps the
 // keyboard (WCAG 2.1.2). Learner code runs only in the sandboxed preview.
 export function CodeEditorField({
   label,
+  language,
+  active,
   value,
   fieldRef,
   onChange,
+  onCaret,
   readOnly,
   describedBy,
 }: {
   label: string;
+  language: CodeLanguage;
+  // Whether its file is the open one; a hidden field cannot scroll.
+  active: boolean;
   value: string;
   // Lets the check runner move focus to this field (#126 round 3).
   fieldRef?: React.RefObject<HTMLTextAreaElement | null>;
   onChange: (value: string) => void;
+  onCaret: (index: number) => void;
   readOnly: boolean;
   describedBy: string;
 }) {
@@ -38,6 +47,11 @@ export function CodeEditorField({
     [fieldRef],
   );
   const gutter = React.useRef<HTMLPreElement>(null);
+  const paint = React.useRef<HTMLElement>(null);
+  const tokens = React.useMemo(
+    () => highlight(value, language),
+    [value, language],
+  );
   // Esc switches Tab off until another key or the field loses focus.
   const escaped = React.useRef(false);
   // The selection to restore once a Tab edit has rendered.
@@ -51,14 +65,17 @@ export function CodeEditorField({
     field.setSelectionRange(next.start, next.end);
   }, [value]);
 
-  const syncGutter = React.useCallback(() => {
-    if (gutter.current && area.current)
-      gutter.current.scrollTop = area.current.scrollTop;
+  const syncScroll = React.useCallback(() => {
+    if (!area.current) return;
+    const { scrollTop, scrollLeft } = area.current;
+    if (gutter.current) gutter.current.scrollTop = scrollTop;
+    if (paint.current)
+      paint.current.style.transform = `translate(${-scrollLeft}px, ${-scrollTop}px)`;
   }, []);
 
   // A new value (typing, Tab, a restored draft) can scroll the field
-  // without a scroll event reaching the gutter first.
-  React.useLayoutEffect(() => syncGutter(), [value, syncGutter]);
+  // without a scroll event reaching the gutter and the colours first.
+  React.useLayoutEffect(() => syncScroll(), [value, active, syncScroll]);
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
     const field = event.currentTarget;
@@ -97,24 +114,40 @@ export function CodeEditorField({
         <pre ref={gutter} className="code-editor-gutter" aria-hidden="true">
           {gutterText(lineCount(value))}
         </pre>
-        <textarea
-          ref={setArea}
-          id={id}
-          dir="ltr"
-          wrap="off"
-          spellCheck={false}
-          autoCapitalize="off"
-          autoCorrect="off"
-          aria-describedby={describedBy}
-          value={value}
-          readOnly={readOnly}
-          onChange={(event) => onChange(event.target.value)}
-          onKeyDown={onKeyDown}
-          onBlur={() => {
-            escaped.current = false;
-          }}
-          onScroll={syncGutter}
-        />
+        <div className="code-editor-area">
+          <pre className="code-editor-paint" aria-hidden="true">
+            <code ref={paint}>
+              {tokens.map(({ kind, text }, index) =>
+                kind === 'plain' ? (
+                  text
+                ) : (
+                  <span key={index} data-token={kind}>
+                    {text}
+                  </span>
+                ),
+              )}
+            </code>
+          </pre>
+          <textarea
+            ref={setArea}
+            id={id}
+            dir="ltr"
+            wrap="off"
+            spellCheck={false}
+            autoCapitalize="off"
+            autoCorrect="off"
+            aria-describedby={describedBy}
+            value={value}
+            readOnly={readOnly}
+            onChange={(event) => onChange(event.target.value)}
+            onKeyDown={onKeyDown}
+            onBlur={() => {
+              escaped.current = false;
+            }}
+            onScroll={syncScroll}
+            onSelect={(event) => onCaret(event.currentTarget.selectionEnd)}
+          />
+        </div>
       </div>
     </div>
   );

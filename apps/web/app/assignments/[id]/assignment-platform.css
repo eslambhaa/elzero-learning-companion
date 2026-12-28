@@ -120,3 +120,328 @@
   justify-content: center;
   text-align: center;
 }
+/* The task and the learner's submission stay beside the editor, as a side
+   panel, so the task is in sight while the learner writes. */
+@media (min-width: 1100px) {
+  .assignment-grid.assignment-grid-platform {
+    grid-template-columns: minmax(0, 19rem) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    grid-template-areas:
+      'task check'
+      'status check'
+      'link group'
+      'source group';
+  }
+  .assignment-grid-platform > .assignment-task-card,
+  .assignment-grid-platform > .assignment-status-card {
+    align-self: start;
+  }
+}
+/* The editor needs the room, so its page is wider than a reading page. */
+main:has(.assignment-grid-platform) {
+  width: min(100% - 2rem, 90rem);
+}
+/* The code editor: a title bar, file tabs, the open file beside the live
+   preview, the check's results, and a status bar. The code colours are its
+   own; everything else uses the app's tokens. */
+.check-runner {
+  --code-comment: #4d7a3a;
+  --code-string: #a31515;
+  --code-tag: #8a1f11;
+  --code-attr: #0451a5;
+  --code-keyword: #0000d6;
+  --code-number: #08704c;
+  --code-name: #795e26;
+  --code-punct: #5c5f68;
+  container-type: inline-size;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+}
+@media screen {
+  html[data-theme='dark'] .check-runner {
+    --code-comment: #7cb668;
+    --code-string: #e0a386;
+    --code-tag: #6cb0e8;
+    --code-attr: #9cdcfe;
+    --code-keyword: #d490ce;
+    --code-number: #b5cea8;
+    --code-name: #dcdcaa;
+    --code-punct: #a6a9b4;
+  }
+}
+.check-runner [data-token='comment'] {
+  color: var(--code-comment);
+}
+.check-runner [data-token='string'] {
+  color: var(--code-string);
+}
+.check-runner [data-token='tag'] {
+  color: var(--code-tag);
+}
+.check-runner [data-token='attr'] {
+  color: var(--code-attr);
+}
+.check-runner [data-token='keyword'] {
+  color: var(--code-keyword);
+}
+.check-runner [data-token='number'] {
+  color: var(--code-number);
+}
+.check-runner [data-token='name'] {
+  color: var(--code-name);
+}
+.check-runner [data-token='punct'] {
+  color: var(--code-punct);
+}
+.workbench-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.5rem 0.75rem 0.5rem 1rem;
+  background: var(--surface-container-high);
+}
+.workbench-title h2 {
+  font-size: 1rem;
+}
+.workbench-tabs,
+.workbench-tabs [role='tablist'] {
+  display: flex;
+  min-inline-size: 0;
+}
+.workbench-tabs {
+  justify-content: space-between;
+  overflow-x: auto;
+  background: var(--surface-container);
+  border-block-end: 1px solid var(--border);
+}
+.workbench-tab {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-block-size: 2.75rem;
+  padding: 0 1rem;
+  border: 0;
+  border-inline-end: 1px solid var(--border);
+  border-block-start: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.875rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+/* The course icons are white shapes: each sits on its course's colour, and
+   on the tab itself in the dark theme. */
+.workbench-tab img {
+  box-sizing: border-box;
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  padding: 0.125rem;
+  border-radius: 0.25rem;
+  background: var(--skill-html);
+}
+.workbench-tab[data-file='css'] img {
+  background: var(--skill-css);
+}
+.workbench-tab[data-file='script'] img {
+  background: var(--skill-javascript);
+}
+@media screen {
+  html[data-theme='dark'] .workbench-tab img {
+    padding: 0;
+    background: transparent;
+  }
+}
+.workbench-tab:hover {
+  color: var(--text);
+}
+.workbench-tab:focus-visible {
+  outline-offset: -3px;
+}
+.workbench-tab[aria-selected='true'],
+.workbench-tab[aria-pressed='true'] {
+  border-block-start-color: var(--accent);
+  background: var(--surface);
+  color: var(--text);
+}
+.workbench-preview-toggle {
+  display: none;
+}
+.workbench-body {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  block-size: clamp(20rem, 50vh, 40rem);
+}
+.workbench-files,
+.workbench-files > [role='tabpanel']:not([hidden]),
+.workbench-files .code-editor {
+  display: grid;
+  min-block-size: 0;
+  min-inline-size: 0;
+}
+.check-runner .code-editor-label {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.check-runner .code-editor-field {
+  min-block-size: 0;
+  border: 0;
+  border-radius: 0;
+}
+.check-runner .code-editor-field:focus-within {
+  outline-width: 2px;
+  outline-offset: -2px;
+}
+.check-runner .code-editor-gutter {
+  min-inline-size: 3rem;
+  padding-inline-end: 0.75rem;
+  border: 0;
+  background: transparent;
+}
+.code-editor-area {
+  position: relative;
+  min-inline-size: 0;
+  min-block-size: 0;
+  overflow: hidden;
+}
+/* The body reads left to right, so the line is on the preview's side. */
+.workbench-files {
+  border-inline-end: 1px solid var(--border);
+}
+/* The colours sit exactly under the textarea's own, clear text. */
+.code-editor-paint {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 0.75rem;
+  overflow: hidden;
+  color: var(--text);
+  font: inherit;
+  white-space: pre;
+  pointer-events: none;
+}
+.code-editor-paint code {
+  display: block;
+  font: inherit;
+}
+.check-runner .code-editor-field textarea {
+  position: relative;
+  display: block;
+  block-size: 100%;
+  min-block-size: 0;
+  max-block-size: none;
+  color: transparent;
+  caret-color: var(--text);
+  resize: none;
+}
+.check-runner .code-editor-field textarea::selection {
+  background: color-mix(in srgb, var(--accent) 30%, transparent);
+}
+@media (forced-colors: active) {
+  .code-editor-paint {
+    display: none;
+  }
+  .check-runner .code-editor-field textarea {
+    color: CanvasText;
+  }
+}
+.workbench-body .code-editor-preview {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 0;
+  background: var(--surface-container-low);
+}
+.workbench-body .code-editor-preview h3,
+.workbench-body .code-editor-preview-note {
+  padding: 0.5rem 0.75rem;
+  font-size: 0.8125rem;
+}
+.workbench-body .code-editor-preview-frame {
+  block-size: 100%;
+  min-block-size: 0;
+  border: 0;
+  border-radius: 0;
+}
+.workbench-body .code-editor-preview-frame:focus {
+  outline-offset: -3px;
+}
+.workbench-body .code-editor-preview-empty {
+  border: 0;
+  border-radius: 0;
+}
+.workbench-panel {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem;
+  border-block-start: 1px solid var(--border);
+}
+.workbench-panel > [aria-live]:empty {
+  margin-block-end: -0.75rem;
+}
+.workbench-panel h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+.workbench-status {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  padding: 0.375rem 1rem;
+  background: var(--surface-container-high);
+  font-size: 0.8125rem;
+}
+.workbench-status p {
+  margin: 0;
+  font-size: inherit;
+}
+.workbench-caret {
+  display: flex;
+  gap: 1rem;
+  margin-inline-start: auto;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+/* A narrow editor (phones, or a small window): the preview is one more tab
+   over the code. It keeps its size while hidden, because the check measures
+   the page inside the same frame. */
+@container (max-width: 40rem) {
+  .workbench-title .check-runner-controls {
+    flex: 1 1 100%;
+  }
+  .workbench-preview-toggle {
+    display: flex;
+    border-inline: 1px solid var(--border);
+    border-inline-end: 0;
+  }
+  .workbench-tab {
+    padding-inline: 0.75rem;
+  }
+  .workbench-tab[data-covered][aria-selected='true'] {
+    border-block-start-color: transparent;
+    background: transparent;
+    color: var(--muted);
+  }
+  .workbench-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .workbench-files,
+  .workbench-body .code-editor-preview {
+    grid-area: 1 / 1;
+    border: 0;
+  }
+  .workbench-files[data-covered],
+  .workbench-body .code-editor-preview:not([data-open]) {
+    visibility: hidden;
+  }
+  /* 16px keeps phones from zooming in on the field. */
+  .check-runner .code-editor-field {
+    font-size: 1rem;
+  }
+}
