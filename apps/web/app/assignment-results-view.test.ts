@@ -175,7 +175,7 @@ const finalized = (over: Json = {}) =>
 
 function data(course: 'css' | 'javascript', results?: unknown, latest = true) {
   const key =
-    course === 'css' ? 'css.assignment-02' : 'javascript.assignment-050';
+    course === 'css' ? 'css.assignment-99' : 'javascript.assignment-050';
   return assignmentResponseSchema.parse({
     assignment: { key, titleAr: null, titleEn: 'Assignment 2', source: null },
     course: {
@@ -611,7 +611,7 @@ const work = (checkData: unknown) => ({
     finalizedAt: null,
   },
   assignment: {
-    key: 'css.assignment-02',
+    key: 'css.assignment-99',
     titleAr: null,
     titleEn: 'Assignment 2',
     githubUrl: 'https://github.com/learner/repo',

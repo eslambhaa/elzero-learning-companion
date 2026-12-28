@@ -25,6 +25,21 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+  exercises:
+    # The on-platform exercises' reference solutions and starters through the
+    # real check documents in Chromium (playwright.exercises.config.ts).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.24.0
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @elzero/shared build
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm exec playwright test -c playwright.exercises.config.ts
   secret-scan:
     name: ${{ github.event_name == 'pull_request' && 'Secret scan (pull request)' || 'Secret scan (push)' }}
     runs-on: ubuntu-latest

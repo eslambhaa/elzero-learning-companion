@@ -13,6 +13,7 @@
 import { z } from 'zod';
 import { contentKeySchema } from './content-registry.js';
 import { codeDraftFieldSchema } from './code-drafts.js';
+import { cssAssignments } from './css-assignments.js';
 
 export const assignmentTaskSchema = z
   .object({
@@ -317,6 +318,13 @@ export const assignmentTaskCatalog: AssignmentTaskCatalog =
         'صِف الصفحة للتقنيات المساعدة: أخفِ أيقونة زخرفية داخل span بالخاصية aria-hidden="true"، وأعطِ رابطًا فيه أيقونة فقط خاصية aria-label، وأضف div له aria-live="polite" لرسائل الحالة.',
         page('ARIA', write),
       ),
+      // CSS: the page is given and the learner writes the CSS.
+      ...cssAssignments.map(({ assignmentKey, en, ar, starter }) => ({
+        assignmentKey,
+        en,
+        ar,
+        starter,
+      })),
     ],
   });
 
@@ -336,7 +344,10 @@ export function wroteCode(
   starter: AssignmentTask['starter'],
   code: AssignmentTask['starter'],
 ): boolean {
-  const hints = starter.html.match(/<!--[\s\S]*?-->/g) ?? [];
+  const hints = [
+    ...(starter.html.match(/<!--[\s\S]*?-->/g) ?? []),
+    ...(starter.css.match(/\/\*[\s\S]*?\*\//g) ?? []),
+  ];
   const bare = ({ html, css, script }: AssignmentTask['starter']) =>
     hints
       .reduce(

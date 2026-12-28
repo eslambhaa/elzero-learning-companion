@@ -445,10 +445,10 @@ test('AC4: checksFor returns the example definition for local-smoke-assignment',
 });
 
 test('AC4: checksFor falls back to the generic set', () => {
-  // The HTML course has its own on-platform definitions (assignment-tasks);
-  // a CSS assignment without one still uses the generic set.
-  assert.deepEqual(checksFor('css.assignment-01'), genericCheckCriteria);
-  assert.deepEqual(checksFor('css.assignment-02'), genericCheckCriteria);
+  // The HTML and CSS courses have their own on-platform definitions
+  // (assignment-tasks); a key without one still uses the generic set.
+  assert.deepEqual(checksFor('css.assignment-99'), genericCheckCriteria);
+  assert.deepEqual(checksFor('sass.assignment-01'), genericCheckCriteria);
 });
 
 test('AC4: checksFor works with a test catalog as the second argument', () => {

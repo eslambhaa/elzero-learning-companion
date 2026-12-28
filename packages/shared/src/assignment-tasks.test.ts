@@ -58,8 +58,41 @@ test('all 32 HTML assignments have a task, in lesson order', () => {
   );
 });
 
-test('every task has its own html-css check definition of 3 to 7 criteria', () => {
-  for (const { assignmentKey } of assignmentTaskCatalog.tasks) {
+test('all 74 CSS assignments have a task, in lesson order, with their own criteria', () => {
+  const css = [...assignments.values()]
+    .filter((a) => a.course === 'css')
+    .sort((a, b) => a.item.position - b.item.position)
+    .map((a) => a.item.itemKey);
+  assert.equal(css.length, 74);
+  const tasks = assignmentTaskCatalog.tasks.filter(
+    (t) => assignments.get(t.assignmentKey)?.course === 'css',
+  );
+  assert.deepEqual(
+    tasks.map((t) => t.assignmentKey),
+    css,
+  );
+  for (const { assignmentKey, starter } of tasks) {
+    assert.equal(formatFor(assignmentKey), 'html-css');
+    const criteria = checksFor(assignmentKey);
+    assert.ok(
+      criteria.length >= 2 && criteria.length <= 8,
+      `${assignmentKey}: ${criteria.length} criteria`,
+    );
+    for (const { id, en, ar } of criteria) {
+      assert.ok(id.startsWith(`css-${assignmentKey.slice(-2)}-`), id);
+      // The braces that mark code never reach a label.
+      assert.doesNotMatch(en + ar, /[{}]/, id);
+    }
+    assert.ok(starter.css.trim(), assignmentKey);
+  }
+});
+
+const htmlTasks = assignmentTaskCatalog.tasks.filter((t) =>
+  t.assignmentKey.startsWith('html.'),
+);
+
+test('every HTML task has its own html-css check definition of 3 to 7 criteria', () => {
+  for (const { assignmentKey } of htmlTasks) {
     const definition = assignmentCheckCatalog.definitions.find(
       (d) => d.assignmentKey === assignmentKey,
     );
@@ -95,12 +128,26 @@ test('taskFor finds a task by key and nothing for other courses', () => {
     taskFor('html.assignment-01')?.assignmentKey,
     'html.assignment-01',
   );
-  assert.equal(taskFor('css.assignment-01'), undefined);
+  assert.equal(
+    taskFor('css.assignment-74')?.assignmentKey,
+    'css.assignment-74',
+  );
+  assert.equal(taskFor('css.assignment-75'), undefined);
   assert.equal(taskFor('javascript.assignment-002'), undefined);
 });
 
+test('the CSS hint of a starter is not written code; a rule is', () => {
+  const { starter } = taskFor('css.assignment-01')!;
+  const css = (value: string) => wroteCode(starter, { ...starter, css: value });
+  assert.equal(css(starter.css), false);
+  assert.equal(css(''), false);
+  assert.equal(css(`${starter.css}h1 {}`), true);
+  assert.equal(css('h1 { color: red }'), true);
+  assert.equal(css('/* my own note */'), true);
+});
+
 test('the starter alone, or nothing, is not written code; wrong code is', () => {
-  for (const { assignmentKey, starter } of assignmentTaskCatalog.tasks) {
+  for (const { assignmentKey, starter } of htmlTasks) {
     const html = (value: string) =>
       wroteCode(starter, { ...starter, html: value });
     assert.equal(wroteCode(starter, starter), false, assignmentKey);
@@ -196,4 +243,30 @@ test('attribute-value, comment-count and named-fields checks', () => {
   refuses({ kind: 'comment-count', min: 3, max: 1 });
   refuses({ kind: 'comment-count' });
   refuses({ kind: 'comment-count', min: 1, selector: 'x' });
+});
+
+test('css checks need a target, something to compare and known names', () => {
+  const ok = (value: unknown) => checkSchema.safeParse(value).success;
+  const computed = { kind: 'css-computed', class: 'box', property: 'width' };
+  assert.equal(ok({ ...computed, values: ['10px'] }), true);
+  assert.equal(ok({ ...computed, tracks: 3 }), true);
+  assert.equal(ok(computed), false);
+  assert.equal(
+    ok({ kind: 'css-computed', property: 'width', min: 1 }),
+    false,
+    'no target',
+  );
+  assert.equal(ok({ ...computed, class: 'a b', min: 1 }), false);
+  assert.equal(ok({ ...computed, pseudo: 'scrollbar', min: 1 }), false);
+  assert.equal(ok({ ...computed, contains: '<script' }), false);
+  assert.equal(ok({ kind: 'css-rule', uses: 'child' }), true);
+  assert.equal(ok({ kind: 'css-rule', state: 'hover' }), true);
+  assert.equal(ok({ kind: 'css-rule' }), false);
+  assert.equal(ok({ kind: 'css-rule', important: true }), false);
+  assert.equal(ok({ kind: 'css-rule', state: 'hover', contains: 'x' }), false);
+  assert.equal(ok({ kind: 'css-media', feature: 'max-width' }), true);
+  assert.equal(ok({ kind: 'css-media', feature: 'hover' }), false);
+  assert.equal(ok({ kind: 'css-animated', tag: 'div' }), true);
+  assert.equal(ok({ kind: 'css-animated' }), false);
+  assert.equal(ok({ kind: 'css-variables', min: 0 }), false);
 });

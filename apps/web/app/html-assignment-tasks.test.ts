@@ -192,6 +192,9 @@ test('attribute-value and comment-count in the interpreter', () => {
   );
 });
 
+const htmlTasks = assignmentTaskCatalog.tasks.filter((t) =>
+  t.assignmentKey.startsWith('html.'),
+);
 const missed = (assignmentKey: string, markup: string) =>
   run(assignmentKey, markup)
     .filter((r) => !r.passed)
@@ -324,7 +327,7 @@ test('#3: the starter plus one comment of the learner still misses the two comme
 });
 
 test('every HTML task has a reference solution that meets every criterion', () => {
-  for (const { assignmentKey } of assignmentTaskCatalog.tasks) {
+  for (const { assignmentKey } of htmlTasks) {
     const solution = htmlAssignmentSolutions[assignmentKey];
     assert.ok(solution, `${assignmentKey} has a reference solution`);
     const failed = run(assignmentKey, solution)
@@ -332,14 +335,11 @@ test('every HTML task has a reference solution that meets every criterion', () =
       .map((r) => r.id);
     assert.deepEqual(failed, [], `${assignmentKey} reference`);
   }
-  assert.equal(
-    Object.keys(htmlAssignmentSolutions).length,
-    assignmentTaskCatalog.tasks.length,
-  );
+  assert.equal(Object.keys(htmlAssignmentSolutions).length, htmlTasks.length);
 });
 
 test('every HTML starter misses at least one criterion', () => {
-  for (const { assignmentKey, starter } of assignmentTaskCatalog.tasks) {
+  for (const { assignmentKey, starter } of htmlTasks) {
     const results = run(assignmentKey, starter.html);
     assert.ok(
       results.some((r) => !r.passed),

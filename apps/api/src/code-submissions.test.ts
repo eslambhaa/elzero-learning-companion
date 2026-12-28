@@ -180,7 +180,7 @@ test('409 submission_storage_full once the stored code of the learner reaches th
 test('400 not_on_platform for code to an assignment without a task here', async () => {
   const user = await newUser();
   const response = await post(user, {
-    assignmentKey: 'css.assignment-01',
+    assignmentKey: 'sass.assignment-01',
     code,
   });
   assert.equal(response.statusCode, 400, response.body);
