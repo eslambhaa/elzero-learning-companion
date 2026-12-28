@@ -58,6 +58,19 @@
 //   called with the JSON args, returns a value deep-equal to the JSON
 //   expect).
 // - js-throws: name, args (calling the function throws).
+// - js-resolves, js-rejects: name, args (the function returns a promise that
+//   resolves with a value deep-equal to expect, or is rejected).
+// - js-value: name, expect (a top-level variable of the program).
+// - js-instance: name, args, calls, property?, expect (new name(...args),
+//   then the calls in order; the last answer, or the property, equals
+//   expect).
+// - js-uses: words (the code uses one of these words, outside its comments
+//   and strings; a closed list).
+// - js-page: events?, target, count?, text?, attribute?, style?, value? (after
+//   the events, the page holds the target). Only for a definition with
+//   page: true, whose program gets a document built from the exercise's HTML
+//   (apps/web/app/js-page.ts), still in the worker. The criteria run in order
+//   on one page, so each one sees what the events before it did.
 // A name is an identifier from this catalog, never from the learner.
 //
 // React kind (#125 part 125b, format 'react'). The learner's JSX is turned
@@ -88,6 +101,7 @@
 import { z } from 'zod';
 import { contentKeySchema } from './content-registry.js';
 import { cssAssignments } from './css-assignments.js';
+import { jsAssignments } from './js-assignments.js';
 import { htmlAssignmentCheckDefinitions } from './html-assignment-checks.js';
 
 const name = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
@@ -281,6 +295,76 @@ export const cssSelectorUses = [
   'attribute',
   'universal',
 ] as const;
+// The words a js-uses check may look for.
+export const jsUseWords = [
+  'var',
+  'let',
+  'const',
+  'if',
+  'else',
+  'switch',
+  'for',
+  'while',
+  'do',
+  'break',
+  'continue',
+  'function',
+  'return',
+  'class',
+  'extends',
+  'super',
+  'static',
+  'get',
+  'set',
+  'new',
+  'this',
+  'try',
+  'catch',
+  'finally',
+  'throw',
+  'async',
+  'await',
+  'yield',
+  'import',
+  'export',
+  'typeof',
+  'fetch',
+  'Set',
+  'Map',
+  'Promise',
+  'prototype',
+  '.map',
+  '.filter',
+  '.reduce',
+  '.forEach',
+  '.some',
+  '.every',
+  '.then',
+  '.catch',
+  '=>',
+  '...',
+  '`',
+  '?',
+  '??',
+  '||',
+  '&&',
+  '%',
+  '**',
+  '#',
+] as const;
+export const jsPageEvents = [
+  'click',
+  'dblclick',
+  'input',
+  'change',
+  'submit',
+  'focus',
+  'blur',
+  'mouseover',
+  'mouseout',
+  'keydown',
+  'keyup',
+] as const;
 const cssNumberSchema = z.number().finite().min(-10000).max(10000);
 const cssKindSchemas = [
   z
@@ -348,6 +432,15 @@ function refineCss(check: { kind: string }, ctx: z.RefinementCtx) {
     !any('values', 'not', 'contains', 'min', 'max', 'tracks')
   )
     issue('Needs something to compare');
+  if (check.kind === 'js-page') {
+    if (!any('tag', 'class', 'id')) issue('Needs a target');
+    if (!any('count', 'text', 'attribute', 'style'))
+      issue('Needs something to compare');
+    if (any('attribute') && any('style')) issue('An attribute or a style');
+    if (any('style') && !any('value')) issue('Needs a value');
+    if (any('value') && !any('attribute', 'style'))
+      issue('Needs an attribute or a style');
+  }
   if (check.kind !== 'css-rule') return;
   if (!any('property', 'state', 'uses')) issue('Needs a property or selector');
   if (any('contains', 'important') && !any('property'))
@@ -419,6 +512,70 @@ const checkKindSchema = z.discriminatedUnion('kind', [
     .strict(),
   z
     .object({
+      kind: z.literal('js-resolves'),
+      name: jsNameSchema,
+      args: jsArgsSchema,
+      expect: jsonSchema,
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal('js-rejects'),
+      name: jsNameSchema,
+      args: jsArgsSchema,
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal('js-value'),
+      name: jsNameSchema,
+      expect: jsonSchema,
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal('js-instance'),
+      name: jsNameSchema,
+      args: jsArgsSchema,
+      calls: z
+        .array(z.object({ method: jsNameSchema, args: jsArgsSchema }).strict())
+        .max(10),
+      property: jsNameSchema.optional(),
+      expect: jsonSchema,
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal('js-uses'),
+      words: z.array(z.enum(jsUseWords)).min(1).max(5),
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal('js-page'),
+      events: z
+        .array(
+          z
+            .object({
+              type: z.enum(jsPageEvents),
+              ...cssTargetShape,
+              // What the visitor typed or chose before the event.
+              value: z.string().max(200).optional(),
+            })
+            .strict(),
+        )
+        .max(5)
+        .optional(),
+      ...cssTargetShape,
+      count: countSchema.optional(),
+      text: z.string().max(200).optional(),
+      attribute: attributeSchema.optional(),
+      style: cssPropertySchema.optional(),
+      value: z.string().max(200).optional(),
+    })
+    .strict(),
+  z
+    .object({
       kind: z.literal('react-render'),
       component: jsNameSchema,
       props: jsPropsSchema,
@@ -435,7 +592,17 @@ export const checkSchema = checkKindSchema.superRefine((check, ctx) => {
 export type Check = z.infer<typeof checkSchema>;
 
 // The kinds a 'js' definition uses; every other kind needs a DOM.
-export const jsCheckKinds = ['js-console', 'js-call', 'js-throws'] as const;
+export const jsCheckKinds = [
+  'js-console',
+  'js-call',
+  'js-throws',
+  'js-resolves',
+  'js-rejects',
+  'js-value',
+  'js-instance',
+  'js-uses',
+  'js-page',
+] as const;
 export const isJsCheck = (check: Check) =>
   (jsCheckKinds as readonly string[]).includes(check.kind);
 
@@ -466,6 +633,8 @@ export const checkDefinitionSchema = z
   .object({
     assignmentKey: contentKeySchema,
     format: checkFormatSchema.optional(),
+    // A js exercise whose program gets a page (document and window).
+    page: z.literal(true).optional(),
     criteria: z
       .array(checkCriterionSchema)
       .min(1)
@@ -482,7 +651,19 @@ export const checkDefinitionSchema = z
     // there and takes react-render only; an html-css one never runs the
     // learner's JavaScript.
     const format = definition.format ?? 'html-css';
+    if (definition.page && format !== 'js')
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'A page needs format js',
+        path: ['page'],
+      });
     definition.criteria.forEach((criterion, c) => {
+      if (criterion.check.kind === 'js-page' && !definition.page)
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'js-page needs a page',
+          path: ['criteria', c, 'check'],
+        });
       const kind = isJsCheck(criterion.check)
         ? 'js'
         : isReactCheck(criterion.check)
@@ -660,80 +841,17 @@ export const assignmentCheckCatalog: AssignmentCheckCatalog =
         assignmentKey,
         criteria,
       })),
-      // #125 125a: three sample JavaScript definitions, our own words (no
-      // Elzero task text, #9 rights rule). Pending the owner's content
-      // review, like the #109 definitions.
-      {
-        assignmentKey: 'javascript.assignment-001',
-        format: 'js',
-        criteria: [
-          {
-            id: 'js-logs-ten-then-twenty',
-            en: 'Prints 10, then 20, each on its own line',
-            ar: 'يطبع 10 ثم 20، كل رقم في سطر',
-            check: {
-              kind: 'js-console',
-              expectLines: ['10', '20'],
-              match: 'trimmed',
-            },
-          },
-        ],
-      },
-      {
-        assignmentKey: 'javascript.assignment-002',
-        format: 'js',
-        criteria: [
-          {
-            id: 'js-sum-two-numbers',
-            en: 'sum(2, 3) returns 5',
-            ar: 'الدالة sum(2, 3) تُرجع 5',
-            check: { kind: 'js-call', name: 'sum', args: [2, 3], expect: 5 },
-          },
-          {
-            id: 'js-sum-negative',
-            en: 'sum(-4, 4) returns 0',
-            ar: 'الدالة sum(-4, 4) تُرجع 0',
-            check: { kind: 'js-call', name: 'sum', args: [-4, 4], expect: 0 },
-          },
-        ],
-      },
-      {
-        assignmentKey: 'javascript.assignment-003',
-        format: 'js',
-        criteria: [
-          {
-            id: 'js-check-age-adult',
-            en: 'checkAge(20) returns "adult"',
-            ar: 'الدالة checkAge(20) تُرجع "adult"',
-            check: {
-              kind: 'js-call',
-              name: 'checkAge',
-              args: [20],
-              expect: 'adult',
-            },
-          },
-          {
-            id: 'js-check-age-child',
-            en: 'checkAge(9) returns "child"',
-            ar: 'الدالة checkAge(9) تُرجع "child"',
-            check: {
-              kind: 'js-call',
-              name: 'checkAge',
-              args: [9],
-              expect: 'child',
-            },
-          },
-          {
-            id: 'js-check-age-not-number',
-            en: 'checkAge("ten") throws an error',
-            ar: 'الدالة checkAge("ten") ترمي خطأ',
-            check: { kind: 'js-throws', name: 'checkAge', args: ['ten'] },
-          },
-        ],
-      },
+      // The JavaScript course's, the same way (js-assignments.ts).
+      // Assignments 1 to 3 began as the #125 125a samples and keep their ids.
+      ...jsAssignments.map(({ assignmentKey, page, criteria }) => ({
+        assignmentKey,
+        format: 'js' as const,
+        ...(page && { page }),
+        criteria,
+      })),
       // #125 125b: two sample React definitions, our own words (no Elzero
       // task text, #9 rights rule). Pending the owner's content review, like
-      // the #109 and 125a definitions. First render only.
+      // the others. First render only.
       {
         assignmentKey: 'reactjs.assignment-05',
         format: 'react',
@@ -807,6 +925,17 @@ export function formatFor(
   return (
     catalog.definitions.find((d) => d.assignmentKey === assignmentKey)
       ?.format ?? 'html-css'
+  );
+}
+
+// Whether the assignment's program gets a page (a js definition's `page`).
+export function hasPage(
+  assignmentKey: string,
+  catalog: AssignmentCheckCatalog = assignmentCheckCatalog,
+): boolean {
+  return (
+    catalog.definitions.find((d) => d.assignmentKey === assignmentKey)?.page ===
+    true
   );
 }
 

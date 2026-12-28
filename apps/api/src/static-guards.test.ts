@@ -24,9 +24,23 @@ const product = tracked.filter(
     !path.endsWith('/testing.ts') &&
     !/\/(dist|\.next)\//.test(path),
 );
-// The vendored React runtime is one generated string that only ever runs
-// inside the sandboxed check iframe (#125 125b); it is not product markup.
-const vendored = ['apps/web/app/sandbox/react-runtime.generated.ts'];
+// The vendored React and DOM runtimes are generated strings that only ever
+// run inside the sandboxed check iframe's worker (#125 125b, #41); they are
+// not product markup.
+const vendored = [
+  'apps/web/app/sandbox/react-runtime.generated.ts',
+  'apps/web/app/sandbox/dom-runtime.generated.ts',
+];
+// Text about, or for, that worker's own page, never this one: its
+// document.write stand-in (a string), the exercises that teach
+// document.write, and their reference solutions (test fixtures, not
+// shipped). Exact file and pattern, nothing wider.
+const workerText = new Set([
+  'apps/web/app/js-page.ts: insertAdjacentHTML',
+  'apps/web/test-fixtures/js-assignment-solutions.ts: innerHTML =',
+  'apps/web/test-fixtures/js-assignment-solutions.ts: document.write',
+  'packages/shared/src/js-assignments.ts: document.write',
+]);
 const code = (path: string) =>
   read(path)
     .replace(/\/\*[\s\S]*?\*\//g, '')
@@ -57,7 +71,15 @@ test('112c item 7: no product file injects HTML or evaluates strings', () => {
     for (const [name, pattern] of banned)
       if (pattern.test(source)) found.push(`${path}: ${name}`);
   }
-  assert.deepEqual(found, []);
+  assert.deepEqual(
+    found.filter((line) => !workerText.has(line)),
+    [],
+  );
+  // The page setup is one string: outside it js-page.ts touches no document.
+  const [before, after] = read('apps/web/app/js-page.ts').split(
+    /String\.raw`[\s\S]*?`/,
+  );
+  assert.doesNotMatch(`${before}${after}`, /insertAdjacentHTML|\bdocument\b\./);
 });
 
 test('112c item 10: sql.raw appears only in migrations and the two constant timeouts', () => {

@@ -9,6 +9,7 @@ import {
   checkSchema,
   checksFor,
   formatFor,
+  hasPage,
   taskFor,
   wroteCode,
 } from './index.js';
@@ -112,11 +113,75 @@ test('every HTML task has its own html-css check definition of 3 to 7 criteria',
   }
 });
 
+const jsTasks = assignmentTaskCatalog.tasks.filter((t) =>
+  t.assignmentKey.startsWith('javascript.'),
+);
+
+test('every JavaScript assignment of the inventory has a task, in its order, with its own js definition', () => {
+  const course = inventory.courses.find((c) => c.courseKey === 'javascript')!;
+  assert.deepEqual(
+    jsTasks.map((t) => t.assignmentKey),
+    course.items
+      .filter((item) => item.kind === 'assignment')
+      .sort((a, b) => a.position - b.position)
+      .map((item) => item.itemKey),
+  );
+  for (const { assignmentKey, starter } of jsTasks) {
+    const n = assignmentKey.slice(-3);
+    assert.equal(formatFor(assignmentKey), 'js');
+    const criteria = checksFor(assignmentKey);
+    assert.ok(criteria.length >= 1 && criteria.length <= 7, assignmentKey);
+    // Assignments 1 to 3 keep the ids of their first release (#125).
+    if (Number(n) > 3)
+      for (const { id } of criteria)
+        assert.ok(id.startsWith(`js-${n}-`), `${assignmentKey} ${id}`);
+    assert.equal(starter.css, '', assignmentKey);
+    // Only an exercise with a page gets HTML, and an address or a dialog
+    // needs one.
+    if (!hasPage(assignmentKey)) assert.equal(starter.html, '', assignmentKey);
+    // A word check is never the whole of an exercise.
+    assert.ok(
+      criteria.some(({ check }) => check.kind !== 'js-uses'),
+      assignmentKey,
+    );
+  }
+});
+
+test('the JavaScript text has no broken isolates or leftover marks', () => {
+  for (const { assignmentKey, en, ar } of jsTasks) {
+    for (const text of [
+      en,
+      ar,
+      ...checksFor(assignmentKey).flatMap((c) => [c.en, c.ar]),
+    ])
+      assert.doesNotMatch(text, /[«»]|undefined,? undefined|\[object/, text);
+    const opened = ar.split('\u2066').length;
+    assert.equal(opened, ar.split('\u2069').length, assignmentKey);
+  }
+});
+
+test('the JavaScript hints of a starter are not written code; a line is', () => {
+  const { starter } = taskFor('javascript.assignment-055')!;
+  const script = (value: string) =>
+    wroteCode(starter, { ...starter, script: value });
+  assert.equal(script(starter.script), false);
+  assert.equal(script(''), false);
+  assert.equal(script(starter.script.replace(/\/\/.*/g, '')), false);
+  assert.equal(script(`let a;\n${starter.script}`), true);
+  // Turning the comment of assignment 2 into code counts.
+  const two = taskFor('javascript.assignment-002')!.starter;
+  assert.equal(
+    wroteCode(two, { ...two, script: two.script.replace('// ', '') }),
+    true,
+  );
+});
+
 test('every task has English and Arabic text and a starter', () => {
   for (const task of assignmentTaskCatalog.tasks) {
     assert.ok(task.en.trim().length > 20, task.assignmentKey);
     assert.ok(/[\u0600-\u06ff]/.test(task.ar), task.assignmentKey);
-    assert.ok(task.starter.html.trim().length > 0, task.assignmentKey);
+    const { html, script } = task.starter;
+    assert.ok(`${html}${script}`.trim().length > 0, task.assignmentKey);
   }
   assert.match(assignmentTaskLabel.en, /Elzero Learning Companion/);
   assert.match(assignmentTaskLabel.en, /not Elzero's text/);
@@ -133,7 +198,12 @@ test('taskFor finds a task by key and nothing for other courses', () => {
     'css.assignment-74',
   );
   assert.equal(taskFor('css.assignment-75'), undefined);
-  assert.equal(taskFor('javascript.assignment-002'), undefined);
+  assert.equal(
+    taskFor('javascript.assignment-119')?.assignmentKey,
+    'javascript.assignment-119',
+  );
+  assert.equal(taskFor('javascript.assignment-120'), undefined);
+  assert.equal(taskFor('sass.assignment-01'), undefined);
 });
 
 test('the CSS hint of a starter is not written code; a rule is', () => {

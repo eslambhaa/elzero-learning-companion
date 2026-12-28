@@ -30,6 +30,13 @@ export type JsReason =
   | 'notComparable'
   | 'didNotThrow'
   | 'outputDiffers'
+  | 'missing'
+  | 'valueDiffers'
+  | 'rejected'
+  | 'didNotReject'
+  | 'notSettled'
+  | 'notUsed'
+  | 'pageDiffers'
   // React exercises (#125 125b, react-check.ts).
   | 'componentNotFound'
   | 'renderThrew'
@@ -43,6 +50,13 @@ const reasons: readonly JsReason[] = [
   'notComparable',
   'didNotThrow',
   'outputDiffers',
+  'missing',
+  'valueDiffers',
+  'rejected',
+  'didNotReject',
+  'notSettled',
+  'notUsed',
+  'pageDiffers',
   'componentNotFound',
   'renderThrew',
   'tooLarge',
@@ -166,7 +180,33 @@ function __elzeroMessage(e) {
     return 'Unknown error';
   }
 }
+function __elzeroGiven(value, expect, reason) {
+  var copy;
+  try { copy = __elzeroClone(value); } catch (e) {
+    return { passed: false, reason: 'notComparable' };
+  }
+  if (__elzeroEqual(copy, expect, 0)) return { passed: true };
+  return { passed: false, reason: reason, detail: __elzeroFormat(copy, 1).slice(0, 300) };
+}
+// new C(...args), the calls in order, then a property or the last answer.
+function __elzeroInstance(C, check) {
+  var made, value, i;
+  try {
+    made = Reflect.construct(C, __elzeroClone(check.args));
+    for (i = 0; i < check.calls.length; i++) {
+      if (typeof made[check.calls[i].method] !== 'function')
+        return { passed: false, reason: 'threw', detail: check.calls[i].method + ' is not a method' };
+      value = made[check.calls[i].method].apply(made, __elzeroClone(check.calls[i].args));
+    }
+    if (typeof check.property === 'string') value = made[check.property];
+  } catch (e) {
+    return { passed: false, reason: 'threw', detail: __elzeroMessage(e) };
+  }
+  return __elzeroGiven(value, check.expect, 'returned');
+}
 function __elzeroCase(found, failed, error, check, logs) {
+  if (check.kind === 'js-uses')
+    return check.used === true ? { passed: true } : { passed: false, reason: 'notUsed' };
   if (failed) return { passed: false, reason: 'codeThrew', detail: __elzeroMessage(error) };
   if (check.kind === 'js-console') {
     var want = check.expectLines;
@@ -175,36 +215,124 @@ function __elzeroCase(found, failed, error, check, logs) {
       same = check.match === 'trimmed' ? logs[i].trim() === want[i].trim() : logs[i] === want[i];
     return same ? { passed: true } : { passed: false, reason: 'outputDiffers' };
   }
+  if (check.kind === 'js-page')
+    return typeof __elzeroPageCase === 'function' ? __elzeroPageCase(check) : { passed: false };
   var fn = found !== null && typeof found === 'object' ? found[check.name] : undefined;
+  if (check.kind === 'js-value')
+    return fn === undefined ? { passed: false, reason: 'missing' }
+      : __elzeroGiven(fn, check.expect, 'valueDiffers');
+  if (check.kind === 'js-instance' && typeof fn !== 'function')
+    return { passed: false, reason: 'missing' };
   if (typeof fn !== 'function') return { passed: false, reason: 'notFound' };
+  if (check.kind === 'js-instance') return __elzeroInstance(fn, check);
   var args = __elzeroClone(check.args);
   if (check.kind === 'js-throws') {
     try { fn.apply(undefined, args); } catch (e) { return { passed: true }; }
     return { passed: false, reason: 'didNotThrow' };
   }
+  if (check.kind === 'js-resolves' || check.kind === 'js-rejects') {
+    try { return { wait: fn.apply(undefined, args) }; } catch (e) {
+      return { passed: false, reason: 'threw', detail: __elzeroMessage(e) };
+    }
+  }
   if (check.kind !== 'js-call') return { passed: false };
-  var value, copy;
+  var value;
   try { value = fn.apply(undefined, args); } catch (e) {
     return { passed: false, reason: 'threw', detail: __elzeroMessage(e) };
   }
-  try { copy = __elzeroClone(value); } catch (e) {
-    return { passed: false, reason: 'notComparable' };
-  }
-  if (__elzeroEqual(copy, check.expect, 0)) return { passed: true };
-  return { passed: false, reason: 'returned', detail: __elzeroFormat(copy, 1).slice(0, 300) };
+  return __elzeroGiven(value, check.expect, 'returned');
 }
-function __elzeroRun(found, failed, error, cases) {
-  var logs = __elzeroLogs.slice();
-  var results = [];
-  for (var i = 0; i < cases.length; i++) {
-    var r;
-    try { r = __elzeroCase(found, failed, error, cases[i].check, logs); } catch (e) {
-      r = { passed: false, reason: 'threw', detail: __elzeroMessage(e) };
-    }
-    r.id = cases[i].id;
-    results.push(r);
+// Timers run on a clock of the worker's own, so a check never waits for
+// them: once the program ends, the earliest timer runs next, with a real
+// pause in between for the promises. A run stops after 300 timers.
+var __elzeroPause = typeof setTimeout === 'function' ? setTimeout : null;
+var __elzeroTimers = [];
+var __elzeroNow = 0;
+var __elzeroTimerId = 0;
+var __elzeroTimersLeft = 300;
+function __elzeroAddTimer(every) {
+  return function (fn, ms) {
+    var args = Array.prototype.slice.call(arguments, 2);
+    var wait = Math.max(every ? 1 : 0, Number(ms) || 0);
+    __elzeroTimers.push({ id: ++__elzeroTimerId, at: __elzeroNow + wait, every: every ? wait : 0, fn: fn, args: args });
+    return __elzeroTimerId;
+  };
+}
+function __elzeroClearTimer(id) {
+  __elzeroTimers = __elzeroTimers.filter(function (t) { return t.id !== id; });
+}
+function __elzeroNextTimer() {
+  if (__elzeroTimers.length === 0 || __elzeroTimersLeft-- <= 0) return false;
+  var next = __elzeroTimers.reduce(function (a, b) {
+    return b.at < a.at || (b.at === a.at && b.id < a.id) ? b : a;
+  });
+  __elzeroNow = next.at;
+  if (next.every) next.at += next.every;
+  else __elzeroClearTimer(next.id);
+  try {
+    if (typeof next.fn === 'function') next.fn.apply(undefined, next.args);
+  } catch (e) {
+    __elzeroAdd('Uncaught ' + __elzeroMessage(e));
   }
-  __elzeroPost({ type: 'elzero-js-result', results: results, output: __elzeroOut.slice() });
+  return true;
+}
+function __elzeroDrain(until, then) {
+  __elzeroPause.call(self, function () {
+    if (until() || !__elzeroNextTimer()) return then();
+    __elzeroDrain(until, then);
+  }, 0);
+}
+function __elzeroNever() { return false; }
+function __elzeroWait(check, value, then) {
+  var settled = null;
+  Promise.resolve(value).then(function (v) {
+    settled = check.kind === 'js-rejects' ? { passed: false, reason: 'didNotReject' }
+      : __elzeroGiven(v, check.expect, 'returned');
+  }, function (e) {
+    settled = check.kind === 'js-rejects' ? { passed: true }
+      : { passed: false, reason: 'rejected', detail: __elzeroMessage(e) };
+  });
+  __elzeroDrain(function () { return settled !== null; }, function () {
+    then(settled || { passed: false, reason: 'notSettled' });
+  });
+}
+// Runs the cases in order. waits: the code uses timers or promises, so the
+// program settles first; otherwise all of it is one synchronous pass.
+function __elzeroRun(found, failed, error, cases, waits) {
+  var results = [];
+  var logs;
+  function post() {
+    var message = { type: 'elzero-js-result', results: results, output: __elzeroOut.slice() };
+    if (typeof __elzeroPageMarkup === 'function') message.preview = __elzeroPageMarkup();
+    __elzeroPost(message);
+  }
+  function next(i) {
+    for (; i < cases.length; i++) {
+      var r;
+      try { r = __elzeroCase(found, failed, error, cases[i].check, logs); } catch (e) {
+        r = { passed: false, reason: 'threw', detail: __elzeroMessage(e) };
+      }
+      if ('wait' in r) return __elzeroWait(cases[i].check, r.wait, done(i));
+      if (waits && cases[i].check.kind === 'js-page' && __elzeroTimers.length)
+        return __elzeroDrain(__elzeroNever, again(i));
+      r.id = cases[i].id;
+      results.push(r);
+    }
+    post();
+  }
+  function done(i) {
+    return function (r) { r.id = cases[i].id; results.push(r); next(i + 1); };
+  }
+  // A page check whose events started timers looks again once they ran.
+  function again(i) {
+    return function () {
+      var check = Object.assign({}, cases[i].check, { events: [] });
+      done(i)(__elzeroPageCase(check));
+    };
+  }
+  function start() { logs = __elzeroLogs.slice(); next(0); }
+  if (waits && !failed && __elzeroPause) __elzeroDrain(__elzeroNever, start);
+  else start();
 }
 `;
 
@@ -216,16 +344,22 @@ export const scriptLiteral = (text: string) =>
     .replace(/\u2028/g, '\\u2028')
     .replace(/\u2029/g, '\\u2029');
 
-// Builds the worker source from the code and the cases. It runs in the
-// harness (and in the tests through node:vm). The names it writes into the
-// source are checked to be identifiers here too, whatever the catalog said.
-// It holds no "<" character, as the harness must not.
-export const jsWorkerBuilder = `function (code, cases) {
+// Code that names a timer or a promise may go on after its last line.
+const jsWaits =
+  /\b(setTimeout|setInterval|Promise|async|await|fetch|then|queueMicrotask|XMLHttpRequest)\b/;
+
+// Builds the worker source from the code and the cases, and for an exercise
+// with a page also from the page runtime and the page's HTML (js-page.ts). It
+// runs in the harness (and in the tests through node:vm). The names it writes
+// into the source are checked to be identifiers here too, whatever the
+// catalog said. It holds no "<" character, as the harness must not.
+export const jsWorkerBuilder = `function (code, cases, runtime, page) {
   var prefix = ${scriptLiteral(jsWorkerPrefix)};
   var names = [];
   for (var i = 0; i !== cases.length; i++) {
     var check = cases[i] && cases[i].check;
-    if (!check || (check.kind !== 'js-call' && check.kind !== 'js-throws')) continue;
+    if (!check || check.kind === 'js-console' || check.kind === 'js-uses' ||
+      check.kind === 'js-page') continue;
     if (typeof check.name !== 'string' || !/^[A-Za-z_$][\\w$]*$/.test(check.name) ||
       check.name.indexOf('__elzero') === 0)
       throw new Error('Invalid function name');
@@ -234,11 +368,17 @@ export const jsWorkerBuilder = `function (code, cases) {
   var lookup = names.map(function (n) {
     return JSON.stringify(n) + ': typeof ' + n + " === 'undefined' ? undefined : " + n;
   }).join(', ');
+  var waits = ${jsWaits}.test(code);
   return prefix +
+    (typeof runtime === 'string'
+      ? '\\n' + runtime + '\\n__elzeroOpenPage(' + JSON.stringify(String(page)) + ');\\n' : '') +
+    (waits ? '\\nself.setTimeout = __elzeroAddTimer(false); self.setInterval = __elzeroAddTimer(true);' +
+      ' self.clearTimeout = self.clearInterval = __elzeroClearTimer;\\n' : '') +
     '\\nvar __elzeroFound = null, __elzeroFailed = false, __elzeroError = null;\\n' +
     'try {\\n__elzeroFound = (function () {\\n' + code + '\\n;return {' + lookup + '};\\n})();\\n' +
+    (typeof runtime === 'string' ? '__elzeroPageReady();\\n' : '') +
     '} catch (__elzeroE) { __elzeroFailed = true; __elzeroError = __elzeroE; }\\n' +
-    '__elzeroRun(__elzeroFound, __elzeroFailed, __elzeroError, ' + JSON.stringify(cases) + ');\\n';
+    '__elzeroRun(__elzeroFound, __elzeroFailed, __elzeroError, ' + JSON.stringify(cases) + ', ' + waits + ');\\n';
 }`;
 
 // The check frame's only script. It says it is ready, takes one run message
@@ -262,6 +402,7 @@ export const jsHarnessScript = `(function () {
     var data = event.data;
     if (!data || data.type !== 'elzero-js-run' || typeof data.code !== 'string' ||
       !Array.isArray(data.cases)) return;
+    if (typeof data.runtime === 'string' && typeof data.page !== 'string') return;
     started = true;
     window.removeEventListener('message', onRun);
     var cases = data.cases;
@@ -269,7 +410,7 @@ export const jsHarnessScript = `(function () {
     var url = '';
     var worker = null;
     try {
-      source = build(data.code, cases);
+      source = build(data.code, cases, data.runtime, data.page);
       url = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }));
       worker = new Worker(url);
     } catch (e) {
@@ -297,7 +438,9 @@ export const jsHarnessScript = `(function () {
     worker.onmessage = function (event) {
       var d = event.data;
       if (done || !d || d.type !== 'elzero-js-result') return;
-      finish({ type: 'elzero-js-check', status: 'done', results: d.results, output: d.output });
+      var message = { type: 'elzero-js-check', status: 'done', results: d.results, output: d.output };
+      if (typeof d.preview === 'string') message.preview = d.preview;
+      finish(message);
     };
     worker.onerror = function (event) {
       if (event && typeof event.preventDefault === 'function') event.preventDefault();
@@ -340,18 +483,53 @@ export function jsCheckDocument(nonce: string) {
 
 // The message the page posts to the run frame once it is ready: the code
 // and the cases (ids and checks, never the labels). A React run (125b) also
-// carries the React runtime text (react-check.ts), as data.
+// carries the React runtime text (react-check.ts), and a JS exercise with a
+// page the page runtime and its HTML (js-page.ts), all as data. A js-uses
+// answer is worked out here, from the code as typed.
 export function jsRunMessage(
   code: string,
   criteria: readonly CheckCriterion[],
   runtime?: string,
+  page?: string,
 ) {
   return {
     type: 'elzero-js-run' as const,
     code,
-    cases: criteria.map(({ id, check }) => ({ id, check })),
+    cases: criteria.map(({ id, check }) => ({
+      id,
+      check:
+        check.kind === 'js-uses'
+          ? { ...check, used: check.words.some((word) => codeUses(code, word)) }
+          : check,
+    })),
     ...(runtime !== undefined && { runtime }),
+    ...(page !== undefined && { page }),
   };
+}
+
+// The code without its comments and the text of its strings, so a word in a
+// note or a message never counts. One pass: a template literal keeps its
+// backticks and its \${} parts.
+export function bareCode(code: string): string {
+  return code.replace(
+    /\/\*[\s\S]*?(?:\*\/|$)|\/\/[^\n]*|"(?:\\[\s\S]|[^"\\\n])*"|'(?:\\[\s\S]|[^'\\\n])*'|`(?:\\[\s\S]|[^`\\])*`/g,
+    (part) => {
+      if (part[0] === '/') return ' ';
+      if (part[0] !== '`') return `${part[0]}${part[0]}`;
+      return `\`${(part.match(/\$\{[^}]*\}/g) ?? []).join(' ')}\``;
+    },
+  );
+}
+
+// Whether the code uses a word of the catalog's closed list: a keyword or a
+// name as a whole word, or a sign as it stands.
+export function codeUses(code: string, word: string): boolean {
+  const bare = bareCode(code);
+  if (!/^\.?[\w$]+$/.test(word)) return bare.includes(word);
+  const escaped = word.replace(/[.$]/g, '\\$&');
+  return new RegExp(
+    `${word.startsWith('.') ? '' : '(^|[^\\w$])'}${escaped}(?![\\w$])`,
+  ).test(bare);
 }
 
 // The output limits, applied again on this side: at most 200 lines and
@@ -500,6 +678,7 @@ const reasonText: Record<
 > = {
   en: {
     notFound: (name) => `Function ${name} was not found`,
+    missing: (name) => `${name} was not found`,
     threw: () => 'The call threw an error:',
     codeThrew: () => 'Your code threw an error:',
     syntax: () => 'Your code has a syntax error:',
@@ -507,12 +686,19 @@ const reasonText: Record<
     notComparable: () => 'The call returned a value that cannot be compared',
     didNotThrow: () => 'The call did not throw an error',
     outputDiffers: () => 'The console output was different',
+    valueDiffers: (name) => `The value of ${name} is`,
+    rejected: () => 'The promise was rejected with:',
+    didNotReject: () => 'The promise was not rejected',
+    notSettled: () => 'The promise never settled',
+    notUsed: () => 'It was not found in your code',
+    pageDiffers: () => 'The page holds:',
     componentNotFound: (name) => `Component ${name} was not found`,
     renderThrew: () => 'Rendering the component threw an error:',
     tooLarge: () => 'The rendered markup is over 64 KB',
   },
   ar: {
     notFound: (name) => `لم يُعثر على الدالة ${name}`,
+    missing: (name) => `لم يُعثر على ${name}`,
     threw: () => 'رمى الاستدعاء خطأ:',
     codeThrew: () => 'رمى الكود خطأ:',
     syntax: () => 'في الكود خطأ في الصياغة:',
@@ -520,6 +706,12 @@ const reasonText: Record<
     notComparable: () => 'أرجع الاستدعاء قيمة لا يمكن مقارنتها',
     didNotThrow: () => 'لم يرمِ الاستدعاء أي خطأ',
     outputDiffers: () => 'مخرجات الـ console مختلفة',
+    valueDiffers: (name) => `قيمة ${name} هي`,
+    rejected: () => 'رُفض الـ promise بالخطأ:',
+    didNotReject: () => 'لم يُرفض الـ promise',
+    notSettled: () => 'لم يكتمل الـ promise أبدًا',
+    notUsed: () => 'لم نجده في الكود',
+    pageDiffers: () => 'الموجود في الصفحة:',
     componentNotFound: (name) => `لم يُعثر على المكوّن ${name}`,
     renderThrew: () => 'رمى المكوّن خطأ أثناء العرض:',
     tooLarge: () => 'حجم الـ markup المعروض أكبر من 64 كيلوبايت',
@@ -531,6 +723,9 @@ const withDetail: ReadonlySet<JsReason> = new Set([
   'codeThrew',
   'syntax',
   'returned',
+  'valueDiffers',
+  'rejected',
+  'pageDiffers',
   'renderThrew',
 ]);
 

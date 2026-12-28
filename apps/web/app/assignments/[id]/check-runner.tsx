@@ -4,6 +4,7 @@ import { Banner, Button, Card, StatusBadge } from '@elzero/ui';
 import {
   checksFor,
   formatFor,
+  hasPage,
   gradingLimits,
   wroteCode,
   type CodeDraft as ServerDraft,
@@ -80,6 +81,7 @@ import {
   reactPreviewSource,
   reactSyntaxMessage,
 } from '../../react-check';
+import { jsPageText, loadPageRuntime } from '../../js-page';
 import { JsCaseReason } from '../../js-case-reason';
 import { caretAt, type CodeLanguage } from '../../code-highlight';
 import { CourseIcon } from '../../course-icon';
@@ -391,6 +393,8 @@ export function CheckRunner({
   const format = formatFor(assignmentKey);
   const isReact = format === 'react';
   const isJs = format === 'js' || isReact;
+  // A JS exercise about the page gets one in its worker (../../js-page.ts).
+  const withPage = hasPage(assignmentKey);
   const j = jsCheckText[locale];
   const r = reactCheckText[locale];
   const scriptLabel = isReact ? r.script : j.script;
@@ -487,6 +491,7 @@ export function CheckRunner({
   // React run, the JS the page made from the JSX), and the React runtime.
   const runCode = React.useRef('');
   const runRuntime = React.useRef<string | undefined>(undefined);
+  const runPage = React.useRef<string | undefined>(undefined);
   const [doc, setDoc] = React.useState<string | null>(null);
   const frame = React.useRef<HTMLIFrameElement>(null);
   const runningJob = React.useRef<string | null>(null);
@@ -600,7 +605,12 @@ export function CheckRunner({
           // The code (for React, the JS made from the JSX) and, for React,
           // the runtime, as data.
           frame.current?.contentWindow?.postMessage(
-            jsRunMessage(runCode.current, criteria, runRuntime.current),
+            jsRunMessage(
+              runCode.current,
+              criteria,
+              runRuntime.current,
+              runPage.current,
+            ),
             '*',
           );
           return;
@@ -709,8 +719,15 @@ export function CheckRunner({
       setDoc(reactCheckDocument(newNonce()));
     } else if (isJs) {
       // The frame gets only the harness; the code goes by postMessage.
+      const runtime = withPage ? await loadPageRuntime() : undefined;
+      if (runningJob.current !== id) return;
+      if (runtime === null) {
+        runningJob.current = null;
+        return finishJs(id, { status: 'unsupported' });
+      }
       runCode.current = script;
-      runRuntime.current = undefined;
+      runRuntime.current = runtime;
+      runPage.current = withPage ? html : undefined;
       setDoc(jsCheckDocument(newNonce()));
     } else setDoc(checkDocument(html, css, newNonce(), criteria));
   };
@@ -1071,7 +1088,7 @@ export function CheckRunner({
   // component rendered (still the script-less preview document); otherwise
   // the HTML field.
   const previewSource = reactPreviewSource(
-    isReact ? jsPreview : null,
+    isReact || withPage ? jsPreview : null,
     shown.html,
   );
   const previewHtml = previewSource.html;
@@ -1269,7 +1286,11 @@ export function CheckRunner({
             </p>
           )}
           <p className="code-editor-preview-note">
-            {previewSource.rendered ? r.renderedPreviewNote : e.previewNote}
+            {!previewSource.rendered
+              ? e.previewNote
+              : withPage
+                ? jsPageText[locale].preview
+                : r.renderedPreviewNote}
           </p>
         </section>
       </div>
@@ -1384,6 +1405,9 @@ export function CheckRunner({
             {e.tabHint}
           </p>
           {isJs && <p className="code-editor-hint">{j.workerNote}</p>}
+          {withPage && (
+            <p className="code-editor-hint">{jsPageText[locale].note}</p>
+          )}
           {isReact && <p className="code-editor-hint">{r.firstRenderNote}</p>}
           {draftKey && <p className="code-draft-hint">{s.hint}</p>}
         </div>

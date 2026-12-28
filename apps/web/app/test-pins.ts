@@ -149,8 +149,9 @@ export const fileText = {
 export const fileBytes = {
   // re-taken for #40 40b-40d (@playwright/test, @axe-core/playwright and
   // autocannon, the approved devDependencies; test:e2e and load:local)
+  // re-taken for #41: the JavaScript exercises
   '../../../package.json':
-    'cfba5f9dd4e849130d1e1a39fca5835a55a575ccaa7e57a2f7359f9394c84a0b',
+    'a7957e97f02b474705c3c99084a00419eb5c1c9b2319d8cd7b89b950021635d1',
   '../../../packages/database/.env.example':
     '4977fb45040767d0eb79584c57854a96447c7608bb4ca7879c5a20b1617ee064',
   // re-taken for #125 125b: sucrase (the one approved new dependency)
@@ -158,8 +159,9 @@ export const fileBytes = {
   // 112d (drizzle-orm 0.45.2, the postcss override)
   // re-taken for pending-submit: the next@15.5.29 patch (React render-phase
   // ping fix) adds patchedDependencies and the patch hash
+  // re-taken for #41: the JavaScript exercises
   '../../../pnpm-lock.yaml':
-    'a6e36067b38aeb7845c5299f7bf56b8c5e6acf961b3177a3da6055ef9826b849',
+    '486a5697d28e49fc97857fdef9847ec66cf9a3b8852593fde6dfca199b75d4ce',
   '../../api/.env.example':
     '15f6fce8ea52742e2c553fcf708f73d19b662d10b458f38ad160ed81f34fbd1e',
   '../.env.example':
@@ -546,8 +548,9 @@ export const pagesWake = {
     // re-taken for #41 (the AC-09 test in placement-practical.test.ts)
     // re-taken for 0044 (code submissions)
     // re-taken for #41 (the CSS on-platform exercises)
+    // re-taken for #41: the JavaScript exercises
     '../../../packages/':
-      'aab218b8043f7aa2c8651f499b3366d3ab348c2d5e66680defc6b21fdd9dcd37',
+      '1f61c6b023c44298ee7074fa5d0d25d1433dbf8c3f12e50d467594eac77de0c9',
     '../../../supabase/':
       '4bcc8e6cb20c752fa28e514617aac75b35f1084f64650eeb07d6c9c6b3c155c2',
     // apps/api/ re-taken for #112 112a + 112b (security hooks, log safety,
@@ -568,8 +571,9 @@ export const pagesWake = {
     // #41 (the Reactjs playlist in lesson-videos.ts and its lesson test)
     // re-taken for 0044 (code submissions)
     // re-taken for #41 (the CSS on-platform exercises)
+    // re-taken for #41: the JavaScript exercises
     '../../api/':
-      '93092614df872c2cb3d137f6448a93969b2b981281fb7ce632a2a2f2acaca5fd',
+      '9487edfe2c07a8e1dbc20b1b6a8499571aa5cfb3ac066ee72250cf38e0bb387f',
     './dashboard/':
       '9a27a2ae201c54854e3af981780b245bd3fbc9d536e726c57dccbc8b3bfa4c87',
     // re-taken for 0044 (submission count labels)
@@ -603,7 +607,8 @@ export const pagesWake = {
   // re-taken for 0044 (code submissions), then for the editor workbench
   // (code-highlight.ts, check-runner.tsx, code-editor.tsx, its styles)
   // re-taken for #41 (the CSS on-platform exercises)
-  webTree: '60331aa777930faef64acddbfef4dfa2ad1302dd6eda2fa8c52dcdeab85e4ddd',
+  // re-taken for #41: the JavaScript exercises
+  webTree: 'd62e4a49ebb0ab0c2516eeb187741542b0365dfd1c92792d5503b2aaf5b30914',
 } as const;
 
 /** planner-view.test.ts */

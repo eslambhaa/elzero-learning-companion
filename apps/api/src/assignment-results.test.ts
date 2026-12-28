@@ -61,8 +61,8 @@ before(async () => {
   for (const [index, [stage, key]] of [
     ['css', 'css.assignment-01'],
     ['javascript', 'javascript.assignment-001'],
-    ['javascript', 'javascript.assignment-050'],
-    ['reactjs', 'reactjs.assignment-01'],
+    ['javascript', 'javascript.assignment-120'],
+    ['reactjs', 'reactjs.assignment-09'],
   ].entries())
     await client.query(
       `insert into public.content_items
@@ -235,7 +235,7 @@ test('AC9: a failed results lookup sends results: null and the rest unchanged, l
 
 test('AC10: a check job is refused with 409 check_not_offered where the page has no browser check', async () => {
   const learner = await user();
-  for (const key of ['javascript.assignment-050', 'reactjs.assignment-01']) {
+  for (const key of ['javascript.assignment-120', 'reactjs.assignment-09']) {
     const response = await createJob(learner, await submit(learner, key));
     assert.equal(response.statusCode, 409, `${key}: ${response.body}`);
     assert.equal(response.json().code, 'check_not_offered', key);

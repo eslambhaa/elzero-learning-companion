@@ -196,11 +196,11 @@ test('round 2: the run markup is dropped on any edit, draft restore or conflict 
   );
   assert.match(
     tsx,
-    /const previewSource = reactPreviewSource\(\s*isReact \? jsPreview : null,\s*shown\.html,?\s*\);\s*const previewHtml = previewSource\.html;/,
+    /const previewSource = reactPreviewSource\(\s*isReact \|\| withPage \? jsPreview : null,\s*shown\.html,?\s*\);\s*const previewHtml = previewSource\.html;/,
   );
   assert.match(
     tsx,
-    /<p className="code-editor-preview-note">\s*\{previewSource\.rendered \? r\.renderedPreviewNote : e\.previewNote\}\s*<\/p>/,
+    /<p className="code-editor-preview-note">\s*\{!previewSource\.rendered\s*\? e\.previewNote\s*: withPage\s*\? jsPageText\[locale\]\.preview\s*: r\.renderedPreviewNote\}\s*<\/p>/,
   );
   assert.equal(
     tsx.split('e.previewNote').length - 1,
