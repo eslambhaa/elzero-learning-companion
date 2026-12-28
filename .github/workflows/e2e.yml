@@ -72,6 +72,14 @@ jobs:
             playwright-report/
             test-results/
           retention-days: 7
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        # The solving screen of each course, to look at. Seeded accounts only.
+        if: always()
+        with:
+          name: solving-screens
+          path: test-results/**/screen-*.png
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Stop the local Supabase stack
         if: always()
         run: supabase stop --no-backup

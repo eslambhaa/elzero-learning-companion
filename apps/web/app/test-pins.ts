@@ -526,8 +526,9 @@ export const pagesWake = {
     // (both merged, and the checks workflow's pnpm audit step); again for
     // #112 112e (history-scan.yml, the manual full-history secret scan)
     // re-taken for #41 (the CSS on-platform exercises)
+    // re-taken for #41: the React exercises
     '../../../.github/':
-      '08d388ffe55e8eaddbd1805eb6440fe00d65f43c917de3fe23d9115ab14ba7d3',
+      '4fe2a6252a6dd771ce3c23bd5455c129f6fa40165af292d08b84143dad23f2f7',
     // packages/ and apps/api/ re-taken for #187 187c (lesson instance);
     // packages/ again for the 187c review fix (stage check first); both
     // again for #125 125a (JavaScript exercises, 0041) after merging #206.
