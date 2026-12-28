@@ -550,7 +550,7 @@ export const pagesWake = {
     // re-taken for #41 (the CSS on-platform exercises)
     // re-taken for #41: the JavaScript exercises
     '../../../packages/':
-      '1f61c6b023c44298ee7074fa5d0d25d1433dbf8c3f12e50d467594eac77de0c9',
+      'f42f7487340afd1b46187f905adacc690a2f3c3c6fdf538a3fe9ecef4628022c',
     '../../../supabase/':
       '4bcc8e6cb20c752fa28e514617aac75b35f1084f64650eeb07d6c9c6b3c155c2',
     // apps/api/ re-taken for #112 112a + 112b (security hooks, log safety,

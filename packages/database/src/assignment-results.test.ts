@@ -66,8 +66,8 @@ before(async () => {
     ['css', 'css.assignment-01'],
     ['css', 'css.assignment-02'],
     ['javascript', 'javascript.assignment-001'],
-    ['javascript', 'javascript.assignment-050'],
-    ['reactjs', 'reactjs.assignment-01'],
+    ['javascript', 'javascript.assignment-120'],
+    ['reactjs', 'reactjs.assignment-09'],
   ].entries())
     await q(
       `insert into public.content_items
@@ -221,15 +221,15 @@ test('AC4: a job of another submission or another learner is never the check', a
 
 test("AC4: the review is the newest one on any of the learner's submissions of that assignment (a waiting review covers resubmissions)", async () => {
   const learner = await user();
-  const first = await submit(learner, 'javascript.assignment-050');
-  const second = await submit(learner, 'javascript.assignment-050');
+  const first = await submit(learner, 'javascript.assignment-120');
+  const second = await submit(learner, 'javascript.assignment-120');
   assert.equal(await reviewOf(first).catch(() => null), null, 'it moved');
   const waiting = await reviewOf(second);
   const got = await results(learner, second);
   assert.equal(got.review?.createdAt, await createdOf(waiting));
   assert.equal(got.review?.state, 'review_needed');
   // Another assignment's review is not this one's.
-  const elsewhere = await submit(learner, 'reactjs.assignment-01');
+  const elsewhere = await submit(learner, 'reactjs.assignment-09');
   assert.equal(
     (await results(learner, elsewhere)).review?.createdAt,
     await createdOf(await reviewOf(elsewhere)),
@@ -304,7 +304,7 @@ test('AC5: html/css and a JavaScript key with its own definition get a job', asy
 
 test('AC5: a key with no browser check is refused as not_offered, with no row and nothing counted', async () => {
   const learner = await user();
-  for (const key of ['javascript.assignment-050', 'reactjs.assignment-01']) {
+  for (const key of ['javascript.assignment-120', 'reactjs.assignment-09']) {
     const created = await create(learner, await submit(learner, key));
     assert.deepEqual(created, { outcome: 'not_offered' }, key);
   }
@@ -323,7 +323,7 @@ test('AC5: a key with no browser check is refused as not_offered, with no row an
 
 test('AC5: too_large comes first; a foreign or unknown submission stays not_found', async () => {
   const learner = await user();
-  const sub = await submit(learner, 'javascript.assignment-050');
+  const sub = await submit(learner, 'javascript.assignment-120');
   assert.deepEqual(
     await create(learner, sub, gradingLimits.maxSubmissionBytes + 1),
     { outcome: 'too_large' },
@@ -338,9 +338,9 @@ test('AC5: too_large comes first; a foreign or unknown submission stays not_foun
 
 test("AC7: check_target names the key and course of the actor's own submission only", async () => {
   const learner = await user();
-  const sub = await submit(learner, 'javascript.assignment-050');
+  const sub = await submit(learner, 'javascript.assignment-120');
   assert.deepEqual(await call('grading_private.check_target', learner, sub), {
-    assignmentKey: 'javascript.assignment-050',
+    assignmentKey: 'javascript.assignment-120',
     courseKey: 'javascript',
   });
   assert.equal(
