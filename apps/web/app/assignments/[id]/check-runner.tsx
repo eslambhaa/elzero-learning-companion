@@ -980,11 +980,11 @@ export function CheckRunner({
   const resolve = async (choice: 'mine' | 'theirs') => {
     const current = sync.current;
     if (!current) return;
+    // The focus goes to the HTML field; a hidden field cannot take it.
+    openFile('html');
     // Set before the choice: "Keep mine" closes the view at once, so the
     // focus effect may run before the choice returns.
     focusEditor.current = true;
-    // A hidden field cannot take the focus.
-    openFile('html');
     const taken = await current.resolve(choice);
     if (sync.current !== current) return;
     if (taken) {
@@ -1143,12 +1143,13 @@ export function CheckRunner({
   // Arrow keys, Home and End move between the file tabs.
   const onTabKey = (event: React.KeyboardEvent<HTMLElement>) => {
     const from = files.indexOf(open);
-    const to = {
+    const moves: Record<string, number | undefined> = {
       ArrowRight: (from + 1) % files.length,
       ArrowLeft: (from + files.length - 1) % files.length,
       Home: 0,
       End: files.length - 1,
-    }[event.key];
+    };
+    const to = moves[event.key];
     if (to === undefined) return;
     event.preventDefault();
     openFile(files[to]!.key);

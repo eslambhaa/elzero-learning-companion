@@ -597,8 +597,9 @@ export const pagesWake = {
   // reach the draft sync, and "Saved" needs the confirmed content); again
   // for #125 round 2 (check-runner.tsx, code-draft-sync.ts, code-editor.ts:
   // typed fields start on version 0, 'clear' drops the replaced copy)
-  // re-taken for 0044 (code submissions)
-  webTree: '78ee5fdbbfcb2cb45c21ced7b7af5931cc5ded50c16c868d0fcc718edeb2d367',
+  // re-taken for 0044 (code submissions), then for the editor workbench
+  // (code-highlight.ts, check-runner.tsx, code-editor.tsx, its styles)
+  webTree: 'd3e54425563f7e739b28ff8bd02ee74e146261efb2ba1670070d949f43f4d6ea',
 } as const;
 
 /** planner-view.test.ts */

@@ -766,7 +766,7 @@ test('AC24: the conflict view has two buttons, no merge, and labelled read-only 
 test('AC24: the fields are read-only while the conflict view is open', () => {
   const runner = runnerTsx();
   const props = [...runner.matchAll(/readOnly=\{([^}]*)\}/g)].map((m) => m[1]);
-  assert.ok(props.length >= 2, 'both fields take readOnly');
+  assert.ok(props.length >= 1, 'every field (one list) takes readOnly');
   for (const expression of props) {
     // The expression names the conflict, or a local that is defined from it.
     const names = expression.match(/[A-Za-z_$][\w$]*/g) ?? [];
@@ -2020,10 +2020,7 @@ test('R3 8: focus goes to the HTML field after a choice closes the view, and to 
     /if \(state\.conflict !== null \|\| state\.accountChanged\)\s*focusEditor\.current = false;/,
   );
   // The HTML field, not the CSS one, gets the ref.
-  assert.match(
-    runner,
-    /label=\{t\.html\}\s*value=\{html\}\s*fieldRef=\{htmlField\}/,
-  );
+  assert.match(runner, /fieldRef=\{key === 'html' \? htmlField : undefined\}/);
   assert.equal(runner.match(/fieldRef=/g)?.length, 1);
   const field = editorTsx();
   assert.match(field, /if \(fieldRef\) fieldRef\.current = node;/);

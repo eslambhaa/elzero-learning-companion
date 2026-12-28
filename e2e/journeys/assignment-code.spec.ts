@@ -96,6 +96,18 @@ test('a learner solves an HTML assignment on the platform and submits the code w
     'the untouched starter is not stored',
   ).toBeNull();
 
+  // Each file has its tab: one field shows at a time, and nothing typed is
+  // lost by switching. The arrow keys move between the tabs.
+  const styles = runner.getByLabel('CSS', { exact: true });
+  await expect(styles).toBeHidden();
+  await runner.getByRole('tab', { name: 'style.css' }).click();
+  await styles.fill('h1 { color: teal; }');
+  await expect(field).toBeHidden();
+  await runner.getByRole('tab', { name: 'style.css' }).press('ArrowLeft');
+  await expect(runner.getByRole('tab', { name: 'index.html' })).toBeFocused();
+  await expect(field).toBeVisible();
+  await expect(styles).toHaveValue('h1 { color: teal; }');
+
   // A tag left open is not met, though the browser closes it on its own.
   await field.fill(solution.replace('</h1>', ''));
   await runner.getByRole('button', { name: 'Run check' }).click();

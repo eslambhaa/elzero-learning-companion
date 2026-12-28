@@ -1047,7 +1047,7 @@ test('AC10 and AC18: the grid holds status, submit and check in that order; h2s 
         'h1 DOM events',
         'h2 Your submission',
         'h2 Submit a GitHub link',
-        'h2 Automated check',
+        'h2 Code editor',
       ],
     ],
     [
@@ -1056,7 +1056,7 @@ test('AC10 and AC18: the grid holds status, submit and check in that order; h2s 
         'h1 أحداث صفحة الويب',
         'h2 تسليمك',
         'h2 تسليم رابط GitHub',
-        'h2 الفحص التلقائي',
+        'h2 محرر الكود',
       ],
     ],
   ] as const)
