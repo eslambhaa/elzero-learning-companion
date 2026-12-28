@@ -448,6 +448,49 @@ test('AC13: a finalized pass shows the total, the verdict, each rubric criterion
   }
 });
 
+test('the status badge follows the finalized review, and only it', async () => {
+  const cases = [
+    [
+      finalized(),
+      'success',
+      'Reviewed: pass mark reached',
+      'مقبول بعد المراجعة',
+    ],
+    [
+      finalized({ total: 40, verdict: 'fail' }),
+      'warning',
+      'Reviewed: below the pass mark',
+      'روجع، ولم يُقبل بعد',
+    ],
+    [review(), 'info', 'Submitted, unverified', 'مُسلَّم، غير موثّق'],
+    [
+      review({ state: 'audit' }),
+      'info',
+      'Submitted, unverified',
+      'مُسلَّم، غير موثّق',
+    ],
+    [null, 'info', 'Submitted, unverified', 'مُسلَّم، غير موثّق'],
+  ] as const;
+  for (const locale of locales)
+    for (const [value, tone, en, ar] of cases) {
+      const html = await page({
+        locale,
+        // A met browser check never changes the status.
+        results: { check: check({ status: 'passed' }), review: value },
+      });
+      const badge = byClass(html, 'assignment-status');
+      assert.equal(textOf(badge), locale === 'en' ? en : ar);
+      assert.match(badge, new RegExp(`ui-tone-${tone}\\b`), en);
+      assert.equal(
+        /submitting alone is not a pass|التسليم وحده ليس نجاحًا/.test(
+          textOf(html),
+        ),
+        tone !== 'success',
+        `${locale} ${en}: the note`,
+      );
+    }
+});
+
 test('AC13: a finalized fail says not passed yet; unknown rubric keys show points only; feedback markup stays text', async () => {
   for (const locale of locales) {
     const html = await page({

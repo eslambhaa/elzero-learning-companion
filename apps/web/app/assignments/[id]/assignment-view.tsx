@@ -209,7 +209,9 @@ function StatusCard({
       ) : (
         <p>{t.card.empty}</p>
       )}
-      <p className="hint">{t.card.notVerified}</p>
+      {data.results?.review?.verdict !== 'pass' && (
+        <p className="hint">{t.card.notVerified}</p>
+      )}
       {/* An older API sends no results: the line of before #41 41b. */}
       {data.results === undefined ? (
         <p className="hint">{t.card.noResults}</p>
@@ -378,6 +380,9 @@ export function AssignmentView({
     );
   const { data } = result;
   const latestSubmission = data.latestSubmission;
+  // Only a finalized review has a verdict. A new submission opens a new
+  // review, so an old verdict never stays on new work.
+  const verdict = latestSubmission && data.results?.review?.verdict;
   // An assignment with an on-platform task (0044) is solved here: task,
   // editor with its starter, local Run, Submit code; the GitHub link is
   // optional and folded; the original assignment link stays.
@@ -397,7 +402,11 @@ export function AssignmentView({
           <bdi>{localizedTitle(data.assignment, locale)}</bdi>
         </h1>
         <p className="assignment-status">
-          {latestSubmission ? (
+          {verdict === 'pass' ? (
+            <StatusBadge tone="success">{t.status.accepted}</StatusBadge>
+          ) : verdict === 'fail' ? (
+            <StatusBadge tone="warning">{t.status.notAccepted}</StatusBadge>
+          ) : latestSubmission ? (
             <StatusBadge tone="info">{t.status.submitted}</StatusBadge>
           ) : (
             <StatusBadge tone="neutral">{t.status.none}</StatusBadge>
