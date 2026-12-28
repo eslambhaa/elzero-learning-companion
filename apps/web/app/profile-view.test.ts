@@ -852,7 +852,7 @@ test('AC4: the header holds the eyebrow, h1, lead and a private chip with a hidd
     }
 });
 
-test('AC5: the columns follow the header; main holds identity then portfolio, side holds evidence then visibility', async () => {
+test('AC5: the columns follow the header; main holds identity, portfolio then visibility, side holds evidence', async () => {
   for (const locale of locales) {
     const html = await render({ locale });
     const page = byClass(html, 'profile-page');
@@ -868,13 +868,12 @@ test('AC5: the columns follow the header; main holds identity then portfolio, si
     assert.ok(
       indexOfClass(main, 'profile-identity') >= 0 &&
         indexOfClass(main, 'profile-identity') <
-          indexOfClass(main, 'profile-portfolio'),
+          indexOfClass(main, 'profile-portfolio') &&
+        indexOfClass(main, 'profile-portfolio') <
+          indexOfClass(main, 'profile-visibility'),
     );
-    assert.ok(
-      indexOfClass(side, 'profile-evidence') >= 0 &&
-        indexOfClass(side, 'profile-evidence') <
-          indexOfClass(side, 'profile-visibility'),
-    );
+    assert.ok(hasClass(side, 'profile-evidence'));
+    assert.ok(!hasClass(side, 'profile-visibility'));
     assert.ok(!hasClass(main, 'profile-evidence'));
     assert.ok(!hasClass(side, 'profile-identity'));
     assert.equal(allByClass(columns, 'profile-card').length, 4);
@@ -1672,8 +1671,8 @@ test('AC33: one h1, an h2 per card, h3 only for the two tiles; every svg hidden;
         `h2 ${t[locale].portfolio}`,
         `h3 ${t[locale].reviewed}`,
         `h3 ${t[locale].github}`,
-        `h2 ${t[locale].evidence}`,
         `h2 ${t[locale].visibility}`,
+        `h2 ${t[locale].evidence}`,
       ]);
       for (const svg of html.match(/<svg\b[^>]*>/g) ?? [])
         assert.match(svg, /aria-hidden="true"/, `${locale}: ${svg}`);
@@ -1683,10 +1682,10 @@ test('AC33: one h1, an h2 per card, h3 only for the two tiles; every svg hidden;
         links(html).map((l) => l.href),
         [
           '/settings',
-          '/achievements',
-          '/progress',
           '/community',
           '/certificate',
+          '/achievements',
+          '/progress',
         ],
       );
       assert.doesNotMatch(html, /<button\b|<form\b|<input\b|<select\b/);
@@ -2125,7 +2124,7 @@ test('AC29: :root and the dark tokens are unchanged, and links keep the 3px focu
   assert.equal(focus.at(-1)?.value, '3px solid var(--focus)');
 });
 
-test('AC5: two columns 65/35 from 1050px with a 1.25rem gap, one column below, columns are grids with a 1rem gap', () => {
+test('AC5: two columns 65/35 from 1050px with a 1.25rem gap, one column below, columns are grids', () => {
   const d = sectionDecls();
   for (const width of [1050, 1440]) {
     assert.equal(

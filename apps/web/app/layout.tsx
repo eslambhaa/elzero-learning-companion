@@ -3,6 +3,7 @@ import { getPreferences } from './server-preferences';
 import { Shell } from './shell';
 import { getSignedIn } from './supabase-server';
 import './styles.css';
+import './shell-layout.css';
 
 export default async function RootLayout({
   children,

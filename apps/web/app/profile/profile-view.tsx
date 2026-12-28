@@ -169,7 +169,6 @@ function IdentityCard({
             )}
           </dl>
         )}
-        <p className="profile-muted">{t.privacy}</p>
         {chips.length > 0 && (
           <ul className="profile-chips" aria-label={t.summary}>
             {chips}
@@ -180,6 +179,7 @@ function IdentityCard({
         ) : (
           !rewards.ok && <p className="profile-muted">{t.rewardsFailed}</p>
         )}
+        <p className="profile-muted">{t.privacy}</p>
       </div>
       <Link className="profile-action" href="/settings">
         {t.settings}
@@ -512,6 +512,11 @@ export function ProfileView({
             rewards={rewards}
             progress={progress}
           />
+          <VisibilityCard
+            locale={locale}
+            community={community}
+            certificate={certificate}
+          />
         </div>
         <div className="profile-side">
           {adminHref && <AdminCard locale={locale} href={adminHref} />}
@@ -524,11 +529,6 @@ export function ProfileView({
             progress={progress}
             certificate={certificate}
             timeZone={timeZone}
-          />
-          <VisibilityCard
-            locale={locale}
-            community={community}
-            certificate={certificate}
           />
         </div>
       </div>

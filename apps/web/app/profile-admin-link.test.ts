@@ -368,7 +368,7 @@ test('AC3 and AC11: an admin gets one small card, first in the side column, in b
           side.splice(1, 1)[0]!,
           /aria-labelledby="profile-reviewer-title"/,
         );
-      assert.equal(side.length, 3, `${locale}: admin, evidence, visibility`);
+      assert.equal(side.length, 2, `${locale}: admin, evidence`);
       const card = side[0]!;
       assert.equal(card, cardOf(html), 'the first side child is the card');
       assert.match(side[1]!, /aria-labelledby="profile-evidence-title"/);
@@ -432,19 +432,19 @@ test('AC6: an admin render keeps the heading order, link order and accessible ma
         `h2 ${c.portfolio}`,
         `h3 ${c.reviewed}`,
         `h3 ${c.github}`,
+        `h2 ${c.visibility}`,
         `h2 ${c.adminTitle}`,
         `h2 ${c.evidence}`,
-        `h2 ${c.visibility}`,
       ]);
       assert.deepEqual(
         links(html).map((l) => l.href),
         [
           '/settings',
+          '/community',
+          '/certificate',
           expected,
           '/achievements',
           '/progress',
-          '/community',
-          '/certificate',
         ],
       );
       for (const svg of html.match(/<svg\b[^>]*>/g) ?? [])
@@ -487,7 +487,7 @@ test('a reviewer gets one card with the way to the grading queue, in both langua
     for (const roles of staffOnly.filter((r) => r.reviewer)) {
       const html = await render(locale, me(roles));
       const side = children(byClass(html, 'profile-side'));
-      assert.equal(side.length, 3, 'reviews, evidence, visibility');
+      assert.equal(side.length, 2, 'reviews, evidence');
       const [title, open] = words[locale];
       assert.ok(
         side[0]!.includes(`<h2 id="profile-reviewer-title">${title}</h2>`),

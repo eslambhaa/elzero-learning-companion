@@ -206,7 +206,7 @@ export const fileBytes = {
   './habits-view.ts':
     '1ced780113c13dd0a207febb37eb4171a759688cb878039a7a2c045df6b3e8bd',
   './layout.tsx':
-    '038e8fafa98f3d5d594e0675727c0383c2f8a3feef504b46acb39f6f946dbd07',
+    'b36c3e6723baff32f02ffb73bd43fd98fe82ecd4ac7dfabc4cfd56414d31f198',
   './learn/[lesson]/actions.ts':
     '774ef30c14cff8938e8b8b5b159748fe6e7457d31d6be23693fb4a34c047ec8a',
   './learn/[lesson]/lesson-notes.tsx':
@@ -238,7 +238,7 @@ export const fileBytes = {
   // re-taken for #40 40c (the accessibility section, last), again for its
   // phone scroll padding below the sticky top bar (2.4.11, Shift+Tab)
   './styles.css':
-    'f5a6551364f16efc4c42fefda7b115174909853ea5587aabbe900df7b4f31979',
+    '084e77c51c1c0708af3b0e1c3058ad580d480a784ab4198200f3fb67e47165b3',
   './supabase-server.ts':
     '058c15ee4d8fb0dd2a24364b4af7178872bf320b16481a479694a194193b151a',
   './track-cards.tsx':
@@ -571,7 +571,7 @@ export const pagesWake = {
       '9a27a2ae201c54854e3af981780b245bd3fbc9d536e726c57dccbc8b3bfa4c87',
     // re-taken for 0044 (submission count labels)
     './profile/':
-      '84602c018ad2ad534290ccfd5fc9e3e4a4b223c5962af7dd8d7fdfa07d103bbc',
+      'c6ae61a7e8ff05e3b6c251b02d2168e927f1a84f29d20600df0e4d93141e9d4c',
   },
   /**
    * treeDigest('./', keep): apps/web/app/ minus *.test.ts(x), the six
@@ -598,7 +598,7 @@ export const pagesWake = {
   // for #125 round 2 (check-runner.tsx, code-draft-sync.ts, code-editor.ts:
   // typed fields start on version 0, 'clear' drops the replaced copy)
   // re-taken for 0044 (code submissions)
-  webTree: '8dc6dea3943151ac1cf6432a4ad22c4007e70d9a013c4e42e484286b1dd4fec9',
+  webTree: 'dbba1441fb3561646d11a25f1ed29fc5ef3608378f5213b51e719095e4734929',
 } as const;
 
 /** planner-view.test.ts */
