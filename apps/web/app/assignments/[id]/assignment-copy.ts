@@ -34,6 +34,9 @@ export const assignmentText = {
     status: {
       none: 'Not submitted yet',
       submitted: 'Submitted, unverified',
+      // The finalized human review decides; nothing else changes the status.
+      accepted: 'Reviewed: pass mark reached',
+      notAccepted: 'Reviewed: below the pass mark',
     },
     source: {
       read: 'Read the assignment on ',
@@ -161,6 +164,8 @@ export const assignmentText = {
     status: {
       none: 'لم يُسلَّم بعد',
       submitted: 'مُسلَّم، غير موثّق',
+      accepted: 'مقبول بعد المراجعة',
+      notAccepted: 'روجع، ولم يُقبل بعد',
     },
     source: {
       read: 'اقرأ نص التكليف على ',
