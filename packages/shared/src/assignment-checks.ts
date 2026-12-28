@@ -29,6 +29,25 @@
 //   not void has its closing tag, in the right order, and every comment
 //   ends; the page works it out, because the parsed DOM has every tag
 //   closed; on-platform tasks).
+// CSS kinds of the CSS course's on-platform tasks. A target is one tag, class
+// and/or id of the task's own page (data, never a selector string); `nth`
+// picks one of the matching elements, else every one must pass:
+// - css-computed: target, property, and what the browser computed for it:
+//   values (one of them), not (none of them), contains, min, max (the number
+//   it starts with) or tracks (how many grid tracks). pseudo reads ::before
+//   and the like. Values are compared trimmed, lowercased and without quotes.
+// - css-rule: a style rule (also inside a group rule or a nested rule)
+//   that has every given part: property, contains (text of its value), state
+//   (a pseudo-class or pseudo-element of its selector), uses (a kind of
+//   selector) and important.
+// - css-media: feature, property? (an @media rule on that feature, with a
+//   style rule inside it that declares the property).
+// - css-keyframes: steps?, property? (an @keyframes rule with that many
+//   steps, one of them declaring the property).
+// - css-animated: target (its animation-name is one of the page's
+//   @keyframes).
+// - css-variables: min (at least min custom properties are both declared and
+//   read with var()).
 //
 // JavaScript kinds (#125, format 'js'). The learner's JS runs only in a Web
 // Worker inside the sandboxed check frame (apps/web/app/js-check.ts); the
@@ -68,6 +87,7 @@
 // An assignment without a definition uses the generic criteria.
 import { z } from 'zod';
 import { contentKeySchema } from './content-registry.js';
+import { cssAssignments } from './css-assignments.js';
 import { htmlAssignmentCheckDefinitions } from './html-assignment-checks.js';
 
 const name = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
@@ -209,6 +229,131 @@ const jsPropsSchema = z.custom<{ [key: string]: JsonValue }>(
   { message: 'Not a JSON object' },
 );
 
+// The element a CSS kind looks at: a tag, class and/or id of the task's page.
+const cssNameSchema = z
+  .string()
+  .min(1)
+  .max(50)
+  .regex(/^[A-Za-z][\w-]*$/);
+const cssTargetShape = {
+  tag: tagSchema.optional(),
+  class: cssNameSchema.optional(),
+  id: cssNameSchema.optional(),
+  nth: z.number().int().min(1).max(100).optional(),
+};
+export const cssPseudoElements = [
+  'before',
+  'after',
+  'first-letter',
+  'first-line',
+  'selection',
+  'marker',
+  'placeholder',
+] as const;
+export const cssStates = [
+  'hover',
+  'focus',
+  'active',
+  'visited',
+  'checked',
+  'disabled',
+  'enabled',
+  'required',
+  'empty',
+  'root',
+  'not',
+  'first-child',
+  'last-child',
+  'only-child',
+  'nth-child',
+  'nth-last-child',
+  'first-of-type',
+  'last-of-type',
+  'nth-of-type',
+  ...cssPseudoElements,
+] as const;
+export const cssSelectorUses = [
+  'group',
+  'descendant',
+  'child',
+  'adjacent',
+  'sibling',
+  'attribute',
+  'universal',
+] as const;
+const cssNumberSchema = z.number().finite().min(-10000).max(10000);
+const cssKindSchemas = [
+  z
+    .object({
+      kind: z.literal('css-computed'),
+      ...cssTargetShape,
+      pseudo: z.enum(cssPseudoElements).optional(),
+      property: cssPropertySchema,
+      values: z.array(cssValueSchema).min(1).max(10).optional(),
+      not: z.array(cssValueSchema).min(1).max(10).optional(),
+      contains: cssValueSchema.optional(),
+      min: cssNumberSchema.optional(),
+      max: cssNumberSchema.optional(),
+      tracks: z.number().int().min(1).max(50).optional(),
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal('css-rule'),
+      property: cssPropertySchema.optional(),
+      contains: cssValueSchema.optional(),
+      state: z.enum(cssStates).optional(),
+      uses: z.enum(cssSelectorUses).optional(),
+      important: z.literal(true).optional(),
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal('css-media'),
+      feature: z.enum([
+        'min-width',
+        'max-width',
+        'orientation',
+        'prefers-color-scheme',
+      ]),
+      property: cssPropertySchema.optional(),
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal('css-keyframes'),
+      steps: z.number().int().min(1).max(100).optional(),
+      property: cssPropertySchema.optional(),
+    })
+    .strict(),
+  z.object({ kind: z.literal('css-animated'), ...cssTargetShape }).strict(),
+  z
+    .object({
+      kind: z.literal('css-variables'),
+      min: z.number().int().min(1).max(50),
+    })
+    .strict(),
+] as const;
+// A css-computed or css-animated check needs a target, css-computed also
+// something to compare, and css-rule at least one part besides its value.
+function refineCss(check: { kind: string }, ctx: z.RefinementCtx) {
+  const c = check as Record<string, unknown>;
+  const issue = (message: string) =>
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message });
+  const any = (...names: string[]) => names.some((n) => c[n] !== undefined);
+  if (check.kind === 'css-computed' || check.kind === 'css-animated')
+    if (!any('tag', 'class', 'id')) issue('Needs a target');
+  if (
+    check.kind === 'css-computed' &&
+    !any('values', 'not', 'contains', 'min', 'max', 'tracks')
+  )
+    issue('Needs something to compare');
+  if (check.kind !== 'css-rule') return;
+  if (!any('property', 'state', 'uses')) issue('Needs a property or selector');
+  if (any('contains', 'important') && !any('property'))
+    issue('Needs a property');
+}
+
 const checkKindSchema = z.discriminatedUnion('kind', [
   elementCountSchema,
   elementTextSchema,
@@ -280,9 +425,13 @@ const checkKindSchema = z.discriminatedUnion('kind', [
       check: domCheckSchema,
     })
     .strict(),
+  ...cssKindSchemas,
 ]);
 
-export const checkSchema = checkKindSchema.superRefine(refineCount);
+export const checkSchema = checkKindSchema.superRefine((check, ctx) => {
+  refineCount(check, ctx);
+  refineCss(check, ctx);
+});
 export type Check = z.infer<typeof checkSchema>;
 
 // The kinds a 'js' definition uses; every other kind needs a DOM.
@@ -506,6 +655,11 @@ export const assignmentCheckCatalog: AssignmentCheckCatalog =
       // our own words (html-assignment-checks.ts; tasks in
       // assignment-tasks.ts). Pending the owner's content review.
       ...htmlAssignmentCheckDefinitions,
+      // The CSS course's, the same way (css-assignments.ts).
+      ...cssAssignments.map(({ assignmentKey, criteria }) => ({
+        assignmentKey,
+        criteria,
+      })),
       // #125 125a: three sample JavaScript definitions, our own words (no
       // Elzero task text, #9 rights rule). Pending the owner's content
       // review, like the #109 definitions.

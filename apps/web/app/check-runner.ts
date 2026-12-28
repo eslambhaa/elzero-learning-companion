@@ -154,8 +154,156 @@ const interpreterScript = `(function (criteria) {
     sheetRules(function (rules) { walk(rules, 0); });
     return found;
   }
+  function clean(v) { return norm(v).replace(/["']/g, ''); }
+  function targets(c) {
+    var els = tags(d, typeof c.tag === 'string' ? c.tag : '*');
+    var found = [];
+    for (var i = 0; i < els.length; i++) {
+      var names = trimmed(els[i].getAttribute('class')).split(/\\s+/);
+      if (typeof c['class'] === 'string' && names.indexOf(c['class']) < 0) continue;
+      if (typeof c.id === 'string' && els[i].getAttribute('id') !== c.id) continue;
+      found.push(els[i]);
+    }
+    if (typeof c.nth !== 'number') return found;
+    return found[c.nth - 1] ? [found[c.nth - 1]] : [];
+  }
+  function trackCount(v) {
+    if (!v || v === 'none') return 0;
+    return v.replace(/\\[[^\\]]*\\]/g, ' ').replace(/\\([^()]*\\)/g, '')
+      .trim().split(/\\s+/).length;
+  }
+  function has(list, v) {
+    return list.some(function (one) { return clean(one) === v; });
+  }
+  function cssComputed(c) {
+    var els = targets(c);
+    if (!els.length) return false;
+    return els.every(function (el) {
+      var style = getComputedStyle(el, c.pseudo ? '::' + c.pseudo : null);
+      var v = clean(style.getPropertyValue(c.property));
+      var n = parseFloat(v);
+      if (c.values && !has(c.values, v)) return false;
+      if (c.not && has(c.not, v)) return false;
+      if (typeof c.contains === 'string' && v.indexOf(clean(c.contains)) < 0) return false;
+      if (typeof c.min === 'number' && !(n >= c.min)) return false;
+      if (typeof c.max === 'number' && !(n <= c.max)) return false;
+      if (typeof c.tracks === 'number' && trackCount(v) !== c.tracks) return false;
+      return true;
+    });
+  }
+  function styleRules() {
+    var found = [];
+    function walk(rules, depth, media) {
+      for (var i = 0; i < rules.length; i++) {
+        var rule = rules[i];
+        if (rule.type === 1 && rule.style)
+          found.push({ selector: String(rule.selectorText), style: rule.style, media: media });
+        if (rule.type !== 7 && rule.cssRules && depth < 6)
+          walk(rule.cssRules, depth + 1,
+            rule.type === 4 ? media + ' ' + norm(rule.media && rule.media.mediaText) : media);
+      }
+    }
+    sheetRules(function (rules) { walk(rules, 0, ''); });
+    return found;
+  }
+  function selectorUses(selector, use) {
+    var bare = selector.replace(/"[^"]*"|'[^']*'/g, '');
+    if (use === 'attribute') return bare.indexOf('[') >= 0;
+    bare = bare.replace(/\\[[^\\]]*\\]/g, '[]').replace(/\\([^()]*\\)/g, '');
+    if (use === 'group') return bare.indexOf(',') >= 0;
+    if (use === 'child') return bare.indexOf('>') >= 0;
+    if (use === 'adjacent') return bare.indexOf('+') >= 0;
+    if (use === 'sibling') return bare.indexOf('~') >= 0;
+    if (use === 'universal') return bare.indexOf('*') >= 0;
+    if (use === 'descendant')
+      return bare.split(',').some(function (one) {
+        return /[^\\s>+~]\\s+[^\\s>+~]/.test(one.trim());
+      });
+    return false;
+  }
+  function selectorState(selector, state) {
+    var at = selector.indexOf(':' + state);
+    while (at >= 0) {
+      if (!/[\\w-]/.test(selector.charAt(at + state.length + 1))) return true;
+      at = selector.indexOf(':' + state, at + 1);
+    }
+    return false;
+  }
+  function cssRule(c) {
+    return styleRules().some(function (rule) {
+      if (c.state && !selectorState(rule.selector.toLowerCase(), c.state)) return false;
+      if (c.uses && !selectorUses(rule.selector, c.uses)) return false;
+      if (!c.property) return true;
+      var v = clean(rule.style.getPropertyValue(c.property));
+      if (!v) return false;
+      if (c.contains && v.indexOf(clean(c.contains)) < 0) return false;
+      return !c.important || rule.style.getPropertyPriority(c.property) === 'important';
+    });
+  }
+  function cssMedia(c) {
+    // The range form, (width <= 600px) or (600px >= width), counts too.
+    var range = {
+      'max-width': /width *<|>=? *width/,
+      'min-width': /width *>|<=? *width/
+    }[c.feature];
+    return styleRules().some(function (rule) {
+      if (!rule.media) return false;
+      if (rule.media.indexOf(c.feature) < 0 && !(range && range.test(rule.media))) return false;
+      return !c.property || clean(rule.style.getPropertyValue(c.property)) !== '';
+    });
+  }
+  function keyframes() {
+    var found = [];
+    function walk(rules, depth) {
+      for (var i = 0; i < rules.length; i++) {
+        if (rules[i].type === 7) found.push(rules[i]);
+        else if (rules[i].cssRules && depth < 6) walk(rules[i].cssRules, depth + 1);
+      }
+    }
+    sheetRules(function (rules) { walk(rules, 0); });
+    return found;
+  }
+  function cssKeyframes(c) {
+    return keyframes().some(function (rule) {
+      var steps = 0;
+      var declared = !c.property;
+      for (var i = 0; i < rule.cssRules.length; i++) {
+        steps += String(rule.cssRules[i].keyText).split(',').length;
+        if (c.property && clean(rule.cssRules[i].style.getPropertyValue(c.property))) declared = true;
+      }
+      return declared && steps >= (c.steps || 1);
+    });
+  }
+  function cssAnimated(c) {
+    var names = keyframes().map(function (rule) { return rule.name; });
+    var els = targets(c);
+    return els.length > 0 && els.every(function (el) {
+      return getComputedStyle(el).getPropertyValue('animation-name').split(',')
+        .some(function (name) { return names.indexOf(name.trim().replace(/["']/g, '')) >= 0; });
+    });
+  }
+  function cssVariables(c) {
+    var declared = [];
+    var used = '';
+    styleRules().forEach(function (rule) {
+      for (var i = 0; i < rule.style.length; i++) {
+        var name = rule.style[i];
+        if (name.slice(0, 2) === '--' && declared.indexOf(name) < 0) declared.push(name);
+      }
+      used += ' ' + rule.style.cssText;
+    });
+    return declared.filter(function (name) {
+      return new RegExp('var\\\\(\\\\s*' + name + '(?![\\\\w-])').test(used);
+    }).length >= c.min;
+  }
   function check(c) {
     switch (c && c.kind) {
+      case 'css-computed': return cssComputed(c);
+      case 'css-rule': return cssRule(c);
+      case 'css-media': return cssMedia(c);
+      case 'css-keyframes': return cssKeyframes(c);
+      case 'css-animated': return cssAnimated(c);
+      case 'css-variables': return cssVariables(c);
       case 'element-count': return elementCount(c);
       case 'element-text': return elementText(c);
       case 'attribute': return attribute(c);

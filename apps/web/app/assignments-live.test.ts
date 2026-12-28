@@ -338,7 +338,7 @@ test('AC16: hasBrowserCheck is true for html and css and for a key with its own 
 const submissionId = '3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b';
 function data(course: 'css' | 'javascript', latest = false) {
   const key =
-    course === 'css' ? 'css.assignment-02' : 'javascript.assignment-002';
+    course === 'css' ? 'css.assignment-99' : 'javascript.assignment-002';
   return assignmentResponseSchema.parse({
     assignment: {
       key,
@@ -381,7 +381,7 @@ const siblingsOf = (course: 'css' | 'javascript'): Sibling[] =>
   course === 'css'
     ? [
         { key: 'css.assignment-01', titleEn: 'Assignment 1', titleAr: null },
-        { key: 'css.assignment-02', titleEn: 'Assignment 2', titleAr: null },
+        { key: 'css.assignment-99', titleEn: 'Assignment 2', titleAr: null },
         {
           key: 'css.assignment-03',
           titleEn: 'Assignment 3',
@@ -528,7 +528,7 @@ test('AC15: with two or more siblings a group nav lists them in order, the curre
       /aria-current="page"/.test(link.attrs),
     );
     assert.equal(current.length, 1, 'one current');
-    assert.equal(current[0]!.href, '/assignments/css.assignment-02');
+    assert.equal(current[0]!.href, '/assignments/css.assignment-99');
     for (const link of found) assert.doesNotMatch(link.attrs, /target=/);
   }
 });
@@ -536,7 +536,7 @@ test('AC15: with two or more siblings a group nav lists them in order, the curre
 test('AC15: keys are encoded in the nav links', async () => {
   const html = await page({
     siblings: [
-      { key: 'css.assignment-02', titleEn: 'Assignment 2', titleAr: null },
+      { key: 'css.assignment-99', titleEn: 'Assignment 2', titleAr: null },
       { key: 'css.a b/c', titleEn: 'Odd', titleAr: null },
     ],
   });
@@ -562,7 +562,7 @@ test('AC15: one sibling or none renders no group nav; error and signed-out state
     'AssignmentSignedOut',
   );
   const out = wrap(
-    createElement(Out, { locale: 'en', assignmentKey: 'css.assignment-02' }),
+    createElement(Out, { locale: 'en', assignmentKey: 'css.assignment-99' }),
   );
   assert.ok(!hasClass(out, 'assignment-group-nav'));
 });

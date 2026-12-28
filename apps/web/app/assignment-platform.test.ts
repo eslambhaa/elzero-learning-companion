@@ -293,7 +293,7 @@ test('the order is task, editor with the starter, Run and Submit code, folded li
 
 test('an assignment without a task keeps the link view and says it is not on the platform yet', async () => {
   for (const [assignmentKey, course, check] of [
-    ['css.assignment-01', 'css', true],
+    ['css.assignment-99', 'css', true],
     ['typescript.assignment-01', 'typescript', false],
   ] as const) {
     const html = await render({
@@ -322,7 +322,7 @@ test('an assignment without a task keeps the link view and says it is not on the
     );
   }
   const ar = await render({
-    assignmentKey: 'css.assignment-01',
+    assignmentKey: 'css.assignment-99',
     course: 'css',
     locale: 'ar',
   });
@@ -387,7 +387,7 @@ const attempt = 'attempt-0001';
 test('submitCode refuses bad input and assignments without a task, with no request', async () => {
   const submit = await exported<SubmitCode>(ACTIONS, 'submitCode');
   for (const [assignmentKey, body, id] of [
-    ['css.assignment-01', code, attempt],
+    ['css.assignment-99', code, attempt],
     ['Bad Key!', code, attempt],
     [key, { html: '', css: '' }, attempt],
     [key, { html: '', css: '', script: '' }, attempt],

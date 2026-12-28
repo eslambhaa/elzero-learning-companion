@@ -523,8 +523,9 @@ export const pagesWake = {
     // (uptime.yml actions pinned to commit SHAs); again for #40 round 3
     // (both merged, and the checks workflow's pnpm audit step); again for
     // #112 112e (history-scan.yml, the manual full-history secret scan)
+    // re-taken for #41 (the CSS on-platform exercises)
     '../../../.github/':
-      '8ac47ec5913205dda3aaddb241f8b93ba10dc0c0a96555dd0052e16bc942a321',
+      '08d388ffe55e8eaddbd1805eb6440fe00d65f43c917de3fe23d9115ab14ba7d3',
     // packages/ and apps/api/ re-taken for #187 187c (lesson instance);
     // packages/ again for the 187c review fix (stage check first); both
     // again for #125 125a (JavaScript exercises, 0041) after merging #206.
@@ -544,8 +545,9 @@ export const pagesWake = {
     // playlist tests in content-inventory.test.ts)
     // re-taken for #41 (the AC-09 test in placement-practical.test.ts)
     // re-taken for 0044 (code submissions)
+    // re-taken for #41 (the CSS on-platform exercises)
     '../../../packages/':
-      '6eaba62c99f30acd90d6537df175e2a50ce6ba102be3e764c599783a9e3d3f12',
+      '5a1bd38c1673d600f83ea9f06b9dada3c8fb8352717830de7361179bfdd9c5af',
     '../../../supabase/':
       '4bcc8e6cb20c752fa28e514617aac75b35f1084f64650eeb07d6c9c6b3c155c2',
     // apps/api/ re-taken for #112 112a + 112b (security hooks, log safety,
@@ -565,8 +567,9 @@ export const pagesWake = {
     // check, planner.test.ts log check on learner fields only); again for
     // #41 (the Reactjs playlist in lesson-videos.ts and its lesson test)
     // re-taken for 0044 (code submissions)
+    // re-taken for #41 (the CSS on-platform exercises)
     '../../api/':
-      '47114c07938eddaeeb38f81c5053fee2547cbc8e74a8fbb9e9d99406bcf2895f',
+      '93092614df872c2cb3d137f6448a93969b2b981281fb7ce632a2a2f2acaca5fd',
     './dashboard/':
       '9a27a2ae201c54854e3af981780b245bd3fbc9d536e726c57dccbc8b3bfa4c87',
     // re-taken for 0044 (submission count labels)
@@ -599,7 +602,8 @@ export const pagesWake = {
   // typed fields start on version 0, 'clear' drops the replaced copy)
   // re-taken for 0044 (code submissions), then for the editor workbench
   // (code-highlight.ts, check-runner.tsx, code-editor.tsx, its styles)
-  webTree: 'd3e54425563f7e739b28ff8bd02ee74e146261efb2ba1670070d949f43f4d6ea',
+  // re-taken for #41 (the CSS on-platform exercises)
+  webTree: '60331aa777930faef64acddbfef4dfa2ad1302dd6eda2fa8c52dcdeab85e4ddd',
 } as const;
 
 /** planner-view.test.ts */
