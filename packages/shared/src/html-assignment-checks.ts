@@ -11,6 +11,7 @@
 // Plain data: assignment-checks.ts parses it into the committed catalog,
 // which checks every kind, the one-id-one-criterion rule and the format.
 // Every id starts with html-NN- (the assignment number), so no id is shared.
+// Every definition also ends with html-NN-tags-closed (at the end of the file).
 
 type Raw = Record<string, unknown>;
 type RawCriterion = { id: string; en: string; ar: string; check: Raw };
@@ -58,7 +59,7 @@ const inputType = (type: string, min?: number) =>
   value('input', 'type', type, min);
 const key = (n: number) => `html.assignment-${String(n).padStart(2, '0')}`;
 
-export const htmlAssignmentCheckDefinitions: RawCheckDefinition[] = [
+const definitions: RawCheckDefinition[] = [
   // Group 1, lessons 1–5: Elements And Comments.
   {
     assignmentKey: key(1),
@@ -896,3 +897,19 @@ export const htmlAssignmentCheckDefinitions: RawCheckDefinition[] = [
     ],
   },
 ];
+
+// The browser closes a tag the learner left open, so the other criteria
+// cannot see it: every exercise also checks the code as it was typed.
+export const htmlAssignmentCheckDefinitions: RawCheckDefinition[] =
+  definitions.map(({ assignmentKey, criteria }) => ({
+    assignmentKey,
+    criteria: [
+      ...criteria,
+      c(
+        `html-${assignmentKey.slice(-2)}-tags-closed`,
+        'Every tag you open has its closing tag, in the right order',
+        'كل تاج تفتحه له تاج إغلاق، وبالترتيب الصحيح',
+        { kind: 'tags-closed' },
+      ),
+    ],
+  }));

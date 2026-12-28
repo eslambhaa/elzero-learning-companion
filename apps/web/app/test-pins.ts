@@ -545,7 +545,7 @@ export const pagesWake = {
     // re-taken for #41 (the AC-09 test in placement-practical.test.ts)
     // re-taken for 0044 (code submissions)
     '../../../packages/':
-      '6aaff8d8938d33e310690b5ae885b253367563052ec07de398e1b9c1e4e90114',
+      '20f391988568c0b3211e3c6a6ef513b73a66765252624382594360d301c26ebc',
     '../../../supabase/':
       '4bcc8e6cb20c752fa28e514617aac75b35f1084f64650eeb07d6c9c6b3c155c2',
     // apps/api/ re-taken for #112 112a + 112b (security hooks, log safety,
@@ -598,7 +598,7 @@ export const pagesWake = {
   // for #125 round 2 (check-runner.tsx, code-draft-sync.ts, code-editor.ts:
   // typed fields start on version 0, 'clear' drops the replaced copy)
   // re-taken for 0044 (code submissions)
-  webTree: '055cd429dd40fbdd87227e781b54f24af07658232acbbd59b5851cf14cc9ce09',
+  webTree: 'd7d0360afdb7df5a311ac04270977455ea02ecc7d831ef85d6e621f1f04e2a34',
 } as const;
 
 /** planner-view.test.ts */

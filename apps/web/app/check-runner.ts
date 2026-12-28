@@ -163,6 +163,7 @@ const interpreterScript = `(function (criteria) {
       case 'attribute-value': return attributeValue(c);
       case 'comment-count': return commentCount(c);
       case 'named-fields': return namedFields(c);
+      case 'tags-closed': return c.closed === true;
       case 'css-rule-count': return cssRuleCount(c);
       case 'css-property': return cssProperty(c);
       default: return false;
@@ -181,11 +182,79 @@ const interpreterScript = `(function (criteria) {
   else run();
 })(`;
 
+const voidTags = new Set(
+  'area base br col embed hr img input link meta source track wbr'.split(' '),
+);
+const rawTextTags = new Set(['script', 'style', 'title', 'textarea']);
+
+// Whether every element in the markup as typed has its closing tag, in the
+// right order (the tags-closed check). The parsed DOM cannot tell: the
+// browser closes what the learner left open. One pass over the text. A
+// closing tag with no opening one is ignored, as the browser does.
+export function tagsClosed(html: string): boolean {
+  const open: string[] = [];
+  let i = html.indexOf('<');
+  while (i >= 0) {
+    if (html.startsWith('<!--', i)) {
+      const end = html.indexOf('-->', i + 2);
+      if (end < 0) return false;
+      i = html.indexOf('<', end + 3);
+      continue;
+    }
+    const closing = html[i + 1] === '/';
+    const start = i + (closing ? 2 : 1);
+    if (!/[a-z]/i.test(html[start] ?? '')) {
+      // A doctype, or a < that is text.
+      i = html.indexOf('<', i + 1);
+      continue;
+    }
+    let at = start;
+    while (at < html.length && !/[\s/>]/.test(html[at]!)) at += 1;
+    const name = html.slice(start, at).toLowerCase();
+    // The tag's own >, not one inside a quoted attribute value.
+    let quote = '';
+    let last = '';
+    for (; at < html.length; at += 1) {
+      const char = html[at]!;
+      if (quote) {
+        if (char === quote) quote = '';
+      } else if (char === '>') break;
+      else if ((char === '"' || char === "'") && last === '=') quote = char;
+      if (char.trim()) last = char;
+    }
+    if (at >= html.length) return false;
+    let next = at + 1;
+    if (closing) {
+      if (open.includes(name) && open.pop() !== name) return false;
+    } else if (rawTextTags.has(name)) {
+      const end = html.slice(next).search(new RegExp(`</${name}[\\s/>]`, 'i'));
+      if (end < 0) return false;
+      open.push(name);
+      next += end;
+    } else if (
+      !voidTags.has(name) &&
+      // <path/> closes itself inside an svg only.
+      !(last === '/' && (name === 'svg' || open.includes('svg')))
+    )
+      open.push(name);
+    i = html.indexOf('<', next);
+  }
+  return open.length === 0;
+}
+
 // The criteria as JSON data for the script: only ids and checks, never the
-// labels. Characters that could end the script element or the JS literal
+// labels, plus the tags-closed answer for this markup. Characters that could end the script element or the JS literal
 // are escaped, so no criterion text can become markup or code.
-function criteriaData(criteria: readonly CheckCriterion[]) {
-  return JSON.stringify(criteria.map(({ id, check }) => ({ id, check })))
+function criteriaData(criteria: readonly CheckCriterion[], html: string) {
+  return JSON.stringify(
+    criteria.map(({ id, check }) => ({
+      id,
+      check:
+        check.kind === 'tags-closed'
+          ? { ...check, closed: tagsClosed(html) }
+          : check,
+    })),
+  )
     .replace(/</g, '\\u003c')
     .replace(/>/g, '\\u003e')
     .replace(/&/g, '\\u0026')
@@ -242,7 +311,7 @@ export function checkDocument(
     html,
     css,
     `'nonce-${nonce}'`,
-    `<script nonce="${nonce}">${interpreterScript}${criteriaData(criteria)});</script>`,
+    `<script nonce="${nonce}">${interpreterScript}${criteriaData(criteria, html)});</script>`,
   );
 }
 

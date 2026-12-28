@@ -57,7 +57,7 @@ test('all 32 HTML assignments have a task, in lesson order', () => {
   );
 });
 
-test('every task has its own html-css check definition of 2 to 6 criteria', () => {
+test('every task has its own html-css check definition of 3 to 7 criteria', () => {
   for (const { assignmentKey } of assignmentTaskCatalog.tasks) {
     const definition = assignmentCheckCatalog.definitions.find(
       (d) => d.assignmentKey === assignmentKey,
@@ -66,7 +66,7 @@ test('every task has its own html-css check definition of 2 to 6 criteria', () =
     assert.equal(formatFor(assignmentKey), 'html-css');
     const criteria = checksFor(assignmentKey);
     assert.ok(
-      criteria.length >= 2 && criteria.length <= 6,
+      criteria.length >= 3 && criteria.length <= 7,
       `${assignmentKey}: ${criteria.length} criteria`,
     );
     for (const criterion of criteria)
@@ -74,6 +74,7 @@ test('every task has its own html-css check definition of 2 to 6 criteria', () =
         criterion.id.startsWith(`html-${assignmentKey.slice(-2)}-`),
         criterion.id,
       );
+    assert.deepEqual(criteria.at(-1)?.check, { kind: 'tags-closed' });
   }
 });
 
@@ -163,6 +164,8 @@ test('attribute-value, comment-count and named-fields checks', () => {
   refuses({ kind: 'named-fields' });
   refuses({ kind: 'named-fields', min: 0 });
   refuses({ kind: 'named-fields', min: 2, tag: 'input' });
+  accepts({ kind: 'tags-closed' });
+  refuses({ kind: 'tags-closed', closed: true });
   accepts({ kind: 'comment-count', min: 2 });
   accepts({ kind: 'comment-count', min: 0, max: 0 });
   refuses({ kind: 'comment-count', min: 3, max: 1 });

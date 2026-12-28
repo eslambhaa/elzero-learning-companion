@@ -86,6 +86,14 @@ test('a learner solves an HTML assignment on the platform and submits the code w
   const field = runner.getByLabel('HTML', { exact: true });
   await hydrated(field);
   await expect(field).toHaveValue(/Write your solution here/);
+  // A tag left open is not met, though the browser closes it on its own.
+  await field.fill(solution.replace('</h1>', ''));
+  await runner.getByRole('button', { name: 'Run check' }).click();
+  await expect(
+    runner.locator('.check-runner-results li', {
+      hasText: 'Every tag you open has its closing tag',
+    }),
+  ).toContainText('Not met');
   await field.fill(solution);
 
   // Run checks locally and shows the results; it saves nothing.
@@ -94,7 +102,7 @@ test('a learner solves an HTML assignment on the platform and submits the code w
     runner.getByText('All checks met · Unverified, not a pass'),
   ).toBeVisible();
   const results = runner.locator('.check-runner-results li');
-  await expect(results).toHaveCount(3);
+  await expect(results).toHaveCount(4);
   await expect(results.getByText('Not met', { exact: true })).toHaveCount(0);
   expect(
     (await api(`/v1/assignments/${key}`, bearer)).body.latestSubmission,
