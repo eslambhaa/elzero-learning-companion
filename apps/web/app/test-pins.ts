@@ -585,8 +585,9 @@ export const pagesWake = {
     // re-taken for #41 (the CSS on-platform exercises)
     // re-taken for #41: the JavaScript exercises
     // re-taken for #41: the placement test in English
+    // re-taken for #41 (the release gate test: migration 0046 is applied)
     '../../api/':
-      '69268d2be63653aa58fd739c8c6b0a9f69c87dda4842dada6c7559fe32824e16',
+      '6bf6f53ca91b573d8517fc284739b41ecb7d4f84d16f7e694829f54bd1f33c34',
     './dashboard/':
       '9a27a2ae201c54854e3af981780b245bd3fbc9d536e726c57dccbc8b3bfa4c87',
     // re-taken for 0044 (submission count labels)
