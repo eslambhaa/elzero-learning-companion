@@ -168,12 +168,13 @@ test('AC1: journal has idx 25 / 0025_admin_roles as the last entry, after 0024_c
     44: '0044_code_submissions',
     45: '0045_placement_draw',
     46: '0046_placement_english',
+    47: '0047_placement_projects',
   };
   assert.ok(
     journal.entries
       .filter((e) => e.idx > 25)
       .every((e) => later[e.idx] === e.tag),
-    'only 0026_review_queue, 0027_admin_actions, 0028_notifications, 0029_analytics, 0030_audit_uuid_ids, 0031_idempotency_key_retention, 0032_code_drafts, 0033_certificate_public_links, 0034_lesson_read_ids, 0035_content_removal, 0036_assignment_review, 0037_friend_challenges, 0038_planner_schedule, 0039_project_showcase, 0040_placement_practical, 0041_code_drafts_script, 0042_assignment_results, 0043_public_sequence_grants, 0044_code_submissions, 0045_placement_draw and 0046_placement_english after 0025',
+    'only 0026_review_queue, 0027_admin_actions, 0028_notifications, 0029_analytics, 0030_audit_uuid_ids, 0031_idempotency_key_retention, 0032_code_drafts, 0033_certificate_public_links, 0034_lesson_read_ids, 0035_content_removal, 0036_assignment_review, 0037_friend_challenges, 0038_planner_schedule, 0039_project_showcase, 0040_placement_practical, 0041_code_drafts_script, 0042_assignment_results, 0043_public_sequence_grants, 0044_code_submissions, 0045_placement_draw, 0046_placement_english and 0047_placement_projects after 0025',
   );
   assert.equal(
     journal.entries.filter((e) => e.idx === 25).length,

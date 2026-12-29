@@ -69,11 +69,11 @@ test('#124 A26 A31: docs/environments.md has a "Project showcase migration" sect
     migrations.every(
       ([line, i]) =>
         i <= mine ||
-        /placement practical|code drafts script|assignment results|public sequence grants|code submissions|placement draw|placement english/i.test(
+        /placement practical|code drafts script|assignment results|public sequence grants|code submissions|placement draw|placement english|placement projects/i.test(
           line,
         ),
     ),
-    'the last migration section (0040 to 0046 may follow)',
+    'the last migration section (0040 to 0047 may follow)',
   );
 });
 

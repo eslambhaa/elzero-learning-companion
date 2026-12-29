@@ -254,7 +254,7 @@ test('AC2: submit refuses another learner, an open attempt, a recorded result an
     );
 });
 
-test('AC2: submit refuses missing, extra, duplicate, empty, whitespace-only and 20 001-character answers, and a non-array', async () => {
+test('AC2: submit refuses missing, extra, duplicate, empty, whitespace-only and 60 001-character answers, and a non-array', async () => {
   const learner = await user();
   const id = await attempt(learner);
   const cases: [string, { questionKey: string; text: string }[]][] = [
@@ -276,7 +276,7 @@ test('AC2: submit refuses missing, extra, duplicate, empty, whitespace-only and 
     ],
     ['empty', [{ questionKey: 'pp-practical', text: '' }]],
     ['whitespace', [{ questionKey: 'pp-practical', text: '  \n\t ' }]],
-    ['too long', [{ questionKey: 'pp-practical', text: 'a'.repeat(20001) }]],
+    ['too long', [{ questionKey: 'pp-practical', text: 'a'.repeat(60001) }]],
   ];
   for (const [why, given] of cases)
     assert.deepEqual(
@@ -298,11 +298,11 @@ test('AC2: submit refuses missing, extra, duplicate, empty, whitespace-only and 
   assert.deepEqual(
     await api((s) =>
       s.submit(learner, id, [
-        { questionKey: 'pp-practical', text: 'a'.repeat(20000) },
+        { questionKey: 'pp-practical', text: 'a'.repeat(60000) },
       ]),
     ),
     { outcome: 'ok' },
-    '20 000 characters are allowed',
+    '60 000 characters are allowed',
   );
 });
 

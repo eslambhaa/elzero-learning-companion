@@ -245,7 +245,7 @@ test('AC15: submit refusals: 400 invalid, 404 other learner, 409 not open, 409 u
     {},
     { answers: [] },
     { answers: [{ questionKey: 'pp-practical', text: '' }] },
-    { answers: [{ questionKey: 'pp-practical', text: 'a'.repeat(20001) }] },
+    { answers: [{ questionKey: 'pp-practical', text: 'a'.repeat(60001) }] },
     { answers: [{ questionKey: 'pp-practical', text: 'a', extra: true }] },
     { answers: [{ questionKey: 'pp-theory', text: 'main' }] },
     { answers: [{ questionKey: 'pp-practical', text: '   ' }] },

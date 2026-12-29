@@ -241,11 +241,15 @@ export function createPlacementPracticalStore(
             questionKey: q.questionKey,
             prompt: q.prompt,
             ...(q.promptEn ? { promptEn: q.promptEn } : {}),
-            rubric: q.rubric.map(({ key, observation, observationEn }) => ({
-              key,
-              observation,
-              ...(observationEn ? { observationEn } : {}),
-            })),
+            rubric: q.rubric.map(
+              ({ key, observation, observationEn, checks, person }) => ({
+                key,
+                observation,
+                ...(observationEn ? { observationEn } : {}),
+                ...(checks ? { checks } : {}),
+                ...(person ? { person } : {}),
+              }),
+            ),
             answer: q.answer,
           })),
         },

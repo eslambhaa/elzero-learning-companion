@@ -413,7 +413,7 @@ test('no client role reads the drawn questions or runs the draw, and a draw neve
   );
 });
 
-test('0045_placement_draw is journal entry 45, followed only by 0046_placement_english', () => {
+test('0045_placement_draw is journal entry 45, followed only by 0046_placement_english and 0047_placement_projects', () => {
   const { entries } = JSON.parse(
     readFileSync(`${migrationsFolder}/meta/_journal.json`, 'utf8'),
   ) as { entries: { idx: number; tag: string; when: number }[] };
@@ -422,6 +422,7 @@ test('0045_placement_draw is journal entry 45, followed only by 0046_placement_e
     [
       [45, '0045_placement_draw'],
       [46, '0046_placement_english'],
+      [47, '0047_placement_projects'],
     ],
   );
   assert.ok(entries[44]!.when < entries[45]!.when);

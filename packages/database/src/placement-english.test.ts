@@ -261,11 +261,17 @@ test('no client role runs the shuffle, and an empty English text is refused', as
   );
 });
 
-test('0046_placement_english is journal entry 46, the last one', () => {
+test('0046_placement_english is journal entry 46, followed only by 0047_placement_projects', () => {
   const { entries } = JSON.parse(
     readFileSync(`${migrationsFolder}/meta/_journal.json`, 'utf8'),
   ) as { entries: { idx: number; tag: string; when: number }[] };
-  const last = entries.at(-1)!;
-  assert.deepEqual([last.idx, last.tag], [46, '0046_placement_english']);
-  assert.ok(entries.at(-2)!.when < last.when);
+  assert.deepEqual(
+    entries.slice(46).map(({ idx, tag }) => [idx, tag]),
+    [
+      [46, '0046_placement_english'],
+      [47, '0047_placement_projects'],
+    ],
+  );
+  assert.ok(entries[45]!.when < entries[46]!.when);
+  assert.ok(entries[46]!.when < entries[47]!.when);
 });

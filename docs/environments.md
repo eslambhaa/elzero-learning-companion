@@ -1405,3 +1405,38 @@ alter table placement_private.question_revisions drop column prompt_en;
 delete from drizzle.__drizzle_migrations where created_at = 1767657600000;
 commit;
 ```
+
+### Placement projects migration
+
+Migration `0047_placement_projects` (one practical project per placement test, #41, owner request 2026-12-29) follows `0046_placement_english` (journal index 47, `when` 1767744000000), after 0035 to 0046. If main moves, renumber it. It does these things and nothing else:
+
+- `public.placement_practical_answers.answer` may hold 60 000 characters in place of 20 000: the column's check is replaced. No stored answer changes.
+- `submit_practical` (0045) and `practical_detail` (0046) are replaced with `create or replace`: same signature, owner, ACL, `security definer` and empty search path. The first takes the higher limit; the second also returns `checks` and `person` of a rubric item that has them, to the reviewer who holds the review only.
+
+It loads no question. The migration runs in one transaction and takes a short lock on `placement_practical_answers` while its rows are checked.
+
+Deploy window: merge, wait until both Render (API) and Vercel (web) show the new deploy live, apply 0047, then load the projects as a new revision of each assessment. The new web and API work before 0047 is applied; the old API refuses a review detail that has `checks`, so apply it only once both are live.
+
+Owner steps: the same command as for 0046 above, then `verify:staging`, then this check, which returns one row with `60000` in it:
+
+```sql
+select pg_get_constraintdef(oid) from pg_constraint
+where conrelid = 'public.placement_practical_answers'::regclass
+  and conname = 'placement_practical_answers_answer_check';
+```
+
+`pnpm --filter @elzero/database test` runs the fixture checks (`src/placement-projects.test.ts`).
+
+To reverse it, first check that no stored answer is longer than 20 000 characters (the old check refuses it), then run this from the owner connection, with `submit_practical` of `0045_placement_draw.sql` and `practical_detail` of `0046_placement_english.sql` pasted over their line as `create or replace function`:
+
+```sql
+begin;
+alter table public.placement_practical_answers
+  drop constraint placement_practical_answers_answer_check;
+alter table public.placement_practical_answers
+  add constraint placement_practical_answers_answer_check
+  check (char_length(answer) between 1 and 20000 and btrim(answer) <> '');
+PASTE the bodies of submit_practical (0045) and practical_detail (0046) HERE
+delete from drizzle.__drizzle_migrations where created_at = 1767744000000;
+commit;
+```
