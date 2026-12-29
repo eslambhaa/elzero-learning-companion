@@ -366,7 +366,7 @@ test('42f: the migration row covers every migration from 0035 to the newest', ()
   const row = gateRows[3]!;
   assert.match(row.name, new RegExp(`0035 to ${newest}\\b`));
   // The state names what is applied and what is still to check.
-  assert.match(row.state, /\b0035 to 0045 are applied on the live database\b/);
+  assert.match(row.state, /\b0035 to 0046 are applied on the live database\b/);
   assert.match(row.state, /`verify:staging`, not run in full since/);
   // The order rule from the final-approval log.
   assert.match(row.state, /one `?db:migrate`?|Run the Step 2 command once/);
