@@ -645,5 +645,8 @@ test('0044_code_submissions is journal entry 44, after 0043', () => {
   assert.equal(entry?.idx, 44);
   assert.equal(previous?.tag, '0043_public_sequence_grants');
   assert.ok((previous?.when ?? Infinity) < (entry?.when ?? 0));
-  assert.equal(journal.entries.at(-1)?.tag, '0044_code_submissions');
+  assert.deepEqual(
+    journal.entries.filter((e) => e.idx > 44).map((e) => e.tag),
+    ['0045_placement_draw'],
+  );
 });

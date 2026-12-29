@@ -41,10 +41,10 @@ export type StartAction = (
 
 type FormState = { result: StartState; round: number };
 
-// "Start or resume the test" (#83b). Starting is a write, so it waits for
-// the learner's yes in a confirm dialog. A start that opens or resumes an
-// attempt redirects to it; an error closes the dialog (focus goes back to
-// the start button) and shows its line under the button.
+// "Start the test" (#83b). Starting is a write, so it waits for the learner's
+// yes in a confirm dialog. A start that works replaces this form with the test
+// (placement-test.tsx); an error closes the dialog (focus goes back to the
+// start button) and shows its line under the button.
 export function StartForm({
   locale,
   start,
@@ -59,8 +59,8 @@ export function StartForm({
   const [open, setOpen] = useState(false);
   const [state, formAction, pending] = useActionState(
     async (previous: FormState, form: FormData): Promise<FormState> => {
-      // A repeated start resumes the open attempt, so a retry after a throw
-      // (offline, server unreachable) never opens a second one.
+      // Until the questions of an attempt were given, a repeated start
+      // resumes it, so a retry after a throw never opens a second one.
       const call = start(previous.result, form);
       let result: StartState;
       try {

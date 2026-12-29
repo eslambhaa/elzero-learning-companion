@@ -43,6 +43,7 @@ const allowed: Record<number, string> = {
   42: '0042_assignment_results',
   43: '0043_public_sequence_grants',
   44: '0044_code_submissions',
+  45: '0045_placement_draw',
 };
 const roles = ['anon', 'authenticated', 'service_role', 'elzero_api'] as const;
 const tables = [
@@ -307,7 +308,7 @@ async function as<T>(
 
 // --- A11: journal and file -----------------------------------------------------------
 
-test(`#124 A11 A28: journal has ${tag} once, idx ${idx}, when ${when}, with breakpoints, followed only by 0040_placement_practical, 0041_code_drafts_script, 0042_assignment_results, 0043_public_sequence_grants and 0044_code_submissions`, () => {
+test(`#124 A11 A28: journal has ${tag} once, idx ${idx}, when ${when}, with breakpoints, followed only by 0040_placement_practical, 0041_code_drafts_script, 0042_assignment_results, 0043_public_sequence_grants, 0044_code_submissions and 0045_placement_draw`, () => {
   const entries = journal();
   const mine = entries.filter((e) => e.tag === tag);
   assert.equal(mine.length, 1);
@@ -316,11 +317,11 @@ test(`#124 A11 A28: journal has ${tag} once, idx ${idx}, when ${when}, with brea
   assert.equal(entry.idx, idx);
   assert.equal(entry.when, when);
   assert.equal(entry.breakpoints, true);
-  // Only 0040_placement_practical (#117), 0041_code_drafts_script (#125), 0042_assignment_results, 0043_public_sequence_grants and 0044_code_submissions (#41) may follow 0039.
+  // Only 0040_placement_practical (#117), 0041_code_drafts_script (#125), 0042_assignment_results, 0043_public_sequence_grants, 0044_code_submissions and 0045_placement_draw (#41) may follow 0039.
   const later = entries.filter((e) => e.idx > idx);
   assert.ok(
     later.every((e) => allowed[e.idx] === e.tag && e.when > entry.when),
-    'only 0040_placement_practical, 0041_code_drafts_script, 0042_assignment_results, 0043_public_sequence_grants and 0044_code_submissions follow 0039, and later',
+    'only 0040_placement_practical, 0041_code_drafts_script, 0042_assignment_results, 0043_public_sequence_grants, 0044_code_submissions and 0045_placement_draw follow 0039, and later',
   );
   for (const e of entries)
     if (allowed[e.idx] !== undefined)

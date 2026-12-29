@@ -1,5 +1,11 @@
-import { resolveTimeZone } from '@elzero/shared';
+import {
+  resolveTimeZone,
+  type PlacementAttemptResponse,
+  type PlacementPracticalResponse,
+  type PlacementQuestionsResponse,
+} from '@elzero/shared';
 import type {
+  PlacementReadResult,
   PlacementStartError,
   PlacementSubmitError,
 } from '../../api-client';
@@ -10,9 +16,17 @@ import type { Locale } from '../../preferences';
 // time zone or the request. No line here calls an attempt passed or failed
 // unless the server returned that verdict.
 
-/** What the start action returns to the start form. */
+/** What the start action returns to the start form: a test that opened comes
+ *  back whole, because it has no address of its own (placement-test.tsx). */
 export type StartState =
   | { status: 'idle' }
+  | {
+      status: 'started';
+      attempt: PlacementAttemptResponse;
+      questions: PlacementQuestionsResponse['questions'];
+      /** The practical read, its prompts removed: they open after the theory. */
+      practical: PlacementReadResult<PlacementPracticalResponse>;
+    }
   | {
       status: 'error';
       error: PlacementStartError;
@@ -57,16 +71,16 @@ export const placementText = {
         'Practical part: tasks that a person reviews against set criteria, when this stage has them. Nothing you write is run. You wait for that review before the final result is decided.',
         'The pass marks are shown when the attempt starts, as the server sets them.',
         'The server sets no time limit for this test, so no timer is shown.',
-        'An open attempt is resumed, not restarted, but answers are not saved until you submit.',
+        'Each start draws its own questions. If you leave or reload the page before you submit, your answers are lost and the next start gives a different test, at most three times a day.',
         'After a result is recorded as not passed, a new attempt opens after a waiting time the server sets.',
       ],
     },
     start: {
-      open: 'Start or resume the test',
+      open: 'Start the test',
       dialogTitle: 'Start the placement test?',
       close: 'Close',
       resume:
-        'If you have an open attempt for this stage it is resumed; otherwise a new attempt starts.',
+        'Stay on the page until you submit: leaving or reloading it closes this test, and the next start gives different questions. You can start at most three times a day.',
       pending:
         'After you submit your theory answers, the result stays pending while a person reviews the practical part. You cannot start another attempt for this stage until that review is done.',
       confirm: 'Start the test',
@@ -88,7 +102,7 @@ export const placementText = {
       rateLimited: 'Too many tries for now. Wait a little, then try again.',
       unauthenticated: 'Your session ended. Sign in, then try again.',
       unavailable:
-        'Could not reach the service. Try again; if an attempt was started, it is resumed.',
+        'Could not reach the service. Wait a minute, then try again.',
       failed: 'Something went wrong. Try again.',
     },
     startedOn: 'Attempt started on ',
@@ -104,7 +118,7 @@ export const placementText = {
     answers: {
       title: 'Theory questions',
       notice:
-        'Answers are not saved until you submit. If you leave the page they are lost.',
+        'Answers are not saved until you submit. If you leave or reload the page they are lost and the questions change.',
       questionOf: ['Question ', ' of '],
       empty: 'This test has no theory questions yet.',
       submit: 'Submit answers',
@@ -117,7 +131,8 @@ export const placementText = {
     },
     submitOutcomes: {
       invalid: 'Some answers could not be sent. Check them, then submit again.',
-      notFound: 'This attempt was not found. Your answers were not saved.',
+      notFound:
+        'This test is no longer open: it was started again on another page. Your answers were not saved.',
       rateLimited:
         'Too many tries for now. Wait a little, then submit again. Your answers are still here.',
       unauthenticated:
@@ -180,16 +195,16 @@ export const placementText = {
         'الجزء العملي: مهام يراجعها شخص وفق معايير محددة، إن كانت لهذه المرحلة مهام عملية. لا يُشغَّل أي شيء تكتبه. تنتظر هذه المراجعة قبل أن تُحسم النتيجة النهائية.',
         'حدود النجاح تظهر عند بدء المحاولة، كما يحددها الخادم.',
         'لا يفرض الخادم مدة لهذا الاختبار، لذلك لا يظهر مؤقت.',
-        'المحاولة المفتوحة تُستأنف ولا تُعاد من البداية، لكن الإجابات لا تُحفظ قبل التسليم.',
+        'كل بدء يسحب أسئلة خاصة به. إن غادرت الصفحة أو أعدت تحميلها قبل التسليم تضيع إجاباتك، ويعطيك البدء التالي اختبارًا مختلفًا، بحد أقصى ثلاث مرات في اليوم.',
         'بعد تسجيل نتيجة غير ناجحة، تُفتح محاولة جديدة بعد مدة انتظار يحددها الخادم.',
       ],
     },
     start: {
-      open: 'ابدأ الاختبار أو تابعه',
+      open: 'ابدأ الاختبار',
       dialogTitle: 'بدء اختبار تحديد المستوى؟',
       close: 'إغلاق',
       resume:
-        'إن كانت لديك محاولة مفتوحة لهذه المرحلة فستُستأنف، وإلا تبدأ محاولة جديدة.',
+        'ابقَ في الصفحة حتى تسلّم: مغادرتها أو إعادة تحميلها تغلق هذا الاختبار، ويعطيك البدء التالي أسئلة مختلفة. يمكنك البدء ثلاث مرات على الأكثر في اليوم.',
       pending:
         'بعد تسليم إجاباتك النظرية تبقى النتيجة معلّقة إلى أن يراجع شخص الجزء العملي، ولا يمكنك بدء محاولة أخرى لهذه المرحلة قبل انتهاء المراجعة.',
       confirm: 'ابدأ الاختبار',
@@ -210,8 +225,7 @@ export const placementText = {
       notFound: 'لا يوجد اختبار تحديد مستوى لهذه المرحلة بعد.',
       rateLimited: 'محاولات كثيرة الآن. انتظر قليلًا ثم حاول مرة أخرى.',
       unauthenticated: 'انتهت جلستك. سجّل الدخول ثم أعد المحاولة.',
-      unavailable:
-        'تعذّر الوصول إلى الخدمة. حاول مرة أخرى؛ إن كانت محاولة قد بدأت فستُستأنف.',
+      unavailable: 'تعذّر الوصول إلى الخدمة. انتظر دقيقة ثم حاول مرة أخرى.',
       failed: 'حدث خطأ ما. حاول مرة أخرى.',
     },
     startedOn: 'بدأت المحاولة في ',
@@ -223,7 +237,8 @@ export const placementText = {
     ],
     answers: {
       title: 'الأسئلة النظرية',
-      notice: 'الإجابات لا تُحفظ قبل التسليم. إن غادرت الصفحة تضيع.',
+      notice:
+        'الإجابات لا تُحفظ قبل التسليم. إن غادرت الصفحة أو أعدت تحميلها تضيع وتتغير الأسئلة.',
       questionOf: ['السؤال ', ' من '],
       empty: 'لا توجد أسئلة نظرية في هذا الاختبار بعد.',
       submit: 'تسليم الإجابات',
@@ -236,7 +251,8 @@ export const placementText = {
     },
     submitOutcomes: {
       invalid: 'تعذّر إرسال بعض الإجابات. راجعها ثم أعد التسليم.',
-      notFound: 'لم يُعثر على هذه المحاولة. لم تُحفظ إجاباتك.',
+      notFound:
+        'هذا الاختبار لم يعد مفتوحًا: بدأته من جديد في صفحة أخرى. لم تُحفظ إجاباتك.',
       rateLimited:
         'محاولات كثيرة الآن. انتظر قليلًا ثم أعد التسليم. إجاباتك ما زالت هنا.',
       unauthenticated:

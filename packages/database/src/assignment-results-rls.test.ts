@@ -42,6 +42,7 @@ const allowed: Record<number, string> = {
   42: '0042_assignment_results',
   43: '0043_public_sequence_grants',
   44: '0044_code_submissions',
+  45: '0045_placement_draw',
 };
 const roles = ['anon', 'authenticated', 'service_role', 'elzero_api'] as const;
 const replaced = 'manual_review_private.reviewer_review(uuid, uuid)';
@@ -203,7 +204,7 @@ after(() => database?.close());
 
 // --- journal and file ---------------------------------------------------------------
 
-test(`AC8: journal has ${tag} once, idx ${idx}, when ${when}, with breakpoints, followed only by 0043_public_sequence_grants and 0044_code_submissions`, () => {
+test(`AC8: journal has ${tag} once, idx ${idx}, when ${when}, with breakpoints, followed only by 0043_public_sequence_grants, 0044_code_submissions and 0045_placement_draw`, () => {
   const entries = journal();
   const mine = entries.filter((e) => e.tag === tag);
   assert.equal(mine.length, 1);
@@ -214,7 +215,7 @@ test(`AC8: journal has ${tag} once, idx ${idx}, when ${when}, with breakpoints, 
   assert.equal(entry.breakpoints, true);
   assert.ok(
     entries.filter((e) => e.idx > idx).every((e) => allowed[e.idx] === e.tag),
-    'only 0043_public_sequence_grants and 0044_code_submissions follow 0042',
+    'only 0043_public_sequence_grants, 0044_code_submissions and 0045_placement_draw follow 0042',
   );
   for (const e of entries)
     if (allowed[e.idx] !== undefined)
@@ -397,8 +398,8 @@ test('AC8: docs/environments.md describes 0042 after the 0041 section, with chec
   const migrations = headings
     .map((line, i) => [line, i] as const)
     .filter(([line]) => /^### .* migration\s*$/.test(line));
-  // Only the 0043 section (#112 112c) and the 0044 section (code
-  // submissions) may follow it, in that order.
+  // Only the 0043 section (#112 112c), the 0044 section (code submissions)
+  // and the 0045 section (#41, placement draw) may follow it, in that order.
   const after0042 = migrations
     .filter(([, i]) => i > mine)
     .map(([line]) => line);
@@ -407,8 +408,9 @@ test('AC8: docs/environments.md describes 0042 after the 0041 section, with chec
     [
       '### Public sequence grants migration',
       '### Code submissions migration',
+      '### Placement draw migration',
     ].slice(0, after0042.length),
-    'the last one, or followed only by the 0043 and 0044 sections',
+    'the last one, or followed only by the 0043 to 0045 sections',
   );
   const body = section();
   for (const name of [

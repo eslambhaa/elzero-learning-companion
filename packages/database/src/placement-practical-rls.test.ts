@@ -30,7 +30,7 @@ const tag = '0040_placement_practical';
 const idx = 40;
 const when = 1767139200000;
 // The entries from 0035 on: each must match, and only 0041_code_drafts_script
-// (#125), 0042_assignment_results, 0043_public_sequence_grants and 0044_code_submissions (#41) follow 0040.
+// (#125), 0042_assignment_results, 0043_public_sequence_grants, 0044_code_submissions and 0045_placement_draw (#41) follow 0040.
 const allowed: Record<number, string> = {
   35: '0035_content_removal',
   36: '0036_assignment_review',
@@ -42,6 +42,7 @@ const allowed: Record<number, string> = {
   42: '0042_assignment_results',
   43: '0043_public_sequence_grants',
   44: '0044_code_submissions',
+  45: '0045_placement_draw',
 };
 const roles = ['anon', 'authenticated', 'service_role', 'elzero_api'] as const;
 const tables = [
@@ -282,7 +283,7 @@ async function as<T>(
 
 // --- AC26: journal and file ------------------------------------------------------
 
-test(`AC26: journal has ${tag} once, idx ${idx}, when ${when}, with breakpoints, followed only by 0041_code_drafts_script, 0042_assignment_results, 0043_public_sequence_grants and 0044_code_submissions`, () => {
+test(`AC26: journal has ${tag} once, idx ${idx}, when ${when}, with breakpoints, followed only by 0041_code_drafts_script, 0042_assignment_results, 0043_public_sequence_grants, 0044_code_submissions and 0045_placement_draw`, () => {
   const entries = journal();
   const mine = entries.filter((e) => e.tag === tag);
   assert.equal(mine.length, 1);
@@ -294,11 +295,11 @@ test(`AC26: journal has ${tag} once, idx ${idx}, when ${when}, with breakpoints,
   for (const e of entries)
     if (allowed[e.idx] !== undefined)
       assert.equal(e.tag, allowed[e.idx], `idx ${e.idx}`);
-  // Only 0041_code_drafts_script (#125), 0042_assignment_results, 0043_public_sequence_grants and 0044_code_submissions (#41) may follow 0040.
+  // Only 0041_code_drafts_script (#125), 0042_assignment_results, 0043_public_sequence_grants, 0044_code_submissions and 0045_placement_draw (#41) may follow 0040.
   const later = entries.filter((e) => e.idx > idx);
   assert.ok(
     later.every((e) => allowed[e.idx] === e.tag && e.when > entry.when),
-    'only 0041_code_drafts_script, 0042_assignment_results, 0043_public_sequence_grants and 0044_code_submissions follow 0040, and later',
+    'only 0041_code_drafts_script, 0042_assignment_results, 0043_public_sequence_grants, 0044_code_submissions and 0045_placement_draw follow 0040, and later',
   );
   const others = entries.filter((e) => e !== entry && !later.includes(e));
   assert.ok(others.every((e) => Number(e.tag.slice(0, 4)) < idx));

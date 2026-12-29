@@ -50,7 +50,8 @@ export type PlacementState =
       kind: 'attempt';
       attemptId: string;
       attempt: PlacementReadResult<PlacementAttemptResponse>;
-      questions: PlacementReadResult<PlacementQuestionsResponse>;
+      /** The open test's questions; a submitted attempt needs none. */
+      questions?: PlacementReadResult<PlacementQuestionsResponse>;
       /** GET …/practical; missing or null reads as no practical tasks. */
       practical?: PlacementReadResult<PlacementPracticalResponse> | null;
     };
@@ -205,7 +206,7 @@ function Header({
     <header className="placement-header">
       <div className="placement-heading">
         <p className="placement-eyebrow">{t.eyebrow}</p>
-        <h1 className="placement-title">
+        <h1 className="placement-title" id="placement-heading" tabIndex={-1}>
           {stageTitle ? (
             <>
               {t.titlePrefix}
@@ -489,7 +490,7 @@ export function PlacementView({
   const data = attempt.data;
   const practical = practicalOf(state);
   if (data.submittedAt === null) {
-    if (!questions.ok && questions.error === 'unauthenticated')
+    if (questions?.ok === false && questions.error === 'unauthenticated')
       return (
         <Plain t={t}>
           <SignInCard t={t} stageKey={stageKey} attemptId={attemptId} />
@@ -507,7 +508,7 @@ export function PlacementView({
           />
         </p>
         <Thresholds t={t} locale={locale} attempt={data} />
-        {questions.ok ? (
+        {questions?.ok ? (
           <AnswersForm
             locale={locale}
             questions={questions.data.questions}

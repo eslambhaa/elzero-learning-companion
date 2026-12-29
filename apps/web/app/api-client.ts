@@ -458,8 +458,9 @@ export type PlacementSubmitResult =
   | { ok: true; data: PlacementAttemptResponse }
   | { ok: false; error: PlacementSubmitError };
 
-// Starts a placement attempt for a stage (#83b), or resumes the learner's
-// open one: the API never keeps two open attempts. No body and no
+// Starts a placement attempt for a stage (#83b). An open attempt whose
+// questions were given is closed and new ones are drawn (0045); the API never
+// keeps two open attempts. No body and no
 // content-type (Fastify rejects an empty JSON body). A cooldown or a lock
 // carries the time a new attempt may start in its problem details.
 export async function startPlacementAttempt(

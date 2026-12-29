@@ -803,14 +803,52 @@ test('AC3: startAttempt answers notFound for a bad stage key without a request',
   }
 });
 
-test('AC3: startAttempt redirects to the attempt URL, refuses an attempt of another stage and returns each error', async () => {
+test('AC3: startAttempt returns the open test with its questions, refuses an attempt of another stage and returns each error', async () => {
   const start = await exported<StartAction>(ACTIONS, 'startAttempt');
-  const done = await redirected(
-    () => json(201, attempt()),
-    () => start('html', { status: 'idle' }, new FormData()),
+  // A test that opens comes back whole: no address shows its questions again.
+  const reads = (questions: Response) => (call: Call) =>
+    call.init.method === 'POST'
+      ? json(201, attempt())
+      : call.url.endsWith('/questions')
+        ? questions
+        : json(200, {
+            questions: [{ questionKey: 'task-1', prompt: 'Build a page' }],
+            submitted: false,
+            review: null,
+          });
+  const given = { questions: [{ questionKey: 'q-1', prompt: 'Name it.' }] };
+  const done = await withFetch(reads(json(200, given)), () =>
+    start('html', { status: 'idle' }, new FormData()),
   );
-  assert.equal(done.href, `/placement/html?attempt=${attemptId}`);
-  assert.equal(done.calls.length, 1, 'one start request');
+  assert.deepEqual(done.result, {
+    status: 'started',
+    attempt: attempt(),
+    questions: given.questions,
+    practical: {
+      ok: true,
+      data: {
+        questions: [{ questionKey: 'task-1', prompt: '' }],
+        submitted: false,
+        review: null,
+      },
+    },
+  });
+  assert.deepEqual(
+    done.calls.map(({ url }) => url.replace('http://api.test/v1', '')).sort(),
+    [
+      '/placement/html/attempts',
+      `/placement/attempts/${attemptId}/practical`,
+      `/placement/attempts/${attemptId}/questions`,
+    ].sort(),
+  );
+  const lost = await withFetch(reads(problem(503, 'service_unavailable')), () =>
+    start('html', { status: 'idle' }, new FormData()),
+  );
+  assert.deepEqual(lost.result, {
+    status: 'error',
+    error: 'unavailable',
+    retryEligibleAt: null,
+  });
   const other = await withFetch(
     () => json(201, attempt({ stageKey: 'css' })),
     () => start('html', { status: 'idle' }, new FormData()),
@@ -1052,6 +1090,7 @@ test('AC3 and AC4: actions.ts is a server module with exactly two actions, the s
     assert.match(source, new RegExp(`\\b${name}\\b`), name);
   assert.match(source, /encodeURIComponent\(/);
   assert.deepEqual(valueImports(source, /api-client$/), [
+    'getPlacementQuestions',
     'startPlacementAttempt',
     'submitPlacementAnswers',
   ]);
@@ -1091,7 +1130,7 @@ test('AC2: the page reads params and searchParams first, returns early before an
   const body = page.slice(page.search(/export default async function/));
   assert.match(body, /^export default async function Placement\(/);
   const firstCall = body.search(
-    /\bget(?:Roadmap|SavedPreferences|PlacementAttempt|PlacementQuestions)\(/,
+    /\bget(?:Roadmap|SavedPreferences|PlacementAttempt)\(/,
   );
   assert.ok(firstCall > 0, 'the page loads data');
   const stageCheck = body.search(/placementStageKeySchema\.safeParse\(/);
@@ -1103,8 +1142,11 @@ test('AC2: the page reads params and searchParams first, returns early before an
   const scope = body.search(/scope\s*===\s*null|!scope\b/);
   assert.ok(scope >= 0 && scope < out, 'the scope check leads to signed out');
   assert.match(body, /placementAttemptIdSchema\.safeParse\(/);
-  for (const call of ['getPlacementAttempt(', 'getPlacementQuestions('])
-    assert.equal(body.split(call).length - 1, 1, `${call} once`);
+  assert.equal(body.split('getPlacementAttempt(').length - 1, 1, 'one read');
+  // Leaving a test closes it: the page never reads an open test's questions,
+  // and an attempt that was not submitted shows the conditions.
+  assert.doesNotMatch(page, /getPlacementQuestions/);
+  assert.match(body, /attempt\.data\.submittedAt === null\) return test;/);
   const all = [...body.matchAll(/await Promise\.all\(\[([\s\S]*?)\]\)/g)].find(
     (m) => m[1]!.includes('getPlacementAttempt('),
   );
@@ -1113,7 +1155,6 @@ test('AC2: the page reads params and searchParams first, returns early before an
     /getRoadmap\(\)/,
     /getSavedPreferences\(\)/,
     /getPlacementAttempt\(\w+\)/,
-    /getPlacementQuestions\(\w+\)/,
   ])
     assert.match(all[1]!, call);
   assert.match(body, /\.key\s*===\s*stageKey|stageKey\s*===\s*\w+\.key/);
@@ -1123,7 +1164,6 @@ test('AC2: the page reads params and searchParams first, returns early before an
   );
   assert.deepEqual(valueImports(page, /api-client$/), [
     'getPlacementAttempt',
-    'getPlacementQuestions',
     'getRoadmap',
     'getSavedPreferences',
   ]);
@@ -1140,8 +1180,8 @@ test('AC2: the page reads params and searchParams first, returns early before an
     'actions',
   ])
     assert.match(tag, new RegExp(`\\b${prop}=\\{`), prop);
-  assert.match(tag, /start:\s*startAttempt/);
-  assert.match(tag, /submit:\s*submitAnswers/);
+  assert.match(page, /start:\s*startAttempt/);
+  assert.match(page, /submit:\s*submitAnswers/);
 });
 
 test('AC8: the loading state keeps the page section, the fallback h1 and a still status line', () => {
@@ -1470,7 +1510,7 @@ const policy = {
     'Practical part: tasks that a person reviews against set criteria, when this stage has them. Nothing you write is run. You wait for that review before the final result is decided.',
     'The pass marks are shown when the attempt starts, as the server sets them.',
     'The server sets no time limit for this test, so no timer is shown.',
-    'An open attempt is resumed, not restarted, but answers are not saved until you submit.',
+    'Each start draws its own questions. If you leave or reload the page before you submit, your answers are lost and the next start gives a different test, at most three times a day.',
     'After a result is recorded as not passed, a new attempt opens after a waiting time the server sets.',
   ],
   ar: [
@@ -1478,7 +1518,7 @@ const policy = {
     'الجزء العملي: مهام يراجعها شخص وفق معايير محددة، إن كانت لهذه المرحلة مهام عملية. لا يُشغَّل أي شيء تكتبه. تنتظر هذه المراجعة قبل أن تُحسم النتيجة النهائية.',
     'حدود النجاح تظهر عند بدء المحاولة، كما يحددها الخادم.',
     'لا يفرض الخادم مدة لهذا الاختبار، لذلك لا يظهر مؤقت.',
-    'المحاولة المفتوحة تُستأنف ولا تُعاد من البداية، لكن الإجابات لا تُحفظ قبل التسليم.',
+    'كل بدء يسحب أسئلة خاصة به. إن غادرت الصفحة أو أعدت تحميلها قبل التسليم تضيع إجاباتك، ويعطيك البدء التالي اختبارًا مختلفًا، بحد أقصى ثلاث مرات في اليوم.',
     'بعد تسجيل نتيجة غير ناجحة، تُفتح محاولة جديدة بعد مدة انتظار يحددها الخادم.',
   ],
 };
@@ -1521,8 +1561,8 @@ test('AC11: the intro shows the policy card with exactly the six items and no th
 
 test('AC12: the start button opens a confirm dialog; the dialog copy and the pending rules are in the client form', async () => {
   for (const [locale, label, dialogTitle, close] of [
-    ['en', 'Start or resume the test', 'Start the placement test?', 'Close'],
-    ['ar', 'ابدأ الاختبار أو تابعه', 'بدء اختبار تحديد المستوى؟', 'إغلاق'],
+    ['en', 'Start the test', 'Start the placement test?', 'Close'],
+    ['ar', 'ابدأ الاختبار', 'بدء اختبار تحديد المستوى؟', 'إغلاق'],
   ] as const) {
     const html = await render({ locale });
     const policyCard = card(
@@ -1568,8 +1608,8 @@ test('AC12: the start button opens a confirm dialog; the dialog copy and the pen
     readIf(`${DIR}placement-view.tsx`),
   ].join('\n');
   for (const line of [
-    'If you have an open attempt for this stage it is resumed; otherwise a new attempt starts.',
-    'إن كانت لديك محاولة مفتوحة لهذه المرحلة فستُستأنف، وإلا تبدأ محاولة جديدة.',
+    'Stay on the page until you submit: leaving or reloading it closes this test, and the next start gives different questions. You can start at most three times a day.',
+    'ابقَ في الصفحة حتى تسلّم: مغادرتها أو إعادة تحميلها تغلق هذا الاختبار، ويعطيك البدء التالي أسئلة مختلفة. يمكنك البدء ثلاث مرات على الأكثر في اليوم.',
     'After you submit your theory answers, the result stays pending while a person reviews the practical part. You cannot start another attempt for this stage until that review is done.',
     'بعد تسليم إجاباتك النظرية تبقى النتيجة معلّقة إلى أن يراجع شخص الجزء العملي، ولا يمكنك بدء محاولة أخرى لهذه المرحلة قبل انتهاء المراجعة.',
     'Start the test',
@@ -1598,8 +1638,8 @@ const startLines = {
     'انتهت جلستك. سجّل الدخول ثم أعد المحاولة.',
   ],
   unavailable: [
-    'Could not reach the service. Try again; if an attempt was started, it is resumed.',
-    'تعذّر الوصول إلى الخدمة. حاول مرة أخرى؛ إن كانت محاولة قد بدأت فستُستأنف.',
+    'Could not reach the service. Wait a minute, then try again.',
+    'تعذّر الوصول إلى الخدمة. انتظر دقيقة ثم حاول مرة أخرى.',
   ],
   failed: ['Something went wrong. Try again.', 'حدث خطأ ما. حاول مرة أخرى.'],
 } as const;
@@ -1804,12 +1844,12 @@ test('AC15: the answers card lists each question with its h3, prompt as text and
     [
       'en',
       'Theory questions',
-      'Answers are not saved until you submit. If you leave the page they are lost.',
+      'Answers are not saved until you submit. If you leave or reload the page they are lost and the questions change.',
     ],
     [
       'ar',
       'الأسئلة النظرية',
-      'الإجابات لا تُحفظ قبل التسليم. إن غادرت الصفحة تضيع.',
+      'الإجابات لا تُحفظ قبل التسليم. إن غادرت الصفحة أو أعدت تحميلها تضيع وتتغير الأسئلة.',
     ],
   ] as const) {
     const html = await render({ locale, state: open() });
@@ -2032,8 +2072,8 @@ const submitLines = {
     'تعذّر إرسال بعض الإجابات. راجعها ثم أعد التسليم.',
   ],
   notFound: [
-    'This attempt was not found. Your answers were not saved.',
-    'لم يُعثر على هذه المحاولة. لم تُحفظ إجاباتك.',
+    'This test is no longer open: it was started again on another page. Your answers were not saved.',
+    'هذا الاختبار لم يعد مفتوحًا: بدأته من جديد في صفحة أخرى. لم تُحفظ إجاباتك.',
   ],
   rateLimited: [
     'Too many tries for now. Wait a little, then submit again. Your answers are still here.',
@@ -2472,6 +2512,28 @@ test('AC24: no XP, timer, duration, weights, grader, PRD or raw code text, and n
 
 // --- AC 25: boundaries ---------------------------------------------------------
 
+test('an open test lives in the page only: the conditions first, no stored copy, and a page shown again after leaving starts over', async () => {
+  const Test = await exported<React.FC<Record<string, unknown>>>(
+    `${DIR}placement-test`,
+    'PlacementTest',
+  );
+  const html = wrap(
+    createElement(Test, {
+      locale: 'en',
+      stageKey: 'html',
+      stageTitle: 'HTML',
+      timeZone: null,
+      actions: { start: async () => ({ status: 'idle' }) },
+    }),
+  );
+  assert.ok(hasClass(html, 'placement-policy'));
+  assert.ok(!hasClass(html, 'placement-answers'));
+  const source = readIf(`${DIR}placement-test.tsx`);
+  assert.match(source, /'beforeunload'/);
+  assert.match(source, /event\.persisted\) setTest\(null\)/);
+  assert.doesNotMatch(source, /history\.|searchParams|router/);
+});
+
 test('AC25: client markers, no fetch or code-running APIs and the exact api-client imports in app/placement', () => {
   const dir = new URL(DIR, import.meta.url);
   assert.ok(existsSync(dir), 'app/placement/[stage] exists');
@@ -2482,6 +2544,7 @@ test('AC25: client markers, no fetch or code-running APIs and the exact api-clie
     'loading.tsx',
     'page.tsx',
     'placement-copy.ts',
+    'placement-test.tsx',
     'placement-view.tsx',
     'start-form.tsx',
   ])
@@ -2491,7 +2554,9 @@ test('AC25: client markers, no fetch or code-running APIs and the exact api-clie
     const client = /^'use client';/.test(source);
     assert.equal(
       client,
-      ['start-form.tsx', 'answers-form.tsx'].includes(name),
+      ['start-form.tsx', 'answers-form.tsx', 'placement-test.tsx'].includes(
+        name,
+      ),
       `${name}: 'use client'`,
     );
     for (const banned of [

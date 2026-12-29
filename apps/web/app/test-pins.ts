@@ -97,8 +97,9 @@ export const fileText = {
   './admin/roles/actions.ts':
     '091300acb1ec0202e27342277b684da42d93623cf8ad01d6b5343a39a567d2dd',
   // re-taken for 183d: contentAdminRequest tells unavailable from failed
+  // re-taken for #41: the start comment of the placement draw
   './api-client.ts':
-    'c0ab507956c5b95da7a1bf7065698fdab25c44b0189d21b6b420650533104321',
+    '37cae5c450171b9624e4441c87a373b51302804855886f7a07c073d4294d7a37',
   './api-preferences.ts':
     '5407e12530ceb8300bfcbc7077c9919886794446d4331939f3f6a223257e043a',
   './certificate/actions.ts':
@@ -180,8 +181,9 @@ export const fileBytes = {
   './achievements/loading.tsx':
     '124831b460e2ab6fb5511741a297f177774af140cfacf5e43a2affcfaa3d097e',
   // re-taken for 183d: contentAdminRequest tells unavailable from failed
+  // re-taken for #41: the start comment of the placement draw
   './api-client.ts':
-    'c0ab507956c5b95da7a1bf7065698fdab25c44b0189d21b6b420650533104321',
+    '37cae5c450171b9624e4441c87a373b51302804855886f7a07c073d4294d7a37',
   './api-preferences.ts':
     '5407e12530ceb8300bfcbc7077c9919886794446d4331939f3f6a223257e043a',
   './api-reachability.ts':
@@ -554,8 +556,9 @@ export const pagesWake = {
     // re-taken for #41: the JavaScript exercises
     // re-taken for #41: the React exercises
     // re-taken for #41: the placement choices, link and unlock
+    // re-taken for #41: the placement draw
     '../../../packages/':
-      '3351088251d610ebe8c11535fd098f0511067f6cba33891b12e17b17ffa39519',
+      '76e226d9eddf61c96e6aa53401d9c93f5381cb7284296619b6e242ea009a0516',
     '../../../supabase/':
       '4bcc8e6cb20c752fa28e514617aac75b35f1084f64650eeb07d6c9c6b3c155c2',
     // apps/api/ re-taken for #112 112a + 112b (security hooks, log safety,
@@ -578,7 +581,7 @@ export const pagesWake = {
     // re-taken for #41 (the CSS on-platform exercises)
     // re-taken for #41: the JavaScript exercises
     '../../api/':
-      '9487edfe2c07a8e1dbc20b1b6a8499571aa5cfb3ac066ee72250cf38e0bb387f',
+      '8d4f4cb9e32756c1f8c715ab84c1b167f6c97cbd078b23a31aa671125e1ca17e',
     './dashboard/':
       '9a27a2ae201c54854e3af981780b245bd3fbc9d536e726c57dccbc8b3bfa4c87',
     // re-taken for 0044 (submission count labels)
@@ -615,7 +618,8 @@ export const pagesWake = {
   // re-taken for #41: the JavaScript exercises
   // re-taken for #41: the React exercises
   // re-taken for #41: the placement choices, link and unlock
-  webTree: 'acc5898c59335d0ab021b20a334681a071a35dde48cabaaf4de8f65b6f1312d3',
+  // re-taken for #41: the placement draw
+  webTree: 'a757e5fba19bed1100f54de132526e0c6da8ccbcdbe861e20b7e7ff653fac425',
 } as const;
 
 /** planner-view.test.ts */

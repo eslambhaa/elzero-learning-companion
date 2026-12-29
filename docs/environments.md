@@ -1327,3 +1327,45 @@ alter table public.assignment_submissions
 delete from drizzle.__drizzle_migrations where created_at = 1767484800000;
 commit;
 ```
+
+### Placement draw migration
+
+Migration `0045_placement_draw` (random placement questions, #41, owner request 2026-12-29) follows `0044_code_submissions` (journal index 45, `when` 1767571200000), after 0035 to 0044. If main moves, renumber it. It does these things and nothing else:
+
+- `placement_attempts_private.attempt_questions` (new): the frozen questions of each attempt, with the prompt as shown and the expected answer after the shuffle. Existing attempts are backfilled with every pinned question, unshuffled, which is what they were shown.
+- `placement_attempts_private.attempt_draws` (new): when the questions of a drawn attempt were first given, and when a restart closed it. Both tables have forced RLS with an owner policy, no client grant, and go with their attempt (`on delete cascade`).
+- `shuffle_choices(text, text)` and the trigger function `draw_questions()` with the trigger `placement_attempts_draw` (new): executable by no client role.
+- `start_attempt` (0019), `get_questions` and `submit_attempt` (0014), `practical_questions`, `submit_practical` and `practical_detail` (0040) are replaced with `create or replace`: same signature, owner, ACL, `security definer` and empty search path. They read the attempt's own questions; a restart closes an open drawn attempt and draws again, at most 3 times in 24 hours.
+
+It loads no question. An assessment without `draw` in its skill scope behaves as before. The migration runs in one transaction. It goes to the owner for review before merge; **it is not applied until the owner's final approval**, and the team never applies it.
+
+Deploy window: merge, wait until both Render (API) and Vercel (web) show the new deploy live, apply 0045, then load the reviewed questions. The new web and API work before 0045 is applied (an open attempt is then resumed with the same questions, and there is no draw), so nothing breaks in between. Load no assessment with a `draw` before 0045: the old functions would give the whole pool.
+
+Owner steps: the same command as for 0044 above, then `verify:staging`, then these checks:
+
+```sql
+select c.relname, c.relrowsecurity, c.relforcerowsecurity
+from pg_class c where c.oid in ('placement_attempts_private.attempt_questions'::regclass,
+  'placement_attempts_private.attempt_draws'::regclass);
+
+select r.role, has_table_privilege(r.role,
+  'placement_attempts_private.attempt_questions', 'SELECT') as can_read
+from (values ('anon'), ('authenticated'), ('service_role'), ('elzero_api')) as r(role);
+```
+
+The first returns `true`, `true` twice, the second `false` four times. `pnpm --filter @elzero/database test` runs the fixture checks (`src/placement-draw.test.ts`).
+
+To reverse it, first withdraw every assessment that has a `draw`, then run this from the owner connection, with the six old function bodies pasted over their lines (left in place, they are a syntax error and nothing changes) as `create or replace function`: `start_attempt` from `0019_placement_pass_rule.sql`, `get_questions` and `submit_attempt` from `0014_placement_attempts.sql`, and the three practical ones from `0040_placement_practical.sql`. It deletes the stored draws, so an attempt that is still open or waiting for its review must be finished first:
+
+```sql
+begin;
+paste here: start_attempt of 0019_placement_pass_rule.sql
+paste here: get_questions and submit_attempt of 0014_placement_attempts.sql
+paste here: practical_questions, submit_practical and practical_detail of 0040_placement_practical.sql
+drop trigger placement_attempts_draw on public.placement_attempts;
+drop function placement_attempts_private.draw_questions();
+drop function placement_attempts_private.shuffle_choices(text, text);
+drop table placement_attempts_private.attempt_draws, placement_attempts_private.attempt_questions;
+delete from drizzle.__drizzle_migrations where created_at = 1767571200000;
+commit;
+```

@@ -932,10 +932,7 @@ test('P11: the page reads the practical part in its one Promise.all and binds th
     1,
     'one practical read',
   );
-  assert.match(
-    page,
-    /kind: 'attempt', attemptId, attempt, questions, practical \}/,
-  );
+  assert.match(page, /kind: 'attempt', attemptId, attempt, practical \}/);
   assert.match(page, /submitPractical: submitPracticalAction/);
   assert.match(
     read(`${DIR}practical-read.ts`),

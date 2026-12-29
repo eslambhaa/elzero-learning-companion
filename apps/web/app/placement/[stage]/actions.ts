@@ -9,18 +9,22 @@ import {
   placementSubmitSchema,
 } from '@elzero/shared';
 import {
+  getPlacementQuestions,
   startPlacementAttempt,
   submitPlacementAnswers,
 } from '../../api-client';
+import { readPractical } from '../../_placement-practical/practical-read';
 import type { StartState, SubmitState } from './placement-copy';
 
 // The placement page's two writes (#83b). The view binds the route's stage
 // key (and attempt id); the API checks the learner and the attempt again.
 //
 // Neither route takes an idempotency key, so a retry after an unknown
-// outcome relies on the API: repeating a start resumes the learner's open
-// attempt (never two open attempts), and repeating a submit that was already
-// stored answers 409, which redirects to the stored result like a success.
+// outcome relies on the API. Repeating a start resumes an attempt whose
+// questions were never given; once they were, it closes that attempt and
+// draws new questions, at most 3 times in 24 hours (never two open attempts).
+// Repeating a submit that was already stored answers 409, which redirects to
+// the stored result like a success.
 
 const attemptPath = (stageKey: string, attemptId: string) =>
   `/placement/${encodeURIComponent(stageKey)}?attempt=${encodeURIComponent(attemptId)}`;
@@ -40,7 +44,30 @@ export async function startAttempt(stageKey: unknown): Promise<StartState> {
     };
   if (result.data.stageKey !== key.data)
     return { status: 'error', error: 'failed', retryEligibleAt: null };
-  redirect(attemptPath(key.data, result.data.id));
+  // The questions go to the open page only: an address would show them again.
+  const [questions, practical] = await Promise.all([
+    getPlacementQuestions(result.data.id),
+    readPractical(result.data.id),
+  ]);
+  if (!questions.ok)
+    return { status: 'error', error: questions.error, retryEligibleAt: null };
+  return {
+    status: 'started',
+    attempt: result.data,
+    questions: questions.data.questions,
+    practical: practical.ok
+      ? {
+          ok: true,
+          data: {
+            ...practical.data,
+            questions: practical.data.questions.map((question) => ({
+              ...question,
+              prompt: '',
+            })),
+          },
+        }
+      : practical,
+  };
 }
 
 export async function submitAnswers(
