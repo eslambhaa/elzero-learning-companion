@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
 // The project screen itself in a browser, without the app around it: the
@@ -81,10 +82,61 @@ const brief = `(files:${names.join()})\nA site for a harbour\nThe client: a smal
 const pageIn = (page: Page) =>
   page.frameLocator('.project-preview iframe').frameLocator('iframe');
 
+// Nothing runs out of the page, no words are cut, nothing to press is small,
+// the editor and the preview don't overlap, and both themes pass axe.
+async function looksRight(page: Page, width: number) {
+  expect(
+    await page.evaluate(() => {
+      const wrong: string[] = [];
+      if (document.documentElement.scrollWidth > innerWidth)
+        wrong.push('the page is wider than the window');
+      const shown = (at: string) =>
+        [...document.querySelectorAll<HTMLElement>(at)].filter(
+          (el) => el.offsetParent,
+        );
+      for (const el of shown('button, select, summary, [role=tab]')) {
+        const box = el.getBoundingClientRect();
+        const name = el.textContent.trim().slice(0, 40);
+        if (box.height < 43.5) wrong.push(`${name}: ${box.height}px high`);
+        if (el.scrollWidth > el.clientWidth + 1) wrong.push(`${name}: cut`);
+        if (box.left < 0 || box.right > innerWidth)
+          wrong.push(`${name}: outside the window`);
+      }
+      const editor = document.querySelector('.project-files');
+      const preview = document.querySelector('.project-preview');
+      if (editor && preview) {
+        const a = editor.getBoundingClientRect();
+        const b = preview.getBoundingClientRect();
+        if (a.bottom > b.top + 1 && b.bottom > a.top + 1)
+          if (a.right > b.left + 1 && b.right > a.left + 1)
+            wrong.push('the preview covers the editor');
+        if (a.height < 200 || b.height < 200) wrong.push('no room to work');
+      }
+      return wrong;
+    }),
+    `at ${width}px`,
+  ).toEqual([]);
+  for (const theme of ['light', 'dark']) {
+    await page.evaluate((name) => {
+      document.documentElement.dataset.theme = name;
+    }, theme);
+    const { violations } = await new AxeBuilder({ page })
+      .include('#root')
+      .exclude('iframe')
+      .analyze();
+    expect(
+      violations.map(
+        (v) => `${v.id}: ${v.nodes.map((n) => n.html.slice(0, 120)).join()}`,
+      ),
+      `${theme} at ${width}px`,
+    ).toEqual([]);
+  }
+}
+
 for (const locale of ['en', 'ar'] as const)
   test(`${locale}: the learner writes the files and walks through the pages`, async ({
     page,
-  }, info) => {
+  }) => {
     await open(page, locale);
     await page.evaluate((text) => {
       Object.assign(window, { brief: text });
@@ -135,20 +187,9 @@ for (const locale of ['en', 'ar'] as const)
     await expect(tab('style.css')).toBeFocused();
     await page.locator('.project-widths button').nth(0).click();
     await expect(pageIn(page).locator('h1')).toBeVisible();
-    await info.attach(`learner-${locale}`, {
-      body: await page.screenshot({
-        fullPage: true,
-        path: info.outputPath(`learner-${locale}.png`),
-      }),
-    });
+    await looksRight(page, 1280);
     await page.setViewportSize({ width: 375, height: 800 });
-    expect(
-      await page.evaluate(() => document.documentElement.scrollWidth),
-    ).toBeLessThanOrEqual(375);
-    await page.screenshot({
-      fullPage: true,
-      path: info.outputPath(`learner-${locale}-phone.png`),
-    });
+    await looksRight(page, 375);
   });
 
 const rubric = [
@@ -184,7 +225,7 @@ const found = (page: Page) =>
 
 test('the reviewer sees the files, the pages and what the site found', async ({
   page,
-}, info) => {
+}) => {
   await open(page, 'en');
   await review(page, answer, rubric);
   await expect
@@ -197,10 +238,9 @@ test('the reviewer sees the files, the pages and what the site found', async ({
     'h1 { color: rgb(0, 128, 0) }',
   );
   await expect(page.locator('body > div')).toHaveCount(1);
-  await page.screenshot({
-    fullPage: true,
-    path: info.outputPath('reviewer.png'),
-  });
+  await looksRight(page, 1280);
+  await page.setViewportSize({ width: 375, height: 800 });
+  await looksRight(page, 375);
 });
 
 test('a project with a script runs for the reviewer only after the button', async ({
