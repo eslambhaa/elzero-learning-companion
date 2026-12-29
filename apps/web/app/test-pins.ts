@@ -628,7 +628,8 @@ export const pagesWake = {
   // re-taken for #41: the placement test in English
   // re-taken for the exercise wording review
   // re-taken for #41: the CSS placement test and its pictures
-  webTree: '555ee2f14687d651f66bf2eb84684d77edc4eb40e4899679389ad8dbfd4d9053',
+  // re-taken for #41: the JavaScript placement test (stage-catalog.ts)
+  webTree: 'd5b3005ec78f921db93e318568eadc2502e19f8b7b738c927cf4106ddf7c2b90',
 } as const;
 
 /** planner-view.test.ts */
