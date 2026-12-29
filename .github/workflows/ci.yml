@@ -39,7 +39,7 @@ jobs:
           node-version: 24.24.0
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @elzero/shared build
+      - run: pnpm --filter @elzero/shared --filter @elzero/ui build
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm exec playwright test -c playwright.exercises.config.ts
       - if: always()
