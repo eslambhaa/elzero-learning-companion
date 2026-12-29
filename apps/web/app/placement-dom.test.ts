@@ -289,3 +289,52 @@ test('code between backticks is shown as code, left to right, and never as marku
   );
   await leave();
 });
+
+// Example shapes for these tests only: no question of the private bank.
+const example =
+  '100x60;r 10 10 30 20 4 #ff0000;l 50 10 40 20 0 90 #ffffff #000000;t 10 50 12 700 #000000 24 Hi';
+
+test('#41: a picture in a question or a choice is drawn, named by its words, and never as markup', async () => {
+  const PromptText = await load(
+    './_placement-practical/practical-blocks',
+    'PromptText',
+  );
+  const { at, leave } = await mount(
+    h(PromptText, {
+      text: `Before, and \`after\`:\n![A red box](pic:${example})\n![<b>Two</b> boxes](pic:${example})\nWhat changed?`,
+    }),
+  );
+  const pictures = [...at.querySelectorAll('svg')];
+  assert.deepEqual(
+    pictures.map((svg) => [
+      svg.getAttribute('role'),
+      svg.getAttribute('aria-label'),
+      svg.getAttribute('direction'),
+    ]),
+    [
+      ['img', 'A red box', 'ltr'],
+      ['img', '<b>Two</b> boxes', 'ltr'],
+    ],
+  );
+  assert.equal(at.querySelectorAll('b').length, 0);
+  assert.equal(at.querySelectorAll('code').length, 1);
+  assert.doesNotMatch(at.textContent!, /pic:|\]\(/);
+  // Two pictures on one page never share a gradient.
+  const ids = [...at.querySelectorAll('[id]')].map((node) => node.id);
+  assert.equal(ids.length, 2);
+  assert.equal(new Set(ids).size, 2);
+  await leave();
+});
+
+test('#41: a picture that cannot be read shows its words', async () => {
+  const PromptText = await load(
+    './_placement-practical/practical-blocks',
+    'PromptText',
+  );
+  const { at, leave } = await mount(
+    h(PromptText, { text: '![A red box](pic:100x60;r 10 10 30)' }),
+  );
+  assert.equal(at.querySelectorAll('svg').length, 0);
+  assert.equal(at.textContent, 'A red box');
+  await leave();
+});

@@ -19,6 +19,12 @@ every course and to the placement test.
 6. Wording never changes what the exercise asks. Criterion ids, checks,
    starters and solutions are not part of the wording.
 
+## Pictures in a placement question
+
+The words of a picture are read by a screen reader. Say what is seen (which box
+is where, which colour is on which side), in both languages, and never name the
+CSS that made it: that would give the answer.
+
 ## Grammar of an English term in Arabic text
 
 - Definite: "الـ" and a space before the term: «الـ element»، «الـ class».

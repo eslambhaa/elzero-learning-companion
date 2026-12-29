@@ -242,6 +242,7 @@ export const fileBytes = {
   // re-taken for #40 40c (the accessibility section, last), again for its
   // phone scroll padding below the sticky top bar (2.4.11, Shift+Tab)
   // re-taken for #41: the placement choices, link and unlock
+  // re-taken for #41: the pictures of the placement questions
   './styles.css':
     '73ebab7cfd88b710b176941c3bc2fe86c1ceb226caa3983e9514f143b09512ab',
   './supabase-server.ts':
@@ -462,6 +463,7 @@ export const pagesWake = {
   // re-taken for #117 117b after merging #204: the 117b section sits above it
   // re-taken for #41 41b (check and review results)
   // re-taken for #41: the placement choices, link and unlock
+  // re-taken for #41: the pictures of the placement questions
   stylesBefore183c:
     'dfb589e86df897f74768b46c4fc9bf9e439a191db8ed2aa68c61b9dfacce74f0',
   /** gateShape(): the page source before and after its waking gate */
@@ -624,6 +626,7 @@ export const pagesWake = {
   // re-taken for #41: the placement draw
   // re-taken for #41: the placement test in English
   // re-taken for the exercise wording review
+  // re-taken for #41: the CSS placement test and its pictures
   webTree: '598b908148da0ba15eb3c3df949bd0db8d49fc7743fdbe1cb0a04109df2d5030',
 } as const;
 
