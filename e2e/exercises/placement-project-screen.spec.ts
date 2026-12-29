@@ -96,7 +96,7 @@ for (const locale of ['en', 'ar'] as const)
       '3',
     );
     const tab = (name: string) => page.getByRole('tab', { name });
-    const field = (name: string) => page.getByLabel(name, { exact: true });
+    const field = (name: string) => page.getByRole('textbox', { name });
     await field('index.html').fill(home);
     await tab('style.css').click();
     await field('style.css').fill('h1 { color: rgb(0, 128, 0) }');

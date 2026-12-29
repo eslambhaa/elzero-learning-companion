@@ -295,7 +295,11 @@ const wrong: [string, string | RegExp, string][] = [
   ['fields', '#ask :focus { outline: 2px solid teal }', ''],
   ['fields', 'grid-row: 1; width: 100%', 'grid-row: 1; width: 50%'],
   ['stripes', 'tr:nth-child(even) { background: #eee }', ''],
-  ['footer', 'list-style: none', ''],
+  [
+    'footer',
+    'list-style: none } footer li { display: inline-block',
+    '} footer li { float: left',
+  ],
   ['footer', 'display: inline-block', ''],
   ['sideways', '#map img { width: 100% }', '#map img { width: 500px }'],
 ];
