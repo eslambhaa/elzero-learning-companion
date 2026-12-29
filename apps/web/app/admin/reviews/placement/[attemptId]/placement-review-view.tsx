@@ -10,6 +10,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useId, useRef, useState, useTransition } from 'react';
 import type { ReviewError } from '../../../../api-client';
+import { PromptText } from '../../../../_placement-practical/practical-blocks';
 import { inLanguage } from '../../../../_placement-practical/practical-copy';
 import type { Locale } from '../../../../preferences';
 import { adminPlacementReviewsCopy } from '../../../placement-reviews-copy';
@@ -338,7 +339,7 @@ export function PlacementReviewView({
                 lang={shown.lang}
                 dir={shown.dir}
               >
-                {shown.text}
+                <PromptText text={shown.text} />
               </p>
               <h3 id={answerLabelId}>{r.answerLabel}</h3>
               <p className="hint">{r.answerHint}</p>
@@ -390,7 +391,7 @@ export function PlacementReviewView({
                           lang={line.lang}
                           dir={line.dir}
                         >
-                          {line.text}
+                          <PromptText text={line.text} />
                         </label>
                       </div>
                     );

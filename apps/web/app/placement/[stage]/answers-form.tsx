@@ -9,6 +9,7 @@ import {
   questionCount,
   type SubmitState,
 } from './placement-copy';
+import { PromptText } from '../../_placement-practical/practical-blocks';
 import { inLanguage } from '../../_placement-practical/practical-copy';
 import { settle } from './settle-action';
 
@@ -167,7 +168,7 @@ export function AnswersForm({
                       lang={shown.lang}
                       dir={shown.dir}
                     >
-                      {split ? split.question : shown.text}
+                      <PromptText text={split ? split.question : shown.text} />
                     </p>
                     {split ? (
                       <div
@@ -184,7 +185,9 @@ export function AnswersForm({
                               value={letter}
                               defaultChecked={saved === letter}
                             />
-                            <span dir="auto">{text}</span>
+                            <span dir={shown.dir}>
+                              <PromptText text={text} />
+                            </span>
                           </label>
                         ))}
                       </div>

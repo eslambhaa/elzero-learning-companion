@@ -80,3 +80,30 @@ export function PracticalLoadFailed({ locale }: { locale: Locale }) {
     </div>
   );
 }
+
+/** A placement text: what stands between backticks is code, always left to
+ *  right, so a tag reads correctly inside an Arabic sentence. Code of more
+ *  than one line is a block of its own. Everything stays text, never markup. */
+export function PromptText({ text }: { text: string }) {
+  return (
+    <>
+      {text.split(/\n?(`[^`]*\n[^`]*`)\n?|(`[^`\n]+`)/).map((part, i) => {
+        if (!part) return null;
+        if (i % 3 === 0) return part;
+        return (
+          <code
+            key={i}
+            dir="ltr"
+            className={
+              i % 3 === 1
+                ? 'placement-code placement-code-block'
+                : 'placement-code'
+            }
+          >
+            {part.slice(1, -1)}
+          </code>
+        );
+      })}
+    </>
+  );
+}

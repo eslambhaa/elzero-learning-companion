@@ -14,7 +14,7 @@ import {
 } from '@elzero/shared';
 import { browserStorage } from '../code-editor';
 import type { Locale } from '../preferences';
-import { PracticalWaiting } from './practical-blocks';
+import { PracticalWaiting, PromptText } from './practical-blocks';
 import {
   countNumber,
   inLanguage,
@@ -167,7 +167,7 @@ export function PracticalForm({
                     lang={shown.lang}
                     dir={shown.dir}
                   >
-                    {shown.text}
+                    <PromptText text={shown.text} />
                   </p>
                   <label
                     className="placement-practical-label"

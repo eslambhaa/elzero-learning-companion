@@ -243,7 +243,7 @@ export const fileBytes = {
   // phone scroll padding below the sticky top bar (2.4.11, Shift+Tab)
   // re-taken for #41: the placement choices, link and unlock
   './styles.css':
-    'd0ca8adcf622f79d9eb392d36dbf9b14ca2bcd415c015ed5c5720bbcc9582d57',
+    '73ebab7cfd88b710b176941c3bc2fe86c1ceb226caa3983e9514f143b09512ab',
   './supabase-server.ts':
     '058c15ee4d8fb0dd2a24364b4af7178872bf320b16481a479694a194193b151a',
   './track-cards.tsx':
@@ -463,7 +463,7 @@ export const pagesWake = {
   // re-taken for #41 41b (check and review results)
   // re-taken for #41: the placement choices, link and unlock
   stylesBefore183c:
-    '4623241fa812ed9816480ef5ff263b5189171d25106ad6def0a86240e6543e57',
+    'dfb589e86df897f74768b46c4fc9bf9e439a191db8ed2aa68c61b9dfacce74f0',
   /** gateShape(): the page source before and after its waking gate */
   gate: {
     achievements: {
@@ -622,7 +622,7 @@ export const pagesWake = {
   // re-taken for #41: the placement choices, link and unlock
   // re-taken for #41: the placement draw
   // re-taken for #41: the placement test in English
-  webTree: '504607a2b9acbe30928ed91cf99ac1fb63e54f8ee1cd4733823efb48f7817846',
+  webTree: 'f9d29f7b8e24aa906176417ecf7e3377e1d6213610537f4e67f770b7f9b907d3',
 } as const;
 
 /** planner-view.test.ts */
@@ -678,7 +678,7 @@ export const profileWake = {
     // re-taken for 0044 (code submissions)
     // re-taken for #41: the placement test in English
     './admin/':
-      'c358aaa35ffeb470be38dccb876b5b47522ad2ee911b35d696e3ada64c8ce05b',
+      '720c2e6f27de9015136fd50acbce9083836f7c96a029cb90a5d9d5d92951194d',
     // re-taken for #40 40c (learn/[lesson]/layout.tsx, the page title)
     './learn/':
       '757477080fb3b36d655c476240faf029bb6b1b8d86da869a4d42d612e03b5c17',

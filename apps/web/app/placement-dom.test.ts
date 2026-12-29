@@ -260,3 +260,32 @@ test('the practical tasks follow the language too, and the typed text stays', as
   await leave();
   store.clear();
 });
+
+test('code between backticks is shown as code, left to right, and never as markup', async () => {
+  const PromptText = await load(
+    './_placement-practical/practical-blocks',
+    'PromptText',
+  );
+  const { at, leave } = await mount(
+    h(PromptText, {
+      text: 'في `<h2 id="a">` نص.\n`<ul>\n  <li>x</li>\n</ul>`\nو ` وحدها',
+    }),
+  );
+  const codes = [...at.querySelectorAll('code')];
+  assert.deepEqual(
+    codes.map((code) => code.textContent),
+    ['<h2 id="a">', '<ul>\n  <li>x</li>\n</ul>'],
+  );
+  assert.ok(codes.every((code) => code.getAttribute('dir') === 'ltr'));
+  assert.deepEqual(
+    codes.map((code) => code.className.includes('placement-code-block')),
+    [false, true],
+  );
+  assert.equal(at.querySelectorAll('h2, ul, li').length, 0);
+  // The line breaks around a block belong to the block; a lone backtick stays.
+  assert.equal(
+    at.textContent,
+    'في <h2 id="a"> نص.<ul>\n  <li>x</li>\n</ul>و ` وحدها',
+  );
+  await leave();
+});
