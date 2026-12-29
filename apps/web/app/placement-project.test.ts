@@ -193,6 +193,13 @@ test('checks of one page and width share a frame, a play has its own, and no ans
         { kind: 'count', at: 'video', min: 1 },
         { kind: 'play', do: [], then: [] },
       ],
+      // The same actions before two checks: one more frame, not two.
+      f: ['ul', 'ol'].map((at) => ({
+        kind: 'visible',
+        at,
+        width: 375,
+        after: [{ click: 'button' }],
+      })),
       none: [],
     },
     good,
@@ -207,6 +214,7 @@ test('checks of one page and width share a frame, a play has its own, and no ans
     c: 'unknown',
     d: 'unknown',
     e: 'missed',
+    f: 'met',
     none: 'unknown',
   });
   assert.deepEqual(
@@ -218,6 +226,7 @@ test('checks of one page and width share a frame, a play has its own, and no ans
       ['index.html', 1200, 1],
       ['index.html', 1200, 1],
       ['index.html', 1200, 1],
+      ['index.html', 375, 2],
     ],
   );
 });

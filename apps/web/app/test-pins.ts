@@ -632,7 +632,7 @@ export const pagesWake = {
   // re-taken for the exercise wording review
   // re-taken for #41: the CSS placement test and its pictures
   // re-taken for #41: the placement projects
-  webTree: 'c5600e603d19454cc01f9aa84ba86a2b820782496201cf00a73aa7da828bc2d6',
+  webTree: 'b48792cf5acc555008eab79706db6213ad52141b146e1315751ab2d01361747e',
 } as const;
 
 /** planner-view.test.ts */

@@ -220,13 +220,15 @@ export async function checkProject(
       return page;
     },
   };
-  // Checks of one page at one width share a frame; every play has its own.
+  // Checks of one page at one width share a frame, if the same actions come
+  // before them (`after`); every play has its own.
   const runs = new Map<string, FrameRun>();
   const answers = new Map<ProjectCheck, boolean | null>();
   const queue = (check: ProjectCheck, page: string) => {
     const plays = check.kind === 'play' || check.kind === 'load';
     const width = Number(check.width) || defaultWidth;
-    const key = plays ? `play ${runs.size}` : `${page} ${width}`;
+    const after = JSON.stringify(check.after ?? []);
+    const key = plays ? `play ${runs.size}` : `${page} ${width} ${after}`;
     const run = runs.get(key) ?? { page, width, checks: [] };
     run.checks.push(check);
     runs.set(key, run);

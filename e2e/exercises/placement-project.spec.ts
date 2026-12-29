@@ -468,6 +468,138 @@ test('a project with a script is played like a visitor would', async ({
   ).toEqual(['adds', 'hides', 'escape', 'waits']);
 });
 
+const screens: Site = {
+  'index.html': `<!DOCTYPE html><html lang="en"><head><title>Rooms</title>
+<link rel="stylesheet" href="style.css"><script src="script.js" type="module"></script></head><body>
+<header><button data-screen="rooms">Rooms</button> <button data-screen="ask">Ask</button> <button id="dark">Dark</button></header>
+<main><section class="screen" id="rooms"><div class="rooms"></div><button id="more">More</button><p id="extra">0</p></section>
+<section class="screen" id="ask"><form><input name="who"><select name="room"><option value="">Pick</option></select>
+<label class="pick"><input type="radio" name="stay" value="long">Long</label><p id="length"></p>
+<button class="send">Send</button></form><p id="sent"></p></section></main></body></html>`,
+  'style.css': `.screen { opacity: 1; transition: opacity 1s } .screen.off { display: none }
+.rooms { display: grid; grid-template-columns: 1fr 1fr; gap: 20px }
+.pick input { opacity: 0; position: absolute } form { padding: 10px }
+form input[name="who"] { box-sizing: border-box; width: 100% }
+body { background: white; color: black; transition: background-color 1s } body.dark { background: black; color: white }
+@media (max-width: 600px) { .rooms { grid-template-columns: 1fr } }`,
+  'script.js': `const rooms = [{ id: 1, name: 'Sea', times: ['10:00', '12:00'] }, { id: 2, name: 'Garden', times: ['12:00'] }, { id: 3, name: 'Tower', times: [] }];
+const $ = (at) => document.querySelector(at), form = $('form');
+const open = (id) => document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('off', s.id !== id));
+for (const room of rooms) {
+  $('.rooms').insertAdjacentHTML('beforeend', '<article class="room"><h2>' + room.name + '</h2>' + room.times.map((t) => '<button class="time">' + t + '</button>').join('') + '</article>');
+  form.room.insertAdjacentHTML('beforeend', '<option value="' + room.id + '">' + room.name + '</option>');
+}
+open('rooms');
+document.querySelectorAll('[data-screen]').forEach((b) => b.addEventListener('click', () => open(b.dataset.screen)));
+$('.rooms').addEventListener('click', (e) => { if (e.target.matches('.time')) e.target.closest('.room').hidden = true; });
+$('#more').onclick = () => { $('#extra').textContent = Number($('#extra').textContent) + 1; $('#more').disabled = $('#extra').textContent === '2'; };
+$('#dark').onclick = () => document.body.classList.toggle('dark');
+form.addEventListener('change', () => { $('#length').textContent = form.stay.value; $('.send').disabled = !form.room.value; });
+$('.send').disabled = true;
+form.addEventListener('submit', (e) => { e.preventDefault(); $('#sent').textContent = form.who.value; });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') open('rooms'); });`,
+};
+const go = (screen: string) => ({ click: `[data-screen="${screen}"]` });
+const played = (
+  actions: object[],
+  ...then: Record<string, unknown>[]
+): ProjectCheck[] => [{ kind: 'play', do: actions, then }];
+const shows = (at: string, is: boolean) => ({ kind: 'visible', at, is });
+const visits: Record<string, ProjectCheck[]> = {
+  starts: [
+    {
+      kind: 'load',
+      then: [
+        shows('#rooms', true),
+        shows('#ask', false),
+        { kind: 'list', at: '.room h2', contains: ['sea', 'garden', 'tower'] },
+      ],
+    },
+  ],
+  has: played([{ click: '.time', has: '12:00' }], {
+    kind: 'list',
+    at: '.room',
+    contains: ['Garden', 'Tower'],
+  }),
+  // The first room is hidden by then, so the first visible time is another.
+  seen: played([{ click: '.time' }, { click: '.time' }], {
+    kind: 'list',
+    at: '.room',
+    contains: ['Tower'],
+  }),
+  hidden: played(
+    [go('ask'), { key: 'Escape', in: 'body' }],
+    shows('#rooms', true),
+  ),
+  disabled: played(
+    [{ click: '#more' }, { click: '#more' }, { click: '#more' }],
+    { kind: 'text', at: '#extra', is: '2' },
+  ),
+  unsent: played(
+    [go('ask'), { type: 'Mona', in: '[name="who"]' }, { submit: 'form' }],
+    { kind: 'count', at: '#sent:empty', min: 1 },
+  ),
+  sent: played(
+    [
+      go('ask'),
+      { type: 'Mona', in: '[name="who"]' },
+      { type: '2', in: '[name="room"]' },
+      { submit: 'form' },
+    ],
+    { kind: 'text', at: '#sent', is: 'Mona' },
+  ),
+  // The radio itself is out of sight: its label is what a visitor presses.
+  radio: played([go('ask'), { click: '[name="stay"]' }], {
+    kind: 'count',
+    at: '[name="stay"]:checked',
+    min: 1,
+  }),
+  layout: [
+    { kind: 'row', at: '.room', count: 2, gap: 20 },
+    { kind: 'column', at: '.room', width: 375 },
+    { kind: 'fits', width: 375 },
+    { kind: 'fits', width: 375, after: [go('ask')] },
+  ],
+  after: [
+    { kind: 'fills', at: '[name="who"]', in: 'form', after: [go('ask')] },
+  ],
+  dark: [
+    {
+      kind: 'restyled',
+      at: 'body',
+      properties: ['background-color', 'color'],
+      after: [{ click: '#dark' }],
+    },
+  ],
+};
+test('one page with screens: actions reach what a visitor sees, and the layout is read after them', async ({
+  page,
+}) => {
+  expect(await missed(page, screens, visits)).toEqual([]);
+  // What a visitor cannot do or see does not count.
+  expect(
+    await missed(page, screens, {
+      action: played([{ submit: 'form' }], shows('#rooms', true)),
+      option: played(
+        [go('ask'), { type: '9', in: '[name="room"]' }],
+        shows('#ask', true),
+      ),
+      text: played([{ click: '.time', has: '13:00' }], shows('#rooms', true)),
+      fewer: played([], { kind: 'list', at: '.room', contains: ['sea'] }),
+      closed: [{ kind: 'fills', at: '[name="who"]', in: 'form' }],
+      nothing: [{ kind: 'fits', width: 375, after: [{ click: '#none' }] }],
+      same: [
+        {
+          kind: 'restyled',
+          at: 'body',
+          properties: ['background-color'],
+          after: [go('ask')],
+        },
+      ],
+    }),
+  ).toEqual(['action', 'option', 'text', 'fewer', 'closed', 'nothing', 'same']);
+});
+
 test('a script reaches no network, no storage, no other page and not its own checks', async ({
   page,
 }) => {

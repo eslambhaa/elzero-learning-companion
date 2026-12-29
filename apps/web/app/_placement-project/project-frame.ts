@@ -109,8 +109,19 @@ const frameScript = String.raw`(function () {
       .sort(function (a, b) { return a.left - b.left; });
   }
   function value(e, property) { return css(e).getPropertyValue(property).trim(); }
+  function finish() {
+    try { d.getAnimations().forEach(function (a) { try { a.finish(); } catch (e) {} }); } catch (e) {}
+  }
+  // What a visitor can press: a radio or a checkbox may be drawn by its label.
+  function reached(e) {
+    return shown(e) || (/^(radio|checkbox)$/.test(e.type) && Array.prototype.some.call(e.labels || [], shown));
+  }
 
   var before = new Map();
+  function look(c) {
+    var e = all(c.at)[0];
+    return e ? c.properties.map(function (p) { return value(e, p); }) : null;
+  }
   var kinds = {
     any: function (c) { return c.of.some(one); },
     count: function (c) { var n = all(c.at).length; return n >= (c.min || 0) && n <= (c.max === undefined ? 1e9 : c.max); },
@@ -134,6 +145,18 @@ const frameScript = String.raw`(function () {
     visible: function (c) {
       var els = all(c.at);
       return c.is === false ? !els.some(shown) : els.length > 0 && els.every(shown);
+    },
+    // The visible matches, in page order: as many as the texts, one text each.
+    list: function (c) {
+      var els = all(c.at).filter(shown);
+      return els.length === c.contains.length && els.every(function (e, i) {
+        return norm(e.textContent).indexOf(norm(c.contains[i])) >= 0;
+      });
+    },
+    // Each of these styles is another one than before the actions of "after".
+    restyled: function (c) {
+      var was = before.get(c), now = look(c);
+      return !!was && !!now && now.every(function (v, i) { return v !== was[i]; });
     },
     changed: function (c) { return norm(all(c.at).map(function (e) { return e.textContent; }).join('|')) !== before.get(c.at); },
     style: function (c) {
@@ -286,56 +309,68 @@ const frameScript = String.raw`(function () {
     try { return kind(c) === true; } catch (e) { return false; }
   }
 
-  // What a visitor does. An action without its element fails the play.
+  // What a visitor does. An action without an element to see fails the play; a
+  // press on a disabled button does nothing.
   function act(a) {
     var at = a.click || a.in || a.submit;
     if (!at) return a.wait !== undefined;
-    var e = all(at)[(a.nth || 1) - 1];
+    var e = all(at).filter(function (x) {
+      return (x === d.body || reached(x)) && (a.has === undefined || norm(x.textContent).indexOf(norm(a.has)) >= 0);
+    })[(a.nth || 1) - 1];
     if (!e) return false;
     if (a.click) { if (e.focus) e.focus(); e.click(); }
     else if (a.submit) {
       var form = e.matches('form') ? e : e.form || e.closest('form');
       if (!form) return false;
-      form.requestSubmit();
+      var button = Array.prototype.filter.call(form.elements, function (x) { return x.type === 'submit'; })[0];
+      if (button) button.click(); else form.requestSubmit();
     } else if (a.key) {
       e.focus();
       ['keydown', 'keyup'].forEach(function (type) {
         e.dispatchEvent(new KeyboardEvent(type, { key: a.key, code: a.key, bubbles: true, cancelable: true }));
       });
     } else {
+      if (e.type === 'checkbox' || e.type === 'radio' || e.disabled || e.readOnly) return false;
       e.focus();
-      if (e.type === 'checkbox' || e.type === 'radio') return false;
       e.value = String(a.type);
+      if (e.localName === 'select' && e.value !== String(a.type)) return false;
       e.dispatchEvent(new InputEvent('input', { bubbles: true }));
       e.dispatchEvent(new Event('change', { bubbles: true }));
     }
     return true;
   }
-  function play(c, end) {
-    var steps = c.do || [], i = 0;
-    c.then.forEach(function (t) {
-      if (t.kind === 'changed') before.set(t.at, norm(all(t.at).map(function (e) { return e.textContent; }).join('|')));
-    });
+  // Does the actions one after the other, then says whether all could be done.
+  function perform(steps, end) {
+    var i = 0;
     (function next() {
       if (left) return end(false);
-      if (i === steps.length) return end(c.then.every(one));
+      if (i === steps.length) { finish(); return later(function () { end(!left); }, 30); }
       var a = steps[i++], ok = false;
       try { ok = act(a); } catch (e) {}
       if (!ok) return end(false);
       later(next, Math.min(a.wait || 60, 2000));
     })();
   }
+  function play(c, end) {
+    c.then.forEach(function (t) {
+      if (t.kind === 'changed') before.set(t.at, norm(all(t.at).map(function (e) { return e.textContent; }).join('|')));
+    });
+    perform(c.do || [], function (ok) { end(ok && c.then.every(one)); });
+  }
+  // A play has a frame of its own; the other checks of a frame share "after".
   function run() {
     if (!task || !loaded || done) return;
     done = true;
-    try { d.getAnimations().forEach(function (a) { try { a.finish(); } catch (e) {} }); } catch (e) {}
-    var results = [];
-    (function next(i) {
-      if (i === task.checks.length) return send({ type: 'elzero-project', run: task.run, results: results });
-      var c = task.checks[i], end = function (ok) { results.push(ok === true); next(i + 1); };
-      if (c.kind === 'play' || c.kind === 'load') play(c, end);
-      else end(one(c));
-    })(0);
+    finish();
+    var checks = task.checks, first = checks[0] || {};
+    function answer(results) { send({ type: 'elzero-project', run: task.run, results: results }); }
+    if (first.kind === 'play' || first.kind === 'load')
+      return play(first, function (ok) { answer([ok === true]); });
+    if (!first.after) return answer(checks.map(one));
+    checks.forEach(function (c) { if (c.kind === 'restyled') before.set(c, look(c)); });
+    perform(first.after, function (ok) {
+      answer(checks.map(function (c) { return ok && one(c); }));
+    });
   }
   addEventListener('message', function (event) {
     if (event.source !== home || !event.data || event.data.type !== 'elzero-project-task') return;
