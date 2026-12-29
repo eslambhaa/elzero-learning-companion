@@ -48,6 +48,11 @@ export const placementSubmitSchema = z
   .strict();
 export type PlacementSubmit = z.infer<typeof placementSubmitSchema>;
 
+// The English text of a question written in Arabic (migration 0046). Both texts
+// arrive together, so the page changes language without asking again; a
+// question with one text only has no such key.
+const placementEnglishSchema = z.string().min(1).optional();
+
 // Prompts only: expected answers, rubrics and skill scope never leave the server.
 export const placementQuestionsResponseSchema = z
   .object({
@@ -56,6 +61,7 @@ export const placementQuestionsResponseSchema = z
         .object({
           questionKey: placementQuestionKeySchema,
           prompt: z.string().min(1),
+          promptEn: placementEnglishSchema,
         })
         .strict(),
     ),
@@ -148,6 +154,7 @@ export const placementPracticalResponseSchema = z
         .object({
           questionKey: placementQuestionKeySchema,
           prompt: z.string().min(1),
+          promptEn: placementEnglishSchema,
         })
         .strict(),
     ),
@@ -202,11 +209,13 @@ export const placementReviewDetailSchema = z
         .object({
           questionKey: placementQuestionKeySchema,
           prompt: z.string().min(1),
+          promptEn: placementEnglishSchema,
           rubric: z.array(
             z
               .object({
                 key: placementRubricKeySchema,
                 observation: z.string().min(1),
+                observationEn: placementEnglishSchema,
               })
               .strict(),
           ),

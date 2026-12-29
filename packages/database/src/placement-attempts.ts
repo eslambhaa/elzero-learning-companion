@@ -23,7 +23,12 @@ export type PlacementAttempt = {
   startedAt: Date;
   submittedAt: Date | null;
 };
-export type PlacementQuestion = { questionKey: string; prompt: string };
+export type PlacementQuestion = {
+  questionKey: string;
+  prompt: string;
+  // The English text; missing when the question has none (migration 0046).
+  promptEn?: string;
+};
 export type PlacementAnswer = { questionKey: string; answer: string };
 
 export type PlacementStartResult =
@@ -168,10 +173,13 @@ export function createPlacementAttemptStore(db: Database) {
       if (!result) return { outcome: 'not_found' };
       return {
         outcome: 'ok',
-        questions: result.questions.map(({ questionKey, prompt }) => ({
-          questionKey,
-          prompt,
-        })),
+        questions: result.questions.map(
+          ({ questionKey, prompt, promptEn }) => ({
+            questionKey,
+            prompt,
+            ...(promptEn ? { promptEn } : {}),
+          }),
+        ),
       };
     },
     async submit(

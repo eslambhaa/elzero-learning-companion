@@ -13,7 +13,11 @@ type SkillScope = {
   skills: { key: string; outcome: string; lessonKeys: string[] }[];
 };
 
-type RubricCriterion = { key: string; observation: string };
+type RubricCriterion = {
+  key: string;
+  observation: string;
+  observationEn?: string;
+};
 
 const placementPrivate = pgSchema('placement_private');
 
@@ -39,6 +43,8 @@ export const questionRevisions = placementPrivate.table(
     kind: text('kind', { enum: ['theory', 'practical'] }).notNull(),
     skillKeys: text('skill_keys').array().notNull(),
     prompt: text('prompt').notNull(),
+    // The English text of an Arabic prompt (migration 0046).
+    promptEn: text('prompt_en'),
     expectedAnswer: text('expected_answer'),
     rubric: jsonb('rubric').$type<RubricCriterion[]>(),
   },

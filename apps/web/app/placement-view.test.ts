@@ -812,11 +812,19 @@ test('AC3: startAttempt returns the open test with its questions, refuses an att
       : call.url.endsWith('/questions')
         ? questions
         : json(200, {
-            questions: [{ questionKey: 'task-1', prompt: 'Build a page' }],
+            questions: [
+              {
+                questionKey: 'task-1',
+                prompt: 'اكتب صفحة',
+                promptEn: 'Build a page',
+              },
+            ],
             submitted: false,
             review: null,
           });
-  const given = { questions: [{ questionKey: 'q-1', prompt: 'Name it.' }] };
+  const given = {
+    questions: [{ questionKey: 'q-1', prompt: 'سمّه.', promptEn: 'Name it.' }],
+  };
   const done = await withFetch(reads(json(200, given)), () =>
     start('html', { status: 'idle' }, new FormData()),
   );

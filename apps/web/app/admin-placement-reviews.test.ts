@@ -721,6 +721,41 @@ test('R3 (AC23): empty, failed and refused states: an empty line, one alert with
 
 // --- R4: the review page -------------------------------------------------------------
 
+test('a task written in both languages is shown in the interface language, its criteria too; the ticks keep the same keys', async () => {
+  const body = detailBody({
+    questions: [
+      {
+        questionKey: 'nav-list',
+        prompt: 'اكتب قائمة',
+        promptEn: 'Write a list',
+        rubric: [
+          {
+            key: 'list',
+            observation: 'الروابط في قائمة',
+            observationEn: 'Links are in a list',
+          },
+        ],
+        answer: '<ul></ul>',
+      },
+    ],
+  });
+  for (const [locale, dir, prompt, line, other] of [
+    ['ar', 'rtl', 'اكتب قائمة', 'الروابط في قائمة', 'Write a list'],
+    ['en', 'ltr', 'Write a list', 'Links are in a list', 'اكتب قائمة'],
+  ] as const) {
+    const { result: html } = await detailPage(locale, {
+      me: reviewer,
+      detail: body,
+    });
+    const shown = byClass(html, 'placement-review-prompt');
+    assert.match(shown, new RegExp(`lang="${locale}" dir="${dir}"`));
+    assert.ok(shown.includes(prompt));
+    assert.ok(html.includes(`lang="${locale}" dir="${dir}">${line}</label>`));
+    assert.ok(!html.includes(other));
+    assert.match(html, /name="nav-list\.list"/);
+  }
+});
+
 test('R4 (AC23): the review page shows each task, the answer as escaped text in <pre dir="ltr">, the criteria as labelled checkboxes and a display-only score', async () => {
   for (const locale of locales) {
     const t = await copy(locale);

@@ -290,7 +290,7 @@ test('AC1: journal has 0034_lesson_read_ids once, idx 34, right after 0033_certi
   const entry = mine[0];
   assert.ok(existsSync(migrationPath), 'SQL file');
   assert.equal(entry.idx, 34, 'idx 34');
-  // Only 0035_content_removal (admin-unpublish), 0036_assignment_review (#41), 0037_friend_challenges (#123), 0038_planner_schedule (#84c), 0039_project_showcase (#124), 0040_placement_practical (#117), 0041_code_drafts_script (#125), 0042_assignment_results, 0043_public_sequence_grants, 0044_code_submissions and 0045_placement_draw (#41) may follow.
+  // Only 0035_content_removal (admin-unpublish), 0036_assignment_review (#41), 0037_friend_challenges (#123), 0038_planner_schedule (#84c), 0039_project_showcase (#124), 0040_placement_practical (#117), 0041_code_drafts_script (#125), 0042_assignment_results, 0043_public_sequence_grants, 0044_code_submissions, 0045_placement_draw and 0046_placement_english (#41) may follow.
   const following: Record<number, string> = {
     35: '0035_content_removal', // admin-unpublish
     36: '0036_assignment_review',
@@ -303,11 +303,12 @@ test('AC1: journal has 0034_lesson_read_ids once, idx 34, right after 0033_certi
     43: '0043_public_sequence_grants',
     44: '0044_code_submissions',
     45: '0045_placement_draw',
+    46: '0046_placement_english',
   };
   const later = entries.filter((e) => e.idx > entry.idx);
   assert.ok(
     later.every((e) => following[e.idx] === e.tag),
-    'only 0035_content_removal, 0036_assignment_review, 0037_friend_challenges, 0038_planner_schedule, 0039_project_showcase, 0040_placement_practical, 0041_code_drafts_script, 0042_assignment_results, 0043_public_sequence_grants, 0044_code_submissions and 0045_placement_draw come after 0034',
+    'only 0035_content_removal, 0036_assignment_review, 0037_friend_challenges, 0038_planner_schedule, 0039_project_showcase, 0040_placement_practical, 0041_code_drafts_script, 0042_assignment_results, 0043_public_sequence_grants, 0044_code_submissions, 0045_placement_draw and 0046_placement_english come after 0034',
   );
   assert.equal(
     entries.find((e) => e.idx === 33)?.tag,
