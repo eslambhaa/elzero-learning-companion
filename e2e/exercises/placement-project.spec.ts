@@ -52,7 +52,7 @@ function openFrame(page: Page, site: Site, run: FrameRun) {
       }),
     {
       srcdoc: projectDocument(filesOf(site), run.page, newNonce()),
-      sandbox: projectSandbox,
+      sandbox: projectSandbox(filesOf(site)),
       width: run.width,
       checks: run.checks,
     },
@@ -534,7 +534,7 @@ test('in the preview a link asks for its page and goes nowhere', async ({
       frame.srcdoc = srcdoc;
       document.body.append(frame);
     },
-    { srcdoc, sandbox: projectSandbox },
+    { srcdoc, sandbox: projectSandbox(filesOf(site)) },
   );
   const inside = page.frameLocator('iframe').frameLocator('iframe');
   await inside.getByRole('link', { name: 'See the boats' }).click();

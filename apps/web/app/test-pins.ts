@@ -533,8 +533,9 @@ export const pagesWake = {
     // #112 112e (history-scan.yml, the manual full-history secret scan)
     // re-taken for #41 (the CSS on-platform exercises)
     // re-taken for #41: the React exercises
+    // re-taken for #41: the placement projects
     '../../../.github/':
-      '4fe2a6252a6dd771ce3c23bd5455c129f6fa40165af292d08b84143dad23f2f7',
+      'cf72b1de738e67873a8ddafdd84394fe5c60ad5a13699db99206150a2b59ddba',
     // packages/ and apps/api/ re-taken for #187 187c (lesson instance);
     // packages/ again for the 187c review fix (stage check first); both
     // again for #125 125a (JavaScript exercises, 0041) after merging #206.
@@ -561,8 +562,9 @@ export const pagesWake = {
     // re-taken for #41: the placement draw
     // re-taken for #41: the placement test in English
     // re-taken for the exercise wording review
+    // re-taken for #41: the placement projects
     '../../../packages/':
-      'b26d6bebd7d802980386d39d424c027fe1c75fc99c773599478f3165a3282c39',
+      'b45d629c3ecdc5cdc54d2ed68d75a13c904105da7a229890e5b828430cb1560e',
     '../../../supabase/':
       '4bcc8e6cb20c752fa28e514617aac75b35f1084f64650eeb07d6c9c6b3c155c2',
     // apps/api/ re-taken for #112 112a + 112b (security hooks, log safety,
@@ -586,8 +588,9 @@ export const pagesWake = {
     // re-taken for #41: the JavaScript exercises
     // re-taken for #41: the placement test in English
     // re-taken for #41 (the release gate test: migration 0046 is applied)
+    // re-taken for #41: the placement projects
     '../../api/':
-      '6bf6f53ca91b573d8517fc284739b41ecb7d4f84d16f7e694829f54bd1f33c34',
+      '4e6068fbd88b4136b367d825cecab69d04a438412f274e62440a85380c1fbc72',
     './dashboard/':
       '9a27a2ae201c54854e3af981780b245bd3fbc9d536e726c57dccbc8b3bfa4c87',
     // re-taken for 0044 (submission count labels)
@@ -628,7 +631,8 @@ export const pagesWake = {
   // re-taken for #41: the placement test in English
   // re-taken for the exercise wording review
   // re-taken for #41: the CSS placement test and its pictures
-  webTree: '555ee2f14687d651f66bf2eb84684d77edc4eb40e4899679389ad8dbfd4d9053',
+  // re-taken for #41: the placement projects
+  webTree: 'c5600e603d19454cc01f9aa84ba86a2b820782496201cf00a73aa7da828bc2d6',
 } as const;
 
 /** planner-view.test.ts */
@@ -683,8 +687,9 @@ export const profileWake = {
     // re-taken for #41 41b (check and review results) after merging #207
     // re-taken for 0044 (code submissions)
     // re-taken for #41: the placement test in English
+    // re-taken for #41: the placement projects
     './admin/':
-      '720c2e6f27de9015136fd50acbce9083836f7c96a029cb90a5d9d5d92951194d',
+      'b843023259700cfaabb503959b8e8b80d2befe06ca4b05b4dffa57583d2327c3',
     // re-taken for #40 40c (learn/[lesson]/layout.tsx, the page title)
     './learn/':
       '757477080fb3b36d655c476240faf029bb6b1b8d86da869a4d42d612e03b5c17',

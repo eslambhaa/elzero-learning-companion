@@ -7,8 +7,13 @@ import type { ProjectFile } from './project-files';
 // second frame whose CSP lets the page go nowhere else. Scripts run only in a
 // project that has a script.js, and there only once somebody asks.
 
-/** What the outer frame of `projectDocument` may do. */
-export const projectSandbox = 'allow-scripts allow-forms';
+/**
+ * What the frames of `projectDocument` may do. Without allow-forms a browser
+ * fires no submit event, which a project with a script listens to; the page's
+ * CSP (form-action 'none') still sends no form anywhere.
+ */
+export const projectSandbox = (files: readonly ProjectFile[]) =>
+  runsScript(files) ? 'allow-scripts allow-forms' : 'allow-scripts';
 
 export type FrameTask =
   | { do: 'preview' }
@@ -463,6 +468,6 @@ export function projectDocument(
     `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' data:; frame-src 'none'">`,
     '<style>html,body,iframe{display:block;width:100%;height:100%;margin:0;border:0}body{overflow:hidden}</style>',
     // The page inherits this policy on top of its own, stricter one.
-    `<iframe sandbox="${scripts ? projectSandbox : 'allow-scripts'}" srcdoc="${attribute(page)}"></iframe>`,
+    `<iframe sandbox="${projectSandbox(files)}" srcdoc="${attribute(page)}"></iframe>`,
   ].join('');
 }

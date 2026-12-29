@@ -17,6 +17,8 @@ type RubricCriterion = {
   key: string;
   observation: string;
   observationEn?: string;
+  checks?: { kind: string }[];
+  person?: string;
 };
 
 const placementPrivate = pgSchema('placement_private');

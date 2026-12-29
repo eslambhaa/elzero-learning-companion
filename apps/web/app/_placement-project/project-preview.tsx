@@ -132,7 +132,7 @@ export function ProjectPreview({
             key={doc.key}
             ref={frame}
             title={t.previewOf(page)}
-            sandbox={projectSandbox}
+            sandbox={projectSandbox(drawn ?? files)}
             srcDoc={doc.html}
             referrerPolicy="no-referrer"
             style={{

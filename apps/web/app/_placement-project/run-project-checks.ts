@@ -15,7 +15,7 @@ function runFrame(
 ): Promise<boolean[] | null> {
   return new Promise((resolve) => {
     const frame = document.createElement('iframe');
-    frame.setAttribute('sandbox', projectSandbox);
+    frame.setAttribute('sandbox', projectSandbox(files));
     frame.setAttribute('aria-hidden', 'true');
     frame.tabIndex = -1;
     frame.referrerPolicy = 'no-referrer';

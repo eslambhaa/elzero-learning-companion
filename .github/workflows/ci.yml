@@ -23,10 +23,8 @@ jobs:
       - run: pnpm format:check
       - run: pnpm lint
       - run: pnpm typecheck
-      - if: always()
-        run: pnpm exec turbo test --continue
-      - if: always()
-        run: pnpm build
+      - run: pnpm test
+      - run: pnpm build
   exercises:
     # The on-platform exercises' reference solutions and starters through the
     # real check documents in Chromium (playwright.exercises.config.ts).

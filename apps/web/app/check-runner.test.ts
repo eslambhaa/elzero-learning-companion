@@ -188,8 +188,16 @@ test('35a AC11: the sandbox stays exactly allow-scripts', () => {
   assert.equal(checkSandbox, 'allow-scripts');
   const files = sourceFiles(appDir);
   assert.ok(files.length > 10);
+  // A placement project with a script needs submit events (#41): the one
+  // grant beside allow-scripts, in one file, under form-action 'none'.
+  const forms = `runsScript(files) ? 'allow-scripts allow-forms' : 'allow-scripts'`;
   for (const file of files) {
-    const code = withoutComments(readFileSync(file, 'utf8'));
+    let code = withoutComments(readFileSync(file, 'utf8'));
+    if (file.pathname.endsWith('/_placement-project/project-frame.ts')) {
+      assert.equal(code.split(forms).length, 2);
+      assert.match(code, /form-action 'none'/);
+      code = code.replace(forms, '');
+    }
     for (const grant of [
       'allow-same-origin',
       'allow-top-navigation',
@@ -200,7 +208,9 @@ test('35a AC11: the sandbox stays exactly allow-scripts', () => {
       assert.ok(!code.includes(grant), `${file.pathname}: ${grant}`);
     for (const value of code.match(/sandbox=\S*/g) ?? [])
       assert.ok(
-        value.startsWith('sandbox={checkSandbox}'),
+        value.startsWith('sandbox={checkSandbox}') ||
+          (file.pathname.includes('/_placement-project/') &&
+            /^sandbox=(\{projectSandbox\(|"\$\{projectSandbox\()/.test(value)),
         `${file.pathname}: ${value}`,
       );
   }

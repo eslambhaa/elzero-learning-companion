@@ -741,10 +741,10 @@ test('the unsent answers are kept per attempt, only for its own tasks, and block
     a: '<main>',
   });
   assert.deepEqual(draft.readPracticalDraft(storage, 'two', questions), {});
-  draft.writePracticalDraft(storage, 'one', { a: 'x'.repeat(20_001) });
+  draft.writePracticalDraft(storage, 'one', { a: 'x'.repeat(60_001) });
   assert.equal(
     draft.readPracticalDraft(storage, 'one', questions).a!.length,
-    20_000,
+    60_000,
   );
   draft.removePracticalDraft(storage, 'one');
   assert.equal(kept.size, 0);

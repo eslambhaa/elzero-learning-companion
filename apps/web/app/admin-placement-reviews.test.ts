@@ -1190,11 +1190,17 @@ test('R5: the new reviewer sources render answers only through AnswerText, never
     './admin/reviews/placement/[attemptId]/placement-review-view.tsx',
   );
   assert.match(view, /^'use client';/);
-  assert.match(view, /<AnswerText answer=\{question\.answer\}/);
+  assert.match(view, /<AnswerText\s+answer=\{question\.answer\}/);
+  assert.match(view, /<ProjectReview\s[^>]*answer=\{question\.answer\}/);
+  assert.match(
+    read('./_placement-project/project-review.tsx'),
+    /<AnswerText\s/,
+    "a project's files are plain text too",
+  );
   assert.equal(
     view.split('question.answer').length - 1,
-    2,
-    'the answer goes to AnswerText and the count only',
+    3,
+    'the answer goes to AnswerText, the project and the count only',
   );
   assert.match(read('./admin/reviews/placement-queue.tsx'), /^'use client';/);
   const answer = read('./admin/reviews/placement/answer-text.tsx');
