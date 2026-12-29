@@ -85,6 +85,10 @@ const pageIn = (page: Page) =>
 // Nothing runs out of the page, no words are cut, nothing to press is small,
 // the editor and the preview don't overlap, and both themes pass axe.
 async function looksRight(page: Page, width: number) {
+  const who = (await page.locator('.project-review').count()) ? 'reviewer' : 'learner';
+  await page.locator('.project-preview iframe').scrollIntoViewIfNeeded();
+  await page.waitForTimeout(300);
+  await page.screenshot({ fullPage: true, path: `test-results/pictures/${who}-${await page.locator('html').getAttribute('lang')}-${width}.png` });
   expect(
     await page.evaluate(() => {
       const wrong: string[] = [];
