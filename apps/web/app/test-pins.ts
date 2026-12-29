@@ -244,7 +244,7 @@ export const fileBytes = {
   // re-taken for #41: the placement choices, link and unlock
   // re-taken for #41: the pictures of the placement questions
   './styles.css':
-    '73ebab7cfd88b710b176941c3bc2fe86c1ceb226caa3983e9514f143b09512ab',
+    '8b3d7788139e28d779a5fccc4bb51028d29c2946fbf7d926c9464b512c509c2d',
   './supabase-server.ts':
     '058c15ee4d8fb0dd2a24364b4af7178872bf320b16481a479694a194193b151a',
   './track-cards.tsx':
@@ -465,7 +465,7 @@ export const pagesWake = {
   // re-taken for #41: the placement choices, link and unlock
   // re-taken for #41: the pictures of the placement questions
   stylesBefore183c:
-    'dfb589e86df897f74768b46c4fc9bf9e439a191db8ed2aa68c61b9dfacce74f0',
+    '9aa4c7f59da5a886dd97c522298ce653e4099bae2799366b4804af365ecd7074',
   /** gateShape(): the page source before and after its waking gate */
   gate: {
     achievements: {
@@ -627,7 +627,7 @@ export const pagesWake = {
   // re-taken for #41: the placement test in English
   // re-taken for the exercise wording review
   // re-taken for #41: the CSS placement test and its pictures
-  webTree: '598b908148da0ba15eb3c3df949bd0db8d49fc7743fdbe1cb0a04109df2d5030',
+  webTree: '588b223692fc7bfc20b91b49be06b75f51edbd888fa7a69f2fef0155eec8707a',
 } as const;
 
 /** planner-view.test.ts */
