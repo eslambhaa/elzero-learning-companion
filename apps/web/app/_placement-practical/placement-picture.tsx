@@ -34,6 +34,7 @@ export function PlacementPicture({
       direction="ltr"
       fontFamily="Arial, 'Liberation Sans', Helvetica, sans-serif"
     >
+      <rect width="100%" height="100%" fill="#ffffff" />
       {picture.nodes.map(element)}
     </svg>
   );
