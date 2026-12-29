@@ -323,7 +323,7 @@ const copy = {
     title: 'Practical part',
     task: (i: number, n: number) => `Task ${i} of ${n}`,
     label: (i: number) => `Your answer to task ${i}`,
-    count: '0 of 20,000 characters',
+    count: '0 of 60,000 characters',
     send: 'Send for review',
     sentBadge: 'Waiting for review',
     sentLine: 'Sent for review. A reviewer usually answers within 3 days.',
@@ -339,7 +339,7 @@ const copy = {
     task: (i: number, n: number) =>
       `المهمة ${i.toLocaleString('ar-EG')} من ${n.toLocaleString('ar-EG')}`,
     label: (i: number) => `إجابتك عن المهمة ${i.toLocaleString('ar-EG')}`,
-    count: '٠ من ٢٠٬٠٠٠ حرفًا',
+    count: '٠ من ٦٠٬٠٠٠ حرفًا',
     send: 'أرسل للمراجعة',
     sentBadge: 'بانتظار المراجعة',
     sentLine: 'أُرسلت للمراجعة. عادةً يرد المراجع خلال ثلاثة أيام.',
@@ -577,7 +577,7 @@ test('P3: submitPracticalAction answers invalid without a request for a bad id o
     [undefined, good],
     [attemptId, []],
     [attemptId, [{ questionKey: 'card-layout', text: '' }]],
-    [attemptId, [{ questionKey: 'card-layout', text: 'x'.repeat(20001) }]],
+    [attemptId, [{ questionKey: 'card-layout', text: 'x'.repeat(60001) }]],
     [
       attemptId,
       [
@@ -659,7 +659,7 @@ test('P4 (AC20): after the theory result, a Practical part section holds one car
       ].find((m) => attr(m[1]!, 'for') === fieldId);
       assert.ok(label, `${locale}: a visible label for the box`);
       assert.equal(textOf(label[2]!), c.label(i + 1));
-      assert.equal(attr(area, 'maxLength'), '20000');
+      assert.equal(attr(area, 'maxLength'), '60000');
       assert.equal(attr(area, 'dir'), 'auto');
       assert.equal(attr(area, 'name'), `practical.${practicalKeys[i]}`);
       const describedBy = attr(area, 'aria-describedby')!.split(' ');

@@ -647,6 +647,10 @@ test('0044_code_submissions is journal entry 44, after 0043', () => {
   assert.ok((previous?.when ?? Infinity) < (entry?.when ?? 0));
   assert.deepEqual(
     journal.entries.filter((e) => e.idx > 44).map((e) => e.tag),
-    ['0045_placement_draw', '0046_placement_english'],
+    [
+      '0045_placement_draw',
+      '0046_placement_english',
+      '0047_placement_projects',
+    ],
   );
 });

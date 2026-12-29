@@ -39,6 +39,9 @@ export const adminPlacementReviewsCopy = {
       promptLabel: 'Task',
       answerLabel: "Learner's answer",
       answerHint: 'Shown as plain text, left to right. Nothing here is run.',
+      projectText: 'Show the text of the project',
+      projectHint:
+        'The files are shown as plain text. The preview shows the pages in a closed frame without network.',
       hidden: (n: string) =>
         `This answer has ${n} hidden direction or invisible characters. Each one is shown as its code in brackets, for example [U+202E], so it cannot reorder the text.`,
       criteriaLegend: 'Criteria met',
@@ -117,6 +120,9 @@ export const adminPlacementReviewsCopy = {
       promptLabel: 'المهمة',
       answerLabel: 'إجابة المتعلّم',
       answerHint: 'تظهر نصًا عاديًا من اليسار إلى اليمين. لا يُشغَّل أي شيء هنا.',
+      projectText: 'اعرض نص المشروع',
+      projectHint:
+        'تظهر الملفات نصًا عاديًا. وتعرض المعاينة الصفحات داخل frame مغلق بلا شبكة.',
       hidden: (n: string) =>
         `في هذه الإجابة ${n} من رموز الاتجاه أو الرموز غير المرئية. يظهر كل رمز برمزه بين قوسين، مثل [U+202E]، فلا يغيّر ترتيب النص.`,
       criteriaLegend: 'المعايير المتحققة',

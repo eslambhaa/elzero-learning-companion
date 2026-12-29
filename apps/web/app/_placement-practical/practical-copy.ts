@@ -2,7 +2,7 @@ import type { PlacementPracticalSubmitError } from '../api-client';
 import type { Locale } from '../preferences';
 
 // Copy for the practical part of a placement attempt (issue 117, part 117b): the
-// learner's answers, read by a reviewer and never run. Shared by the server
+// learner's answers, read by a reviewer. Shared by the server
 // view and the client form, so nothing here reads the clock or the request.
 // The practical part lives beside app/placement, not in it, because the 83b
 // placement folder keeps its own fixed set of files and imports.
@@ -19,6 +19,7 @@ export const practicalText = {
     title: 'Practical part',
     intro:
       "Answer each task in the box under it, as code or as text. A reviewer reads your answers and checks them against the task's criteria. Nothing you write here is run.",
+    project: 'The project',
     questionOf: ['Task ', ' of '],
     answerLabel: (i: string) => `Your answer to task ${i}`,
     count: (used: string, max: string) => `${used} of ${max} characters`,
@@ -34,7 +35,7 @@ export const practicalText = {
       "You cannot change your answers now. Keep this page's link to come back to your result.",
     beforeTheory: {
       badge: 'After the theory part',
-      line: 'When you submit your theory answers, the practical tasks open here. A reviewer reads your answers; no code is run.',
+      line: 'When you submit your theory answers, the practical part opens here. A reviewer checks what you build before the result.',
     },
     thresholdNote: 'Checked by a reviewer',
     practicalMissing: {
@@ -60,7 +61,7 @@ export const practicalText = {
     reload: 'Reload the page',
     outcomes: {
       invalid:
-        'Some answers could not be sent. Each answer needs text and at most 20,000 characters. Your answers are still here.',
+        'Some answers could not be sent. Each answer needs text and at most 60,000 characters. Your answers are still here.',
       notFound: 'This attempt was not found. Your answers were not saved.',
       notOpen:
         'These answers can no longer be sent. The page now shows where this attempt stands.',
@@ -79,6 +80,7 @@ export const practicalText = {
     title: 'الجزء العملي',
     intro:
       'أجب عن كل مهمة في المربع الذي تحتها، بالكود أو بالنص. يقرأ مراجعٌ إجاباتك ويقارنها بمعايير المهمة. لا يُشغَّل أي شيء تكتبه هنا.',
+    project: 'المشروع',
     questionOf: ['المهمة ', ' من '],
     answerLabel: (i: string) => `إجابتك عن المهمة ${i}`,
     count: (used: string, max: string) => `${used} من ${max} حرفًا`,
@@ -94,7 +96,7 @@ export const practicalText = {
       'لا يمكنك تغيير إجاباتك الآن. احتفظ برابط هذه الصفحة للعودة إلى نتيجتك.',
     beforeTheory: {
       badge: 'بعد الجزء النظري',
-      line: 'عندما تسلّم إجاباتك النظرية تُفتح المهام العملية هنا. يقرأ مراجعٌ إجاباتك، ولا يُشغَّل أي كود.',
+      line: 'عندما تسلّم إجاباتك النظرية يُفتح الجزء العملي هنا. يراجع مراجعٌ ما تبنيه قبل النتيجة.',
     },
     thresholdNote: 'يراجعه مراجع',
     practicalMissing: {
@@ -120,7 +122,7 @@ export const practicalText = {
     reload: 'أعد تحميل الصفحة',
     outcomes: {
       invalid:
-        'تعذّر إرسال بعض الإجابات. كل إجابة تحتاج نصًا، وعشرين ألف حرف على الأكثر. إجاباتك ما زالت هنا.',
+        'تعذّر إرسال بعض الإجابات. كل إجابة تحتاج نصًا، وستين ألف حرف على الأكثر. إجاباتك ما زالت هنا.',
       notFound: 'لم يُعثر على هذه المحاولة. لم تُحفظ إجاباتك.',
       notOpen:
         'لم يعد ممكنًا إرسال هذه الإجابات. تعرض الصفحة الآن حالة هذه المحاولة.',

@@ -203,7 +203,7 @@ after(() => database.close());
 
 // --- A1: journal and file -------------------------------------------------------
 
-test('A1: journal has 0037_friend_challenges once, idx 37, when 1766880000000, right after the previous tail, followed only by 0038_planner_schedule, 0039_project_showcase, 0040_placement_practical, 0041_code_drafts_script, 0042_assignment_results, 0043_public_sequence_grants, 0044_code_submissions, 0045_placement_draw and 0046_placement_english', () => {
+test('A1: journal has 0037_friend_challenges once, idx 37, when 1766880000000, right after the previous tail, followed only by 0038_planner_schedule, 0039_project_showcase, 0040_placement_practical, 0041_code_drafts_script, 0042_assignment_results, 0043_public_sequence_grants, 0044_code_submissions, 0045_placement_draw, 0046_placement_english and 0047_placement_projects', () => {
   const entries = journal();
   const mine = entries.filter((e) => e.tag === tag);
   assert.equal(mine.length, 1, 'one 0037_friend_challenges entry');
@@ -216,7 +216,7 @@ test('A1: journal has 0037_friend_challenges once, idx 37, when 1766880000000, r
     true,
     'breakpoints',
   );
-  // Only 0038_planner_schedule (#84c), 0039_project_showcase (#124), 0040_placement_practical (#117), 0041_code_drafts_script (#125), 0042_assignment_results, 0043_public_sequence_grants, 0044_code_submissions, 0045_placement_draw and 0046_placement_english (#41) may follow 0037.
+  // Only 0038_planner_schedule (#84c), 0039_project_showcase (#124), 0040_placement_practical (#117), 0041_code_drafts_script (#125), 0042_assignment_results, 0043_public_sequence_grants, 0044_code_submissions, 0045_placement_draw, 0046_placement_english and 0047_placement_projects (#41) may follow 0037.
   const following: Record<number, string> = {
     38: '0038_planner_schedule',
     39: '0039_project_showcase',
@@ -227,11 +227,12 @@ test('A1: journal has 0037_friend_challenges once, idx 37, when 1766880000000, r
     44: '0044_code_submissions',
     45: '0045_placement_draw',
     46: '0046_placement_english',
+    47: '0047_placement_projects',
   };
   const later = entries.filter((e) => e.idx > entry.idx);
   assert.ok(
     later.every((e) => following[e.idx] === e.tag && e.when > entry.when),
-    'only 0038_planner_schedule, 0039_project_showcase, 0040_placement_practical, 0041_code_drafts_script, 0042_assignment_results, 0043_public_sequence_grants, 0044_code_submissions, 0045_placement_draw and 0046_placement_english come after 0037, and later',
+    'only 0038_planner_schedule, 0039_project_showcase, 0040_placement_practical, 0041_code_drafts_script, 0042_assignment_results, 0043_public_sequence_grants, 0044_code_submissions, 0045_placement_draw, 0046_placement_english and 0047_placement_projects come after 0037, and later',
   );
   const others = entries.filter((e) => e !== entry && !later.includes(e));
   assert.ok(

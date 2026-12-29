@@ -39,7 +39,7 @@ const tag = '0038_planner_schedule';
 const idx = 38;
 const when = 1766966400000;
 // The entries around 0038 on the integration branch: each must match, and
-// only 0039_project_showcase (#124), 0040_placement_practical (#117), 0041_code_drafts_script (#125), 0042_assignment_results, 0043_public_sequence_grants, 0044_code_submissions, 0045_placement_draw and 0046_placement_english (#41)
+// only 0039_project_showcase (#124), 0040_placement_practical (#117), 0041_code_drafts_script (#125), 0042_assignment_results, 0043_public_sequence_grants, 0044_code_submissions, 0045_placement_draw, 0046_placement_english and 0047_placement_projects (#41)
 // follow 0038.
 const allowed: Record<number, string> = {
   35: '0035_content_removal',
@@ -54,6 +54,7 @@ const allowed: Record<number, string> = {
   44: '0044_code_submissions',
   45: '0045_placement_draw',
   46: '0046_placement_english',
+  47: '0047_placement_projects',
 };
 const roles = ['anon', 'authenticated', 'service_role', 'elzero_api'] as const;
 const fiveRoles = ['public', ...roles] as const;
@@ -375,7 +376,7 @@ test(`#84c A6 A33: journal has ${tag} once, idx ${idx}, when ${when}, last, with
   const later = entries.filter((e) => e.idx > idx);
   assert.ok(
     later.every((e) => allowed[e.idx] === e.tag),
-    'only 0039_project_showcase, 0040_placement_practical, 0041_code_drafts_script, 0042_assignment_results, 0043_public_sequence_grants, 0044_code_submissions, 0045_placement_draw and 0046_placement_english follow 0038',
+    'only 0039_project_showcase, 0040_placement_practical, 0041_code_drafts_script, 0042_assignment_results, 0043_public_sequence_grants, 0044_code_submissions, 0045_placement_draw, 0046_placement_english and 0047_placement_projects follow 0038',
   );
   for (const e of entries)
     if (allowed[e.idx] !== undefined)

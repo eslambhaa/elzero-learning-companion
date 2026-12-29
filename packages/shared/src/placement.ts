@@ -105,8 +105,10 @@ export type PlacementAttemptResponse = z.infer<
 
 // The practical part, reviewed by people (#117, migration 0040). The learner
 // sends one plain-text answer per practical question of the pinned revision;
-// the answer is stored as text and shown to a reviewer only, never run.
-export const PLACEMENT_PRACTICAL_ANSWER_MAX_LENGTH = 20000;
+// the answer is stored as text and shown to a reviewer only. The files of a
+// project are one text too, and run only in closed frames of the browser of
+// the learner or the reviewer (apps/web/app/_placement-project).
+export const PLACEMENT_PRACTICAL_ANSWER_MAX_LENGTH = 60000;
 export const PLACEMENT_PRACTICAL_ANSWERS_MAX = 10;
 export const PLACEMENT_REVIEW_FEEDBACK_MAX_LENGTH = 10000;
 // Rubric criterion keys use the question key format.
@@ -216,6 +218,14 @@ export const placementReviewDetailSchema = z
                 key: placementRubricKeySchema,
                 observation: z.string().min(1),
                 observationEn: placementEnglishSchema,
+                // How the site can check this criterion by itself: data for
+                // the reviewer's page, which only suggests a tick (0047).
+                checks: z
+                  .array(z.object({ kind: z.string().min(1) }).passthrough())
+                  .max(100)
+                  .optional(),
+                // Set when a part of it needs a person's judgment.
+                person: z.string().min(1).optional(),
               })
               .strict(),
           ),

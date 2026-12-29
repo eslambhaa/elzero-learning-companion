@@ -1,0 +1,191 @@
+/* A placement project (#41): the brief, the editor, the preview and the
+   reviewer's files. The editor's own look is assignment-platform.css. The same
+   variables and logical properties only. */
+.project-brief {
+  display: grid;
+  gap: 0.75rem;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.project-brief > p {
+  max-inline-size: 75ch;
+  margin: 0;
+}
+.project-brief-title {
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+.project-brief details,
+.project-review-files details {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.project-brief summary,
+.project-review-files summary {
+  padding: 0.75rem 1rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.project-brief ol {
+  display: grid;
+  gap: 0.625rem;
+  max-inline-size: 80ch;
+  margin: 0;
+  padding-block: 0.25rem 1rem;
+  padding-inline: 2.75rem 1rem;
+}
+.project-brief li::marker {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.check-runner.project-workbench {
+  overflow: hidden;
+  gap: 0;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+}
+.project-files {
+  block-size: clamp(18rem, 55vh, 36rem);
+  border-inline-end: 0;
+}
+.project-preview {
+  display: grid;
+  min-inline-size: 0;
+  border-block-start: 1px solid var(--border);
+}
+.project-review .project-preview {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.project-preview-bar,
+.project-preview-run {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  padding: 0.5rem 1rem;
+  background: var(--surface-container);
+}
+.project-preview-bar h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+.project-preview-bar label {
+  font-size: 0.875rem;
+}
+.project-preview-bar select {
+  min-block-size: 2.75rem;
+  padding-inline: 0.5rem;
+  border: 1px solid var(--outline);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+.project-widths {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin-inline-start: auto;
+}
+.project-widths button {
+  min-block-size: 2.75rem;
+  padding-inline: 0.75rem;
+  border: 1px solid var(--outline);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+.project-widths button[aria-pressed='true'] {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+  font-weight: 650;
+}
+.project-preview-run p,
+.project-preview-note,
+.project-review-checks p {
+  margin: 0;
+}
+/* The page keeps its real width and is scaled down to the room there is. */
+.project-preview-stage {
+  position: relative;
+  block-size: clamp(20rem, 65vh, 44rem);
+  overflow: hidden;
+  background: var(--surface-container-low);
+}
+.project-preview-stage iframe {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  block-size: 100%;
+  border: 0;
+  color-scheme: light;
+  background: Canvas;
+  transform-origin: 0 0;
+}
+.project-preview-stage iframe:focus {
+  outline: 3px solid var(--focus);
+  outline-offset: -3px;
+}
+.project-preview-stage p {
+  margin: 0;
+  padding: 1rem;
+  color: var(--muted);
+}
+.project-preview-note {
+  padding: 0.5rem 1rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.project-status {
+  color: var(--muted);
+}
+.project-review,
+.project-review-files,
+.project-review-checks {
+  display: grid;
+  gap: 0.75rem;
+  justify-items: stretch;
+  min-inline-size: 0;
+}
+.project-review-checks .ui-button {
+  justify-self: start;
+}
+.project-review-files .placement-review-answer {
+  border-width: 1px 0 0;
+  border-radius: 0 0 12px 12px;
+}
+.project-outcome {
+  flex: none;
+  max-inline-size: 14rem;
+  margin-inline-start: auto;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  text-align: end;
+}
+.project-outcome[data-outcome='missed'] {
+  color: var(--danger);
+}
+.project-outcome[data-outcome='met'] {
+  color: var(--text);
+}
+@media (max-width: 640px) {
+  .project-widths {
+    margin-inline-start: 0;
+  }
+  .placement-review-criterion:has(.project-outcome) {
+    flex-wrap: wrap;
+  }
+  .placement-review-criterion:has(.project-outcome) label {
+    flex: 1 1 calc(100% - 2rem);
+  }
+  .project-outcome {
+    max-inline-size: none;
+    margin-inline-start: 1.625rem;
+    text-align: start;
+  }
+}
