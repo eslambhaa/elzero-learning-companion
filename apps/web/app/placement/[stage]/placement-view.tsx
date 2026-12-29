@@ -556,6 +556,7 @@ export function PlacementView({
         (submitPractical ? (
           <PracticalForm
             locale={locale}
+            attemptId={attemptId}
             questions={practical.questions}
             submit={submitPractical.bind(null, attemptId)}
           />

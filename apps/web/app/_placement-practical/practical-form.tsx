@@ -1,11 +1,18 @@
 'use client';
-import { useId, useState, useTransition, type FormEvent } from 'react';
+import {
+  useEffect,
+  useId,
+  useState,
+  useTransition,
+  type FormEvent,
+} from 'react';
 import { useRouter, unstable_rethrow } from 'next/navigation';
 import { Button, Card } from '@elzero/ui';
 import {
   PLACEMENT_PRACTICAL_ANSWER_MAX_LENGTH,
   type PlacementPracticalResponse,
 } from '@elzero/shared';
+import { browserStorage } from '../code-editor';
 import type { Locale } from '../preferences';
 import { PracticalWaiting } from './practical-blocks';
 import {
@@ -13,6 +20,11 @@ import {
   practicalText,
   type PracticalSubmitState,
 } from './practical-copy';
+import {
+  readPracticalDraft,
+  removePracticalDraft,
+  writePracticalDraft,
+} from './practical-draft';
 
 type Question = PlacementPracticalResponse['questions'][number];
 
@@ -37,14 +49,17 @@ export function PracticalOutcome({
 // a labelled plain-text box and one Send for all of them. Send stays
 // disabled until every answer has text and while a send runs. Every error
 // keeps what was typed (the boxes are controlled, and router.refresh()
-// keeps client state); a sent form shows the waiting card and reloads the
+// keeps client state), and the browser keeps it between visits until it is
+// sent (practical-draft.ts); a sent form shows the waiting card and reloads the
 // page, which then reads the stored state.
 export function PracticalForm({
   locale,
+  attemptId,
   questions,
   submit,
 }: {
   locale: Locale;
+  attemptId: string;
   questions: Question[];
   submit: PracticalSubmit;
 }) {
@@ -58,6 +73,26 @@ export function PracticalForm({
   const [state, setState] = useState<PracticalSubmitState>({
     status: 'idle',
   });
+  const [kept, setKept] = useState(true);
+  // The server cannot read this browser, so the kept text comes after the
+  // first render, into boxes nobody has typed in yet.
+  useEffect(() => {
+    const draft = readPracticalDraft(browserStorage(), attemptId, questions);
+    setAnswers((current) =>
+      Object.fromEntries(
+        Object.entries(current).map(([key, text]) => [
+          key,
+          text || (draft[key] ?? ''),
+        ]),
+      ),
+    );
+    // Only on arrival: a later refresh must not bring old text back.
+  }, [attemptId]);
+  const type = (questionKey: string, text: string) => {
+    const next = { ...answers, [questionKey]: text };
+    setAnswers(next);
+    setKept(writePracticalDraft(browserStorage(), attemptId, next));
+  };
   const n = questions.length;
   const complete = questions.every(
     (q) => (answers[q.questionKey] ?? '').trim() !== '',
@@ -86,8 +121,10 @@ export function PracticalForm({
       if (
         result.status === 'sent' ||
         (result.status === 'error' && result.error === 'notOpen')
-      )
+      ) {
+        removePracticalDraft(browserStorage(), attemptId);
         router.refresh();
+      }
     });
   };
 
@@ -142,13 +179,9 @@ export function PracticalForm({
                     autoCorrect="off"
                     maxLength={PLACEMENT_PRACTICAL_ANSWER_MAX_LENGTH}
                     value={value}
-                    onChange={(event) => {
-                      const text = event.target.value;
-                      setAnswers((current) => ({
-                        ...current,
-                        [question.questionKey]: text,
-                      }));
-                    }}
+                    onChange={(event) =>
+                      type(question.questionKey, event.target.value)
+                    }
                     aria-describedby={`${promptId} ${countId}`}
                   />
                   <p
@@ -187,6 +220,9 @@ export function PracticalForm({
           </Button>
           <p id={hintId} className="placement-muted">
             {t.sendHint}
+          </p>
+          <p className="placement-muted" aria-live="polite">
+            {kept ? t.kept : t.notKept}
           </p>
         </div>
       </form>

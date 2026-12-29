@@ -179,6 +179,7 @@ test('leaving after the questions were given and starting again opens a new draw
   );
   assert.deepEqual(await asApi(() => store().start(user, 'html')), {
     outcome: 'result_pending',
+    attemptId: next,
   });
 });
 

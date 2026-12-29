@@ -36,6 +36,10 @@ export async function startAttempt(stageKey: unknown): Promise<StartState> {
   if (!key.success)
     return { status: 'error', error: 'notFound', retryEligibleAt: null };
   const result = await startPlacementAttempt(key.data);
+  // The theory part was already sent: back to that attempt, whose practical
+  // tasks stay the same and are open there until they are sent.
+  if (!result.ok && result.attemptId)
+    redirect(attemptPath(key.data, result.attemptId));
   if (!result.ok)
     return {
       status: 'error',

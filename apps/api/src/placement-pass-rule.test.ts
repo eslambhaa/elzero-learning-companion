@@ -346,7 +346,10 @@ test('start maps result_pending to 409', async (t) => {
   const app = createApp({
     auth,
     placement: {
-      start: async () => ({ outcome: 'result_pending' }),
+      start: async () => ({
+        outcome: 'result_pending',
+        attemptId: '0f8fad5b-d9cb-469f-a165-708677289502',
+      }),
     } as never,
   });
   t.after(() => app.close());
@@ -359,4 +362,7 @@ test('start maps result_pending to 409', async (t) => {
   });
   assert.equal(res.statusCode, 409);
   assert.equal(res.json().code, 'placement_result_pending');
+  assert.deepEqual(res.json().details, {
+    attemptId: '0f8fad5b-d9cb-469f-a165-708677289502',
+  });
 });

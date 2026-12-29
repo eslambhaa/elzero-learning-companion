@@ -25,6 +25,9 @@ export const practicalText = {
     send: 'Send for review',
     sending: 'Sending…',
     sendHint: 'Answer every task to send. You can send your answers once.',
+    kept: 'What you write is kept in this browser until you send it, so you can close the page and come back.',
+    notKept:
+      'This browser cannot keep what you write. Send it before you close the page, or save a copy.',
     sentBadge: 'Waiting for review',
     sentLine: 'Sent for review. A reviewer usually answers within 3 days.',
     sentDetail:
@@ -82,6 +85,9 @@ export const practicalText = {
     send: 'أرسل للمراجعة',
     sending: 'جارٍ الإرسال…',
     sendHint: 'أجب عن كل المهام لتتمكن من الإرسال. ترسل إجاباتك مرة واحدة.',
+    kept: 'يبقى ما تكتبه محفوظًا في هذا المتصفح حتى ترسله، فيمكنك إغلاق الصفحة والعودة إليها.',
+    notKept:
+      'لا يستطيع هذا المتصفح حفظ ما تكتبه. أرسله قبل إغلاق الصفحة، أو احفظ نسخة منه.',
     sentBadge: 'بانتظار المراجعة',
     sentLine: 'أُرسلت للمراجعة. عادةً يرد المراجع خلال ثلاثة أيام.',
     sentDetail:

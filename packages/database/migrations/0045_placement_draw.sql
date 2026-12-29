@@ -34,7 +34,9 @@
 --   notes the first time they are given, and both it and submit_attempt answer
 --   not_found for a closed attempt. finalize_practical already works on the
 --   answered questions.
--- - start_attempt (0019) is replaced the same way, with the restart above.
+-- - start_attempt (0019) is replaced the same way, with the restart above; its
+--   result_pending answer now names the waiting attempt, so that the learner
+--   can go back to its practical tasks.
 -- Existing attempts are backfilled with every pinned question, unshuffled,
 -- which is what they were shown. Drizzle runs this file in one transaction.
 -- Down path (owner only): docs/environments.md, "Placement draw migration".
@@ -319,7 +321,7 @@ begin
     for update of a;
   if pending.id is not null then
     if pending.submitted_at is not null then
-      return jsonb_build_object('outcome', 'result_pending');
+      return jsonb_build_object('outcome', 'result_pending', 'attemptId', pending.id);
     end if;
     if not exists (select 1 from placement_attempts_private.attempt_draws w
       where w.attempt_id = pending.id and w.given_at is not null) then

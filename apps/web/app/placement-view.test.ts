@@ -893,6 +893,26 @@ test('AC3: startAttempt returns the open test with its questions, refuses an att
   }
 });
 
+test('a start while a submitted attempt waits goes back to that attempt; a bad id shows the line instead', async () => {
+  const start = await exported<StartAction>(ACTIONS, 'startAttempt');
+  const run = () => start('html', { status: 'idle' }, new FormData());
+  const done = await redirected(
+    () => problem(409, 'placement_result_pending', { attemptId }),
+    run,
+  );
+  assert.equal(done.href, `/placement/html?attempt=${attemptId}`);
+  assert.equal(done.calls.length, 1);
+  const { result } = await withFetch(
+    () => problem(409, 'placement_result_pending', { attemptId: '../x' }),
+    run,
+  );
+  assert.deepEqual(result, {
+    status: 'error',
+    error: 'pending',
+    retryEligibleAt: null,
+  });
+});
+
 test('AC3: submitAnswers returns invalid with the typed values and makes no request', async () => {
   const submit = await exported<SubmitAction>(ACTIONS, 'submitAnswers');
   const fields: [string, string][] = [

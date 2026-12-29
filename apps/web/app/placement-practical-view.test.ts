@@ -710,11 +710,64 @@ test('P4 (AC20): one Send for all answers, disabled until every answer has text,
   assert.match(form, /disabled=\{!complete \|\| pending\}/);
   assert.match(form, /aria-busy=\{pending \|\| undefined\}/);
   assert.match(form, /\.trim\(\) !== ''/, 'whitespace is not an answer');
-  // The boxes are controlled and only typing changes them, so an error
-  // keeps every typed answer.
-  assert.equal(form.split('setAnswers(').length - 1, 1);
+  // The boxes are controlled and only typing and the kept draft change them,
+  // so an error keeps every typed answer.
+  assert.equal(form.split('setAnswers(').length - 1, 2);
   assert.match(form, /value=\{value\}/);
   assert.match(form, /router\.refresh\(\)/);
+});
+
+test('the unsent answers are kept per attempt, only for its own tasks, and blocked storage never throws', async () => {
+  const draft = (await load(`${DIR}practical-draft`)) as {
+    readPracticalDraft: (...args: unknown[]) => Record<string, string>;
+    writePracticalDraft: (...args: unknown[]) => boolean;
+    removePracticalDraft: (...args: unknown[]) => void;
+  };
+  const kept = new Map<string, string>();
+  const storage = {
+    getItem: (key: string) => kept.get(key) ?? null,
+    setItem: (key: string, value: string) => void kept.set(key, value),
+    removeItem: (key: string) => void kept.delete(key),
+  };
+  const questions = [
+    { questionKey: 'a', prompt: 'A' },
+    { questionKey: 'b', prompt: 'B' },
+  ];
+  assert.equal(
+    draft.writePracticalDraft(storage, 'one', { a: '<main>', z: 'other' }),
+    true,
+  );
+  assert.deepEqual(draft.readPracticalDraft(storage, 'one', questions), {
+    a: '<main>',
+  });
+  assert.deepEqual(draft.readPracticalDraft(storage, 'two', questions), {});
+  draft.writePracticalDraft(storage, 'one', { a: 'x'.repeat(20_001) });
+  assert.equal(
+    draft.readPracticalDraft(storage, 'one', questions).a!.length,
+    20_000,
+  );
+  draft.removePracticalDraft(storage, 'one');
+  assert.equal(kept.size, 0);
+  for (const broken of ['{', '[1]', '"text"', '{"a":1}']) {
+    storage.getItem = () => broken;
+    assert.deepEqual(draft.readPracticalDraft(storage, 'one', questions), {});
+  }
+  const blocked = {
+    getItem: () => {
+      throw new Error('blocked');
+    },
+    setItem: () => {
+      throw new Error('full');
+    },
+    removeItem: () => {
+      throw new Error('blocked');
+    },
+  };
+  for (const none of [blocked, null]) {
+    assert.deepEqual(draft.readPracticalDraft(none, 'one', questions), {});
+    assert.equal(draft.writePracticalDraft(none, 'one', { a: 'x' }), false);
+    draft.removePracticalDraft(none, 'one');
+  }
 });
 
 test('P4 (AC20): every refusal has its own line in both languages and none claims the answers were saved when they were not', async () => {
@@ -948,6 +1001,7 @@ test('P11: the practical folder is private (not a route), one client module, one
     'practical-actions.ts',
     'practical-blocks.tsx',
     'practical-copy.ts',
+    'practical-draft.ts',
     'practical-form.tsx',
     'practical-read.ts',
   ]);

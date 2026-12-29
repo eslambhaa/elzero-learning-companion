@@ -99,7 +99,7 @@ export const fileText = {
   // re-taken for 183d: contentAdminRequest tells unavailable from failed
   // re-taken for #41: the start comment of the placement draw
   './api-client.ts':
-    '37cae5c450171b9624e4441c87a373b51302804855886f7a07c073d4294d7a37',
+    '69763fe9664ba0e225fad8c3ea83e929a5c8489ce0091720b7c1d79bd0b16143',
   './api-preferences.ts':
     '5407e12530ceb8300bfcbc7077c9919886794446d4331939f3f6a223257e043a',
   './certificate/actions.ts':
@@ -183,7 +183,7 @@ export const fileBytes = {
   // re-taken for 183d: contentAdminRequest tells unavailable from failed
   // re-taken for #41: the start comment of the placement draw
   './api-client.ts':
-    '37cae5c450171b9624e4441c87a373b51302804855886f7a07c073d4294d7a37',
+    '69763fe9664ba0e225fad8c3ea83e929a5c8489ce0091720b7c1d79bd0b16143',
   './api-preferences.ts':
     '5407e12530ceb8300bfcbc7077c9919886794446d4331939f3f6a223257e043a',
   './api-reachability.ts':
@@ -440,10 +440,10 @@ export const dashboardWake = {
   // re-taken for 183d: AdminResult takes the read error, contentAdminRequest
   // gains its overloads
   apiClientDeclarations:
-    'ecd449d28593a54f9837484fbe74d444c5761cfe0470a1c5a842c60e373fd984',
+    '620736226d23e0e82b419d02302d106a81e87599643fd5a6d90b83081b4e0566',
   /** JSON of the api-client.ts import names */
   apiClientImports:
-    '3aae38b98afca1abe104de201a6944fe7e8fa860f5939d089f07a8e5f6e6a7a5',
+    '9b91737936f23d187f4a3bac453d487500dfabb26e5319bb9003f2cb704d23a5',
   /** JSON of the en and ar dashboard entries without the added keys */
   dashboardText:
     'd01098232d684f68acb1365a955639fffb8ddff4425653e73de15eb828b7baf7',
@@ -558,7 +558,7 @@ export const pagesWake = {
     // re-taken for #41: the placement choices, link and unlock
     // re-taken for #41: the placement draw
     '../../../packages/':
-      '44360d9797678e00ed13dd181e09baad89901a8834567fab232d42181f3aca78',
+      '4d3a219b28575fdd136bdf26eda7a509569f12d8556c25d79f4c60fe1b8e4560',
     '../../../supabase/':
       '4bcc8e6cb20c752fa28e514617aac75b35f1084f64650eeb07d6c9c6b3c155c2',
     // apps/api/ re-taken for #112 112a + 112b (security hooks, log safety,
@@ -581,7 +581,7 @@ export const pagesWake = {
     // re-taken for #41 (the CSS on-platform exercises)
     // re-taken for #41: the JavaScript exercises
     '../../api/':
-      '8d4f4cb9e32756c1f8c715ab84c1b167f6c97cbd078b23a31aa671125e1ca17e',
+      '4f019b9b3eaf7ecb8310a637459192a5a2f46f7b0a42cc5b5dd51b7f23cf5a66',
     './dashboard/':
       '9a27a2ae201c54854e3af981780b245bd3fbc9d536e726c57dccbc8b3bfa4c87',
     // re-taken for 0044 (submission count labels)
@@ -619,7 +619,7 @@ export const pagesWake = {
   // re-taken for #41: the React exercises
   // re-taken for #41: the placement choices, link and unlock
   // re-taken for #41: the placement draw
-  webTree: 'cd7a583e1c42511a6b3ec785cff9d6672ebe3cf4462793cd8c0e50c0b89d2d45',
+  webTree: 'cfd4bb546a0b4bac2decf9b9a2d277eeaeabc1754082606cfc8e87f6f935677c',
 } as const;
 
 /** planner-view.test.ts */
