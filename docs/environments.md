@@ -1415,7 +1415,7 @@ Migration `0047_placement_projects` (one practical project per placement test, #
 
 It loads no question. The migration runs in one transaction and takes a short lock on `placement_practical_answers` while its rows are checked.
 
-Deploy window: merge, wait until both Render (API) and Vercel (web) show the new deploy live, apply 0047, then load the projects as a new revision of each assessment. The new web and API work before 0047 is applied; the old API refuses a review detail that has `checks`, so apply it only once both are live.
+Order: 0047 can be applied before the merge, because it returns `checks` only for a rubric that has them and no loaded question does yet. The question rows of the projects can be loaded then too, since no assessment draws them. Merge, and wait until both Render (API) and Vercel (web) show the new deploy live. Only then add the new assessment revisions that draw a project: the old web shows a project as one plain field, and the old API refuses a review detail that has `checks`.
 
 Owner steps: the same command as for 0046 above, then `verify:staging`, then this check, which returns one row with `60000` in it:
 
