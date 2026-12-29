@@ -39,30 +39,39 @@ const ok = (schema: { safeParse: (v: unknown) => { success: boolean } }) => ({
     ),
 });
 
-// The 6 generic criteria and labels as #20 shipped them.
+// The 6 generic criteria of #20, with their labels (the Arabic ones follow
+// docs/exercise-wording.md).
 const genericLabels = [
-  { id: 'has-title', en: 'The page has a title', ar: 'للصفحة عنوان (title)' },
+  {
+    id: 'has-title',
+    en: 'The page has a title',
+    ar: 'في الصفحة \u2066title\u2069 فيه نص',
+  },
   {
     id: 'has-h1',
     en: 'The page has one h1 heading',
-    ar: 'في الصفحة عنوان h1 واحد',
+    ar: 'في الصفحة \u2066h1\u2069 واحد فقط',
   },
   {
     id: 'html-lang',
     en: 'The html element has a lang attribute',
-    ar: 'عنصر html له خاصية lang',
+    ar: 'الـ element \u2066html\u2069 له الـ attribute \u2066lang\u2069',
   },
   {
     id: 'img-alt',
     en: 'Every image has alt text',
-    ar: 'كل صورة لها نص بديل (alt)',
+    ar: 'كل صورة (\u2066img\u2069) لها \u2066alt\u2069',
   },
   {
     id: 'semantic',
     en: 'Uses semantic layout elements',
-    ar: 'تستخدم عناصر تخطيط دلالية',
+    ar: 'في الصفحة semantic elements، مثل \u2066header\u2069 أو \u2066main\u2069',
   },
-  { id: 'has-css', en: 'The page has CSS rules', ar: 'في الصفحة قواعد CSS' },
+  {
+    id: 'has-css',
+    en: 'The page has CSS rules',
+    ar: 'في الـ CSS توجد rule واحدة على الأقل',
+  },
 ];
 
 // --- AC1: check kinds -------------------------------------------------------

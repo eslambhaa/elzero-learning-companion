@@ -85,7 +85,7 @@ test('AC21 AC16: a React exercise says only the first render is checked, with th
       html.includes(
         locale === 'en'
           ? 'Its result is unverified feedback, not a pass, and it never unlocks a stage.'
-          : 'نتيجته ملاحظات غير موثّقة وليست نجاحًا، ولا تفتح أي مرحلة.',
+          : 'نتيجته غير موثّقة، ولا تعني النجاح في التكليف، ولا تفتح أي مرحلة.',
       ),
       locale,
     );
@@ -142,7 +142,7 @@ test('round 2: after a React run the preview shows the rendered markup with the 
   );
   assert.equal(
     reactCheckText.ar.renderedPreviewNote,
-    'تعرض ما عرضه المكوّن في آخر فحص. لا تعمل السكربتات.',
+    'تعرض نتيجة الـ render في آخر فحص. الـ scripts لا تعمل هنا.',
   );
   assert.deepEqual(reactPreviewSource('<h1>Hi Sara</h1>', '<p>field</p>'), {
     html: '<h1>Hi Sara</h1>',

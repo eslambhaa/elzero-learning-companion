@@ -81,7 +81,7 @@ test('AC16: a js exercise shows the unverified notice and never "passed the assi
       html.includes(
         locale === 'en'
           ? 'Its result is unverified feedback, not a pass, and it never unlocks a stage.'
-          : 'نتيجته ملاحظات غير موثّقة وليست نجاحًا، ولا تفتح أي مرحلة.',
+          : 'نتيجته غير موثّقة، ولا تعني النجاح في التكليف، ولا تفتح أي مرحلة.',
       ),
       locale,
     );
@@ -145,7 +145,7 @@ test('review 125 round 1 (finding 1): a JS case detail is returned apart and ren
     assert.ok(!row.message!.includes(rlo), `${locale}: the sentence has none`);
     assert.equal(
       row.message,
-      locale === 'ar' ? 'رمى الاستدعاء خطأ:' : 'The call threw an error:',
+      locale === 'ar' ? 'ظهر error أثناء التنفيذ:' : 'The call threw an error:',
     );
     const html = renderToStaticMarkup(
       createElement(JsCaseReason, {

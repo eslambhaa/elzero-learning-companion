@@ -360,3 +360,21 @@ test('css checks need a target, something to compare and known names', () => {
   assert.equal(ok({ kind: 'css-animated' }), false);
   assert.equal(ok({ kind: 'css-variables', min: 0 }), false);
 });
+
+// docs/exercise-wording.md: technical terms stay in English, and code inside
+// Arabic text is isolated.
+test('the Arabic exercise text follows the wording rules', () => {
+  const translated =
+    /(?<!\p{L})(?:و|ب|ل|ك)?(?:ال)?(?:تاج|عنصر|عناصر|متداخلة?|الصنف|الأصناف|دالة|دوال|مصفوفة|مصفوفات|كائن|كائنات|حلقة|مكوّن|مكوّنات|حاوية|وسم|سمة)(?!\p{L})/u;
+  const texts = [
+    ...assignmentTaskCatalog.tasks.map(({ ar }) => ar),
+    ...assignmentCheckCatalog.definitions.flatMap(({ criteria }) =>
+      criteria.map(({ ar }) => ar),
+    ),
+  ];
+  for (const text of texts) {
+    const prose = text.replace(/\u2066[^\u2066\u2069]*\u2069/g, '');
+    assert.doesNotMatch(prose, /[\u2066\u2069«»{}<>="]/, text);
+    assert.doesNotMatch(prose, translated, text);
+  }
+});

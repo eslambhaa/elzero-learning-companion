@@ -382,7 +382,7 @@ function Fine() { return <p>ok</p>; }`);
     ],
     'ar',
   );
-  assert.equal(ar[0].message, 'لم يُعثر على المكوّن Missing');
+  assert.equal(ar[0].message, 'لم نجد component اسمه Missing');
 });
 
 test('AC18: code that throws at the top, or imports anything but react, fails every case', async () => {

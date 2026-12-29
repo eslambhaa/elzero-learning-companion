@@ -14,6 +14,8 @@
 // In a text, «code» is a piece of code; the Arabic text isolates it. The
 // check renders a component once, so no exercise needs a click or an effect.
 
+import { arabicText, englishText } from './exercise-text.js';
+
 type Raw = Record<string, unknown>;
 type RawCriterion = { id: string; en: string; ar: string; check: Raw };
 export type ReactAssignment = {
@@ -24,10 +26,6 @@ export type ReactAssignment = {
   criteria: RawCriterion[];
 };
 
-const english = (text: string) => text.replace(/[«»]/g, '');
-const arabic = (text: string) =>
-  text.replace(/«/g, '\u2066').replace(/»/g, '\u2069');
-
 const renders = (
   id: string,
   component: string,
@@ -37,8 +35,8 @@ const renders = (
   ar: string,
 ): RawCriterion => ({
   id,
-  en: english(en),
-  ar: arabic(ar),
+  en: englishText(en),
+  ar: arabicText(ar),
   check: { kind: 'react-render', component, props, check },
 });
 const count = (tag: string, n: number, within?: string): Raw => ({
@@ -60,8 +58,8 @@ const a = (
   criteria: RawCriterion[],
 ): ReactAssignment => ({
   assignmentKey: `reactjs.assignment-0${n}`,
-  en: english(en),
-  ar: arabic(ar),
+  en: englishText(en),
+  ar: arabicText(ar),
   starter: { html: '', css: '', script },
   criteria: criteria.map((one) => ({
     ...one,
@@ -74,7 +72,7 @@ export const reactAssignments: ReactAssignment[] = [
   a(
     1,
     'Your first React app: «App» is the component that React shows first. Make it return an «h1» with the text «Hello React».',
-    'أول تطبيق React لك: «App» هو المكوّن الذي يعرضه React أولًا. اجعله يُرجع عنوان «h1» نصه «Hello React».',
+    'اكتب أول React app لك: «App» هو الـ component الذي يظهر أولًا في الصفحة. اجعله يُرجع «h1» نصه «Hello React».',
     lines(
       'export default function App() {',
       `  ${write}`,
@@ -88,7 +86,7 @@ export const reactAssignments: ReactAssignment[] = [
         {},
         count('h1', 1),
         '«App» renders one «h1»',
-        '«App» يعرض «h1» واحدًا',
+        '«App» يعرض «h1» واحدًا فقط',
       ),
       renders(
         'text',
@@ -96,14 +94,14 @@ export const reactAssignments: ReactAssignment[] = [
         {},
         is({ tag: 'h1', text: 'Hello React' }),
         'The «h1» says «Hello React»',
-        'الـ «h1» نصه «Hello React»',
+        'نص الـ «h1» هو «Hello React»',
       ),
     ],
   ),
   a(
     2,
     'Use what a package gives you: import «Fragment» from the «react» package, and use it in «App» to return two elements next to each other: an «h1» with «My packages» and a «p» with «react and react-dom». Do not wrap them in a «div».',
-    'استخدم ما تقدمه الحزمة: استورد «Fragment» من حزمة «react»، واستخدمه في «App» لإرجاع عنصرين متجاورين: «h1» نصه «My packages» و«p» نصها «react and react-dom». لا تضعهما داخل «div».',
+    'استخدم «Fragment»: أضف «import» لـ «Fragment» من الـ package «react»، ثم استخدمه في «App» لتُرجع اثنين من الـ elements بدون parent إضافي: «h1» نصه «My packages»، و«p» نصها «react and react-dom». لا تستخدم «div» حولهما.',
     lines(
       '// Import from the package here',
       '',
@@ -119,7 +117,7 @@ export const reactAssignments: ReactAssignment[] = [
         {},
         is({ tag: 'h1', text: 'My packages' }),
         'The «h1» says «My packages»',
-        'الـ «h1» نصه «My packages»',
+        'نص الـ «h1» هو «My packages»',
       ),
       renders(
         'p',
@@ -127,7 +125,7 @@ export const reactAssignments: ReactAssignment[] = [
         {},
         is({ tag: 'p', text: 'react and react-dom' }),
         'The «p» says «react and react-dom»',
-        'الـ «p» نصها «react and react-dom»',
+        'نص الـ «p» هو «react and react-dom»',
       ),
       renders(
         'no-div',
@@ -135,14 +133,14 @@ export const reactAssignments: ReactAssignment[] = [
         {},
         is({ tag: 'div', count: 0 }),
         'There is no «div» around them',
-        'لا يوجد «div» حولهما',
+        'لا يوجد «div» حول الـ elements',
       ),
     ],
   ),
   a(
     3,
     'Repair «App.jsx»: the page of this project is empty, because the component has the wrong name and never returns its elements. Name it «App», with a capital letter, make it return the «main» element, and export it as the default.',
-    'أصلِح «App.jsx»: صفحة هذا المشروع فارغة لأن اسم المكوّن خطأ ولأنه لا يُرجع عناصره. سمِّه «App» بحرف كبير، واجعله يُرجع عنصر «main»، وصدّره كـ default.',
+    'أصلح الكود في «App.jsx»: الصفحة فارغة لأن اسم الـ component مكتوب بحرف صغير، ولأنه لا يستخدم «return». اجعل اسمه «App» بحرف كبير، واجعله يُرجع الـ «main»، ثم أضف له «export default».',
     lines(
       'function app() {',
       '  <main>',
@@ -157,7 +155,7 @@ export const reactAssignments: ReactAssignment[] = [
         {},
         count('main', 1),
         '«App» renders one «main»',
-        '«App» يعرض «main» واحدًا',
+        '«App» يعرض «main» واحدًا فقط',
       ),
       renders(
         'inside',
@@ -173,14 +171,14 @@ export const reactAssignments: ReactAssignment[] = [
         {},
         is({ tag: 'h1', text: 'My project' }),
         'The «h1» says «My project»',
-        'الـ «h1» نصه «My project»',
+        'نص الـ «h1» هو «My project»',
       ),
     ],
   ),
   a(
     4,
     'Clean up the example that a new project starts with: remove the button, change the heading to «My first app», and list three files of the project in a «ul», in this order: «package.json», «index.html», «src/main.jsx».',
-    'نظّف المثال الذي يبدأ به أي مشروع جديد: احذف الزر، وغيّر العنوان إلى «My first app»، واعرض ثلاثة من ملفات المشروع في «ul» بهذا الترتيب: «package.json» ثم «index.html» ثم «src/main.jsx».',
+    'عدّل المثال الذي يبدأ به أي مشروع React جديد: احذف الـ «button»، واجعل نص الـ «h1» هو «My first app». ثم اعرض في «ul» أسماء ثلاثة من ملفات المشروع بهذا الترتيب: «package.json» ثم «index.html» ثم «src/main.jsx».',
     lines(
       "import { useState } from 'react';",
       '',
@@ -202,7 +200,7 @@ export const reactAssignments: ReactAssignment[] = [
         {},
         is({ tag: 'button', count: 0 }),
         'The button is gone',
-        'الزر لم يعد موجودًا',
+        'الـ «button» لم يعد موجودًا',
       ),
       renders(
         'h1',
@@ -210,7 +208,7 @@ export const reactAssignments: ReactAssignment[] = [
         {},
         is({ tag: 'h1', text: 'My first app' }),
         'The «h1» says «My first app»',
-        'الـ «h1» نصه «My first app»',
+        'نص الـ «h1» هو «My first app»',
       ),
       renders(
         'three',
@@ -218,7 +216,7 @@ export const reactAssignments: ReactAssignment[] = [
         {},
         count('li', 3, 'ul'),
         'The «ul» has three «li» elements',
-        'في الـ «ul» ثلاثة عناصر «li»',
+        'في الـ «ul» ثلاثة elements من نوع «li»',
       ),
       renders(
         'first',
@@ -226,7 +224,7 @@ export const reactAssignments: ReactAssignment[] = [
         {},
         is({ tag: 'li', nth: 1, text: 'package.json' }),
         'The first one says «package.json»',
-        'الأول نصه «package.json»',
+        'نص أول «li» هو «package.json»',
       ),
       renders(
         'last',
@@ -234,21 +232,21 @@ export const reactAssignments: ReactAssignment[] = [
         {},
         is({ tag: 'li', nth: 3, text: 'src/main.jsx' }),
         'The third one says «src/main.jsx»',
-        'الثالث نصه «src/main.jsx»',
+        'نص ثالث «li» هو «src/main.jsx»',
       ),
     ],
   ),
   // Group 2, lessons 7–10: JSX And Components.
   a(
     5,
-    'Put JavaScript inside JSX: «Greeting» gets a «name». Return one «h1» that says «Hello, » and then the name, so the name «Sara» gives «Hello, Sara».',
-    'ضع JavaScript داخل JSX: المكوّن «Greeting» يستقبل «name». أرجِع «h1» واحدًا يقول «Hello, » ثم الاسم، فيعطي الاسم «Sara» النص «Hello, Sara».',
+    'Put JavaScript inside JSX: «Greeting» gets a «name». Return one «h1» that says "«Hello, »" and then the name, so the name «Sara» gives «Hello, Sara».',
+    'استخدم JavaScript داخل الـ JSX: الـ component «Greeting» يستقبل prop اسمها «name». اجعله يُرجع «h1» واحدًا نصه «Hello, » ثم الاسم. مثلًا، إذا كان الاسم «Sara» يظهر «Hello, Sara».',
     lines('function Greeting({ name }) {', `  ${write}`, '  return null;', '}'),
     [
       {
         id: 'react-greeting-one-h1',
         en: 'Greeting with a name renders one h1 heading',
-        ar: 'المكوّن Greeting مع اسم يعرض عنوان h1 واحدًا',
+        ar: arabicText('الـ component «Greeting» يعرض «h1» واحدًا فقط'),
         check: {
           kind: 'react-render',
           component: 'Greeting',
@@ -259,7 +257,7 @@ export const reactAssignments: ReactAssignment[] = [
       {
         id: 'react-greeting-h1-text',
         en: 'The h1 heading of Greeting has text',
-        ar: 'عنوان h1 في المكوّن Greeting فيه نص',
+        ar: arabicText('الـ «h1» في «Greeting» فيه نص'),
         check: {
           kind: 'react-render',
           component: 'Greeting',
@@ -273,7 +271,7 @@ export const reactAssignments: ReactAssignment[] = [
         { name: 'Sara' },
         is({ tag: 'h1', text: 'Hello, Sara' }),
         'With the name «Sara» it says «Hello, Sara»',
-        'مع الاسم «Sara» يقول «Hello, Sara»',
+        'إذا كان الاسم «Sara» يظهر «Hello, Sara»',
       ),
       renders(
         'react-greeting-omar',
@@ -281,14 +279,14 @@ export const reactAssignments: ReactAssignment[] = [
         { name: 'Omar' },
         is({ tag: 'h1', text: 'Hello, Omar' }),
         'With the name «Omar» it says «Hello, Omar»',
-        'مع الاسم «Omar» يقول «Hello, Omar»',
+        'إذا كان الاسم «Omar» يظهر «Hello, Omar»',
       ),
     ],
   ),
   a(
     6,
     'Turn an array into JSX: «ItemList» gets an array called «items». Return a «ul» with one «li» for each item, using «map()», and give every «li» a «key».',
-    'حوّل المصفوفة إلى JSX: المكوّن «ItemList» يستقبل مصفوفة اسمها «items». أرجِع «ul» فيها «li» لكل عنصر باستخدام «map()»، وأعطِ كل «li» خاصية «key».',
+    'اعرض array باستخدام «map()»: الـ component «ItemList» يستقبل array اسمها «items». اجعله يُرجع «ul» فيه «li» لكل item، وأضف «key» إلى كل «li».',
     lines(
       'function ItemList({ items }) {',
       `  ${write}`,
@@ -299,7 +297,9 @@ export const reactAssignments: ReactAssignment[] = [
       {
         id: 'react-item-list-three-items',
         en: 'ItemList with three items renders three li elements in a ul',
-        ar: 'المكوّن ItemList مع ثلاثة عناصر يعرض ثلاثة عناصر li داخل ul',
+        ar: arabicText(
+          'إذا كان في «items» ثلاث قيم، يعرض «ItemList» ثلاثة elements من نوع «li» داخل «ul»',
+        ),
         check: {
           kind: 'react-render',
           component: 'ItemList',
@@ -319,7 +319,7 @@ export const reactAssignments: ReactAssignment[] = [
         { items: ['Tea', 'Milk', 'Bread'] },
         is({ tag: 'li', nth: 1, text: 'Tea' }),
         'The first «li» says «Tea»',
-        'أول «li» نصها «Tea»',
+        'نص أول «li» هو «Tea»',
       ),
       renders(
         'react-item-list-two',
@@ -327,14 +327,14 @@ export const reactAssignments: ReactAssignment[] = [
         { items: ['HTML', 'CSS'] },
         is({ tag: 'li', count: 2 }),
         'With two items it renders two «li» elements',
-        'مع عنصرين يعرض عنصرين «li»',
+        'إذا كان في «items» قيمتان، يعرض اثنين من الـ «li»',
       ),
     ],
   ),
   a(
     7,
     'Read an object inside JSX: «ProductCard» shows «product». Return a «div» holding an «img» with the image as «src» and the name as «alt», an «h2» with the name, and a «p» with the class «price» that shows the price after the discount, like «450 EGP». Take every value from the object.',
-    'اقرأ كائنًا داخل JSX: المكوّن «ProductCard» يعرض «product». أرجِع «div» بداخله «img» لها الصورة في «src» والاسم في «alt»، و«h2» فيها الاسم، و«p» لها الصنف «price» تعرض السعر بعد الخصم مثل «450 EGP». خذ كل القيم من الكائن.',
+    'استخدم object داخل الـ JSX: الـ component «ProductCard» يعرض بيانات «product». اجعله يُرجع «div» بداخله: «img» لها «src» فيه الـ image و«alt» فيه الـ name، ثم «h2» فيه الـ name، ثم «p» لها الـ class «price» وفيها السعر بعد طرح الـ discount، مثل «450 EGP». خذ كل القيم من الـ object.',
     lines(
       'const product = {',
       "  name: 'Headphones',",
@@ -371,7 +371,7 @@ export const reactAssignments: ReactAssignment[] = [
         {},
         is({ tag: 'h2', text: 'Headphones' }),
         'The «h2» says «Headphones»',
-        'الـ «h2» نصه «Headphones»',
+        'نص الـ «h2» هو «Headphones»',
       ),
       renders(
         'price',
@@ -379,14 +379,14 @@ export const reactAssignments: ReactAssignment[] = [
         {},
         is({ tag: 'p', class: 'price', text: '450 EGP' }),
         '«p.price» says «450 EGP»',
-        '«p.price» نصها «450 EGP»',
+        'نص «p.price» هو «450 EGP»',
       ),
     ],
   ),
   a(
     8,
     'Build a page from separate components: «Header» returns a «header» with an «h1» that says «My shop», «Footer» returns a «footer» with a «p» that says «Thank you», and «App» shows «Header», then a «main» with any text, then «Footer». In a project each component gets a file of its own; here all three are in one file, so they need no «import».',
-    'ابنِ صفحة من مكوّنات منفصلة: «Header» يُرجع «header» فيه «h1» نصه «My shop»، و«Footer» يُرجع «footer» فيه «p» نصها «Thank you»، و«App» يعرض «Header» ثم «main» فيه أي نص ثم «Footer». في المشروع يكون لكل مكوّن ملف خاص به، أما هنا فالثلاثة في ملف واحد ولا تحتاج إلى «import».',
+    'قسّم الصفحة إلى components: الـ component «Header» يُرجع «header» فيه «h1» نصه «My shop». والـ component «Footer» يُرجع «footer» فيه «p» نصها «Thank you». والـ component «App» يعرض «Header»، ثم «main» فيه أي نص، ثم «Footer». في المشروع الحقيقي يكون كل component في ملف منفصل، لكن هنا اكتبها كلها في ملف واحد، فلن تحتاج إلى «import».',
     lines(write),
     [
       renders(
@@ -395,7 +395,7 @@ export const reactAssignments: ReactAssignment[] = [
         {},
         count('h1', 1, 'header'),
         '«Header» renders a «header» with one «h1»',
-        '«Header» يعرض «header» فيه «h1» واحد',
+        '«Header» يعرض «header» فيه «h1» واحد فقط',
       ),
       renders(
         'title',
@@ -403,7 +403,7 @@ export const reactAssignments: ReactAssignment[] = [
         {},
         is({ tag: 'h1', text: 'My shop' }),
         'Its «h1» says «My shop»',
-        'الـ «h1» نصه «My shop»',
+        'نص الـ «h1» هو «My shop»',
       ),
       renders(
         'footer',
@@ -411,7 +411,7 @@ export const reactAssignments: ReactAssignment[] = [
         {},
         count('p', 1, 'footer'),
         '«Footer» renders a «footer» with one «p»',
-        '«Footer» يعرض «footer» فيه «p» واحدة',
+        '«Footer» يعرض «footer» فيه «p» واحدة فقط',
       ),
       renders(
         'thanks',
@@ -419,7 +419,7 @@ export const reactAssignments: ReactAssignment[] = [
         {},
         is({ tag: 'p', text: 'Thank you' }),
         'Its «p» says «Thank you»',
-        'الـ «p» نصها «Thank you»',
+        'نص الـ «p» هو «Thank you»',
       ),
       renders(
         'app-header',
@@ -427,7 +427,7 @@ export const reactAssignments: ReactAssignment[] = [
         {},
         count('header', 1),
         '«App» shows the header once',
-        '«App» يعرض الـ header مرة واحدة',
+        '«App» يعرض «header» مرة واحدة',
       ),
       renders(
         'app-main',
@@ -435,7 +435,7 @@ export const reactAssignments: ReactAssignment[] = [
         {},
         { kind: 'element-text', tag: 'main' },
         '«App» has a «main» with text',
-        '«App» فيه «main» وبه نص',
+        '«App» فيه «main» وبداخله نص',
       ),
       renders(
         'app-footer',
@@ -443,7 +443,7 @@ export const reactAssignments: ReactAssignment[] = [
         {},
         count('footer', 1),
         '«App» shows the footer once',
-        '«App» يعرض الـ footer مرة واحدة',
+        '«App» يعرض «footer» مرة واحدة',
       ),
     ],
   ),

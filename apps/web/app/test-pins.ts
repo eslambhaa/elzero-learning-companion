@@ -557,8 +557,9 @@ export const pagesWake = {
     // re-taken for #41: the React exercises
     // re-taken for #41: the placement choices, link and unlock
     // re-taken for #41: the placement draw
+    // re-taken for the exercise wording review
     '../../../packages/':
-      '4d3a219b28575fdd136bdf26eda7a509569f12d8556c25d79f4c60fe1b8e4560',
+      'f34b789e72f4891b24087971c0126aa0bf58cefbbaf22c8174541734f0898ebb',
     '../../../supabase/':
       '4bcc8e6cb20c752fa28e514617aac75b35f1084f64650eeb07d6c9c6b3c155c2',
     // apps/api/ re-taken for #112 112a + 112b (security hooks, log safety,
@@ -619,7 +620,8 @@ export const pagesWake = {
   // re-taken for #41: the React exercises
   // re-taken for #41: the placement choices, link and unlock
   // re-taken for #41: the placement draw
-  webTree: 'cfd4bb546a0b4bac2decf9b9a2d277eeaeabc1754082606cfc8e87f6f935677c',
+  // re-taken for the exercise wording review
+  webTree: '136eba207e111b0e54b9844a3712b5de3f943c5814e3b74943b93517bd456ed6',
 } as const;
 
 /** planner-view.test.ts */

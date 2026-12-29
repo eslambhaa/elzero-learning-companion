@@ -461,7 +461,7 @@ export const codeEditorText = {
   ar: {
     tabHint: 'يضيف Tab مسافات. للخروج من المحرر اضغط Esc ثم Tab.',
     previewTitle: 'معاينة مباشرة',
-    previewNote: 'تعرض المعاينة HTML وCSS فقط. لا تعمل السكربتات.',
+    previewNote: 'تعرض المعاينة HTML وCSS فقط. الـ scripts لا تعمل هنا.',
     previewEmpty: 'تظهر المعاينة هنا أثناء الكتابة.',
     previewTooLarge: 'حجم الكود أكبر من حد المعاينة (1 ميجابايت).',
     draftRestored: 'استُعيدت المسودة من هذا الجهاز',
