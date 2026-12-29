@@ -144,6 +144,17 @@ export function stageSummaries(
   return { ...summaries };
 }
 
+// Stages whose placement test is written, reviewed by the owner and stored in
+// the private question bank (#41). The bank is not readable from the web, so
+// this list is the only thing that shows the link: add a stage here in the
+// release that publishes its test. The questions never go in this repository.
+const placementStages: ReadonlySet<string> = new Set(['html']);
+
+/** Whether the stage has a published placement test to link to. */
+export function hasPlacementTest(stageKey: string): boolean {
+  return placementStages.has(stageKey);
+}
+
 /** The stage's source and lesson groups, or null when the inventory lacks it. */
 export function stageDetail(stageKey: string): StageDetail | null {
   const detail = details.get(stageKey);

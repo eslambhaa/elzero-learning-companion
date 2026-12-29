@@ -68,6 +68,10 @@ const text = {
     quizWarning: 'External results are not automatically verified.',
     quizSource: 'Source',
     quizDetails: 'Test details',
+    placementTest: 'Placement test',
+    placementOpen: 'Go to the test',
+    placementNote:
+      'If you already know this stage, show it with a theory and practical test written by this platform (unofficial).',
   },
   ar: {
     stage: 'مرحلة المسار',
@@ -102,6 +106,10 @@ const text = {
     quizWarning: 'لا نتحقق تلقائيًا من النتائج الخارجية.',
     quizSource: 'المصدر',
     quizDetails: 'تفاصيل الاختبار',
+    placementTest: 'اختبار تحديد المستوى',
+    placementOpen: 'اذهب إلى الاختبار',
+    placementNote:
+      'إن كنت تعرف محتوى هذه المرحلة، فأثبت ذلك باختبار نظري وعملي من إعداد المنصة (غير رسمي).',
   },
 };
 type Text = (typeof text)[Locale];
@@ -330,6 +338,7 @@ export function StageView({
   result,
   stageKey,
   detail,
+  placement = false,
   summaries = {},
 }: {
   locale: Locale;
@@ -338,6 +347,8 @@ export function StageView({
   stageKey: string;
   /** Source and lesson groups from stageDetail on the server, or null. */
   detail: StageDetail | null;
+  /** Whether the stage has a published placement test (hasPlacementTest). */
+  placement?: boolean;
   /** Classifications from stageSummaries on the server, for the switcher. */
   summaries?: Readonly<Record<string, StageSummary>>;
 }) {
@@ -488,6 +499,24 @@ export function StageView({
             quiz={stage.quiz}
             stageKey={stage.key}
           />
+          {/* Shown on a locked stage too: passing is a way to open it. */}
+          {placement && (
+            <>
+              <hr />
+              <div className="stage-quiz">
+                <div className="stage-requirement">
+                  <span>{t.placementTest}</span>
+                  <Link
+                    className="stage-quiz-link"
+                    href={`/placement/${encodeURIComponent(stage.key)}`}
+                  >
+                    {t.placementOpen}
+                  </Link>
+                </div>
+                <p>{t.placementNote}</p>
+              </div>
+            </>
+          )}
         </aside>
       </div>
     </section>

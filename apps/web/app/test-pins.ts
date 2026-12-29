@@ -97,8 +97,9 @@ export const fileText = {
   './admin/roles/actions.ts':
     '091300acb1ec0202e27342277b684da42d93623cf8ad01d6b5343a39a567d2dd',
   // re-taken for 183d: contentAdminRequest tells unavailable from failed
+  // re-taken for #41: the start comment of the placement draw
   './api-client.ts':
-    'c0ab507956c5b95da7a1bf7065698fdab25c44b0189d21b6b420650533104321',
+    '69763fe9664ba0e225fad8c3ea83e929a5c8489ce0091720b7c1d79bd0b16143',
   './api-preferences.ts':
     '5407e12530ceb8300bfcbc7077c9919886794446d4331939f3f6a223257e043a',
   './certificate/actions.ts':
@@ -180,8 +181,9 @@ export const fileBytes = {
   './achievements/loading.tsx':
     '124831b460e2ab6fb5511741a297f177774af140cfacf5e43a2affcfaa3d097e',
   // re-taken for 183d: contentAdminRequest tells unavailable from failed
+  // re-taken for #41: the start comment of the placement draw
   './api-client.ts':
-    'c0ab507956c5b95da7a1bf7065698fdab25c44b0189d21b6b420650533104321',
+    '69763fe9664ba0e225fad8c3ea83e929a5c8489ce0091720b7c1d79bd0b16143',
   './api-preferences.ts':
     '5407e12530ceb8300bfcbc7077c9919886794446d4331939f3f6a223257e043a',
   './api-reachability.ts':
@@ -239,8 +241,9 @@ export const fileBytes = {
   // re-taken for #41 41b (check and review results) after merging #207
   // re-taken for #40 40c (the accessibility section, last), again for its
   // phone scroll padding below the sticky top bar (2.4.11, Shift+Tab)
+  // re-taken for #41: the placement choices, link and unlock
   './styles.css':
-    '084e77c51c1c0708af3b0e1c3058ad580d480a784ab4198200f3fb67e47165b3',
+    'd0ca8adcf622f79d9eb392d36dbf9b14ca2bcd415c015ed5c5720bbcc9582d57',
   './supabase-server.ts':
     '058c15ee4d8fb0dd2a24364b4af7178872bf320b16481a479694a194193b151a',
   './track-cards.tsx':
@@ -437,10 +440,10 @@ export const dashboardWake = {
   // re-taken for 183d: AdminResult takes the read error, contentAdminRequest
   // gains its overloads
   apiClientDeclarations:
-    'ecd449d28593a54f9837484fbe74d444c5761cfe0470a1c5a842c60e373fd984',
+    '620736226d23e0e82b419d02302d106a81e87599643fd5a6d90b83081b4e0566',
   /** JSON of the api-client.ts import names */
   apiClientImports:
-    '3aae38b98afca1abe104de201a6944fe7e8fa860f5939d089f07a8e5f6e6a7a5',
+    '9b91737936f23d187f4a3bac453d487500dfabb26e5319bb9003f2cb704d23a5',
   /** JSON of the en and ar dashboard entries without the added keys */
   dashboardText:
     'd01098232d684f68acb1365a955639fffb8ddff4425653e73de15eb828b7baf7',
@@ -458,8 +461,9 @@ export const pagesWake = {
   /** styles.css before the 183c section, trailing whitespace trimmed (taken on c25bf99) */
   // re-taken for #117 117b after merging #204: the 117b section sits above it
   // re-taken for #41 41b (check and review results)
+  // re-taken for #41: the placement choices, link and unlock
   stylesBefore183c:
-    '387e5c5f31ff668f706846f2e5b9547fdc3d3089e050a8038548b716c62b55bc',
+    '4623241fa812ed9816480ef5ff263b5189171d25106ad6def0a86240e6543e57',
   /** gateShape(): the page source before and after its waking gate */
   gate: {
     achievements: {
@@ -551,8 +555,10 @@ export const pagesWake = {
     // re-taken for #41 (the CSS on-platform exercises)
     // re-taken for #41: the JavaScript exercises
     // re-taken for #41: the React exercises
+    // re-taken for #41: the placement choices, link and unlock
+    // re-taken for #41: the placement draw
     '../../../packages/':
-      '484b8cf733e3feef1f85b1c96847766f9fc2e32c2fb926d1cee2fc717fc68410',
+      '4d3a219b28575fdd136bdf26eda7a509569f12d8556c25d79f4c60fe1b8e4560',
     '../../../supabase/':
       '4bcc8e6cb20c752fa28e514617aac75b35f1084f64650eeb07d6c9c6b3c155c2',
     // apps/api/ re-taken for #112 112a + 112b (security hooks, log safety,
@@ -575,7 +581,7 @@ export const pagesWake = {
     // re-taken for #41 (the CSS on-platform exercises)
     // re-taken for #41: the JavaScript exercises
     '../../api/':
-      '9487edfe2c07a8e1dbc20b1b6a8499571aa5cfb3ac066ee72250cf38e0bb387f',
+      '4f019b9b3eaf7ecb8310a637459192a5a2f46f7b0a42cc5b5dd51b7f23cf5a66',
     './dashboard/':
       '9a27a2ae201c54854e3af981780b245bd3fbc9d536e726c57dccbc8b3bfa4c87',
     // re-taken for 0044 (submission count labels)
@@ -611,7 +617,9 @@ export const pagesWake = {
   // re-taken for #41 (the CSS on-platform exercises)
   // re-taken for #41: the JavaScript exercises
   // re-taken for #41: the React exercises
-  webTree: '0e0134c2535c07eb5f61bf4d1d325ede5bb3b96a677eb4c3f18a6f8bd7953065',
+  // re-taken for #41: the placement choices, link and unlock
+  // re-taken for #41: the placement draw
+  webTree: 'cfd4bb546a0b4bac2decf9b9a2d277eeaeabc1754082606cfc8e87f6f935677c',
 } as const;
 
 /** planner-view.test.ts */
@@ -670,8 +678,9 @@ export const profileWake = {
     // re-taken for #40 40c (learn/[lesson]/layout.tsx, the page title)
     './learn/':
       '757477080fb3b36d655c476240faf029bb6b1b8d86da869a4d42d612e03b5c17',
+    // re-taken for #41: the placement choices, link and unlock
     './onboarding/':
-      '5b36f5e48a510d0254fe703d4a5c5835f309ccc3d2d35fcd31f3c102f2f57f26',
+      '35c28c47f62a552bbdb3bf4f5c5a613611040b71e1b47e7edffe75876b4a1246',
     // re-taken for 183c
     './planner/':
       'a43130d2c40c7e3644e610c43492c6b450af88bb4446094d91f644470fb5a8f8',

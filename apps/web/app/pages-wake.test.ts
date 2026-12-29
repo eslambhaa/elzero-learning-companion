@@ -2336,8 +2336,9 @@ const wakePages: WakePage[] = [
     copy: 'placement',
     section: ['page-content', 'placement-page'],
     alone: false,
-    // the attempt, its questions and (#117 117b) its practical part
-    reads: 5,
+    // the attempt and (#117 117b) its practical part; an open test's
+    // questions are never read by the page (#41, the placement draw)
+    reads: 4,
     none: ['placement-header', 'placement-failure', 'placement-signed-out'],
   },
   {
@@ -2845,7 +2846,7 @@ test('C3: each page renders the panel once, after its sign-in check, in a branch
   // /placement counts the attempt reads only when it makes them.
   has(
     read('./placement/[stage]/page.tsx'),
-    /const reads = \[roadmap, saved, attempt, questions\]\.filter\(\s*\(read\) => read !== null,?\s*\);/,
+    /const reads = \[roadmap, saved, attempt\]\.filter\(\s*\(read\) => read !== null,?\s*\);/,
     'the reads made',
   );
 });

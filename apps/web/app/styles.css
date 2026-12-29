@@ -9654,6 +9654,55 @@ html[data-reduced-motion='true'] .mascot-launcher .ui-mascot {
   }
 }
 
+/* Placement choices, issue 41: a theory question whose prompt ends in lettered choices
+   shows them as a radio group instead of a text field. The whole row is the
+   target (44px); the chosen row takes the accent border and tint. */
+.placement-choices {
+  display: grid;
+  gap: 0.5rem;
+  min-inline-size: 0;
+}
+.placement-choice {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  box-sizing: border-box;
+  min-block-size: 2.75rem;
+  min-inline-size: 0;
+  padding-block: 0.5rem;
+  padding-inline: 0.75rem;
+  border: 1px solid var(--outline);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+.placement-choice span {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.placement-choice input {
+  flex: none;
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.placement-choice:hover {
+  border-color: var(--accent);
+}
+.placement-choice:has(input:checked) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.placement-choice:has(input:focus-visible) {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+.placement-questions .placement-prompt {
+  white-space: pre-line;
+}
+
 /* Assignment results, part 41b of issue 41: the learner's check and review
    results in the "Your submission" card. Tokens and logical properties only. */
 .assignment-results-card {

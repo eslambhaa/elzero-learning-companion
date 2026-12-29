@@ -24,7 +24,7 @@ Every learner-owned table refers to `auth.users (id)` with `on delete cascade`, 
 
 - profile and preferences: `profiles`, `user_preferences`;
 - learning: `stage_progress`, `lesson_progress`, `lesson_notes` (and their revisions), `code_drafts`, `study_sessions`, `study_week_plans`, `learner_milestones`, `streak_days`, `xp_ledger`;
-- work and reviews: `assignment_submissions`, `assignment_check_jobs`, the learner's own `manual_reviews`, `placement_attempts`, `placement_results`, `placement_unlocks`, `placement_practical_answers`, `placement_practical_reviews`, and the private idempotency keys of progress and submissions;
+- work and reviews: `assignment_submissions`, `assignment_check_jobs`, the learner's own `manual_reviews`, `placement_attempts`, `placement_results`, `placement_unlocks`, `placement_practical_answers`, `placement_practical_reviews`, the private draw of each placement attempt, and the private idempotency keys of progress and submissions;
 - community: `community_consent`, `public_aliases`, `friend_requests` and `friendships` (both sides), `member_blocks` (both sides), `friend_challenges` (both sides), reports about the learner, showcase entries, removals, holds and suspensions;
 - certificates: `certificates`, `certificate_public_links`;
 - notifications: `notifications`, `notification_preferences`, `notification_consent_events`;

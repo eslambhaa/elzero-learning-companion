@@ -28,6 +28,7 @@ import {
   type AssignmentResponse,
   type SubmissionCreate,
   type SubmissionResponse,
+  placementAttemptIdSchema,
   placementAttemptResponseSchema,
   placementQuestionsResponseSchema,
   type PlacementAttemptResponse,
@@ -441,7 +442,13 @@ export type PlacementStartError =
   | 'failed';
 export type PlacementStartResult =
   | { ok: true; data: PlacementAttemptResponse }
-  | { ok: false; error: PlacementStartError; retryEligibleAt: string | null };
+  | {
+      ok: false;
+      error: PlacementStartError;
+      retryEligibleAt: string | null;
+      /** With 'pending': the submitted attempt that waits for its result. */
+      attemptId?: string;
+    };
 export type PlacementReadError =
   'unauthenticated' | 'notFound' | 'unavailable' | 'failed';
 export type PlacementReadResult<T> =
@@ -458,8 +465,9 @@ export type PlacementSubmitResult =
   | { ok: true; data: PlacementAttemptResponse }
   | { ok: false; error: PlacementSubmitError };
 
-// Starts a placement attempt for a stage (#83b), or resumes the learner's
-// open one: the API never keeps two open attempts. No body and no
+// Starts a placement attempt for a stage (#83b). An open attempt whose
+// questions were given is closed and new ones are drawn (0045); the API never
+// keeps two open attempts. No body and no
 // content-type (Fastify rejects an empty JSON body). A cooldown or a lock
 // carries the time a new attempt may start in its problem details.
 export async function startPlacementAttempt(
@@ -503,7 +511,19 @@ export async function startPlacementAttempt(
       return fail('failed');
     }
     if (response.status === 404) return fail('notFound');
-    if (response.status === 409) return fail('pending');
+    if (response.status === 409) {
+      const details = problemDetailsSchema.safeParse(
+        await response.json().catch(() => null),
+      ).data?.details;
+      const attemptId = placementAttemptIdSchema.safeParse(
+        typeof details === 'object' &&
+          details !== null &&
+          'attemptId' in details
+          ? details.attemptId
+          : undefined,
+      ).data;
+      return { ...fail('pending'), ...(attemptId && { attemptId }) };
+    }
     if (response.status === 429) return fail('rateLimited');
     if (response.status === 401) return fail('unauthenticated');
     if (response.status === 503) return fail('unavailable');

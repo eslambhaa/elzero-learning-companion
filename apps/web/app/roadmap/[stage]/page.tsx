@@ -3,7 +3,11 @@ import { notFound } from 'next/navigation';
 import { getRoadmap } from '../../api-client';
 import { pageMetadata } from '../../page-content';
 import { getPreferences } from '../../server-preferences';
-import { stageDetail, stageSummaries } from '../stage-catalog';
+import {
+  hasPlacementTest,
+  stageDetail,
+  stageSummaries,
+} from '../stage-catalog';
 import { resolveStageParam, stageTitle } from '../stage-model';
 import { StageView } from './stage-view';
 
@@ -45,6 +49,7 @@ export default async function RoadmapStage({ params }: Params) {
       result={result}
       stageKey={stage.key}
       detail={stageDetail(stage.key)}
+      placement={hasPlacementTest(stage.key)}
       summaries={stageSummaries(result.data.stages.map((entry) => entry.key))}
     />
   );

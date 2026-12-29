@@ -1543,6 +1543,9 @@ export function createApp({
               409,
               'placement_result_pending',
               'Your last placement attempt for this stage is waiting for its result.',
+              result.attemptId === undefined
+                ? undefined
+                : { attemptId: result.attemptId },
             );
           if (result.outcome !== 'ok')
             return problem(
