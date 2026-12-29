@@ -242,8 +242,9 @@ export const fileBytes = {
   // re-taken for #40 40c (the accessibility section, last), again for its
   // phone scroll padding below the sticky top bar (2.4.11, Shift+Tab)
   // re-taken for #41: the placement choices, link and unlock
+  // re-taken for #41: the pictures of the placement questions
   './styles.css':
-    '73ebab7cfd88b710b176941c3bc2fe86c1ceb226caa3983e9514f143b09512ab',
+    '45e2e3da4b159b3415e3a2939214b373927661bbef7ee5b0f23e285dc9d55588',
   './supabase-server.ts':
     '058c15ee4d8fb0dd2a24364b4af7178872bf320b16481a479694a194193b151a',
   './track-cards.tsx':
@@ -462,8 +463,9 @@ export const pagesWake = {
   // re-taken for #117 117b after merging #204: the 117b section sits above it
   // re-taken for #41 41b (check and review results)
   // re-taken for #41: the placement choices, link and unlock
+  // re-taken for #41: the pictures of the placement questions
   stylesBefore183c:
-    'dfb589e86df897f74768b46c4fc9bf9e439a191db8ed2aa68c61b9dfacce74f0',
+    '2ccc876eb39420c419f1d02a36ce10f9cd7e86ac617a14dc90eabb1e738951a2',
   /** gateShape(): the page source before and after its waking gate */
   gate: {
     achievements: {
@@ -583,8 +585,9 @@ export const pagesWake = {
     // re-taken for #41 (the CSS on-platform exercises)
     // re-taken for #41: the JavaScript exercises
     // re-taken for #41: the placement test in English
+    // re-taken for #41 (the release gate test: migration 0046 is applied)
     '../../api/':
-      '69268d2be63653aa58fd739c8c6b0a9f69c87dda4842dada6c7559fe32824e16',
+      '6bf6f53ca91b573d8517fc284739b41ecb7d4f84d16f7e694829f54bd1f33c34',
     './dashboard/':
       '9a27a2ae201c54854e3af981780b245bd3fbc9d536e726c57dccbc8b3bfa4c87',
     // re-taken for 0044 (submission count labels)
@@ -624,7 +627,8 @@ export const pagesWake = {
   // re-taken for #41: the placement draw
   // re-taken for #41: the placement test in English
   // re-taken for the exercise wording review
-  webTree: '598b908148da0ba15eb3c3df949bd0db8d49fc7743fdbe1cb0a04109df2d5030',
+  // re-taken for #41: the CSS placement test and its pictures
+  webTree: '555ee2f14687d651f66bf2eb84684d77edc4eb40e4899679389ad8dbfd4d9053',
 } as const;
 
 /** planner-view.test.ts */

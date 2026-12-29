@@ -9721,6 +9721,23 @@ html[data-reduced-motion='true'] .mascot-launcher .ui-mascot {
   border-radius: 12px;
   text-align: start;
 }
+/* How a piece of CSS looks in a browser: a page of its own, light in both
+   themes, scaled down on a narrow screen. */
+.placement-picture {
+  box-sizing: border-box;
+  display: block;
+  max-inline-size: 100%;
+  block-size: auto;
+  margin-block: 0.5rem;
+  border: 1px solid var(--outline);
+  border-radius: 8px;
+}
+.placement-choice .placement-picture {
+  margin-block: 0;
+}
+.placement-choices:has(.placement-picture) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+}
 
 /* Assignment results, part 41b of issue 41: the learner's check and review
    results in the "Your submission" card. Tokens and logical properties only. */

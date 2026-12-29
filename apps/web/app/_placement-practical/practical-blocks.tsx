@@ -1,5 +1,6 @@
 import { Banner, Card, StatusBadge } from '@elzero/ui';
 import type { Locale } from '../preferences';
+import { PlacementPicture } from './placement-picture';
 import { practicalText } from './practical-copy';
 
 // The practical part's read-only blocks (issue 117, part 117b), shared by the server
@@ -83,27 +84,42 @@ export function PracticalLoadFailed({ locale }: { locale: Locale }) {
 
 /** A placement text: what stands between backticks is code, always left to
  *  right, so a tag reads correctly inside an Arabic sentence. Code of more
- *  than one line is a block of its own. Everything stays text, never markup. */
+ *  than one line is a block of its own, and so is a picture,
+ *  "![words](pic:shapes)". Everything stays text, never markup. */
 export function PromptText({ text }: { text: string }) {
   return (
     <>
-      {text.split(/\n?(`[^`]*\n[^`]*`)\n?|(`[^`\n]+`)/).map((part, i) => {
-        if (!part) return null;
-        if (i % 3 === 0) return part;
-        return (
-          <code
-            key={i}
-            dir="ltr"
-            className={
-              i % 3 === 1
-                ? 'placement-code placement-code-block'
-                : 'placement-code'
-            }
-          >
-            {part.slice(1, -1)}
-          </code>
-        );
-      })}
+      {text
+        .split(
+          /\n?(`[^`]*\n[^`]*`)\n?|(`[^`\n]+`)|\n?!\[([^\]\n]*)\]\(pic:([^)\n]*)\)\n?/,
+        )
+        .map((part, i, parts) => {
+          // Per match: text, a code block, code, a picture's words, its shapes.
+          const kind = i % 5;
+          if (kind === 3 && part !== undefined)
+            return (
+              <PlacementPicture
+                key={i}
+                words={part}
+                spec={parts[i + 1] ?? ''}
+              />
+            );
+          if (!part || kind === 4) return null;
+          if (kind === 0) return part;
+          return (
+            <code
+              key={i}
+              dir="ltr"
+              className={
+                kind === 1
+                  ? 'placement-code placement-code-block'
+                  : 'placement-code'
+              }
+            >
+              {part.slice(1, -1)}
+            </code>
+          );
+        })}
     </>
   );
 }

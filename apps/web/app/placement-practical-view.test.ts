@@ -998,6 +998,8 @@ test('P11: the practical folder is private (not a route), one client module, one
   assert.ok(existsSync(dir));
   const files = readdirSync(dir).sort();
   assert.deepEqual(files, [
+    'picture.ts',
+    'placement-picture.tsx',
     'practical-actions.ts',
     'practical-blocks.tsx',
     'practical-copy.ts',
