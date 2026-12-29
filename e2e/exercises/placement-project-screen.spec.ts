@@ -223,25 +223,28 @@ const review = (page: Page, text: string, criteria: object[]) =>
 const found = (page: Page) =>
   page.evaluate(() => (window as unknown as { found?: object }).found);
 
-test('the reviewer sees the files, the pages and what the site found', async ({
-  page,
-}) => {
-  await open(page, 'en');
-  await review(page, answer, rubric);
-  await expect
-    .poll(() => found(page))
-    .toEqual({ pages: 'met', color: 'met', image: 'missed' });
-  await expect(page.locator('.project-review-checks')).toContainText('2 of 3');
-  await expect(pageIn(page).locator('h1')).toHaveText('Harbour');
-  await page.getByText('style.css', { exact: true }).click();
-  await expect(page.locator('.placement-review-answer').nth(2)).toHaveText(
-    'h1 { color: rgb(0, 128, 0) }',
-  );
-  await expect(page.locator('body > div')).toHaveCount(1);
-  await looksRight(page, 1280);
-  await page.setViewportSize({ width: 375, height: 800 });
-  await looksRight(page, 375);
-});
+for (const locale of ['en', 'ar'] as const)
+  test(`${locale}: the reviewer sees the files, the pages and what the site found`, async ({
+    page,
+  }) => {
+    await open(page, locale);
+    await review(page, answer, rubric);
+    await expect
+      .poll(() => found(page))
+      .toEqual({ pages: 'met', color: 'met', image: 'missed' });
+    await expect(page.locator('.project-review-checks')).toContainText(
+      locale === 'ar' ? /[2٢].*[3٣]/ : '2 of 3',
+    );
+    await expect(pageIn(page).locator('h1')).toHaveText('Harbour');
+    await page.getByText('style.css', { exact: true }).click();
+    await expect(page.locator('.placement-review-answer').nth(2)).toHaveText(
+      'h1 { color: rgb(0, 128, 0) }',
+    );
+    await expect(page.locator('body > div')).toHaveCount(1);
+    await looksRight(page, 1280);
+    await page.setViewportSize({ width: 375, height: 800 });
+    await looksRight(page, 375);
+  });
 
 test('a project with a script runs for the reviewer only after the button', async ({
   page,
