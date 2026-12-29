@@ -45,6 +45,8 @@ const inventory: {
   courses: { courseKey: string; items: { itemKey: string; kind: string }[] }[];
 } = await readJson('../../../content/front-end-development.inventory.json');
 const [theory, practical] = questions;
+// The English text is empty unless a question gives one (migration 0046).
+const stored = (question: Question) => ({ promptEn: null, ...question });
 const { assessmentKey, revision, skillScope } = blueprint;
 
 const firstAssessment = { assessmentKey, revision, skillScope };
@@ -271,7 +273,7 @@ test('drafts pin exact question revisions and reject duplicates, dangling refere
     assessment: { ...firstAssessment, reviewState: 'draft' },
     members: pins(1, questions).map((pin, index) => ({
       pin,
-      question: questions[index],
+      question: stored(questions[index]!),
     })),
   });
 
@@ -382,7 +384,7 @@ test('review freezes the scope, ordered membership and referenced questions and 
     next.members,
     pins(2, revisedOrder).map((pin, index) => ({
       pin,
-      question: revisedOrder[index],
+      question: stored(revisedOrder[index]!),
     })),
   );
 
@@ -424,7 +426,7 @@ test('review freezes the scope, ordered membership and referenced questions and 
     first.members,
     pins(1, questions).map((pin, index) => ({
       pin,
-      question: questions[index],
+      question: stored(questions[index]!),
     })),
   );
 });

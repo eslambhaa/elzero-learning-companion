@@ -557,8 +557,9 @@ export const pagesWake = {
     // re-taken for #41: the React exercises
     // re-taken for #41: the placement choices, link and unlock
     // re-taken for #41: the placement draw
+    // re-taken for #41: the placement test in English
     '../../../packages/':
-      '4d3a219b28575fdd136bdf26eda7a509569f12d8556c25d79f4c60fe1b8e4560',
+      'e9fd9ef152ad461d5cc131cc0778bb8318f3ae203d327759ec734c26755d16b1',
     '../../../supabase/':
       '4bcc8e6cb20c752fa28e514617aac75b35f1084f64650eeb07d6c9c6b3c155c2',
     // apps/api/ re-taken for #112 112a + 112b (security hooks, log safety,
@@ -580,8 +581,9 @@ export const pagesWake = {
     // re-taken for 0044 (code submissions)
     // re-taken for #41 (the CSS on-platform exercises)
     // re-taken for #41: the JavaScript exercises
+    // re-taken for #41: the placement test in English
     '../../api/':
-      '4f019b9b3eaf7ecb8310a637459192a5a2f46f7b0a42cc5b5dd51b7f23cf5a66',
+      '69268d2be63653aa58fd739c8c6b0a9f69c87dda4842dada6c7559fe32824e16',
     './dashboard/':
       '9a27a2ae201c54854e3af981780b245bd3fbc9d536e726c57dccbc8b3bfa4c87',
     // re-taken for 0044 (submission count labels)
@@ -619,7 +621,8 @@ export const pagesWake = {
   // re-taken for #41: the React exercises
   // re-taken for #41: the placement choices, link and unlock
   // re-taken for #41: the placement draw
-  webTree: 'cfd4bb546a0b4bac2decf9b9a2d277eeaeabc1754082606cfc8e87f6f935677c',
+  // re-taken for #41: the placement test in English
+  webTree: '504607a2b9acbe30928ed91cf99ac1fb63e54f8ee1cd4733823efb48f7817846',
 } as const;
 
 /** planner-view.test.ts */
@@ -673,8 +676,9 @@ export const profileWake = {
     // then for 183d (admin-waking.tsx, waking-copy.ts and the page gates)
     // re-taken for #41 41b (check and review results) after merging #207
     // re-taken for 0044 (code submissions)
+    // re-taken for #41: the placement test in English
     './admin/':
-      '90a1997aeed4db0704205fb3aee14ca926b7e315d9f2c1d48efe322ba396db07',
+      'c358aaa35ffeb470be38dccb876b5b47522ad2ee911b35d696e3ada64c8ce05b',
     // re-taken for #40 40c (learn/[lesson]/layout.tsx, the page title)
     './learn/':
       '757477080fb3b36d655c476240faf029bb6b1b8d86da869a4d42d612e03b5c17',

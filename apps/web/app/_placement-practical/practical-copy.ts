@@ -143,3 +143,24 @@ export type PracticalText = (typeof practicalText)[Locale];
 export function countNumber(locale: Locale, n: number): string {
   return new Intl.NumberFormat(locale === 'ar' ? 'ar-EG' : 'en').format(n);
 }
+
+type Shown = {
+  text: string;
+  /** Set only when the text's language is known. */
+  lang?: Locale;
+  dir: 'rtl' | 'ltr' | 'auto';
+};
+
+/** A placement text in the page's language. A question with an English text is
+ *  written in Arabic, so both languages are known; one without it is shown as
+ *  it is, whatever its language. */
+export function inLanguage(
+  locale: Locale,
+  text: string,
+  english: string | undefined,
+): Shown {
+  if (!english) return { text, dir: 'auto' };
+  return locale === 'ar'
+    ? { text, lang: 'ar', dir: 'rtl' }
+    : { text: english, lang: 'en', dir: 'ltr' };
+}

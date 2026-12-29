@@ -10,6 +10,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useId, useRef, useState, useTransition } from 'react';
 import type { ReviewError } from '../../../../api-client';
+import { inLanguage } from '../../../../_placement-practical/practical-copy';
 import type { Locale } from '../../../../preferences';
 import { adminPlacementReviewsCopy } from '../../../placement-reviews-copy';
 import { AnswerText, hiddenCount } from '../answer-text';
@@ -315,6 +316,7 @@ export function PlacementReviewView({
           const headingId = `${id}-q${i}`;
           const answerLabelId = `${id}-answer-label-${i}`;
           const hidden = hiddenCount(question.answer);
+          const shown = inLanguage(locale, question.prompt, question.promptEn);
           return (
             <Card
               key={question.questionKey}
@@ -331,8 +333,12 @@ export function PlacementReviewView({
                 </h2>
               </div>
               <h3>{r.promptLabel}</h3>
-              <p className="placement-review-prompt" dir="auto">
-                {question.prompt}
+              <p
+                className="placement-review-prompt"
+                lang={shown.lang}
+                dir={shown.dir}
+              >
+                {shown.text}
               </p>
               <h3 id={answerLabelId}>{r.answerLabel}</h3>
               <p className="hint">{r.answerHint}</p>
@@ -349,6 +355,11 @@ export function PlacementReviewView({
                 ) : (
                   question.rubric.map((criterion) => {
                     const fieldId = `${id}-c-${i}-${criterion.key}`;
+                    const line = inLanguage(
+                      locale,
+                      criterion.observation,
+                      criterion.observationEn,
+                    );
                     return (
                       <div
                         className="placement-review-criterion"
@@ -374,8 +385,12 @@ export function PlacementReviewView({
                             }));
                           }}
                         />
-                        <label htmlFor={fieldId} dir="auto">
-                          {criterion.observation}
+                        <label
+                          htmlFor={fieldId}
+                          lang={line.lang}
+                          dir={line.dir}
+                        >
+                          {line.text}
                         </label>
                       </div>
                     );

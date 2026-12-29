@@ -63,11 +63,11 @@ test('AC26: docs/environments.md has a "Placement practical migration" section a
     migrations.every(
       ([line, i]) =>
         i <= mine ||
-        /code drafts script|assignment results|public sequence grants|code submissions|placement draw/i.test(
+        /code drafts script|assignment results|public sequence grants|code submissions|placement draw|placement english/i.test(
           line,
         ),
     ),
-    'the last migration section (0041 to 0045 may follow)',
+    'the last migration section (0041 to 0046 may follow)',
   );
 });
 

@@ -351,7 +351,7 @@ test('only prompts that end in lettered choices with a letter as the answer are 
       assert.deepEqual(
         (
           await q(
-            'select * from placement_attempts_private.shuffle_choices($1, $2)',
+            'select prompt, expected from placement_attempts_private.shuffle_choices($1, null, $2)',
             [prompt, expected],
           )
         ).rows,
@@ -377,7 +377,7 @@ test('no client role reads the drawn questions or runs the draw, and a draw neve
         role,
       );
       await assert.rejects(
-        q(`select placement_attempts_private.shuffle_choices('a', 'b')`),
+        q(`select placement_attempts_private.shuffle_choices('a', null, 'b')`),
         /permission denied/,
         role,
       );
@@ -413,11 +413,16 @@ test('no client role reads the drawn questions or runs the draw, and a draw neve
   );
 });
 
-test('0045_placement_draw is journal entry 45, the last one', () => {
+test('0045_placement_draw is journal entry 45, followed only by 0046_placement_english', () => {
   const { entries } = JSON.parse(
     readFileSync(`${migrationsFolder}/meta/_journal.json`, 'utf8'),
   ) as { entries: { idx: number; tag: string; when: number }[] };
-  const last = entries.at(-1)!;
-  assert.deepEqual([last.idx, last.tag], [45, '0045_placement_draw']);
-  assert.ok(entries.at(-2)!.when < last.when);
+  assert.deepEqual(
+    entries.slice(45).map(({ idx, tag }) => [idx, tag]),
+    [
+      [45, '0045_placement_draw'],
+      [46, '0046_placement_english'],
+    ],
+  );
+  assert.ok(entries[44]!.when < entries[45]!.when);
 });

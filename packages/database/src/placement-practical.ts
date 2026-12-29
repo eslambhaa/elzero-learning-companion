@@ -91,7 +91,7 @@ export type PlacementPracticalStore = {
 };
 
 type StoredView = {
-  questions: { questionKey: string; prompt: string }[];
+  questions: { questionKey: string; prompt: string; promptEn?: string }[];
   submitted: boolean;
   review: {
     state: 'review_needed' | 'claimed' | 'finalized';
@@ -151,10 +151,13 @@ export function createPlacementPracticalStore(
       return {
         outcome: 'ok',
         practical: {
-          questions: view.questions.map(({ questionKey, prompt }) => ({
-            questionKey,
-            prompt,
-          })),
+          questions: view.questions.map(
+            ({ questionKey, prompt, promptEn }) => ({
+              questionKey,
+              prompt,
+              ...(promptEn ? { promptEn } : {}),
+            }),
+          ),
           submitted: view.submitted === true,
           review: view.review && {
             // The learner never learns that someone holds the review.
@@ -237,9 +240,11 @@ export function createPlacementPracticalStore(
           questions: stored.questions.map((q) => ({
             questionKey: q.questionKey,
             prompt: q.prompt,
-            rubric: q.rubric.map(({ key, observation }) => ({
+            ...(q.promptEn ? { promptEn: q.promptEn } : {}),
+            rubric: q.rubric.map(({ key, observation, observationEn }) => ({
               key,
               observation,
+              ...(observationEn ? { observationEn } : {}),
             })),
             answer: q.answer,
           })),

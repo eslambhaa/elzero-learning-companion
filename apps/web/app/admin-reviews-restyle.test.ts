@@ -2018,6 +2018,8 @@ test('AC5/AC32: the changed sources log nothing, fetch nothing, use no storage o
       '../../../reviews-copy',
     ],
     './admin/reviews/placement/[attemptId]/placement-review-view.tsx': [
+      // #41: a task is shown in the interface language.
+      '../../../../_placement-practical/practical-copy',
       '../../../../api-client',
       '../../../../preferences',
       '../../../placement-reviews-copy',

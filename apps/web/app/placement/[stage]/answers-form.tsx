@@ -9,6 +9,7 @@ import {
   questionCount,
   type SubmitState,
 } from './placement-copy';
+import { inLanguage } from '../../_placement-practical/practical-copy';
 import { settle } from './settle-action';
 
 type Question = PlacementQuestionsResponse['questions'][number];
@@ -146,7 +147,12 @@ export function AnswersForm({
                   result.status === 'error'
                     ? (result.values[question.questionKey] ?? '')
                     : '';
-                const split = promptChoices(question.prompt);
+                const shown = inLanguage(
+                  locale,
+                  question.prompt,
+                  question.promptEn,
+                );
+                const split = promptChoices(shown.text);
                 return (
                   <li key={question.questionKey}>
                     <h3 id={headingId}>
@@ -155,14 +161,20 @@ export function AnswersForm({
                       {t.questionOf[1]}
                       <bdi>{n}</bdi>
                     </h3>
-                    <p id={promptId} className="placement-prompt" dir="auto">
-                      {split ? split.question : question.prompt}
+                    <p
+                      id={promptId}
+                      className="placement-prompt"
+                      lang={shown.lang}
+                      dir={shown.dir}
+                    >
+                      {split ? split.question : shown.text}
                     </p>
                     {split ? (
                       <div
                         className="placement-choices"
                         role="radiogroup"
                         aria-labelledby={`${headingId} ${promptId}`}
+                        lang={shown.lang}
                       >
                         {split.choices.map(({ letter, text }) => (
                           <label key={letter} className="placement-choice">

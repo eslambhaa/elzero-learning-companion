@@ -1337,7 +1337,7 @@ Migration `0045_placement_draw` (random placement questions, #41, owner request 
 - `shuffle_choices(text, text)` and the trigger function `draw_questions()` with the trigger `placement_attempts_draw` (new): executable by no client role.
 - `start_attempt` (0019), `get_questions` and `submit_attempt` (0014), `practical_questions`, `submit_practical` and `practical_detail` (0040) are replaced with `create or replace`: same signature, owner, ACL, `security definer` and empty search path. They read the attempt's own questions; a restart closes an open drawn attempt and draws again, at most 3 times in 24 hours.
 
-It loads no question. An assessment without `draw` in its skill scope behaves as before. The migration runs in one transaction. It goes to the owner for review before merge; **it is not applied until the owner's final approval**, and the team never applies it.
+It loads no question. An assessment without `draw` in its skill scope behaves as before. The migration runs in one transaction. The owner approved it on 2026-12-29, and it was applied on the live database that day.
 
 Deploy window: merge, wait until both Render (API) and Vercel (web) show the new deploy live, apply 0045, then load the reviewed questions. The new web and API work before 0045 is applied (an open attempt is then resumed with the same questions, and there is no draw), so nothing breaks in between. Load no assessment with a `draw` before 0045: the old functions would give the whole pool.
 
@@ -1367,5 +1367,41 @@ drop function placement_attempts_private.draw_questions();
 drop function placement_attempts_private.shuffle_choices(text, text);
 drop table placement_attempts_private.attempt_draws, placement_attempts_private.attempt_questions;
 delete from drizzle.__drizzle_migrations where created_at = 1767571200000;
+commit;
+```
+
+### Placement English migration
+
+Migration `0046_placement_english` (every placement test in Arabic and English, #41, owner request 2026-12-29) follows `0045_placement_draw` (journal index 46, `when` 1767657600000), after 0035 to 0045. If main moves, renumber it. It does these things and nothing else:
+
+- `placement_private.question_revisions.prompt_en` and `placement_attempts_private.attempt_questions.prompt_en` (new, nullable): the English text of a question whose prompt is Arabic. No existing row changes.
+- `prompt_choices(text)` and `shuffle_choices(text, text, text)` (new), executable by no client role; `shuffle_choices(text, text)` of 0045 is dropped. One shuffle orders the choices of both texts.
+- `draw_questions`, `get_questions`, `practical_questions` and `practical_detail` (0045) are replaced with `create or replace`: same signature, owner, ACL, `security definer` and empty search path. They carry the English text as `promptEn` (and `observationEn` for a rubric item that has one).
+
+It loads no question. A question without an English text behaves as before. The migration runs in one transaction. **It is not applied until the owner's final approval.**
+
+Deploy window: merge, wait until both Render (API) and Vercel (web) show the new deploy live, apply 0046, then load the questions in two languages as a new revision of the assessment. The new web and API work before 0046 is applied, because the English keys are optional; the old web refuses an answer that has them, so apply it only once the web is live.
+
+Owner steps: the same command as for 0045 above, then `verify:staging`, then this check, which returns `false` four times:
+
+```sql
+select r.role, has_function_privilege(r.role,
+  'placement_attempts_private.shuffle_choices(text, text, text)', 'EXECUTE') as can_run
+from (values ('anon'), ('authenticated'), ('service_role'), ('elzero_api')) as r(role);
+```
+
+`pnpm --filter @elzero/database test` runs the fixture checks (`src/placement-english.test.ts`).
+
+To reverse it, run this from the owner connection, with the five function bodies of `0045_placement_draw.sql` pasted over their lines (left in place, they are a syntax error and nothing changes): `shuffle_choices` with its `revoke`, and `draw_questions`, `get_questions`, `practical_questions` and `practical_detail` as `create or replace function`. It deletes the English texts; the Arabic ones and every attempt stay:
+
+```sql
+begin;
+drop function placement_attempts_private.shuffle_choices(text, text, text);
+drop function placement_attempts_private.prompt_choices(text);
+paste here: shuffle_choices of 0045_placement_draw.sql, with its revoke
+paste here: draw_questions, get_questions, practical_questions and practical_detail of 0045_placement_draw.sql
+alter table placement_attempts_private.attempt_questions drop column prompt_en;
+alter table placement_private.question_revisions drop column prompt_en;
+delete from drizzle.__drizzle_migrations where created_at = 1767657600000;
 commit;
 ```
