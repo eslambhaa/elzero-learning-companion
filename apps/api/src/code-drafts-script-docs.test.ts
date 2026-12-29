@@ -50,11 +50,11 @@ test('AC12: docs/environments.md has a "Code drafts script migration" section, t
     migrations.every(
       ([line, i]) =>
         i <= mine ||
-        /assignment results|public sequence grants|code submissions|placement draw/i.test(
+        /assignment results|public sequence grants|code submissions|placement draw|placement english/i.test(
           line,
         ),
     ),
-    'the last migration section (0042 to 0045 may follow)',
+    'the last migration section (0042 to 0046 may follow)',
   );
 });
 

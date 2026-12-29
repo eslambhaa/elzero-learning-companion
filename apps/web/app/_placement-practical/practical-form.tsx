@@ -14,9 +14,10 @@ import {
 } from '@elzero/shared';
 import { browserStorage } from '../code-editor';
 import type { Locale } from '../preferences';
-import { PracticalWaiting } from './practical-blocks';
+import { PracticalWaiting, PromptText } from './practical-blocks';
 import {
   countNumber,
+  inLanguage,
   practicalText,
   type PracticalSubmitState,
 } from './practical-copy';
@@ -143,6 +144,11 @@ export function PracticalForm({
             const countId = `${id}-c${i}`;
             const value = answers[question.questionKey] ?? '';
             const number = countNumber(locale, i + 1);
+            const shown = inLanguage(
+              locale,
+              question.prompt,
+              question.promptEn,
+            );
             return (
               <li key={question.questionKey}>
                 <Card
@@ -158,9 +164,10 @@ export function PracticalForm({
                   <p
                     id={promptId}
                     className="placement-practical-prompt"
-                    dir="auto"
+                    lang={shown.lang}
+                    dir={shown.dir}
                   >
-                    {question.prompt}
+                    <PromptText text={shown.text} />
                   </p>
                   <label
                     className="placement-practical-label"

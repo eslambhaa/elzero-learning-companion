@@ -9702,6 +9702,25 @@ html[data-reduced-motion='true'] .mascot-launcher .ui-mascot {
 .placement-questions .placement-prompt {
   white-space: pre-line;
 }
+/* Code inside a question, a choice, a task or a criterion. */
+.placement-code {
+  padding-block: 0.0625rem;
+  padding-inline: 0.3125rem;
+  border-radius: 8px;
+  background: var(--surface-container-high);
+  color: var(--text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.9375em;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.placement-code-block {
+  display: block;
+  margin-block: 0.5rem;
+  padding: 0.75rem 1rem;
+  border-radius: 12px;
+  text-align: start;
+}
 
 /* Assignment results, part 41b of issue 41: the learner's check and review
    results in the "Your submission" card. Tokens and logical properties only. */

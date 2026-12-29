@@ -243,7 +243,7 @@ export const fileBytes = {
   // phone scroll padding below the sticky top bar (2.4.11, Shift+Tab)
   // re-taken for #41: the placement choices, link and unlock
   './styles.css':
-    'd0ca8adcf622f79d9eb392d36dbf9b14ca2bcd415c015ed5c5720bbcc9582d57',
+    '73ebab7cfd88b710b176941c3bc2fe86c1ceb226caa3983e9514f143b09512ab',
   './supabase-server.ts':
     '058c15ee4d8fb0dd2a24364b4af7178872bf320b16481a479694a194193b151a',
   './track-cards.tsx':
@@ -463,7 +463,7 @@ export const pagesWake = {
   // re-taken for #41 41b (check and review results)
   // re-taken for #41: the placement choices, link and unlock
   stylesBefore183c:
-    '4623241fa812ed9816480ef5ff263b5189171d25106ad6def0a86240e6543e57',
+    'dfb589e86df897f74768b46c4fc9bf9e439a191db8ed2aa68c61b9dfacce74f0',
   /** gateShape(): the page source before and after its waking gate */
   gate: {
     achievements: {
@@ -557,9 +557,10 @@ export const pagesWake = {
     // re-taken for #41: the React exercises
     // re-taken for #41: the placement choices, link and unlock
     // re-taken for #41: the placement draw
+    // re-taken for #41: the placement test in English
     // re-taken for the exercise wording review
     '../../../packages/':
-      'f34b789e72f4891b24087971c0126aa0bf58cefbbaf22c8174541734f0898ebb',
+      'b26d6bebd7d802980386d39d424c027fe1c75fc99c773599478f3165a3282c39',
     '../../../supabase/':
       '4bcc8e6cb20c752fa28e514617aac75b35f1084f64650eeb07d6c9c6b3c155c2',
     // apps/api/ re-taken for #112 112a + 112b (security hooks, log safety,
@@ -581,8 +582,9 @@ export const pagesWake = {
     // re-taken for 0044 (code submissions)
     // re-taken for #41 (the CSS on-platform exercises)
     // re-taken for #41: the JavaScript exercises
+    // re-taken for #41: the placement test in English
     '../../api/':
-      '4f019b9b3eaf7ecb8310a637459192a5a2f46f7b0a42cc5b5dd51b7f23cf5a66',
+      '69268d2be63653aa58fd739c8c6b0a9f69c87dda4842dada6c7559fe32824e16',
     './dashboard/':
       '9a27a2ae201c54854e3af981780b245bd3fbc9d536e726c57dccbc8b3bfa4c87',
     // re-taken for 0044 (submission count labels)
@@ -620,8 +622,9 @@ export const pagesWake = {
   // re-taken for #41: the React exercises
   // re-taken for #41: the placement choices, link and unlock
   // re-taken for #41: the placement draw
+  // re-taken for #41: the placement test in English
   // re-taken for the exercise wording review
-  webTree: '136eba207e111b0e54b9844a3712b5de3f943c5814e3b74943b93517bd456ed6',
+  webTree: '598b908148da0ba15eb3c3df949bd0db8d49fc7743fdbe1cb0a04109df2d5030',
 } as const;
 
 /** planner-view.test.ts */
@@ -675,8 +678,9 @@ export const profileWake = {
     // then for 183d (admin-waking.tsx, waking-copy.ts and the page gates)
     // re-taken for #41 41b (check and review results) after merging #207
     // re-taken for 0044 (code submissions)
+    // re-taken for #41: the placement test in English
     './admin/':
-      '90a1997aeed4db0704205fb3aee14ca926b7e315d9f2c1d48efe322ba396db07',
+      '720c2e6f27de9015136fd50acbce9083836f7c96a029cb90a5d9d5d92951194d',
     // re-taken for #40 40c (learn/[lesson]/layout.tsx, the page title)
     './learn/':
       '757477080fb3b36d655c476240faf029bb6b1b8d86da869a4d42d612e03b5c17',

@@ -64,8 +64,9 @@ export async function startAttempt(stageKey: unknown): Promise<StartState> {
           ok: true,
           data: {
             ...practical.data,
-            questions: practical.data.questions.map((question) => ({
-              ...question,
+            // No text of a task, in either language, before the theory part.
+            questions: practical.data.questions.map(({ questionKey }) => ({
+              questionKey,
               prompt: '',
             })),
           },

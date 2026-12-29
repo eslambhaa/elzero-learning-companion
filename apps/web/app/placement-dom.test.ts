@@ -59,7 +59,15 @@ async function mount(element: ReactElement) {
   await act(async () =>
     root.render(h(AppRouterContext.Provider, { value: router }, element)),
   );
-  return { at, leave: () => act(async () => root.unmount()) };
+  return {
+    at,
+    leave: () => act(async () => root.unmount()),
+    /** What a refresh of the page does: new props, the same components. */
+    again: (next: ReactElement) =>
+      act(async () =>
+        root.render(h(AppRouterContext.Provider, { value: router }, next)),
+      ),
+  };
 }
 /** The React props of the first match: linkedom has no user input. */
 function propsOf(at: Element, selector: string, index = 0) {
@@ -151,4 +159,133 @@ test('a start shows the test in the page, and a page shown again after leaving i
   await act(async () => void page.dispatchEvent(back));
   assert.deepEqual(shows(), [1, 0]);
   assert.equal(store.size, 0, 'nothing of an open test is kept');
+});
+
+test('changing the language in an open test changes the texts and keeps the questions, the answers and the draw', async () => {
+  const Test = await load(
+    './placement/[stage]/placement-test',
+    'PlacementTest',
+  );
+  let starts = 0;
+  const element = (locale: 'ar' | 'en') =>
+    h(Test, {
+      locale,
+      stageKey: 'html',
+      stageTitle: 'HTML',
+      timeZone: null,
+      actions: {
+        start: async () => {
+          starts += 1;
+          return {
+            status: 'started',
+            attempt: {
+              id: '0f8fad5b-d9cb-469f-a165-708677289501',
+              stageKey: 'html',
+              thresholds: { overall: 80, theory: 60, practical: 70 },
+              startedAt: '2026-12-29T00:00:00.000Z',
+              submittedAt: null,
+              verdict: null,
+            },
+            questions: [
+              {
+                questionKey: 'both',
+                prompt: 'اختر.\nA) أول\nB) ثان',
+                promptEn: 'Pick.\nA) first\nB) second',
+              },
+              { questionKey: 'one', prompt: 'سؤال.\nA) س\nB) ص' },
+            ],
+            practical: { ok: false, error: 'notFound' },
+          };
+        },
+        submit: async () => ({ status: 'idle' }),
+      },
+    });
+  const { at, again } = await mount(element('ar'));
+  await act(async () => propsOf(at, '.placement-start-button').onClick!({}));
+  await act(async () =>
+    React.startTransition(() => propsOf(at, 'form').action!(new FormData())),
+  );
+  const shown = () =>
+    [...at.querySelectorAll('.placement-prompt')].map((p) => [
+      p.textContent,
+      p.getAttribute('lang'),
+      p.getAttribute('dir'),
+    ]);
+  const choices = () =>
+    [...at.querySelectorAll('.placement-choice span')].map(
+      (span) => span.textContent,
+    );
+  assert.deepEqual(shown(), [
+    ['اختر.', 'ar', 'rtl'],
+    ['سؤال.', null, 'auto'],
+  ]);
+  assert.deepEqual(choices(), ['أول', 'ثان', 'س', 'ص']);
+  const inputs = [...at.querySelectorAll('input')];
+  await again(element('en'));
+  // A question without an English text is shown as it is.
+  assert.deepEqual(shown(), [
+    ['Pick.', 'en', 'ltr'],
+    ['سؤال.', null, 'auto'],
+  ]);
+  assert.deepEqual(choices(), ['first', 'second', 'س', 'ص']);
+  // The same boxes: what was chosen stays chosen.
+  assert.ok([...at.querySelectorAll('input')].every((n, i) => n === inputs[i]));
+  assert.equal(starts, 1);
+});
+
+test('the practical tasks follow the language too, and the typed text stays', async () => {
+  const Form = await load(
+    './_placement-practical/practical-form',
+    'PracticalForm',
+  );
+  const element = (locale: 'ar' | 'en') =>
+    h(Form, {
+      locale,
+      attemptId: 'language',
+      questions: [
+        { questionKey: 'page', prompt: 'اكتب صفحة', promptEn: 'Write a page' },
+      ],
+      submit: async () => ({ status: 'sent' }),
+    });
+  const { at, again, leave } = await mount(element('ar'));
+  const prompt = () => at.querySelector('.placement-practical-prompt')!;
+  assert.equal(prompt().textContent, 'اكتب صفحة');
+  await act(async () =>
+    propsOf(at, 'textarea').onChange!({ target: { value: '<main>' } }),
+  );
+  await again(element('en'));
+  assert.equal(prompt().textContent, 'Write a page');
+  assert.equal(prompt().getAttribute('dir'), 'ltr');
+  assert.equal(propsOf(at, 'textarea').value as unknown, '<main>');
+  await leave();
+  store.clear();
+});
+
+test('code between backticks is shown as code, left to right, and never as markup', async () => {
+  const PromptText = await load(
+    './_placement-practical/practical-blocks',
+    'PromptText',
+  );
+  const { at, leave } = await mount(
+    h(PromptText, {
+      text: 'في `<h2 id="a">` نص.\n`<ul>\n  <li>x</li>\n</ul>`\nو ` وحدها',
+    }),
+  );
+  const codes = [...at.querySelectorAll('code')];
+  assert.deepEqual(
+    codes.map((code) => code.textContent),
+    ['<h2 id="a">', '<ul>\n  <li>x</li>\n</ul>'],
+  );
+  assert.ok(codes.every((code) => code.getAttribute('dir') === 'ltr'));
+  assert.deepEqual(
+    codes.map((code) => code.className.includes('placement-code-block')),
+    [false, true],
+  );
+  assert.equal(at.querySelectorAll('h2, ul, li').length, 0);
+  // The line breaks around a block belong to the block; a lone backtick stays.
+  assert.equal(
+    at.textContent,
+    'في <h2 id="a"> نص.<ul>\n  <li>x</li>\n</ul>و ` وحدها',
+  );
+  await leave();
 });
