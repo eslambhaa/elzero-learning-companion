@@ -13,6 +13,7 @@
 import { z } from 'zod';
 import { contentKeySchema } from './content-registry.js';
 import { codeDraftFieldSchema } from './code-drafts.js';
+import { arabicText } from './exercise-text.js';
 import { cssAssignments } from './css-assignments.js';
 import { jsAssignments } from './js-assignments.js';
 import { reactAssignments } from './react-assignments.js';
@@ -51,7 +52,7 @@ export type AssignmentTaskCatalog = z.infer<typeof assignmentTaskCatalogSchema>;
 // The fixed line shown with every task.
 export const assignmentTaskLabel = {
   en: "Exercise written by Elzero Learning Companion. It is not Elzero's text.",
-  ar: 'تمرين كتبه Elzero Learning Companion، وليس نص الزيرو.',
+  ar: 'هذا التمرين من كتابة Elzero Learning Companion، وليس من نص الزيرو.',
 } as const;
 
 // A starter page: our own skeleton, with a comment that says where to write.
@@ -74,7 +75,7 @@ const key = (n: number) => `html.assignment-${String(n).padStart(2, '0')}`;
 const task = (n: number, en: string, ar: string, starter: string) => ({
   assignmentKey: key(n),
   en,
-  ar,
+  ar: arabicText(ar),
   starter: html(starter),
 });
 
@@ -86,7 +87,7 @@ export const assignmentTaskCatalog: AssignmentTaskCatalog =
       task(
         1,
         'Build your first page: give it a title in the head, then add one h1 heading and a paragraph that introduces you in a sentence or two.',
-        'ابنِ صفحتك الأولى: ضع لها عنوانًا (title) داخل الـ head، ثم أضف عنوانًا رئيسيًا h1 واحدًا وفقرة تعرّف فيها بنفسك في جملة أو جملتين.',
+        'أنشئ أول صفحة لك: ضع «title» داخل الـ «head»، ثم أضف إلى الصفحة «h1» واحدًا، وفقرة («p») تعرّف فيها بنفسك في جملة أو جملتين.',
         [
           '<html lang="en">',
           '  <head>',
@@ -101,7 +102,7 @@ export const assignmentTaskCatalog: AssignmentTaskCatalog =
       task(
         2,
         'Practise nesting: write at least two paragraphs about your favourite food, and make one important word inside a paragraph bold with a b element.',
-        'تدرّب على التداخل: اكتب فقرتين على الأقل عن أكلتك المفضلة، واجعل كلمة مهمة داخل إحدى الفقرات عريضة باستخدام العنصر b.',
+        'جرّب الـ nested elements: اكتب فقرتين («p») على الأقل عن أكلتك المفضلة، ثم اختر كلمة مهمة في إحدى الفقرات واجعلها داخل الـ element «b» لتظهر بخط bold.',
         [
           '<html lang="en">',
           '  <head>',
@@ -117,14 +118,14 @@ export const assignmentTaskCatalog: AssignmentTaskCatalog =
       task(
         3,
         'Explain your page with comments: add an h1 and a paragraph, and write at least two HTML comments that say what each part of the page is for.',
-        'اشرح صفحتك بالتعليقات: أضف عنوان h1 وفقرة، واكتب تعليقين HTML على الأقل يوضّحان وظيفة كل جزء من الصفحة.',
+        'استخدم الـ comments لشرح الكود: أضف «h1» وفقرة («p»)، ثم اكتب اثنين على الأقل من الـ HTML comments، يشرح كل منهما وظيفة جزء من الصفحة.',
         // No placeholder comment: the check counts comments.
         page('Comments', ''),
       ),
       task(
         4,
         'The page below has three paragraphs. Hide the second one from the browser by turning it into an HTML comment, without deleting its text.',
-        'في الصفحة التالية ثلاث فقرات. أخفِ الفقرة الثانية من المتصفح بتحويلها إلى تعليق HTML، دون أن تحذف نصها.',
+        'في الصفحة التالية ثلاث فقرات. حوّل الفقرة الثانية إلى HTML comment حتى لا تظهر في المتصفح، دون أن تحذف نصها.',
         page(
           'Hide a paragraph',
           [
@@ -138,37 +139,37 @@ export const assignmentTaskCatalog: AssignmentTaskCatalog =
       task(
         5,
         'Outline an article with headings: one h1 for the article title, at least two h2 section headings, and at least one h3 under a section.',
-        'ارسم هيكل مقال بالعناوين: عنوان h1 واحد لعنوان المقال، وعنوانان h2 على الأقل للأقسام، وعنوان h3 واحد على الأقل تحت أحد الأقسام.',
+        'رتّب مقالًا باستخدام الـ headings: «h1» واحد لاسم المقال، واثنان على الأقل من نوع «h2» لأقسام المقال، و«h3» واحد على الأقل تحت أحد الأقسام.',
         page('Article outline', write),
       ),
       task(
         6,
         'Show every heading level: add one heading of each level from h1 to h6, each with its own text.',
-        'اعرض كل مستويات العناوين: أضف عنوانًا من كل مستوى من h1 إلى h6، ولكل منها نص خاص.',
+        'استخدم كل أنواع الـ headings: أضف heading من كل نوع من «h1» إلى «h6»، واكتب نصًا مختلفًا في كل منها.',
         page('Heading levels', '    <h1>Level 1</h1>\n' + write),
       ),
       task(
         7,
         'Write a short section: one h2 heading followed by at least three paragraphs of text.',
-        'اكتب قسمًا قصيرًا: عنوان h2 واحد تليه ثلاث فقرات نصية على الأقل.',
+        'اكتب جزءًا قصيرًا من صفحة: «h2» واحد، وبعده ثلاث فقرات («p») على الأقل.',
         page('A short section', write),
       ),
       task(
         8,
         'Make an Arabic page: set the html element to lang="ar" and dir="rtl", then write a paragraph in Arabic.',
-        'اصنع صفحة عربية: اجعل لعنصر html الخاصيتين lang="ar" وdir="rtl"، ثم اكتب فقرة باللغة العربية.',
+        'أنشئ صفحة باللغة العربية: أضف إلى الـ element «html» الـ attributes التالية: «lang="ar"» و«dir="rtl"»، ثم اكتب فقرة («p») بالعربية.',
         page('Arabic page', write),
       ),
       task(
         9,
         'Add tooltips: write at least two paragraphs and give one of them a title attribute that explains it when the mouse is over it.',
-        'أضف تلميحات: اكتب فقرتين على الأقل، وأعطِ إحداهما خاصية title تشرحها عند مرور الماوس فوقها.',
+        'استخدم الـ attribute «title»: اكتب فقرتين («p») على الأقل، وأضف إلى إحداهما «title» فيه نص يشرحها. يظهر هذا النص عندما يمر الـ mouse فوق الفقرة.',
         page('Tooltips', write),
       ),
       task(
         10,
         'Name your paragraphs: give one paragraph id="intro", and give two other paragraphs class="note".',
-        'سمِّ فقراتك: أعطِ فقرة واحدة id="intro"، وأعطِ فقرتين أخريين class="note".',
+        'استخدم «id» و«class»: اجعل لفقرة واحدة «id="intro"»، واجعل لفقرتين أخريين «class="note"».',
         page(
           'Ids and classes',
           '    <p>Introduction</p>\n    <p>Note one</p>\n    <p>Note two</p>',
@@ -177,64 +178,64 @@ export const assignmentTaskCatalog: AssignmentTaskCatalog =
       task(
         11,
         'Mix languages: keep a lang attribute on the html element, add one h1, and write a paragraph in another language with its own lang attribute.',
-        'امزج اللغات: احتفظ بخاصية lang على عنصر html، وأضف عنوان h1 واحدًا، واكتب فقرة بلغة أخرى لها خاصية lang خاصة بها.',
+        'استخدم أكثر من لغة في الصفحة: اترك الـ attribute «lang» الموجود في الـ element «html»، وأضف «h1» واحدًا، ثم اكتب فقرة («p») بلغة أخرى، وأضف إليها «lang» خاصًا بها.',
         page('Two languages', write),
       ),
       // HTML, group 3 (lessons 11–14): Link, Image, List.
       task(
         12,
         'Format a paragraph: inside one or more paragraphs, use strong for an important word, em for a stressed word and mark to highlight a word.',
-        'نسّق فقرة: داخل فقرة أو أكثر استخدم strong لكلمة مهمة، وem لكلمة عليها تأكيد، وmark لتمييز كلمة.',
+        'نسّق النص داخل الفقرات: استخدم «strong» لكلمة مهمة، و«em» لكلمة تريد التأكيد عليها، و«mark» لكلمة تريد تمييزها بلون.',
         page('Formatting', '    <p>Write a sentence and format it.</p>'),
       ),
       task(
         13,
         'Link it up: add a link that opens a website in a new tab (target="_blank"), and a link to #contact that jumps to an h2 heading with id="contact" on the same page.',
-        'اربط الصفحة: أضف رابطًا يفتح موقعًا في نافذة جديدة (target="_blank")، ورابطًا إلى ‎#contact ينقلك إلى عنوان h2 له id="contact" في نفس الصفحة.',
+        'أضف رابطين: الأول يفتح أي موقع في tab جديدة باستخدام «target="_blank"». والثاني له «href="#contact"»، وينقل المستخدم إلى «h2» في الصفحة نفسها له «id="contact"».',
         page('Links', write + '\n    <h2>Contact</h2>'),
       ),
       task(
         14,
         'Show a small gallery: add at least two images, each with a src path and alt text, and give at least one of them a width.',
-        'اعرض معرضًا صغيرًا: أضف صورتين على الأقل، لكل منهما مسار src ونص بديل alt، وحدّد عرض (width) واحدة منهما على الأقل.',
+        'أضف صورتين على الأقل: يجب أن يكون لكل صورة «src» فيه مسار الصورة، و«alt» فيه وصف لها. وحدّد «width» لصورة واحدة على الأقل.',
         page('Gallery', '    <img src="images/one.png">\n' + write),
       ),
       task(
         15,
         'Make three lists: a shopping list (ul) with at least three items, the steps of a recipe (ol) with at least three steps, and a small glossary (dl) with a term and its description.',
-        'اصنع ثلاث قوائم: قائمة مشتريات (ul) فيها ثلاثة عناصر على الأقل، وخطوات وصفة (ol) فيها ثلاث خطوات على الأقل، ومسرد صغير (dl) فيه مصطلح ووصفه.',
+        'اكتب ثلاث قوائم من أنواع مختلفة: «ul» لقائمة مشتريات فيها ثلاثة «li» على الأقل، و«ol» لخطوات تحضير أكلة فيها ثلاثة «li» على الأقل، و«dl» لشرح كلمة: الكلمة في «dt» وشرحها في «dd».',
         page('Lists', write),
       ),
       // HTML, group 4 (lessons 15–18): Table, Div.
       task(
         16,
         'Build a timetable: a table with a caption, a thead row of at least three th cells, and a tbody with at least two rows.',
-        'ابنِ جدول مواعيد: جدولًا له عنوان (caption)، وصف رأس داخل thead فيه ثلاث خلايا th على الأقل، وجسم tbody فيه صفّان على الأقل.',
+        'اكتب جدولًا للمواعيد: أضف إلى الـ «table» اسمًا في «caption»، ثم «thead» فيه صف («tr») يحتوي على ثلاثة «th» على الأقل، ثم «tbody» فيه صفّان («tr») على الأقل.',
         page('Timetable', '    <table>\n' + write + '\n    </table>'),
       ),
       task(
         17,
         'Split your text: write two short parts separated by a horizontal rule (hr), put a line break (br) inside a paragraph, and wrap one word of a paragraph in a span.',
-        'قسّم النص: اكتب جزأين قصيرين يفصل بينهما خط أفقي (hr)، وضع سطرًا جديدًا (br) داخل فقرة، وأحِط كلمة من فقرة بعنصر span.',
+        'قسّم النص: اكتب جزأين قصيرين وضع بينهما «hr»، واستخدم «br» لبدء سطر جديد داخل فقرة، وضع كلمة من فقرة داخل «span».',
         page('Separators', write),
       ),
       task(
         18,
         'Make a profile card: a div with class="card" that holds an h3 with a name and a paragraph about that person.',
-        'اصنع بطاقة تعريف: عنصر div له class="card" يحتوي على عنوان h3 فيه اسم، وفقرة عن هذا الشخص.',
+        'اكتب profile card: أنشئ «div» له «class="card"»، وبداخله «h3» فيه اسم شخص، وفقرة («p») عن هذا الشخص.',
         page('Card', write),
       ),
       // HTML, group 5 (lessons 19–23): Audio, Video.
       task(
         19,
         'Lay out a page with semantic elements: a header, a nav with a few links, exactly one main for the content, and a footer.',
-        'نظّم الصفحة بعناصر دلالية: header، وnav فيه بعض الروابط، وعنصر main واحد فقط للمحتوى، وfooter.',
+        'قسّم الصفحة باستخدام الـ semantic elements: «header»، ثم «nav» فيه بعض الروابط، ثم «main» واحد فقط لمحتوى الصفحة، ثم «footer».',
         page('Semantic layout', write),
       ),
       task(
         20,
         'Build the same kind of layout with div elements and classes: a div with class="header", one with class="content" and one with class="footer".',
-        'ابنِ نفس التخطيط بعناصر div وأسماء الأصناف: div له class="header"، وآخر له class="content"، وآخر له class="footer".',
+        'اكتب الـ layout نفسه باستخدام «div» وclasses: «div» له «class="header"»، و«div» له «class="content"»، و«div» له «class="footer"».',
         page(
           'Layout with classes',
           '    <div class="header">Header</div>\n' + write,
@@ -243,26 +244,26 @@ export const assignmentTaskCatalog: AssignmentTaskCatalog =
       task(
         21,
         'Add a podcast player: an audio element with controls that holds at least two source elements (for example one mp3 and one ogg file).',
-        'أضف مشغّل بودكاست: عنصر audio عليه controls ويحتوي على عنصري source على الأقل (مثلًا ملف mp3 وملف ogg).',
+        'شغّل ملفًا صوتيًا في الصفحة: أضف «audio» له الـ attribute «controls»، وبداخله اثنان على الأقل من نوع «source»، مثل ملف mp3 وملف ogg.',
         page('Podcast', write),
       ),
       task(
         22,
         'Add a video: a video element with controls and a width, at least one source element inside it, and a short fallback text for browsers that cannot play it.',
-        'أضف فيديو: عنصر video عليه controls وله width، وبداخله عنصر source واحد على الأقل، ونص بديل قصير للمتصفحات التي لا تستطيع تشغيله.',
+        'أضف فيديو إلى الصفحة: أضف «video» له «controls» و«width»، وبداخله «source» واحد على الأقل. واكتب بداخله أيضًا نصًا قصيرًا يظهر إذا كان المتصفح لا يدعم تشغيل الفيديو.',
         page('Video', write),
       ),
       // HTML, group 6 (lessons 24–34): Form.
       task(
         23,
         'Build a sign-up form: a form with a text field for the name and an email field, each with a label that points to its field with the for attribute.',
-        'ابنِ نموذج تسجيل: نموذج (form) فيه حقل نصي للاسم وحقل للبريد الإلكتروني، ولكل حقل label يشير إليه بالخاصية for.',
+        'اكتب form للتسجيل: أضف «form» فيه «input» للاسم نوعه «text»، و«input» للـ email نوعه «email». ولكل «input» أضف «label» مرتبطًا به باستخدام الـ attribute «for».',
         page('Sign up', '    <form>\n' + write + '\n    </form>'),
       ),
       task(
         24,
         'Help the user fill the form: make one field required, give a field a placeholder hint, and give a field a starting value.',
-        'ساعد المستخدم على ملء النموذج: اجعل حقلًا إجباريًا (required)، وأعطِ حقلًا نص تلميح (placeholder)، وأعطِ حقلًا قيمة أولية (value).',
+        'سهّل على المستخدم ملء الـ form: اجعل أحد الـ inputs مطلوبًا باستخدام «required»، وأضف «placeholder» إلى «input»، وضع قيمة تظهر من البداية في «input» باستخدام «value».',
         page(
           'Form hints',
           '    <form>\n      <input type="text">\n' + write + '\n    </form>',
@@ -271,44 +272,44 @@ export const assignmentTaskCatalog: AssignmentTaskCatalog =
       task(
         25,
         'Prepare a form to be sent: give the form an action and method="post", add at least two fields, and give every field a name.',
-        'جهّز نموذجًا للإرسال: أعطِ النموذج خاصية action وmethod="post"، وأضف حقلين على الأقل، وأعطِ كل حقل اسمًا (name).',
+        'جهّز الـ form للإرسال: أضف إلى الـ «form» الـ attribute «action» و«method="post"»، ثم ضع بداخله اثنين على الأقل من الـ inputs، ولكل منهما «name».',
         page('Send a form', '    <form>\n' + write + '\n    </form>'),
       ),
       task(
         26,
         'Try more input types: add fields of type hidden, color, range and number, and a reset field that clears the form.',
-        'جرّب أنواعًا أخرى من الحقول: أضف حقولًا من نوع hidden وcolor وrange وnumber، وحقل reset يمسح النموذج.',
+        'جرّب أنواعًا أخرى من الـ «input»: استخدم «hidden» و«color» و«range» و«number»، ثم أضف «input» نوعه «reset» ليعيد الـ form إلى قيمه الأولى.',
         page('Input types', '    <form>\n' + write + '\n    </form>'),
       ),
       task(
         27,
         'Control the fields: add one readonly field, one disabled field and one field with autofocus.',
-        'تحكّم في الحقول: أضف حقلًا للقراءة فقط (readonly)، وحقلًا معطّلًا (disabled)، وحقلًا عليه autofocus.',
+        'تحكّم في الـ inputs: أضف «input» له «readonly» حتى لا يغيّر المستخدم قيمته، و«input» له «disabled» حتى لا يمكن استخدامه، و«input» له «autofocus» ليكون جاهزًا للكتابة عند فتح الصفحة.',
         page('Field states', '    <form>\n' + write + '\n    </form>'),
       ),
       task(
         28,
         'Ask with choices: add at least two radio buttons for one question and at least two checkboxes for another, with one choice checked at the start.',
-        'اسأل بالاختيارات: أضف زرّي radio على الأقل لسؤال، ومربعي checkbox على الأقل لسؤال آخر، مع اختيار واحد محدد من البداية (checked).',
+        'اكتب أسئلة باختيارات: اثنان على الأقل من نوع «radio» لسؤال، واثنان على الأقل من نوع «checkbox» لسؤال آخر. واجعل أحد الاختيارات محددًا من البداية باستخدام «checked».',
         page('Choices', '    <form>\n' + write + '\n    </form>'),
       ),
       task(
         29,
         'Collect feedback: a select list with at least three options and a textarea with a rows attribute for the message.',
-        'اجمع الآراء: قائمة select فيها ثلاثة خيارات على الأقل، وعنصر textarea له خاصية rows لكتابة الرسالة.',
+        'اطلب رأي المستخدم: أضف «select» فيه ثلاثة «option» على الأقل، و«textarea» لكتابة الرسالة له الـ attribute «rows».',
         page('Feedback', '    <form>\n' + write + '\n    </form>'),
       ),
       task(
         30,
         'Build a search form: fields of type search, url and time, and a datalist with at least two options that a field uses through its list attribute.',
-        'ابنِ نموذج بحث: حقولًا من نوع search وurl وtime، وقائمة datalist فيها خياران على الأقل يستخدمها حقل عن طريق الخاصية list.',
+        'اكتب form للبحث: أضف «input» من كل نوع من الأنواع التالية: «search» و«url» و«time». ثم أضف «datalist» فيه اثنان على الأقل من نوع «option»، واربطه بـ «input» باستخدام الـ attribute «list».',
         page('Search', '    <form>\n' + write + '\n    </form>'),
       ),
       // HTML, group 7 (lessons 35–37): iFrame, ARIA.
       task(
         31,
         'Make the page easier to use with a screen reader: give the nav an aria-label, use exactly one main element, and give an icon-only button an aria-label.',
-        'اجعل الصفحة أسهل لقارئ الشاشة: أعطِ عنصر nav خاصية aria-label، واستخدم عنصر main واحدًا فقط، وأعطِ زرًا فيه أيقونة فقط خاصية aria-label.',
+        'اجعل الصفحة أسهل لمن يستخدم screen reader: أضف «aria-label» إلى الـ «nav»، واستخدم «main» واحدًا فقط، وأضف «aria-label» إلى «button» ليس فيه إلا icon.',
         page(
           'Accessible page',
           '    <nav>\n      <a href="#">Home</a>\n    </nav>\n' + write,
@@ -317,7 +318,7 @@ export const assignmentTaskCatalog: AssignmentTaskCatalog =
       task(
         32,
         'Describe the page to assistive technology: hide a decorative icon in a span with aria-hidden="true", give an icon-only link an aria-label, and add a div with aria-live="polite" for status messages.',
-        'صِف الصفحة للتقنيات المساعدة: أخفِ أيقونة زخرفية داخل span بالخاصية aria-hidden="true"، وأعطِ رابطًا فيه أيقونة فقط خاصية aria-label، وأضف div له aria-live="polite" لرسائل الحالة.',
+        'استخدم الـ ARIA attributes: ضع icon للزينة داخل «span» له «aria-hidden="true"» حتى لا يقرأها الـ screen reader، وأضف «aria-label» إلى رابط ليس فيه إلا icon، ثم أضف «div» له «aria-live="polite"» لتظهر فيه رسائل الحالة.',
         page('ARIA', write),
       ),
       // CSS: the page is given and the learner writes the CSS.

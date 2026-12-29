@@ -371,7 +371,8 @@ export const jsPageText = {
       'Shows the page as your script left it at the last check. Clicks do nothing here.',
   },
   ar: {
-    note: 'يعمل كودك على نسخة من صفحة index.html. النوافذ والتخزين والمؤقتات بدائل للتجربة: prompt يرد بـ "Sara"، وconfirm يرد بـ true، والمؤقتات تعمل فورًا.',
-    preview: 'تعرض الصفحة كما تركها كودك في آخر فحص. النقر هنا لا يفعل شيئًا.',
+    note: 'يعمل كودك على نسخة من صفحة index.html. أثناء الفحص، prompt يُرجع دائمًا "Sara"، وconfirm يُرجع دائمًا true، والـ timers تعمل فورًا، والـ localStorage للتجربة فقط.',
+    preview:
+      'تعرض الصفحة كما أصبحت بعد آخر فحص. الضغط على أي شيء هنا لا يشغّل الكود.',
   },
 } as const;

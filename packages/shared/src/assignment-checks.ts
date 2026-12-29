@@ -104,6 +104,7 @@
 // An assignment without a definition uses the generic criteria.
 import { z } from 'zod';
 import { contentKeySchema } from './content-registry.js';
+import { arabicText } from './exercise-text.js';
 import { cssAssignments } from './css-assignments.js';
 import { jsAssignments } from './js-assignments.js';
 import { reactAssignments } from './react-assignments.js';
@@ -724,20 +725,20 @@ export const genericCheckCriteria: readonly CheckCriterion[] = z
     {
       id: 'has-title',
       en: 'The page has a title',
-      ar: 'للصفحة عنوان (title)',
+      ar: arabicText('في الصفحة «title» فيه نص'),
       // Only the first title counts, as in #20 (the document's title).
       check: { kind: 'element-text', tag: 'title', match: 'first' },
     },
     {
       id: 'has-h1',
       en: 'The page has one h1 heading',
-      ar: 'في الصفحة عنوان h1 واحد',
+      ar: arabicText('في الصفحة «h1» واحد فقط'),
       check: { kind: 'element-count', tag: 'h1', min: 1, max: 1 },
     },
     {
       id: 'html-lang',
       en: 'The html element has a lang attribute',
-      ar: 'عنصر html له خاصية lang',
+      ar: arabicText('الـ element «html» له الـ attribute «lang»'),
       check: {
         kind: 'attribute',
         tag: 'html',
@@ -749,7 +750,7 @@ export const genericCheckCriteria: readonly CheckCriterion[] = z
     {
       id: 'img-alt',
       en: 'Every image has alt text',
-      ar: 'كل صورة لها نص بديل (alt)',
+      ar: arabicText('كل صورة («img») لها «alt»'),
       check: {
         kind: 'attribute',
         tag: 'img',
@@ -761,7 +762,7 @@ export const genericCheckCriteria: readonly CheckCriterion[] = z
     {
       id: 'semantic',
       en: 'Uses semantic layout elements',
-      ar: 'تستخدم عناصر تخطيط دلالية',
+      ar: arabicText('في الصفحة semantic elements، مثل «header» أو «main»'),
       check: {
         kind: 'any-element',
         tags: ['header', 'nav', 'main', 'footer', 'section', 'article'],
@@ -770,7 +771,7 @@ export const genericCheckCriteria: readonly CheckCriterion[] = z
     {
       id: 'has-css',
       en: 'The page has CSS rules',
-      ar: 'في الصفحة قواعد CSS',
+      ar: arabicText('في الـ CSS توجد rule واحدة على الأقل'),
       check: { kind: 'css-rule-count', min: 1 },
     },
   ]);
@@ -840,13 +841,13 @@ export const assignmentCheckCatalog: AssignmentCheckCatalog =
           {
             id: 'has-form',
             en: 'The page has a form',
-            ar: 'في الصفحة نموذج (form)',
+            ar: arabicText('في الصفحة «form»'),
             check: { kind: 'element-count', tag: 'form', min: 1 },
           },
           {
             id: 'form-three-inputs',
             en: 'A form has at least three input fields',
-            ar: 'في أحد النماذج ثلاثة حقول إدخال (input) على الأقل',
+            ar: arabicText('في الـ «form» ثلاثة من الـ inputs على الأقل'),
             check: {
               kind: 'element-count',
               tag: 'input',
@@ -857,7 +858,7 @@ export const assignmentCheckCatalog: AssignmentCheckCatalog =
           {
             id: 'css-display-flex',
             en: 'The CSS uses display: flex',
-            ar: 'يستخدم الـ CSS الخاصية display: flex',
+            ar: arabicText('الـ CSS يستخدم «display: flex»'),
             check: { kind: 'css-property', property: 'display', value: 'flex' },
           },
         ],

@@ -46,8 +46,9 @@ export const reactCheckText = {
   ar: {
     script: 'JSX',
     firstRenderNote:
-      'يُفحص العرض الأول للمكوّن فقط: لا تُشغَّل النقرات ولا الـ effects ولا تغييرات الحالة.',
-    renderedPreviewNote: 'تعرض ما عرضه المكوّن في آخر فحص. لا تعمل السكربتات.',
+      'يفحص أول render للـ component فقط، ولا يشغّل الـ clicks ولا الـ effects ولا تغييرات الـ state.',
+    renderedPreviewNote:
+      'تعرض نتيجة الـ render في آخر فحص. الـ scripts لا تعمل هنا.',
   },
 } as const;
 
