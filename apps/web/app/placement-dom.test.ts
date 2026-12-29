@@ -1,0 +1,154 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import Module from 'node:module';
+import { fileURLToPath } from 'node:url';
+import * as React from 'react';
+import { act, createElement as h, type ReactElement } from 'react';
+import { createRoot } from 'react-dom/client';
+import { parseHTML } from 'linkedom';
+import { AppRouterContext } from 'next/dist/shared/lib/app-router-context.shared-runtime';
+
+// #41: what the placement forms do in a page over time, in a linkedom
+// document: the practical text outlives the page until it is sent, and an open
+// test does not outlive it. The markup is tested in the two view tests.
+
+type Any = Record<string, unknown>;
+const page = parseHTML(
+  '<!doctype html><html><body></body></html>',
+) as unknown as Any & {
+  document: Document;
+  HTMLElement: { prototype: Any };
+  Event: new (type: string) => Event;
+  dispatchEvent: (event: Event) => boolean;
+};
+const store = new Map<string, string>();
+Object.defineProperty(page, 'localStorage', {
+  value: {
+    getItem: (key: string) => store.get(key) ?? null,
+    setItem: (key: string, value: string) => void store.set(key, value),
+    removeItem: (key: string) => void store.delete(key),
+  },
+});
+page.HTMLElement.prototype.showModal = () => undefined;
+page.HTMLElement.prototype.close = () => undefined;
+Object.assign(globalThis, {
+  React,
+  IS_REACT_ACT_ENVIRONMENT: true,
+  window: page,
+  document: page.document,
+  HTMLElement: page.HTMLElement,
+  Event: page.Event,
+});
+const ui = fileURLToPath(
+  new URL('../node_modules/@elzero/ui/dist/index.js', import.meta.url),
+);
+const loader = Module as unknown as {
+  _resolveFilename: (request: string, ...rest: unknown[]) => string;
+};
+const resolve = loader._resolveFilename;
+loader._resolveFilename = function (request, ...rest) {
+  return request === '@elzero/ui' ? ui : resolve.call(this, request, ...rest);
+};
+
+let refreshed = 0;
+async function mount(element: ReactElement) {
+  const at = page.document.createElement('div');
+  page.document.body.append(at);
+  const root = createRoot(at);
+  const router = { refresh: () => (refreshed += 1) } as never;
+  await act(async () =>
+    root.render(h(AppRouterContext.Provider, { value: router }, element)),
+  );
+  return { at, leave: () => act(async () => root.unmount()) };
+}
+/** The React props of the first match: linkedom has no user input. */
+function propsOf(at: Element, selector: string, index = 0) {
+  const node = at.querySelectorAll(selector)[index];
+  assert.ok(node, selector);
+  const key = Object.keys(node).find((k) => k.startsWith('__reactProps'));
+  return (node as unknown as Record<string, Any>)[key!] as Record<
+    string,
+    (value: unknown) => void
+  >;
+}
+const load = async (path: string, name: string) =>
+  ((await import(path)) as Record<string, React.FC<Any>>)[name]!;
+
+test('the practical text comes back after the page was closed, and goes once it is sent', async () => {
+  const Form = await load(
+    './_placement-practical/practical-form',
+    'PracticalForm',
+  );
+  const form = (attemptId: string) =>
+    h(Form, {
+      locale: 'ar',
+      attemptId,
+      questions: [
+        { questionKey: 'page', prompt: 'A' },
+        { questionKey: 'form', prompt: 'B' },
+      ],
+      submit: async () => ({ status: 'sent' }),
+    });
+  const values = (at: Element) =>
+    [0, 1].map((i) => propsOf(at, 'textarea', i).value as unknown);
+  const first = await mount(form('one'));
+  for (const [i, value] of ['<main>', '<form>'].entries())
+    await act(async () =>
+      propsOf(first.at, 'textarea', i).onChange!({ target: { value } }),
+    );
+  await first.leave();
+  assert.deepEqual(values((await mount(form('two'))).at), ['', '']);
+  const again = await mount(form('one'));
+  assert.deepEqual(values(again.at), ['<main>', '<form>']);
+  await act(async () =>
+    propsOf(again.at, 'form').onSubmit!({ preventDefault: () => undefined }),
+  );
+  assert.equal(store.size, 0);
+  assert.equal(refreshed, 1);
+});
+
+test('a start shows the test in the page, and a page shown again after leaving is back at the conditions', async () => {
+  const Test = await load(
+    './placement/[stage]/placement-test',
+    'PlacementTest',
+  );
+  const attempt = {
+    id: '0f8fad5b-d9cb-469f-a165-708677289501',
+    stageKey: 'html',
+    thresholds: { overall: 80, theory: 60, practical: 70 },
+    startedAt: '2026-12-29T00:00:00.000Z',
+    submittedAt: null,
+    verdict: null,
+  };
+  const { at } = await mount(
+    h(Test, {
+      locale: 'ar',
+      stageKey: 'html',
+      stageTitle: 'HTML',
+      timeZone: null,
+      actions: {
+        start: async () => ({
+          status: 'started',
+          attempt,
+          questions: [{ questionKey: 'q', prompt: 'Pick.\nA) x\nB) y' }],
+          practical: { ok: false, error: 'notFound' },
+        }),
+        submit: async () => ({ status: 'idle' }),
+      },
+    }),
+  );
+  const shows = () => [
+    at.querySelectorAll('.placement-policy').length,
+    at.querySelectorAll('input').length,
+  ];
+  assert.deepEqual(shows(), [1, 0]);
+  await act(async () => propsOf(at, '.placement-start-button').onClick!({}));
+  await act(async () =>
+    React.startTransition(() => propsOf(at, 'form').action!(new FormData())),
+  );
+  assert.deepEqual(shows(), [0, 2]);
+  const back = Object.assign(new page.Event('pageshow'), { persisted: true });
+  await act(async () => void page.dispatchEvent(back));
+  assert.deepEqual(shows(), [1, 0]);
+  assert.equal(store.size, 0, 'nothing of an open test is kept');
+});
