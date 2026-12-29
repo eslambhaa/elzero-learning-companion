@@ -23,8 +23,10 @@ jobs:
       - run: pnpm format:check
       - run: pnpm lint
       - run: pnpm typecheck
-      - run: pnpm test
-      - run: pnpm build
+      - if: always()
+        run: pnpm exec turbo test --continue
+      - if: always()
+        run: pnpm build
   exercises:
     # The on-platform exercises' reference solutions and starters through the
     # real check documents in Chromium (playwright.exercises.config.ts).
@@ -40,6 +42,11 @@ jobs:
       - run: pnpm --filter @elzero/shared build
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm exec playwright test -c playwright.exercises.config.ts
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pictures
+          path: test-results/exercises/**/*.png
   secret-scan:
     name: ${{ github.event_name == 'pull_request' && 'Secret scan (pull request)' || 'Secret scan (push)' }}
     runs-on: ubuntu-latest

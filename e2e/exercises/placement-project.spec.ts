@@ -237,7 +237,7 @@ header .active { color: var(--main); font-weight: bold }
 .boat:hover { transform: translateY(-5px) }
 .mark { position: absolute; top: 5px; right: 5px }
 tr:nth-child(even) { background: #eee }
-footer ul { list-style: none } footer li { display: inline-block }
+footer { border-top: 1px solid var(--main) } footer ul { list-style: none } footer li { display: inline-block }
 @media (max-width: 900px) { .boats { grid-template-columns: 1fr 1fr } }
 @media (max-width: 600px) { .boats, #map { grid-template-columns: 1fr } }
 ${shared}`;
@@ -439,6 +439,8 @@ test('a project with a script is played like a visitor would', async ({
     [['adds'], "document.querySelector('#what').value = '';", ''],
     [['escape'], "event.key === 'Escape'", "event.key === 'Esc'"],
     [['waits'], '}, 300)', '}, 5000)'],
+    // The form would load the page again.
+    [['adds', 'hides', 'escape'], 'event.preventDefault();', ''],
   ];
   for (const [keys, from, to] of wrongs)
     expect(

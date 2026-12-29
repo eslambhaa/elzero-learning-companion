@@ -110,7 +110,9 @@ function readSource(check: ProjectCheck, name: string, read: Read): boolean {
       const texts = read.files
         .filter((file) => isPage(file.name))
         .map((file) =>
-          words(read.page(file.name).querySelector(c.at)?.textContent),
+          words(
+            read.page(file.name).querySelector(c.at as string)?.textContent,
+          ),
         );
       return new Set(texts).size === texts.length;
     }

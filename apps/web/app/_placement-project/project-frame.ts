@@ -21,7 +21,7 @@ export type FrameTask =
 // learner's own listeners, so a learner's script does not get to read it.
 const frameScript = String.raw`(function () {
   'use strict';
-  var d = document, home = parent.parent, task = null, loaded = false, done = false;
+  var d = document, home = parent.parent, task = null, loaded = false, done = false, left = false;
   var css = function (e) { return getComputedStyle(e); };
   var later = window.setTimeout.bind(window);
   function send(message) { home.postMessage(message, '*'); }
@@ -312,6 +312,7 @@ const frameScript = String.raw`(function () {
       if (t.kind === 'changed') before.set(t.at, norm(all(t.at).map(function (e) { return e.textContent; }).join('|')));
     });
     (function next() {
+      if (left) return end(false);
       if (i === steps.length) return end(c.then.every(one));
       var a = steps[i++], ok = false;
       try { ok = act(a); } catch (e) {}
@@ -341,6 +342,13 @@ const frameScript = String.raw`(function () {
   });
   addEventListener('load', function () { later(function () { loaded = true; run(); }, 50); });
 
+  // A form that nobody stops would load the page again and lose what the
+  // script did, so the play that sent it does not count.
+  addEventListener('submit', function (event) {
+    if (event.defaultPrevented) return;
+    event.preventDefault();
+    left = true;
+  });
   // A link opens the project's file of that name in the preview.
   addEventListener('click', function (event) {
     var link = event.target && event.target.closest && event.target.closest('a[href], area[href]');
