@@ -641,3 +641,26 @@ test('AC19 (#83c): the official-test row links to the assessment page for availa
     );
   }
 });
+
+test('#41: the side card links to the placement test only when the stage has one, on a locked stage too', () => {
+  const test = (html: string) =>
+    links(aside(html)).filter((entry) => entry.href.startsWith('/placement/'));
+  assert.deepEqual(test(render('html')), []);
+  assert.doesNotMatch(aside(render('html')), /Placement/);
+  for (const [locale, label, title] of [
+    ['en', 'Go to the test', 'Placement test'],
+    ['ar', 'اذهب إلى الاختبار', 'اختبار تحديد المستوى'],
+  ] as const) {
+    const html = render('html', { locale, placement: true });
+    assert.deepEqual(
+      test(html).map(({ href, text }) => [href, text]),
+      [['/placement/html', label]],
+    );
+    assert.ok(textOf(aside(html)).includes(title));
+  }
+  const locked = stages.map((stage) => ({
+    ...stage,
+    access: { state: 'locked' as const, preview: 'Preview' },
+  }));
+  assert.equal(test(render('html', { placement: true }, locked)).length, 1);
+});

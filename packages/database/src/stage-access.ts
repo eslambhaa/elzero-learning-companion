@@ -52,6 +52,7 @@ export async function evaluateStageAccess(
   const rows = await tx
     .select({
       stageId: stageVersions.id,
+      stageKey: stageVersions.stageKey,
       reviewedStageId: stagePrerequisiteRules.stageVersionId,
       prerequisiteId: stagePrerequisites.prerequisiteStageVersionId,
     })
@@ -78,8 +79,10 @@ export async function evaluateStageAccess(
     );
 
   const graph = new Map<string, Set<string>>();
-  for (const { stageId, reviewedStageId, prerequisiteId } of rows) {
+  const keys = new Map<string, string>();
+  for (const { stageId, stageKey, reviewedStageId, prerequisiteId } of rows) {
     if (reviewedStageId === null) return 'unknown';
+    keys.set(stageId, stageKey);
     const prerequisites = graph.get(stageId) ?? new Set<string>();
     if (prerequisiteId !== null) {
       if (prerequisites.has(prerequisiteId)) return 'unknown';
@@ -107,7 +110,21 @@ export async function evaluateStageAccess(
       ),
     );
   const satisfied = new Set(evidence.map((row) => row.stageId));
-  return [...required].every((id) => satisfied.has(id))
+  if ([...required].every((id) => satisfied.has(id))) return 'available';
+
+  // A verified placement pass (0019) meets the requirement of the stage it
+  // tested, and opens that stage (PRD AC-09, F12). It is not completion:
+  // stage_progress stays untouched. Read as the learner, so row level
+  // security limits it to their own unlocks.
+  const unlocks = await tx
+    .select({ stageKey: sql<string>`stage_key` })
+    .from(sql`public.placement_unlocks`)
+    .where(sql`user_id = ${userId}::uuid`);
+  const passed = new Set(unlocks.map((row) => row.stageKey));
+  if (passed.size === 0) return 'locked';
+  const met = (id: string) => passed.has(keys.get(id)!);
+  return met(stageVersionId) ||
+    [...required].every((id) => satisfied.has(id) || met(id))
     ? 'available'
     : 'locked';
 }

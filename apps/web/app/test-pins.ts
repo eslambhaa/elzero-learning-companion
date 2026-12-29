@@ -239,8 +239,9 @@ export const fileBytes = {
   // re-taken for #41 41b (check and review results) after merging #207
   // re-taken for #40 40c (the accessibility section, last), again for its
   // phone scroll padding below the sticky top bar (2.4.11, Shift+Tab)
+  // re-taken for #41: the placement choices, link and unlock
   './styles.css':
-    '084e77c51c1c0708af3b0e1c3058ad580d480a784ab4198200f3fb67e47165b3',
+    'd0ca8adcf622f79d9eb392d36dbf9b14ca2bcd415c015ed5c5720bbcc9582d57',
   './supabase-server.ts':
     '058c15ee4d8fb0dd2a24364b4af7178872bf320b16481a479694a194193b151a',
   './track-cards.tsx':
@@ -458,8 +459,9 @@ export const pagesWake = {
   /** styles.css before the 183c section, trailing whitespace trimmed (taken on c25bf99) */
   // re-taken for #117 117b after merging #204: the 117b section sits above it
   // re-taken for #41 41b (check and review results)
+  // re-taken for #41: the placement choices, link and unlock
   stylesBefore183c:
-    '387e5c5f31ff668f706846f2e5b9547fdc3d3089e050a8038548b716c62b55bc',
+    '4623241fa812ed9816480ef5ff263b5189171d25106ad6def0a86240e6543e57',
   /** gateShape(): the page source before and after its waking gate */
   gate: {
     achievements: {
@@ -551,8 +553,9 @@ export const pagesWake = {
     // re-taken for #41 (the CSS on-platform exercises)
     // re-taken for #41: the JavaScript exercises
     // re-taken for #41: the React exercises
+    // re-taken for #41: the placement choices, link and unlock
     '../../../packages/':
-      '484b8cf733e3feef1f85b1c96847766f9fc2e32c2fb926d1cee2fc717fc68410',
+      '3351088251d610ebe8c11535fd098f0511067f6cba33891b12e17b17ffa39519',
     '../../../supabase/':
       '4bcc8e6cb20c752fa28e514617aac75b35f1084f64650eeb07d6c9c6b3c155c2',
     // apps/api/ re-taken for #112 112a + 112b (security hooks, log safety,
@@ -611,7 +614,8 @@ export const pagesWake = {
   // re-taken for #41 (the CSS on-platform exercises)
   // re-taken for #41: the JavaScript exercises
   // re-taken for #41: the React exercises
-  webTree: '0e0134c2535c07eb5f61bf4d1d325ede5bb3b96a677eb4c3f18a6f8bd7953065',
+  // re-taken for #41: the placement choices, link and unlock
+  webTree: 'acc5898c59335d0ab021b20a334681a071a35dde48cabaaf4de8f65b6f1312d3',
 } as const;
 
 /** planner-view.test.ts */
@@ -670,8 +674,9 @@ export const profileWake = {
     // re-taken for #40 40c (learn/[lesson]/layout.tsx, the page title)
     './learn/':
       '757477080fb3b36d655c476240faf029bb6b1b8d86da869a4d42d612e03b5c17',
+    // re-taken for #41: the placement choices, link and unlock
     './onboarding/':
-      '5b36f5e48a510d0254fe703d4a5c5835f309ccc3d2d35fcd31f3c102f2f57f26',
+      '35c28c47f62a552bbdb3bf4f5c5a613611040b71e1b47e7edffe75876b4a1246',
     // re-taken for 183c
     './planner/':
       'a43130d2c40c7e3644e610c43492c6b450af88bb4446094d91f644470fb5a8f8',

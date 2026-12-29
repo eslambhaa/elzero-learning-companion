@@ -290,6 +290,35 @@ export function percentText(locale: Locale, value: number): string {
   }).format(value / 100);
 }
 
+/** A theory prompt split into its question and its lettered choices. */
+export type PromptChoices = {
+  question: string;
+  choices: { letter: string; text: string }[];
+};
+
+/**
+ * The lettered choices that end a theory prompt, one per line as "A) text",
+ * in order from A and at least two; null for any other prompt, which keeps
+ * the free-text answer. The stored answer is the letter, so the server's
+ * exact comparison (0014) never turns on spelling.
+ */
+export function promptChoices(prompt: string): PromptChoices | null {
+  const lines = prompt.split('\n');
+  const choices: PromptChoices['choices'] = [];
+  while (lines.length > 0) {
+    const match = /^([A-H])\) (.*\S)\s*$/.exec(lines.at(-1)!);
+    if (!match) break;
+    choices.unshift({ letter: match[1]!, text: match[2]! });
+    lines.pop();
+  }
+  const question = lines.join('\n').trim();
+  return question !== '' &&
+    choices.length >= 2 &&
+    choices.every(({ letter }, i) => letter === 'ABCDEFGH'[i])
+    ? { question, choices }
+    : null;
+}
+
 // Arabic count forms by Intl.PluralRules category, as countLabel on the
 // roadmap: "one" and "two" are whole phrases (no digit); the other
 // categories follow the number.

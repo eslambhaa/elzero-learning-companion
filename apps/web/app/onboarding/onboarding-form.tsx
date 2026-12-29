@@ -320,7 +320,11 @@ export function OnboardingForm({
                   'تابع إلى خارطة التعلم بعد حفظ إعداداتك.',
                   'المسار المتاح',
                 ],
-                ['اختبار تحديد المستوى', 'غير متاح حاليًا.', 'غير متاح'],
+                [
+                  'اختبار تحديد المستوى',
+                  'متاح لمرحلة HTML. ابدأه من صفحة المرحلة بعد حفظ إعداداتك.',
+                  'مرحلة HTML',
+                ],
                 [
                   'تسجيل تعلم سابق',
                   'غير متاح حاليًا ولا يمنح تقدمًا أو نقاطًا.',
@@ -333,7 +337,11 @@ export function OnboardingForm({
                   'Continue to the roadmap after saving your settings.',
                   'Available path',
                 ],
-                ['Placement test', 'Not available yet.', 'Unavailable'],
+                [
+                  'Placement test',
+                  'Available for the HTML stage. Start it from the stage page after saving your settings.',
+                  'HTML stage',
+                ],
                 [
                   'Record prior learning',
                   'Not available yet; grants no progress or XP.',

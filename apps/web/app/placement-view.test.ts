@@ -1867,6 +1867,66 @@ test('AC15: the answers card lists each question with its h3, prompt as text and
   }
 });
 
+test('a theory prompt that ends in lettered choices is a radio group whose value is the letter; any other prompt keeps the text field', async () => {
+  const promptChoices = await exported<
+    (prompt: string) => {
+      question: string;
+      choices: { letter: string; text: string }[];
+    } | null
+  >(`${DIR}placement-copy.ts`, 'promptChoices');
+  assert.deepEqual(promptChoices('Which one?\nA) <main>\nB) <div> '), {
+    question: 'Which one?',
+    choices: [
+      { letter: 'A', text: '<main>' },
+      { letter: 'B', text: '<div>' },
+    ],
+  });
+  for (const prompt of [
+    'Which one?',
+    'Which one?\nA) only',
+    'Which one?\nB) b\nC) c',
+    'Which one?\nA) a\nC) c',
+    'A) a\nB) b',
+    'Which one?\nA) a\nB) b\nExplain.',
+  ])
+    assert.equal(promptChoices(prompt), null, prompt);
+
+  const html = await render({
+    locale: 'ar',
+    state: open(
+      ok({
+        questions: [
+          { questionKey: 'q-choice', prompt: 'اختر\nA) <main>\nB) <b>' },
+          { questionKey: 'q-text', prompt: 'اكتب' },
+        ],
+      }),
+    ),
+  });
+  const [choice, text] = [
+    ...byClass(html, 'placement-questions').matchAll(
+      /<li\b[^>]*>([\s\S]*?)<\/li>/g,
+    ),
+  ].map((m) => m[1]!);
+  assert.doesNotMatch(choice!, /<textarea\b/);
+  const group = choice!.match(/<div\b([^>]*\brole="radiogroup"[^>]*)>/);
+  assert.ok(group, 'radio group');
+  const h3Id = choice!.match(/<h3 id="([^"]+)"/)![1];
+  const promptId = choice!.match(/<p id="([^"]+)"/)![1];
+  assert.equal(attr(group[1]!, 'aria-labelledby'), `${h3Id} ${promptId}`);
+  const radios = [...choice!.matchAll(/<input\b([^>]*)>/g)].map((m) => m[1]!);
+  assert.deepEqual(
+    radios.map((r) => [attr(r, 'type'), attr(r, 'name'), attr(r, 'value')]),
+    [
+      ['radio', 'answer.q-choice', 'A'],
+      ['radio', 'answer.q-choice', 'B'],
+    ],
+  );
+  assert.ok(choice!.includes('&lt;main&gt;') && !choice!.includes('A)'));
+  assert.doesNotMatch(choice!, /<b>/, 'choices are text');
+  assert.match(text!, /<textarea\b/);
+  assert.doesNotMatch(text!, /radiogroup/);
+});
+
 test('AC15: the count line uses the Arabic plural forms and isolates the number', async () => {
   const questionCount = await exported<(locale: Locale, n: number) => string>(
     COPY,
@@ -2455,7 +2515,8 @@ test('AC25: client markers, no fetch or code-running APIs and the exact api-clie
   assert.deepEqual(readdirSync(placementDir), ['[stage]'], 'one route');
 });
 
-test('AC25: no link to /placement is added outside app/placement', () => {
+// #41: the stage page links to the test of a stage that has one.
+test('AC25: only the stage page links to /placement outside app/placement', () => {
   const app = new URL('./', import.meta.url);
   const walk = (dir: URL): URL[] =>
     readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
@@ -2467,12 +2528,12 @@ test('AC25: no link to /placement is added outside app/placement', () => {
           ? [new URL(entry.name, dir)]
           : [],
     );
-  for (const file of walk(app))
-    assert.doesNotMatch(
-      readFileSync(file, 'utf8'),
-      /['"`]\/placement\b/,
-      `${file.pathname} links to /placement`,
-    );
+  assert.deepEqual(
+    walk(app)
+      .filter((file) => /['"`]\/placement\b/.test(readFileSync(file, 'utf8')))
+      .map((file) => decodeURIComponent(file.href.slice(app.href.length))),
+    ['roadmap/[stage]/stage-view.tsx'],
+  );
 });
 
 // --- AC 20, 21, 22: stylesheet -------------------------------------------------

@@ -495,6 +495,78 @@ test('only qualifying outcomes for every exact direct prerequisite unlock the ta
   assert.equal(await decide(userB, first, 'target'), 'locked');
 });
 
+// A placement pass as record_result leaves it (0019): a finalized attempt of
+// the stage and one unlock row, written by the owner.
+async function placementPass(userId: string, stageKey: string) {
+  const key = `placement-${stageKey}`;
+  await database.client.query(
+    `insert into placement_private.assessment_revisions (assessment_key, revision, skill_scope)
+     values ($1, 1, jsonb_build_object(
+       'inventory', jsonb_build_object('trackKey', 'front-end', 'courseKey', $2::text),
+       'skills', jsonb_build_array('x')))
+     on conflict do nothing`,
+    [key, stageKey],
+  );
+  const { rows } = await database.client.query<{ id: string }>(
+    `insert into public.placement_attempts
+       (user_id, assessment_key, assessment_revision, config_version, theory_score, submitted_at)
+     values ($1, $2, 1, 1, 90, now()) returning id`,
+    [userId, key],
+  );
+  await database.client.query(
+    `insert into public.placement_results (attempt_id, user_id, verdict, theory_score,
+       practical_score, overall_score, config_version, source)
+     values ($1, $2, 'pass', 90, 90, 90, 1, 'manual_review')`,
+    [rows[0].id, userId],
+  );
+  await database.client.query(
+    `insert into public.placement_unlocks
+       (user_id, stage_key, attempt_id, assessment_revision, config_version)
+     values ($1, $2, $3, 1, 1)`,
+    [userId, stageKey, rows[0].id],
+  );
+}
+
+test('a placement pass stands in for its stage as a prerequisite and opens the stage itself, for that learner only (AC-09)', async () => {
+  const learner = randomUUID();
+  const other = randomUUID();
+  for (const id of [learner, other])
+    await database.client.query('insert into auth.users (id) values ($1)', [
+      id,
+    ]);
+  assert.equal(await decide(learner, first, 'second'), 'locked');
+  assert.equal(await decide(learner, first, 'target'), 'locked');
+
+  // The next stage opens; a stage that needs one more prerequisite does not.
+  await placementPass(learner, 'base');
+  assert.equal(await decide(learner, first, 'second'), 'available');
+  assert.equal(await decide(learner, first, 'target'), 'locked');
+
+  // A pass and a completed stage satisfy a rule together.
+  await database.db
+    .insert(stageProgress)
+    .values(progress(learner, first, 'second'));
+  assert.equal(await decide(learner, first, 'target'), 'available');
+
+  // Passing a locked stage's own test opens that stage.
+  await placementPass(other, 'target');
+  assert.equal(await decide(other, first, 'target'), 'available');
+  assert.equal(await decide(other, first, 'second'), 'locked');
+
+  // A pass never turns an unreviewed or invalid rule into a decision.
+  await placementPass(other, 'cycle-a');
+  await placementPass(other, 'pending');
+  for (const key of ['cycle-a', 'cycle-b', 'pending', 'needs-pending'])
+    assert.equal(await decide(other, first, key), 'unknown', key);
+
+  // Nothing is recorded as completed for a passed stage.
+  const { rows } = await database.client.query(
+    'select 1 from stage_progress where user_id = $1',
+    [other],
+  );
+  assert.deepEqual(rows, []);
+});
+
 test('decision storage failures are controlled and grant no access', async () => {
   await database.client.exec(
     'revoke select (outcome) on stage_progress from authenticated',

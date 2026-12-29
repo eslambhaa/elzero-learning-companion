@@ -5,6 +5,7 @@ import type { PlacementQuestionsResponse } from '@elzero/shared';
 import type { Locale } from '../../preferences';
 import {
   placementText,
+  promptChoices,
   questionCount,
   type SubmitState,
 } from './placement-copy';
@@ -100,8 +101,12 @@ export function AnswersForm({
   const statusId = `${id}-status`;
   const openDialog = () => {
     if (pending) return;
-    const areas = formRef.current?.querySelectorAll('textarea') ?? [];
-    setEmpty([...areas].filter((area) => area.value.trim() === '').length);
+    if (!formRef.current) return;
+    // An unchosen radio group has no entry, so it counts as empty too.
+    const typed = typedValues(new FormData(formRef.current));
+    setEmpty(
+      questions.filter(({ questionKey }) => !typed[questionKey]?.trim()).length,
+    );
     setOpen(true);
   };
   const confirm = () => {
@@ -136,6 +141,12 @@ export function AnswersForm({
               {questions.map((question, i) => {
                 const headingId = `${id}-q${i}`;
                 const promptId = `${id}-p${i}`;
+                const name = `answer.${question.questionKey}`;
+                const saved =
+                  result.status === 'error'
+                    ? (result.values[question.questionKey] ?? '')
+                    : '';
+                const split = promptChoices(question.prompt);
                 return (
                   <li key={question.questionKey}>
                     <h3 id={headingId}>
@@ -144,21 +155,37 @@ export function AnswersForm({
                       {t.questionOf[1]}
                       <bdi>{n}</bdi>
                     </h3>
-                    <p id={promptId} dir="auto">
-                      {question.prompt}
+                    <p id={promptId} className="placement-prompt" dir="auto">
+                      {split ? split.question : question.prompt}
                     </p>
-                    <textarea
-                      name={`answer.${question.questionKey}`}
-                      dir="auto"
-                      rows={4}
-                      maxLength={2000}
-                      defaultValue={
-                        result.status === 'error'
-                          ? (result.values[question.questionKey] ?? '')
-                          : ''
-                      }
-                      aria-labelledby={`${headingId} ${promptId}`}
-                    />
+                    {split ? (
+                      <div
+                        className="placement-choices"
+                        role="radiogroup"
+                        aria-labelledby={`${headingId} ${promptId}`}
+                      >
+                        {split.choices.map(({ letter, text }) => (
+                          <label key={letter} className="placement-choice">
+                            <input
+                              type="radio"
+                              name={name}
+                              value={letter}
+                              defaultChecked={saved === letter}
+                            />
+                            <span dir="auto">{text}</span>
+                          </label>
+                        ))}
+                      </div>
+                    ) : (
+                      <textarea
+                        name={name}
+                        dir="auto"
+                        rows={4}
+                        maxLength={2000}
+                        defaultValue={saved}
+                        aria-labelledby={`${headingId} ${promptId}`}
+                      />
+                    )}
                   </li>
                 );
               })}

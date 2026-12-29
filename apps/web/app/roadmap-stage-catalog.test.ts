@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import inventory from '../../../content/front-end-development.inventory.json';
 import {
+  hasPlacementTest,
   lessonGroup,
   stageDetail,
   stageSummaries,
@@ -270,4 +271,14 @@ test('#81 every lesson of every course falls in exactly the group stageDetail li
     }
     assert.equal(lessonGroup(course.courseKey, total + 1), null);
   }
+});
+
+test('#41: only HTML has a placement test, and every listed stage is a real course', () => {
+  assert.deepEqual(
+    inventory.courses
+      .map((course) => course.courseKey)
+      .filter((key) => hasPlacementTest(key)),
+    ['html'],
+  );
+  assert.equal(hasPlacementTest('constructor'), false);
 });
