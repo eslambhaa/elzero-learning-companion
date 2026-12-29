@@ -1378,7 +1378,7 @@ Migration `0046_placement_english` (every placement test in Arabic and English, 
 - `prompt_choices(text)` and `shuffle_choices(text, text, text)` (new), executable by no client role; `shuffle_choices(text, text)` of 0045 is dropped. One shuffle orders the choices of both texts.
 - `draw_questions`, `get_questions`, `practical_questions` and `practical_detail` (0045) are replaced with `create or replace`: same signature, owner, ACL, `security definer` and empty search path. They carry the English text as `promptEn` (and `observationEn` for a rubric item that has one).
 
-It loads no question. A question without an English text behaves as before. The migration runs in one transaction. **It is not applied until the owner's final approval.**
+It loads no question. A question without an English text behaves as before. The migration runs in one transaction. The owner approved it on 2026-12-29, and it was applied on the live database that day.
 
 Deploy window: merge, wait until both Render (API) and Vercel (web) show the new deploy live, apply 0046, then load the questions in two languages as a new revision of the assessment. The new web and API work before 0046 is applied, because the English keys are optional; the old web refuses an answer that has them, so apply it only once the web is live.
 
