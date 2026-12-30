@@ -176,11 +176,11 @@ const host = String.raw`(function (entry, texts, failure, server) {
   react.reload = function () {
     react.clear();
     document.querySelectorAll('style[data-from]').forEach(function (s) { s.remove(); });
-    document.body.innerHTML = first;
+    document.body.replaceChildren.apply(document.body, first.map(function (n) { return n.cloneNode(true); }));
     cache = {};
     start();
   };
-  first = document.body.innerHTML;
+  first = Array.prototype.map.call(document.body.childNodes, function (n) { return n.cloneNode(true); });
   start();
 })`;
 

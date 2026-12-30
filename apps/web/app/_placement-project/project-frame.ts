@@ -379,12 +379,17 @@ const frameScript = String.raw`(function () {
     return true;
   }
   // Goes on once the page is still: a React project may ask for its data
-  // again after a press, so the requests on their way are waited for.
-  function idle(next, tries) {
+  // again after a press, so the requests on their way are waited for, and on
+  // a slow device React draws late, so the page has to look the same three
+  // times in a row. A page that never rests (a clock) is let go in the end.
+  function idle(next, tries, seen, same) {
+    if (!react) return later(function () { later(next, 0); }, 60);
     later(function () {
-      if (react && react.pending() > 0 && (tries || 0) < 20) idle(next, (tries || 0) + 1);
-      else later(next, react ? 20 : 0);
-    }, 60);
+      var busy = react.pending() > 0, now = busy ? '' : d.documentElement.outerHTML;
+      same = !busy && now === seen ? (same || 0) + 1 : 0;
+      if (same < 2 && (tries || 0) < 30) idle(next, (tries || 0) + 1, now, same);
+      else later(next, 0);
+    }, 40);
   }
   // Does the actions one after the other, then says whether all could be done.
   function perform(steps, end) {

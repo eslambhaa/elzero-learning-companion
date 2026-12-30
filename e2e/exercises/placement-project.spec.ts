@@ -867,3 +867,34 @@ test('a React project runs in the frame: its files, router, data, refresh and re
   ]);
   expect(asked.filter((url) => url.startsWith('http'))).toEqual([]);
 });
+
+test('a React page that draws late is looked at only once it is still', async ({
+  page,
+}) => {
+  const late: Site = {
+    ...react,
+    'App.jsx': `import { useEffect, useState } from 'react';
+export default function App() {
+  const [data, setData] = useState([]);
+  const [step, setStep] = useState(0);
+  useEffect(() => { fetch('/data.json').then((r) => r.json()).then(setData); }, []);
+  useEffect(() => {
+    if (data.length === 0 || step === 6) return;
+    const next = setTimeout(() => setStep(step + 1), 50);
+    return () => clearTimeout(next);
+  }, [data, step]);
+  return <main><p>{step}</p>{step === 6 && <h1>Ready</h1>}</main>;
+}`,
+  };
+  expect(
+    await missed(page, late, {
+      late: [
+        {
+          kind: 'play',
+          do: [{ open: '/' }],
+          then: [{ kind: 'text', at: 'h1', is: 'Ready' }],
+        },
+      ],
+    }),
+  ).toEqual([]);
+});

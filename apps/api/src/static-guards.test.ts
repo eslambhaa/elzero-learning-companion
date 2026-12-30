@@ -25,10 +25,12 @@ const product = tracked.filter(
     !/\/(dist|\.next)\//.test(path),
 );
 // The vendored React and DOM runtimes are generated strings that only ever
-// run inside the sandboxed check iframe's worker (#125 125b, #41); they are
-// not product markup.
+// run inside the sandboxed check iframe's worker (#125 125b, #41), or, for the
+// placement projects, inside the project's own sandboxed frame; they are not
+// product markup.
 const vendored = [
   'apps/web/app/sandbox/react-runtime.generated.ts',
+  'apps/web/app/sandbox/project-react-runtime.generated.ts',
   'apps/web/app/sandbox/dom-runtime.generated.ts',
 ];
 // Text about, or for, that worker's own page, never this one: its
