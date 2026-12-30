@@ -152,6 +152,7 @@ const placementStages: ReadonlySet<string> = new Set([
   'html',
   'css',
   'javascript',
+  'reactjs',
 ]);
 
 /** Whether the stage has a published placement test to link to. */

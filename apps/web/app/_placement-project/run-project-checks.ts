@@ -1,6 +1,12 @@
 import { newNonce } from '../check-runner';
-import { checkProject, type Criterion, type FrameRun } from './project-checks';
+import {
+  checkProject,
+  type Criterion,
+  type FrameResult,
+  type FrameRun,
+} from './project-checks';
 import type { ProjectFile } from './project-files';
+import { buildReact, isReactProject, type ReactBuild } from './project-react';
 import { projectDocument, projectSandbox } from './project-frame';
 
 // The closed frames of a check, opened out of sight and taken away again.
@@ -11,8 +17,9 @@ const screenHeight = 800;
 function runFrame(
   host: HTMLElement,
   files: readonly ProjectFile[],
-  { page, width, checks }: FrameRun,
-): Promise<boolean[] | null> {
+  { page, width, checks, server }: FrameRun,
+  react?: ReactBuild,
+): Promise<FrameResult[] | null> {
   return new Promise((resolve) => {
     const frame = document.createElement('iframe');
     frame.setAttribute('sandbox', projectSandbox(files));
@@ -22,7 +29,7 @@ function runFrame(
     frame.style.cssText = `position:absolute;inset:0 auto auto 0;border:0;width:${width}px;height:${screenHeight}px`;
     const run = newNonce();
     let end = 0;
-    const settle = (results: boolean[] | null) => {
+    const settle = (results: FrameResult[] | null) => {
       window.clearTimeout(end);
       window.removeEventListener('message', onMessage);
       frame.remove();
@@ -43,7 +50,11 @@ function runFrame(
         settle(
           Array.isArray(results) &&
             results.length === checks.length &&
-            results.every((result) => typeof result === 'boolean')
+            results.every(
+              (result, i) =>
+                typeof result ===
+                (checks[i]!.kind === 'html' ? 'string' : 'boolean'),
+            )
             ? results
             : null,
         );
@@ -51,7 +62,7 @@ function runFrame(
     };
     window.addEventListener('message', onMessage);
     end = window.setTimeout(() => settle(null), frameTimeoutMs);
-    frame.srcdoc = projectDocument(files, page, newNonce());
+    frame.srcdoc = projectDocument(files, page, newNonce(), react, server);
     host.append(frame);
   });
 }
@@ -61,6 +72,7 @@ export async function runProjectChecks(
   files: readonly ProjectFile[],
   rubric: readonly Criterion[],
 ) {
+  const react = isReactProject(files) ? await buildReact(files) : undefined;
   const host = document.createElement('div');
   host.style.cssText =
     'position:fixed;inset:0 auto auto 0;width:0;height:0;overflow:hidden;opacity:0;pointer-events:none';
@@ -72,7 +84,7 @@ export async function runProjectChecks(
       await new Promise<void>((next) => waiting.push(next));
     open += 1;
     try {
-      return await runFrame(host, files, run);
+      return await runFrame(host, files, run, react);
     } finally {
       open -= 1;
       waiting.shift()?.();

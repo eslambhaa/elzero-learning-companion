@@ -1,5 +1,6 @@
 import type { PlacementReviewDetail } from '@elzero/shared';
 import { isPage, type ProjectFile } from './project-files';
+import type { ReactServer } from './project-react';
 
 // What the site can check of a placement project (#41). A criterion may carry
 // checks: data written with the question, all of which must hold. The ones
@@ -12,7 +13,15 @@ export type Criterion =
   PlacementReviewDetail['questions'][number]['rubric'][number];
 export type Outcome = 'met' | 'missed' | 'unknown';
 /** One closed frame: a page, a width and the checks that share them. */
-export type FrameRun = { page: string; width: number; checks: ProjectCheck[] };
+export type FrameRun = {
+  page: string;
+  width: number;
+  checks: ProjectCheck[];
+  /** How a React project's own server answers (project-react.ts). */
+  server?: ReactServer;
+};
+/** A frame answers true or false, or the page's markup for an 'html' check. */
+export type FrameResult = boolean | string;
 
 const defaultWidth = 1200;
 const sourceKinds = new Set([
@@ -181,8 +190,14 @@ function readSource(check: ProjectCheck, name: string, read: Read): boolean {
       );
     }
     case 'uses': {
+      // file '*': any of the project's scripts.
       const code = bareCode(
-        read.files.find((file) => file.name === c.file)?.text ?? '',
+        read.files
+          .filter(({ name: file }) =>
+            c.file === '*' ? /\.jsx?$/.test(file) : file === c.file,
+          )
+          .map(({ text }) => text)
+          .join('\n'),
       );
       return (c.words as string[]).some((word) =>
         new RegExp(
@@ -204,7 +219,7 @@ export async function checkProject(
   files: readonly ProjectFile[],
   rubric: readonly Criterion[],
   parse: (html: string) => Document,
-  frame: (run: FrameRun) => Promise<boolean[] | null>,
+  frame: (run: FrameRun) => Promise<FrameResult[] | null>,
 ): Promise<Record<string, Outcome>> {
   const pages = files.filter((file) => isPage(file.name));
   const first = pages[0]?.name ?? '';
@@ -223,20 +238,29 @@ export async function checkProject(
   // Checks of one page at one width share a frame, if the same actions come
   // before them (`after`); every play has its own.
   const runs = new Map<string, FrameRun>();
-  const answers = new Map<ProjectCheck, boolean | null>();
+  const answers = new Map<ProjectCheck, FrameResult | null>();
   const queue = (check: ProjectCheck, page: string) => {
     const plays = check.kind === 'play' || check.kind === 'load';
     const width = Number(check.width) || defaultWidth;
     const after = JSON.stringify(check.after ?? []);
-    const key = plays ? `play ${runs.size}` : `${page} ${width} ${after}`;
-    const run = runs.get(key) ?? { page, width, checks: [] };
+    const server = check.server as ReactServer | undefined;
+    const key = plays
+      ? `play ${runs.size}`
+      : `${page} ${width} ${after} ${server}`;
+    const run = runs.get(key) ?? {
+      page,
+      width,
+      checks: [],
+      ...(server && { server }),
+    };
     run.checks.push(check);
     runs.set(key, run);
   };
   type Tree =
     | { all: Tree[] }
     | { any: Tree[] }
-    | { leaf: ProjectCheck }
+    // `reads`: a check about the code of the page that the frame gives back.
+    | { leaf: ProjectCheck; reads?: ProjectCheck }
     | { met: boolean };
   const plan = (check: ProjectCheck, inherited?: string): Tree => {
     const page = (check.page as string | undefined) ?? inherited;
@@ -247,6 +271,14 @@ export async function checkProject(
     if (check.kind === 'any')
       return { any: (check.of as ProjectCheck[]).map((c) => plan(c, page)) };
     const on = page ?? first;
+    if (sourceKinds.has(check.kind) && check.rendered) {
+      // What a script drew is not in the file: the frame says what the page
+      // holds once it ran, and that text is read here, where nothing runs.
+      const { width, after, server } = check;
+      const leaf = { kind: 'html', width, after, server };
+      queue(leaf, on);
+      return { leaf, reads: check };
+    }
     if (sourceKinds.has(check.kind)) {
       try {
         return { met: readSource(check, on, read) };
@@ -276,7 +308,17 @@ export async function checkProject(
   // null: the frame did not answer, so nobody knows.
   const settle = (tree: Tree): boolean | null => {
     if ('met' in tree) return tree.met;
-    if ('leaf' in tree) return answers.get(tree.leaf) ?? null;
+    if ('leaf' in tree) {
+      const answer = answers.get(tree.leaf) ?? null;
+      if (answer === null) return null;
+      if (!tree.reads) return answer === true;
+      try {
+        const page = parse(String(answer));
+        return readSource(tree.reads, first, { files, page: () => page });
+      } catch {
+        return false;
+      }
+    }
     const found = ('all' in tree ? tree.all : tree.any).map(settle);
     const decides = 'any' in tree;
     if (found.includes(decides)) return decides;

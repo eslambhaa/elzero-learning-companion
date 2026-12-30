@@ -1,10 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
 import { DOMParser } from 'linkedom';
 import { PLACEMENT_PRACTICAL_ANSWER_MAX_LENGTH } from '@elzero/shared';
 import {
   checkProject,
   type Criterion,
+  type FrameResult,
   type FrameRun,
   type ProjectCheck,
 } from './_placement-project/project-checks';
@@ -21,6 +23,11 @@ import {
   projectDocument,
   runsScript,
 } from './_placement-project/project-frame';
+import { buildReact, isReactProject } from './_placement-project/project-react';
+import {
+  projectReactRuntime,
+  projectReactVersions,
+} from './sandbox/project-react-runtime.generated';
 
 // A placement project (#41): its files in one answer, its brief, the source
 // checks and the closed frame's markup. What the frame does in a browser is
@@ -31,6 +38,10 @@ test('the first line of a prompt names the files; anything else is an ordinary t
   assert.deepEqual(
     projectFiles('(files:index.html,a-b.html,style.css)\nText'),
     ['index.html', 'a-b.html', 'style.css'],
+  );
+  assert.deepEqual(
+    projectFiles('(files:index.html,data.json,main.jsx,App.jsx)\nText'),
+    ['index.html', 'data.json', 'main.jsx', 'App.jsx'],
   );
   for (const prompt of [
     'Write a page',
@@ -105,7 +116,7 @@ const good = {
 async function outcomes(
   checks: Record<string, ProjectCheck[]>,
   site: Record<string, string> = good,
-  frame: (run: FrameRun) => Promise<boolean[] | null> = async () => null,
+  frame: (run: FrameRun) => Promise<FrameResult[] | null> = async () => null,
 ) {
   return checkProject(
     files(site),
@@ -280,6 +291,105 @@ test('a script runs only in a project that has a script.js, through its tag', ()
   assert.match(
     page,
     /<script defer src="data:text\/javascript;charset=utf-8,say\(%22%3C%2Fscript%3E%22%2C%20%27%C3%A9%27\)">/,
+  );
+});
+
+const reactSite = {
+  'index.html':
+    '<!DOCTYPE html><div id="root"></div><script type="module" src="./main.jsx"></script><script src="main.jsx"></script>',
+  'style.css': 'p{color:red}',
+  'data.json': '[1]',
+  'main.jsx': `import App from './App'; export const a = <App b="</script>" />;`,
+  'App.jsx': 'export default () => <p />;',
+};
+
+test('a React project gets React, its files as scripts and one start, through its script tag', async () => {
+  assert.equal(isReactProject(files(good)), false);
+  assert.equal(isReactProject(files(reactSite)), true);
+  const site = files(reactSite);
+  assert.equal(runsScript(site), true);
+  const build = await buildReact(site);
+  assert.equal(build.failure, null);
+  assert.match(build.modules['main.jsx']!, /React\.createElement\(/);
+  assert.match(build.modules['main.jsx']!, /require\('\.\/App'\)/);
+  const page = inner(
+    projectDocument(site, 'index.html', nonce, build, 'error'),
+  );
+  assert.match(page, /default-src 'none'/);
+  assert.doesNotMatch(page, /connect-src/);
+  // React, two files and the start; the second script tag stays as it was.
+  assert.equal(page.match(/<script defer src="data:/g)!.length, 4);
+  assert.match(page, /<script src="main\.jsx">/);
+  assert.doesNotMatch(page, /b="<\/script>/);
+  const start = decodeURIComponent(
+    page.match(/src="data:[^,]*,([^"]*)"/g)!.at(-1)!,
+  );
+  assert.match(start, /\("main\.jsx", \{.*\}, null, "error"\);"$/s);
+});
+
+test('a file that cannot be read is named, and none of the files is run', async () => {
+  for (const [name, text] of [
+    ['App.jsx', 'export default () => <p>;'],
+    ['data.json', '[1,]'],
+  ] as const) {
+    const site = files({ ...reactSite, [name]: text });
+    const build = await buildReact(site);
+    assert.equal(build.failure?.file, name);
+    const page = inner(projectDocument(site, 'index.html', nonce, build));
+    assert.equal(page.match(/<script defer src="data:/g)!.length, 2);
+  }
+});
+
+test('the React of the frame is the installed one, without a network address to load from', () => {
+  const load = createRequire(new URL('../package.json', import.meta.url));
+  const version = (name: string) =>
+    (load(`${name}/package.json`) as { version: string }).version;
+  assert.deepEqual(projectReactVersions, {
+    react: version('react'),
+    reactDom: version('react-dom'),
+    reactRouter: version('react-router'),
+  });
+  assert.doesNotMatch(projectReactRuntime, /<\/script|\bimport\(/i);
+});
+
+test('a rendered check reads the page that the frame gives back, and a server state has its own frame', async () => {
+  const runs: FrameRun[] = [];
+  const rendered = (more: object) =>
+    [{ kind: 'count', at: 'p', min: 1, rendered: true, ...more }] as [
+      ProjectCheck,
+    ];
+  const result = await outcomes(
+    {
+      met: rendered({}),
+      missed: rendered({ after: [{ open: '/none' }] }),
+      down: [{ kind: 'load', then: [], server: 'down' }],
+      unknown: rendered({ server: 'slow' }),
+      // The code as written has no paragraph.
+      typed: [{ kind: 'count', at: 'p', min: 1 }],
+      uses: [{ kind: 'uses', file: '*', words: ['App'] }],
+      not: [{ kind: 'uses', file: '*', words: ['color'] }],
+    },
+    reactSite,
+    async (run) => {
+      runs.push(run);
+      if (run.server === 'slow') return null;
+      return run.checks.map((check) =>
+        check.kind === 'html' ? (check.after ? '<h1>' : '<p>Hi</p>') : true,
+      );
+    },
+  );
+  assert.deepEqual(result, {
+    met: 'met',
+    missed: 'missed',
+    down: 'met',
+    unknown: 'unknown',
+    typed: 'missed',
+    uses: 'met',
+    not: 'missed',
+  });
+  assert.deepEqual(
+    runs.map(({ server }) => server),
+    [undefined, undefined, 'down', 'slow'],
   );
 });
 

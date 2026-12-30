@@ -3,14 +3,16 @@ import { PLACEMENT_PRACTICAL_ANSWER_MAX_LENGTH } from '@elzero/shared';
 // A placement project (#41): one practical task that the learner builds as a
 // small site. Its text names the files on the first line,
 //   (files:index.html,about.html,style.css)
+// or, for React, (files:index.html,style.css,data.json,main.jsx,App.jsx),
 // and the answer is still one text: the files one after the other, each under
 // a line with its name, so the table, the API and the review keep one shape.
 
 export type ProjectFile = { name: string; text: string };
 export type ProjectLanguage = 'html' | 'css' | 'js';
 
-const token = /^\(files:([a-z0-9.,-]{1,300})\)\n/;
-const fileName = /^[a-z0-9-]{1,40}\.(html|css|js)$/;
+const token = /^\(files:([A-Za-z0-9.,-]{1,300})\)\n/;
+const fileName =
+  /^(?:[a-z0-9-]{1,40}\.(?:html|css|js|json)|[A-Za-z0-9-]{1,40}\.jsx)$/;
 
 /** The project's file names, or null for a task that is not a project. */
 export function projectFiles(prompt: string): string[] | null {
@@ -24,9 +26,12 @@ export function projectFiles(prompt: string): string[] | null {
     : null;
 }
 
-export const projectLanguage = (name: string) =>
-  name.slice(name.lastIndexOf('.') + 1) as ProjectLanguage;
-export const isPage = (name: string) => projectLanguage(name) === 'html';
+/** What the editor colours a file as; JSX and JSON read as JavaScript. */
+export const projectLanguage = (name: string): ProjectLanguage =>
+  /\.(jsx|json)$/.test(name)
+    ? 'js'
+    : (name.slice(name.lastIndexOf('.') + 1) as ProjectLanguage);
+export const isPage = (name: string) => name.endsWith('.html');
 
 const heading = (name: string) => `===== ${name} =====`;
 // A line of the learner's own that looks like a heading gets a \ in front.

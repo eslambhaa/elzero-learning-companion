@@ -19,6 +19,8 @@ export const projectText = {
     run: 'Run the page',
     runAgain: 'Run again with my changes',
     runNote: 'The page and its script run when you press the button.',
+    problem: 'The project stopped with an error:',
+    notLoaded: 'React did not load. Check your connection, then run again.',
     editorHint:
       'Tab indents. To leave the editor with the keyboard, press Esc, then Tab.',
     count: (used: string, max: string) =>
@@ -58,6 +60,8 @@ export const projectText = {
     run: 'شغّل الصفحة',
     runAgain: 'شغّلها مرة أخرى بعد التعديل',
     runNote: 'تعمل الصفحة والـ script الخاص بها عند الضغط على الزر.',
+    problem: 'توقف المشروع بسبب error:',
+    notLoaded: 'لم يتم تحميل React. تأكد من الاتصال ثم شغّل المشروع مرة أخرى.',
     editorHint:
       'يضيف Tab مسافة في أول السطر. للخروج من المحرر بلوحة المفاتيح اضغط Esc ثم Tab.',
     count: (used: string, max: string) => `${used} من ${max} حرف في كل الملفات`,

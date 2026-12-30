@@ -29,7 +29,11 @@ const shared = fileURLToPath(
 
 // Generated or test-only files: the sandbox React bundle (third-party
 // licence text) and the test digest data.
-const notCopy = new Set(['sandbox/react-runtime.generated.ts', 'test-pins.ts']);
+const notCopy = new Set([
+  'sandbox/project-react-runtime.generated.ts',
+  'sandbox/react-runtime.generated.ts',
+  'test-pins.ts',
+]);
 
 function productFiles(dir: string, rel = ''): string[] {
   const out: string[] = [];

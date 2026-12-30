@@ -11,6 +11,7 @@ import {
   projectSandbox,
   runsScript,
 } from './project-frame';
+import { buildReact, isReactProject } from './project-react';
 
 const widths = [1200, 768, 375] as const;
 const redrawAfterMs = 500;
@@ -39,6 +40,8 @@ export function ProjectPreview({
   const [drawn, setDrawn] = useState<readonly ProjectFile[] | null>(null);
   const [doc, setDoc] = useState<{ key: string; html: string } | null>(null);
   const [missing, setMissing] = useState<string | null>(null);
+  // What went wrong in a React project, which would leave the page empty.
+  const [problem, setProblem] = useState<string | null>(null);
   const manual = runsScript(files);
   const pages = files.filter((file) => isPage(file.name)).map((f) => f.name);
 
@@ -54,9 +57,28 @@ export function ProjectPreview({
   // the last one stays.
   useEffect(() => {
     const nonce = newNonce();
-    setDoc(
-      drawn ? { key: nonce, html: projectDocument(drawn, page, nonce) } : null,
+    setProblem(null);
+    if (!drawn || !isReactProject(drawn)) {
+      setDoc(
+        drawn
+          ? { key: nonce, html: projectDocument(drawn, page, nonce) }
+          : null,
+      );
+      return;
+    }
+    let current = true;
+    buildReact(drawn).then(
+      (react) =>
+        current &&
+        setDoc({
+          key: nonce,
+          html: projectDocument(drawn, page, nonce, react),
+        }),
+      () => current && setProblem(t.notLoaded),
     );
+    return () => {
+      current = false;
+    };
   }, [drawn, page]);
   useEffect(() => setMissing(null), [page]);
   useEffect(() => {
@@ -73,6 +95,11 @@ export function ProjectPreview({
       const outer = frame.current?.contentWindow;
       if (!outer || event.source !== outer[0]) return;
       const data = (event.data ?? {}) as Record<string, unknown>;
+      if (data.type === 'elzero-project-error') {
+        // The first one: the others often follow from it.
+        setProblem((first) => first ?? String(data.message).slice(0, 400));
+        return;
+      }
       if (data.type !== 'elzero-project-open') return;
       const href = typeof data.href === 'string' ? data.href : '';
       const to = linkedPage(href, pages);
@@ -125,6 +152,11 @@ export function ProjectPreview({
           </Button>
           <p>{t.runNote}</p>
         </div>
+      )}
+      {problem !== null && (
+        <p className="placement-error" role="alert">
+          {t.problem} <bdi dir="auto">{problem}</bdi>
+        </p>
       )}
       <div className="project-preview-stage" ref={stage} dir="ltr">
         {doc && !empty ? (
