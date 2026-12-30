@@ -318,7 +318,7 @@ test('a wrong style misses its own criterion only', async ({ page }) => {
 test('the style applies only through its link, and a script of an HTML and CSS project never runs', async ({
   page,
 }) => {
-  const site = { ...html, 'style.css': grid };
+  const site: Site = { ...html, 'style.css': grid };
   const color: Record<string, ProjectCheck[]> = {
     styled: [
       {
@@ -651,7 +651,7 @@ try { top.document; } catch { say('notop'); }`;
 test('in the preview a link asks for its page and goes nowhere', async ({
   page,
 }) => {
-  const site = { ...html, 'style.css': grid };
+  const site: Site = { ...html, 'style.css': grid };
   const srcdoc = projectDocument(filesOf(site), 'index.html', newNonce());
   await page.setContent('<div id="log"></div>');
   await page.evaluate(
