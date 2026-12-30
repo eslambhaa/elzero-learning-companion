@@ -273,12 +273,12 @@ test('#81 every lesson of every course falls in exactly the group stageDetail li
   }
 });
 
-test('#41: only HTML and CSS have a placement test, and every listed stage is a real course', () => {
+test('#41: only HTML, CSS and JavaScript have a placement test, and every listed stage is a real course', () => {
   assert.deepEqual(
     inventory.courses
       .map((course) => course.courseKey)
       .filter((key) => hasPlacementTest(key)),
-    ['html', 'css'],
+    ['html', 'css', 'javascript'],
   );
   assert.equal(hasPlacementTest('constructor'), false);
 });

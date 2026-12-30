@@ -2021,6 +2021,11 @@ test('AC5/AC32: the changed sources log nothing, fetch nothing, use no storage o
       // #41: a task is shown in the interface language.
       '../../../../_placement-practical/practical-copy',
       '../../../../_placement-practical/practical-blocks',
+      // #41: a placement project, its files and what the site found.
+      '../../../../_placement-project/project-brief',
+      '../../../../_placement-project/project-copy',
+      '../../../../_placement-project/project-files',
+      '../../../../_placement-project/project-review',
       '../../../../api-client',
       '../../../../preferences',
       '../../../placement-reviews-copy',

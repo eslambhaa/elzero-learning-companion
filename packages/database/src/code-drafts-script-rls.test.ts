@@ -44,6 +44,7 @@ const allowed: Record<number, string> = {
   44: '0044_code_submissions',
   45: '0045_placement_draw',
   46: '0046_placement_english',
+  47: '0047_placement_projects',
 };
 const roles = ['anon', 'authenticated', 'service_role', 'elzero_api'] as const;
 const table = 'public.code_drafts';
@@ -225,7 +226,7 @@ after(() => database?.close());
 
 // --- journal and file ---------------------------------------------------------------
 
-test(`AC12: journal has ${tag} once, idx ${idx}, when ${when}, with breakpoints, followed only by 0042_assignment_results, 0043_public_sequence_grants, 0044_code_submissions, 0045_placement_draw and 0046_placement_english`, () => {
+test(`AC12: journal has ${tag} once, idx ${idx}, when ${when}, with breakpoints, followed only by 0042_assignment_results, 0043_public_sequence_grants, 0044_code_submissions, 0045_placement_draw, 0046_placement_english and 0047_placement_projects`, () => {
   const entries = journal();
   const mine = entries.filter((e) => e.tag === tag);
   assert.equal(mine.length, 1);
@@ -237,11 +238,11 @@ test(`AC12: journal has ${tag} once, idx ${idx}, when ${when}, with breakpoints,
   for (const e of entries)
     if (allowed[e.idx] !== undefined)
       assert.equal(e.tag, allowed[e.idx], `idx ${e.idx}`);
-  // Only 0042_assignment_results (#41), 0043_public_sequence_grants, 0044_code_submissions, 0045_placement_draw and 0046_placement_english (#112) may follow 0041.
+  // Only 0042_assignment_results (#41), 0043_public_sequence_grants, 0044_code_submissions, 0045_placement_draw, 0046_placement_english and 0047_placement_projects (#112) may follow 0041.
   const later = entries.filter((e) => e.idx > idx);
   assert.ok(
     later.every((e) => allowed[e.idx] === e.tag && e.when > entry.when),
-    'only 0042_assignment_results, 0043_public_sequence_grants, 0044_code_submissions, 0045_placement_draw and 0046_placement_english follow 0041, and later',
+    'only 0042_assignment_results, 0043_public_sequence_grants, 0044_code_submissions, 0045_placement_draw, 0046_placement_english and 0047_placement_projects follow 0041, and later',
   );
   assert.equal(
     entries.find((e) => e.idx === idx - 1)?.tag,

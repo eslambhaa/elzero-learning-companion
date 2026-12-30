@@ -22,18 +22,18 @@ const bad = (name: string, value: unknown, why: string) =>
 const attemptId = '6f1c2a4e-1b2c-4d3e-8f9a-0b1c2d3e4f5a';
 const at = '2026-06-10T22:30:00.000Z';
 
-test('#117 submit: one text answer per question key, 1 to 20 000 characters, at most 10, keys unique, strict', () => {
+test('#117 submit: one text answer per question key, 1 to 60 000 characters, at most 10, keys unique, strict', () => {
   const name = 'placementPracticalSubmitSchema';
   ok(name, { answers: [{ questionKey: 'seed-library-reminder', text: 'x' }] });
   ok(name, {
-    answers: [{ questionKey: 'q-one', text: 'a'.repeat(20000) }],
+    answers: [{ questionKey: 'q-one', text: 'a'.repeat(60000) }],
   });
   bad(name, { answers: [] }, 'no answer');
   bad(name, { answers: [{ questionKey: 'q-one', text: '' }] }, 'empty answer');
   bad(
     name,
-    { answers: [{ questionKey: 'q-one', text: 'a'.repeat(20001) }] },
-    '20 001 characters',
+    { answers: [{ questionKey: 'q-one', text: 'a'.repeat(60001) }] },
+    '60 001 characters',
   );
   bad(
     name,
@@ -251,6 +251,6 @@ test('#117 small responses: submit, claim/release state and finalize verdict', (
   );
   assert.equal(
     (shared as Record<string, unknown>).PLACEMENT_PRACTICAL_ANSWER_MAX_LENGTH,
-    20000,
+    60000,
   );
 });

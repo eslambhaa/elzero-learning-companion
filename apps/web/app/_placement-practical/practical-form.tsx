@@ -14,6 +14,13 @@ import {
 } from '@elzero/shared';
 import { browserStorage } from '../code-editor';
 import type { Locale } from '../preferences';
+import { ProjectBrief } from '../_placement-project/project-brief';
+import { projectText } from '../_placement-project/project-copy';
+import {
+  projectFiles,
+  projectReady,
+} from '../_placement-project/project-files';
+import { ProjectWorkbench } from '../_placement-project/project-workbench';
 import { PracticalWaiting, PromptText } from './practical-blocks';
 import {
   countNumber,
@@ -95,9 +102,12 @@ export function PracticalForm({
     setKept(writePracticalDraft(browserStorage(), attemptId, next));
   };
   const n = questions.length;
-  const complete = questions.every(
-    (q) => (answers[q.questionKey] ?? '').trim() !== '',
-  );
+  const complete = questions.every((q) => {
+    const names = projectFiles(q.prompt);
+    const text = answers[q.questionKey] ?? '';
+    return names ? projectReady(names, text) : text.trim() !== '';
+  });
+  const allProjects = questions.every((q) => projectFiles(q.prompt));
   const max = countNumber(locale, PLACEMENT_PRACTICAL_ANSWER_MAX_LENGTH);
 
   if (state.status === 'sent') return <PracticalWaiting locale={locale} />;
@@ -134,7 +144,7 @@ export function PracticalForm({
   return (
     <section className="placement-practical-part" aria-labelledby={titleId}>
       <h2 id={titleId}>{t.title}</h2>
-      <p>{t.intro}</p>
+      <p>{allProjects ? projectText[locale].intro : t.intro}</p>
       <form className="placement-practical-form" onSubmit={send} noValidate>
         <ol className="placement-practical-tasks">
           {questions.map((question, i) => {
@@ -149,6 +159,29 @@ export function PracticalForm({
               question.prompt,
               question.promptEn,
             );
+            const names = projectFiles(question.prompt);
+            if (names)
+              return (
+                <li key={question.questionKey}>
+                  <Card
+                    className="habits-card placement-practical-task placement-project"
+                    aria-labelledby={headingId}
+                  >
+                    <h3 id={headingId}>{t.project}</h3>
+                    <ProjectBrief
+                      text={shown.text}
+                      lang={shown.lang}
+                      dir={shown.dir}
+                    />
+                    <ProjectWorkbench
+                      locale={locale}
+                      names={names}
+                      answer={value}
+                      onAnswer={(text) => type(question.questionKey, text)}
+                    />
+                  </Card>
+                </li>
+              );
             return (
               <li key={question.questionKey}>
                 <Card

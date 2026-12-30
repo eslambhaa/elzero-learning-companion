@@ -148,7 +148,11 @@ export function stageSummaries(
 // the private question bank (#41). The bank is not readable from the web, so
 // this list is the only thing that shows the link: add a stage here in the
 // release that publishes its test. The questions never go in this repository.
-const placementStages: ReadonlySet<string> = new Set(['html', 'css']);
+const placementStages: ReadonlySet<string> = new Set([
+  'html',
+  'css',
+  'javascript',
+]);
 
 /** Whether the stage has a published placement test to link to. */
 export function hasPlacementTest(stageKey: string): boolean {

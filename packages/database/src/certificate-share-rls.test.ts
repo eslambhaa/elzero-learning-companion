@@ -224,11 +224,12 @@ test('AC1: journal has 0033_certificate_public_links once, idx 33, when 17665344
     44: '0044_code_submissions',
     45: '0045_placement_draw',
     46: '0046_placement_english',
+    47: '0047_placement_projects',
   };
   const later = entries.filter((e) => e.idx > entry.idx);
   assert.ok(
     later.every((e) => following[e.idx] === e.tag),
-    'only 0034_lesson_read_ids, 0035_content_removal, 0036_assignment_review, 0037_friend_challenges, 0038_planner_schedule, 0039_project_showcase, 0040_placement_practical, 0041_code_drafts_script, 0042_assignment_results, 0043_public_sequence_grants, 0044_code_submissions, 0045_placement_draw and 0046_placement_english come after 0033',
+    'only 0034_lesson_read_ids, 0035_content_removal, 0036_assignment_review, 0037_friend_challenges, 0038_planner_schedule, 0039_project_showcase, 0040_placement_practical, 0041_code_drafts_script, 0042_assignment_results, 0043_public_sequence_grants, 0044_code_submissions, 0045_placement_draw, 0046_placement_english and 0047_placement_projects come after 0033',
   );
   assert.equal(
     entries.find((e) => e.idx === 32)?.tag,

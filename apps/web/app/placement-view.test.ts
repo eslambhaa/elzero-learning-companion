@@ -2605,7 +2605,11 @@ test('AC25: client markers, no fetch or code-running APIs and the exact api-clie
       assert.deepEqual(valueImports(source, /api-client$/), [], name);
   }
   const placementDir = new URL('./placement/', import.meta.url);
-  assert.deepEqual(readdirSync(placementDir), ['[stage]'], 'one route');
+  assert.deepEqual(
+    readdirSync(placementDir),
+    ['[stage]', 'layout.tsx'],
+    'one route',
+  );
 });
 
 // #41: the stage page links to the test of a stage that has one.

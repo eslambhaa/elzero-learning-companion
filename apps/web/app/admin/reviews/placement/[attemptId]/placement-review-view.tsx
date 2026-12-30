@@ -12,6 +12,13 @@ import { useEffect, useId, useRef, useState, useTransition } from 'react';
 import type { ReviewError } from '../../../../api-client';
 import { PromptText } from '../../../../_placement-practical/practical-blocks';
 import { inLanguage } from '../../../../_placement-practical/practical-copy';
+import { ProjectBrief } from '../../../../_placement-project/project-brief';
+import { projectText } from '../../../../_placement-project/project-copy';
+import { projectFiles } from '../../../../_placement-project/project-files';
+import {
+  ProjectReview,
+  type ProjectOutcomes,
+} from '../../../../_placement-project/project-review';
 import type { Locale } from '../../../../preferences';
 import { adminPlacementReviewsCopy } from '../../../placement-reviews-copy';
 import { AnswerText, hiddenCount } from '../answer-text';
@@ -51,8 +58,9 @@ export function previewScore(review: PlacementReviewDetail, ticks: Ticks) {
 
 // /admin/reviews/placement/[attemptId] (issue 117, part 117b): the reviewer who holds
 // a placement practical reads each task, the learner's answer as plain
-// text (bidi controls and invisible characters marked, never run) and
-// ticks each criterion met. The score shown is a preview: the server
+// text (bidi controls and invisible characters marked) and ticks each
+// criterion met. A project also shows as a page in a closed frame, and its
+// checks tick what they found: a suggestion the reviewer can change. The score shown is a preview: the server
 // recomputes it on Finalize, which asks first because it can't be changed.
 // The learner is never named; the reviewer is never shown to the learner.
 export function PlacementReviewView({
@@ -79,6 +87,10 @@ export function PlacementReviewView({
       ]),
     ),
   );
+  // What the site found in a project, per question and criterion.
+  const [found, setFound] = useState<Record<string, ProjectOutcomes>>({});
+  // A tick somebody set by hand stays when the checks end after it.
+  const touched = useRef(new Set<string>());
   const [feedback, setFeedback] = useState('');
   const [message, setMessage] = useState<Message>(
     error ? { tone: 'error', text: t.errors[error], error } : null,
@@ -190,6 +202,25 @@ export function PlacementReviewView({
       setVerdict(result.data.verdict);
       setMessage({ tone: 'status', text: r.finalized });
     });
+  }
+
+  // A criterion that needs a person's judgment is never ticked for them.
+  function suggest(
+    question: PlacementReviewDetail['questions'][number],
+    outcomes: ProjectOutcomes,
+  ) {
+    setFound((all) => ({ ...all, [question.questionKey]: outcomes }));
+    setTicks((current) => ({
+      ...current,
+      [question.questionKey]: Object.fromEntries(
+        question.rubric.map(({ key, person }) => [
+          key,
+          touched.current.has(`${question.questionKey}.${key}`)
+            ? current[question.questionKey]?.[key] === true
+            : outcomes[key] === 'met' && !person,
+        ]),
+      ),
+    }));
   }
 
   const closeDialog = () => {
@@ -318,6 +349,9 @@ export function PlacementReviewView({
           const answerLabelId = `${id}-answer-label-${i}`;
           const hidden = hiddenCount(question.answer);
           const shown = inLanguage(locale, question.prompt, question.promptEn);
+          const names = projectFiles(question.prompt);
+          const outcomes = found[question.questionKey];
+          const checks = projectText[locale].checks;
           return (
             <Card
               key={question.questionKey}
@@ -334,21 +368,45 @@ export function PlacementReviewView({
                 </h2>
               </div>
               <h3>{r.promptLabel}</h3>
-              <p
-                className="placement-review-prompt"
-                lang={shown.lang}
-                dir={shown.dir}
-              >
-                <PromptText text={shown.text} />
-              </p>
+              {names ? (
+                <details>
+                  <summary>{r.projectText}</summary>
+                  <ProjectBrief
+                    text={shown.text}
+                    lang={shown.lang}
+                    dir={shown.dir}
+                  />
+                </details>
+              ) : (
+                <p
+                  className="placement-review-prompt"
+                  lang={shown.lang}
+                  dir={shown.dir}
+                >
+                  <PromptText text={shown.text} />
+                </p>
+              )}
               <h3 id={answerLabelId}>{r.answerLabel}</h3>
-              <p className="hint">{r.answerHint}</p>
+              <p className="hint">{names ? r.projectHint : r.answerHint}</p>
               {hidden > 0 && (
                 <p className="admin-note placement-review-hidden-note">
                   {r.hidden(numbers.format(hidden))}
                 </p>
               )}
-              <AnswerText answer={question.answer} labelledBy={answerLabelId} />
+              {names ? (
+                <ProjectReview
+                  locale={locale}
+                  names={names}
+                  answer={question.answer}
+                  rubric={question.rubric}
+                  onChecked={(outcome) => suggest(question, outcome)}
+                />
+              ) : (
+                <AnswerText
+                  answer={question.answer}
+                  labelledBy={answerLabelId}
+                />
+              )}
               <fieldset className="placement-review-criteria">
                 <legend>{r.criteriaLegend}</legend>
                 {question.rubric.length === 0 ? (
@@ -377,6 +435,9 @@ export function PlacementReviewView({
                           disabled={busy}
                           onChange={(event) => {
                             const met = event.target.checked;
+                            touched.current.add(
+                              `${question.questionKey}.${criterion.key}`,
+                            );
                             setTicks((current) => ({
                               ...current,
                               [question.questionKey]: {
@@ -393,6 +454,15 @@ export function PlacementReviewView({
                         >
                           <PromptText text={line.text} />
                         </label>
+                        {outcomes && (
+                          <span
+                            className="project-outcome"
+                            data-outcome={outcomes[criterion.key]}
+                          >
+                            {checks[outcomes[criterion.key] ?? 'unknown']}
+                            {criterion.person ? `. ${checks.person}` : ''}
+                          </span>
+                        )}
                       </div>
                     );
                   })
