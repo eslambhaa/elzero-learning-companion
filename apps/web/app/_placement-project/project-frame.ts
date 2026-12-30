@@ -430,7 +430,8 @@ const frameScript = String.raw`(function () {
   });
   addEventListener('load', function () { react = window.__elzeroReact || null;
     // React draws, asks for its data and draws again before a check looks.
-    later(function () { loaded = true; run(); }, react ? 250 : 50); });
+    function begin() { loaded = true; run(); }
+    later(react ? function () { idle(begin); } : begin, react ? 200 : 50); });
 
   // A form that nobody stops would load the page again and lose what the
   // script did, so the play that sent it does not count.

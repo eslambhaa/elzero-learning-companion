@@ -638,7 +638,7 @@ export const pagesWake = {
   // re-taken for #41: the placement projects
   // re-taken for #41: the React placement projects
   // re-taken for #41: the JavaScript placement test (stage-catalog.ts)
-  webTree: '3727e705b3e1af1d182b627d493c986af0d47ba92f207af6d18fe010449a137e',
+  webTree: '372c7789aad69bb09a81bbe466d5282d1a329960c0b29d7839d4b903920e9107',
 } as const;
 
 /** planner-view.test.ts */

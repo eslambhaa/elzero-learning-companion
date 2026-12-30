@@ -130,9 +130,10 @@ const host = String.raw`(function (entry, texts, failure, server) {
       function stop() { reject(new DOMException('The request was stopped.', 'AbortError')); }
       if (signal && signal.aborted) return stop();
       if (signal) signal.addEventListener('abort', stop);
-      pending += 1;
+      // A check goes on once nothing is on its way, but not for a slow server.
+      if (server !== 'slow') pending += 1;
       later(function () {
-        pending -= 1;
+        if (server !== 'slow') pending -= 1;
         if (server === 'down') reject(new TypeError('Failed to fetch'));
         else resolve(new Response(body, { status: status, headers: { 'Content-Type': 'application/json' } }));
       }, server === 'slow' ? 60000 : method === 'GET' ? 60 : 150);
