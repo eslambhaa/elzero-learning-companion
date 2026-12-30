@@ -135,7 +135,7 @@ const host = String.raw`(function (entry, texts, failure, server) {
         pending -= 1;
         if (server === 'down') reject(new TypeError('Failed to fetch'));
         else resolve(new Response(body, { status: status, headers: { 'Content-Type': 'application/json' } }));
-      }, server === 'slow' ? 60000 : 60);
+      }, server === 'slow' ? 60000 : method === 'GET' ? 60 : 150);
     });
   };
 

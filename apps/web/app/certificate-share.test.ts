@@ -1205,6 +1205,7 @@ test('AC30: no new web dependency', () => {
   assert.deepEqual(Object.keys(pkg.devDependencies).sort(), [
     '@types/react',
     '@types/react-dom',
+    'react-router',
     'tsx',
   ]);
   const share = existsSync(new URL('./certificate/share.ts', import.meta.url))

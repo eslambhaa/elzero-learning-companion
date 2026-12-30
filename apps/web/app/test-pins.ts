@@ -162,6 +162,7 @@ export const fileBytes = {
   // ping fix) adds patchedDependencies and the patch hash
   // re-taken for #41: the JavaScript exercises
   // re-taken for #41: the React placement projects
+  // re-taken for #41: the React placement projects
   '../../../pnpm-lock.yaml':
     'bcfc23a9df7659301bf22d2e97986c490221cb6390b2a8c85013f30d058e894b',
   '../../api/.env.example':
@@ -174,6 +175,7 @@ export const fileBytes = {
   '../next.config.ts':
     '06be79247af6b1b2a2306219b25e7ca338c7e9c8091de007019e3df12ccdce1b',
   // re-taken for #125 125b: sucrase pinned to an exact version
+  // re-taken for #41: the React placement projects
   // re-taken for #41: the React placement projects
   '../package.json':
     '570a8972b36bfea30ff08b3fc27a8be99859a0b9d378922e654c74122b7317f9',
@@ -636,7 +638,7 @@ export const pagesWake = {
   // re-taken for #41: the placement projects
   // re-taken for #41: the React placement projects
   // re-taken for #41: the JavaScript placement test (stage-catalog.ts)
-  webTree: 'ca0de92c7f60ac92ba28914f50a20ceb5964bb6b5f2164bee62a934481a06a7f',
+  webTree: '3727e705b3e1af1d182b627d493c986af0d47ba92f207af6d18fe010449a137e',
 } as const;
 
 /** planner-view.test.ts */

@@ -33,6 +33,11 @@ const frameScript = String.raw`(function () {
   'use strict';
   var d = document, home = parent.parent, task = null, loaded = false, done = false, left = false;
   var react = null;
+  // Where the focus was asked to go last. A browser may keep it out of a frame
+  // that nobody has pressed in, so activeElement alone does not tell.
+  var focus = null, moveFocus = HTMLElement.prototype.focus;
+  HTMLElement.prototype.focus = function (options) { focus = this; return moveFocus.call(this, options); };
+  addEventListener('focusin', function (event) { focus = event.target; });
   var css = function (e) { return getComputedStyle(e); };
   var later = window.setTimeout.bind(window);
   function send(message) { home.postMessage(message, '*'); }
@@ -314,7 +319,7 @@ const frameScript = String.raw`(function () {
         return Math.abs(rect(e).width - inside) <= 0.06 * inside;
       });
     },
-    focused: function (c) { return !!d.activeElement && d.activeElement.matches(c.at); },
+    focused: function (c) { return !!focus && focus.isConnected && focus.matches(c.at); },
     // What a React project sent to its server: the last request that fits.
     sent: function (c) {
       return (react ? react.sent : []).some(function (r) {

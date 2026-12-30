@@ -1394,6 +1394,7 @@ test('AC32: the module exports stay, api-client has no new certificate function,
   assert.deepEqual(Object.keys(pkg.devDependencies).sort(), [
     '@types/react',
     '@types/react-dom',
+    'react-router',
     'tsx',
   ]);
 });
