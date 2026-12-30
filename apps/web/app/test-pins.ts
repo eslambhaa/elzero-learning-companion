@@ -161,8 +161,9 @@ export const fileBytes = {
   // re-taken for pending-submit: the next@15.5.29 patch (React render-phase
   // ping fix) adds patchedDependencies and the patch hash
   // re-taken for #41: the JavaScript exercises
+  // re-taken for #41: the React placement projects
   '../../../pnpm-lock.yaml':
-    '486a5697d28e49fc97857fdef9847ec66cf9a3b8852593fde6dfca199b75d4ce',
+    'bcfc23a9df7659301bf22d2e97986c490221cb6390b2a8c85013f30d058e894b',
   '../../api/.env.example':
     '15f6fce8ea52742e2c553fcf708f73d19b662d10b458f38ad160ed81f34fbd1e',
   '../.env.example':
@@ -173,8 +174,9 @@ export const fileBytes = {
   '../next.config.ts':
     '06be79247af6b1b2a2306219b25e7ca338c7e9c8091de007019e3df12ccdce1b',
   // re-taken for #125 125b: sucrase pinned to an exact version
+  // re-taken for #41: the React placement projects
   '../package.json':
-    'dc33919d696ef62a3d56477de15915b5e6544b3de562284605518e8a04c26f76',
+    '570a8972b36bfea30ff08b3fc27a8be99859a0b9d378922e654c74122b7317f9',
   // re-taken for 183c
   './achievements/achievements-view.tsx':
     '3df760325f275a846b7420c9efea21dc11993c21bcaa86d71cb93c1eccecf21d',
@@ -589,8 +591,9 @@ export const pagesWake = {
     // re-taken for #41: the placement test in English
     // re-taken for #41 (the release gate test: migration 0046 is applied)
     // re-taken for #41: the placement projects
+    // re-taken for #41: the React placement projects (static guard)
     '../../api/':
-      '4e6068fbd88b4136b367d825cecab69d04a438412f274e62440a85380c1fbc72',
+      '10fd20229436815125847d08649aefadc0079adc3b82cd66e1b01f9c25540125',
     './dashboard/':
       '9a27a2ae201c54854e3af981780b245bd3fbc9d536e726c57dccbc8b3bfa4c87',
     // re-taken for 0044 (submission count labels)
@@ -632,8 +635,9 @@ export const pagesWake = {
   // re-taken for the exercise wording review
   // re-taken for #41: the CSS placement test and its pictures
   // re-taken for #41: the placement projects
+  // re-taken for #41: the React placement projects
   // re-taken for #41: the JavaScript placement test (stage-catalog.ts)
-  webTree: 'fe4b0cd23a3e286f2c5581228799778b25922ca5add502e8d2df6fbddccc8316',
+  webTree: 'b7ad9c869f07dc982d4660ba6b415143860a6c99096709252bff831261014acd',
 } as const;
 
 /** planner-view.test.ts */

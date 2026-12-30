@@ -1801,6 +1801,7 @@ test('AC30/AC31: the changed sources log nothing, fetch nothing, use no storage 
   assert.deepEqual(Object.keys(pkg.devDependencies).sort(), [
     '@types/react',
     '@types/react-dom',
+    'react-router',
     'tsx',
   ]);
 });

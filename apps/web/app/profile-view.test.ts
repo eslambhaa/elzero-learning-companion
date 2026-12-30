@@ -2559,6 +2559,7 @@ test('AC34: no dependency is added to apps/web', () => {
   assert.deepEqual(Object.keys(pkg.devDependencies).sort(), [
     '@types/react',
     '@types/react-dom',
+    'react-router',
     'tsx',
   ]);
 });

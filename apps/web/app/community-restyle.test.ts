@@ -1627,6 +1627,7 @@ test('AC31: actions.ts keeps its 13 actions plus the 5 #123 challenge actions, a
   assert.deepEqual(Object.keys(pkg.devDependencies).sort(), [
     '@types/react',
     '@types/react-dom',
+    'react-router',
     'tsx',
   ]);
 });

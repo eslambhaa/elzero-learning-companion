@@ -1035,19 +1035,25 @@ function appSources(dir = appDir): string[] {
   });
 }
 
-test('AC20: only react-check.ts names sucrase or the runtime, and only as dynamic imports', () => {
+// project-react.ts: the placement projects written with React (#41).
+const reactHosts = ['_placement-project/project-react.ts', 'react-check.ts'];
+test('AC20: only react-check.ts and project-react.ts name sucrase or a runtime, and only as dynamic imports', () => {
   const sources = appSources();
   assert.ok(sources.length > 20);
   const naming = sources
     .filter((file) => /['"]sucrase['"]/.test(readFileSync(file, 'utf8')))
     .map((file) => file.slice(appDir.length));
-  assert.deepEqual(naming, ['react-check.ts']);
+  assert.deepEqual(naming, reactHosts);
   const runtimeImports = sources
     .filter((file) =>
       /react-runtime\.generated/.test(readFileSync(file, 'utf8')),
     )
     .map((file) => file.slice(appDir.length));
-  assert.deepEqual(runtimeImports, ['react-check.ts']);
+  assert.deepEqual(runtimeImports, reactHosts);
+  assert.doesNotMatch(
+    read('./_placement-project/project-react.ts'),
+    /^import [^;]*(sucrase|generated)/m,
+  );
   const pkg = JSON.parse(read('../package.json')) as {
     dependencies: Record<string, string>;
   };

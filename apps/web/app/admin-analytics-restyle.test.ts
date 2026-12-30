@@ -2120,6 +2120,7 @@ test('AC37: the changed sources log nothing, fetch nothing, use no storage, inli
   assert.deepEqual(Object.keys(pkg.devDependencies).sort(), [
     '@types/react',
     '@types/react-dom',
+    'react-router',
     'tsx',
   ]);
 });

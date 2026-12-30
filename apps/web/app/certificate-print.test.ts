@@ -647,6 +647,7 @@ test('AC11: no new dependency, no PDF library and no PWA files', () => {
   assert.deepEqual(Object.keys(pkg.devDependencies).sort(), [
     '@types/react',
     '@types/react-dom',
+    'react-router',
     'tsx',
   ]);
   const certificateSources = `${sourcesIn('./certificate/')}\n${sourcesIn('./certificates/')}`;

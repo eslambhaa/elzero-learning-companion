@@ -1,11 +1,16 @@
 import type { ProjectFile } from './project-files';
+import {
+  reactScripts,
+  type ReactBuild,
+  type ReactServer,
+} from './project-react';
 
 // The closed frame of a placement project (#41): one page of the learner's
 // site with its style.css and script.js put in place, for the preview and for
 // the checks that need a browser's layout. The page runs in a sandboxed
 // srcdoc frame with an opaque origin and a CSP without any network, held by a
 // second frame whose CSP lets the page go nowhere else. Scripts run only in a
-// project that has a script.js, and there only once somebody asks.
+// project that has a script.js or a .jsx file, and there only once somebody asks.
 
 /**
  * What the frames of `projectDocument` may do. Without allow-forms a browser
@@ -27,10 +32,27 @@ export type FrameTask =
 const frameScript = String.raw`(function () {
   'use strict';
   var d = document, home = parent.parent, task = null, loaded = false, done = false, left = false;
+  var react = null;
+  // Where the focus was asked to go last. A browser may keep it out of a frame
+  // that nobody has pressed in, so activeElement alone does not tell.
+  var focus = null, moveFocus = HTMLElement.prototype.focus;
+  HTMLElement.prototype.focus = function (options) { focus = this; return moveFocus.call(this, options); };
+  addEventListener('focusin', function (event) { focus = event.target; });
   var css = function (e) { return getComputedStyle(e); };
   var later = window.setTimeout.bind(window);
   function send(message) { home.postMessage(message, '*'); }
   function all(at) { return Array.prototype.slice.call(d.querySelectorAll(at)); }
+  // The page as it is now, without the code that made it.
+  function markup() {
+    var copy = d.documentElement.cloneNode(true);
+    Array.prototype.forEach.call(copy.querySelectorAll('script, style, link'), function (e) { e.remove(); });
+    return copy.outerHTML.slice(0, 400000);
+  }
+  // As a visitor's typing does it: React follows its own "value" on a field.
+  function type(e, v) {
+    var own = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(e), 'value');
+    if (own && own.set) own.set.call(e, v); else e.value = v;
+  }
   function norm(v) {
     return String(v == null ? '' : v)
       .replace(/[\u0660-\u0669]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0x0660 + 48); })
@@ -297,6 +319,14 @@ const frameScript = String.raw`(function () {
         return Math.abs(rect(e).width - inside) <= 0.06 * inside;
       });
     },
+    focused: function (c) { return !!focus && focus.isConnected && focus.matches(c.at); },
+    // What a React project sent to its server: the last request that fits.
+    sent: function (c) {
+      return (react ? react.sent : []).some(function (r) {
+        return (c.method === undefined || r.method === c.method) && (c.to === undefined || r.url.indexOf(c.to) >= 0) &&
+          Object.keys(c.has || {}).every(function (k) { return !!r.body && norm(r.body[k]) === norm(c.has[k]); });
+      });
+    },
     fits: function () {
       var root = d.scrollingElement || d.documentElement;
       // A page that hides its overflow still has it.
@@ -308,11 +338,20 @@ const frameScript = String.raw`(function () {
     if (!kind) return false;
     try { return kind(c) === true; } catch (e) { return false; }
   }
+  // The markup goes back as text, for the checks that read a page's code.
+  function result(c) { return c.kind === 'html' ? markup() : one(c); }
 
   // What a visitor does. An action without an element to see fails the play; a
   // press on a disabled button does nothing.
   function act(a) {
     var at = a.click || a.in || a.submit;
+    // A refresh, or another address typed in the browser (a React project).
+    if (a.reload || a.open) {
+      if (!react) return false;
+      if (a.open) react.visit(a.open);
+      react.reload();
+      return true;
+    }
     if (!at) return a.wait !== undefined;
     var e = all(at).filter(function (x) {
       return (x === d.body || reached(x)) && (a.has === undefined || norm(x.textContent).indexOf(norm(a.has)) >= 0);
@@ -332,12 +371,25 @@ const frameScript = String.raw`(function () {
     } else {
       if (e.type === 'checkbox' || e.type === 'radio' || e.disabled || e.readOnly) return false;
       e.focus();
-      e.value = String(a.type);
+      type(e, String(a.type));
       if (e.localName === 'select' && e.value !== String(a.type)) return false;
       e.dispatchEvent(new InputEvent('input', { bubbles: true }));
       e.dispatchEvent(new Event('change', { bubbles: true }));
     }
     return true;
+  }
+  // Goes on once the page is still: a React project may ask for its data
+  // again after a press, so the requests on their way are waited for, and on
+  // a slow device React draws late, so the page has to look the same three
+  // times in a row. A page that never rests (a clock) is let go in the end.
+  function idle(next, tries, seen, same) {
+    if (!react) return later(function () { later(next, 0); }, 60);
+    later(function () {
+      var busy = react.pending() > 0, now = busy ? '' : d.documentElement.outerHTML;
+      same = !busy && now === seen ? (same || 0) + 1 : 0;
+      if (same < 2 && (tries || 0) < 30) idle(next, (tries || 0) + 1, now, same);
+      else later(next, 0);
+    }, 40);
   }
   // Does the actions one after the other, then says whether all could be done.
   function perform(steps, end) {
@@ -348,7 +400,8 @@ const frameScript = String.raw`(function () {
       var a = steps[i++], ok = false;
       try { ok = act(a); } catch (e) {}
       if (!ok) return end(false);
-      later(next, Math.min(a.wait || 60, 2000));
+      if (a.wait) later(next, Math.min(a.wait, 2000));
+      else idle(next);
     })();
   }
   function play(c, end) {
@@ -366,10 +419,10 @@ const frameScript = String.raw`(function () {
     function answer(results) { send({ type: 'elzero-project', run: task.run, results: results }); }
     if (first.kind === 'play' || first.kind === 'load')
       return play(first, function (ok) { answer([ok === true]); });
-    if (!first.after) return answer(checks.map(one));
+    if (!first.after) return answer(checks.map(result));
     checks.forEach(function (c) { if (c.kind === 'restyled') before.set(c, look(c)); });
     perform(first.after, function (ok) {
-      answer(checks.map(function (c) { return ok && one(c); }));
+      answer(checks.map(function (c) { return c.kind === 'html' ? (ok ? markup() : '') : ok && one(c); }));
     });
   }
   addEventListener('message', function (event) {
@@ -380,7 +433,10 @@ const frameScript = String.raw`(function () {
     if (task.do === 'check') run();
     else if (task.scroll) scrollTo(0, task.scroll);
   });
-  addEventListener('load', function () { later(function () { loaded = true; run(); }, 50); });
+  addEventListener('load', function () { react = window.__elzeroReact || null;
+    // React draws, asks for its data and draws again before a check looks.
+    function begin() { loaded = true; run(); }
+    later(react ? function () { idle(begin); } : begin, react ? 200 : 50); });
 
   // A form that nobody stops would load the page again and lose what the
   // script did, so the play that sent it does not count.
@@ -435,15 +491,21 @@ const sameFile = (address: string, name: string) =>
 export const linkedPage = (href: string, names: readonly string[]) =>
   names.find((name) => sameFile(href.replace(/[?#].*$/, ''), name)) ?? null;
 
-/** Whether this project runs the learner's script (it has a script.js). */
+/** Whether this project runs the learner's script (script.js, or JSX). */
 export const runsScript = (files: readonly ProjectFile[]) =>
-  files.some(({ name }) => name.endsWith('.js'));
+  files.some(({ name }) => /\.jsx?$/.test(name));
 
 // The page as the browser would load it from a folder. The style and the
 // script are put in only where the page asks for them, so a page without its
 // link stays bare. A meta element could send the frame elsewhere, so each one
 // becomes a link that does nothing; frames and plugins become text.
-function pageOf(files: readonly ProjectFile[], name: string) {
+function pageOf(
+  files: readonly ProjectFile[],
+  name: string,
+  react?: ReactBuild,
+  server?: ReactServer,
+) {
+  let started = false;
   const html = files.find((file) => file.name === name)?.text ?? '';
   return html
     .replace(/<meta(?=[\s/>])/gi, '<link data-was="meta"')
@@ -464,6 +526,16 @@ function pageOf(files: readonly ProjectFile[], name: string) {
     })
     .replace(tagPattern('script'), (tag) => {
       const src = attributeValue(tag, 'src');
+      if (react) {
+        // As in a Vite project, where the page asks for /src/main.jsx.
+        const entry = files.find(
+          ({ name: js }) =>
+            /\.jsx?$/.test(js) && src.replace(/^(\.?\/)?(src\/)?/, '') === js,
+        );
+        if (!entry || started) return tag;
+        started = true;
+        return reactScripts(react, entry.name, server);
+      }
       const file = files.find(
         ({ name: js }) => js.endsWith('.js') && sameFile(src, js),
       );
@@ -481,10 +553,14 @@ export function projectDocument(
   files: readonly ProjectFile[],
   name: string,
   nonce: string,
+  // What a React project needs: its files, read by buildReact, and how its
+  // server answers.
+  react?: ReactBuild,
+  server?: ReactServer,
 ): string {
   if (!/^[A-Za-z0-9]{16,64}$/.test(nonce)) throw new Error('Invalid nonce.');
   const scripts = runsScript(files);
-  const html = pageOf(files, name);
+  const html = pageOf(files, name, react, server);
   const doctype = /^\s*(?:<!--(?:(?!-->)[^])*-->\s*)*<!doctype[^>]*>/i.exec(
     html,
   );

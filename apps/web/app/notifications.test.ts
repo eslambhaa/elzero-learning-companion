@@ -1352,7 +1352,10 @@ test('AC26: no service worker, Notification API, push or manifest anywhere in ap
       if (statSync(path).isDirectory()) walk(path);
       else if (
         /\.(tsx?|jsx?|mjs|json|webmanifest)$/.test(name) &&
-        !/\.test\.ts$/.test(name)
+        !/\.test\.ts$/.test(name) &&
+        // React Router's own code, a string that only the closed frame of a
+        // placement project runs: it calls its route list a manifest.
+        name !== 'project-react-runtime.generated.ts'
       )
         files.push(path);
     }

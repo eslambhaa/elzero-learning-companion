@@ -3,10 +3,16 @@ import { DOMParser } from 'linkedom';
 import {
   checkProject,
   type Criterion,
+  type FrameResult,
   type FrameRun,
   type ProjectCheck,
 } from '../../apps/web/app/_placement-project/project-checks';
 import type { ProjectFile } from '../../apps/web/app/_placement-project/project-files';
+import {
+  buildReact,
+  isReactProject,
+  type ReactBuild,
+} from '../../apps/web/app/_placement-project/project-react';
 import {
   projectDocument,
   projectSandbox,
@@ -21,15 +27,15 @@ type Site = Record<string, string>;
 const filesOf = (site: Site): ProjectFile[] =>
   Object.entries(site).map(([name, text]) => ({ name, text }));
 
-function openFrame(page: Page, site: Site, run: FrameRun) {
+function openFrame(page: Page, site: Site, run: FrameRun, react?: ReactBuild) {
   return page.evaluate(
     ({ srcdoc, sandbox, width, checks }) =>
-      new Promise<boolean[] | null>((resolve) => {
+      new Promise<FrameResult[] | null>((resolve) => {
         const frame = document.createElement('iframe');
         frame.setAttribute('sandbox', sandbox);
         frame.style.cssText = `border:0;width:${width}px;height:800px`;
         const end = setTimeout(() => settle(null), 12_000);
-        const settle = (results: boolean[] | null) => {
+        const settle = (results: FrameResult[] | null) => {
           clearTimeout(end);
           window.removeEventListener('message', onMessage);
           frame.remove();
@@ -51,7 +57,13 @@ function openFrame(page: Page, site: Site, run: FrameRun) {
         document.body.append(frame);
       }),
     {
-      srcdoc: projectDocument(filesOf(site), run.page, newNonce()),
+      srcdoc: projectDocument(
+        filesOf(site),
+        run.page,
+        newNonce(),
+        react,
+        run.server,
+      ),
       sandbox: projectSandbox(filesOf(site)),
       width: run.width,
       checks: run.checks,
@@ -67,12 +79,14 @@ async function missed(
   site: Site,
   checks: Record<string, ProjectCheck[]>,
 ) {
+  const files = filesOf(site);
+  const react = isReactProject(files) ? await buildReact(files) : undefined;
   const outcomes = await checkProject(
-    filesOf(site),
+    files,
     rubricOf(checks),
     (html) =>
       new DOMParser().parseFromString(html, 'text/html') as unknown as Document,
-    (run) => openFrame(page, site, run),
+    (run) => openFrame(page, site, run, react),
   );
   expect(Object.values(outcomes)).not.toContain('unknown');
   return Object.keys(outcomes).filter((key) => outcomes[key] === 'missed');
@@ -672,4 +686,215 @@ test('in the preview a link asks for its page and goes nowhere', async ({
   await inside.getByRole('link', { name: 'See the boats' }).click();
   await expect(page.locator('#log')).toHaveText('boats.html');
   await expect(inside.locator('h1')).toHaveText('Harbour');
+});
+
+// A React site of the same harbour: a list from data.json, a page for each
+// boat, a form that sends, and a mark that a refresh keeps.
+const react: Site = {
+  'index.html': `<!DOCTYPE html>
+<html lang="en">
+<head><title>Harbour</title></head>
+<body><div id="root"></div><script type="module" src="/src/main.jsx"></script></body>
+</html>`,
+  'style.css':
+    '.boats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; } .on { color: rgb(0, 128, 0); }',
+  'data.json': '[{ "id": 1, "name": "Tern" }, { "id": 2, "name": "Gull" }]',
+  'main.jsx': `import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import { BrowserRouter } from 'react-router';
+import App from './App.jsx';
+import './style.css';
+createRoot(document.getElementById('root')).render(<StrictMode><BrowserRouter><App /></BrowserRouter></StrictMode>);`,
+  'App.jsx': `import { useEffect, useRef, useState } from 'react';
+import { Link, NavLink, Route, Routes, useNavigate, useParams } from 'react-router';
+import * as boats from './boats';
+
+export default function App() {
+  const [list, setList] = useState();
+  const [error, setError] = useState(false);
+  useEffect(() => {
+    fetch('data.json')
+      .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(setList)
+      .catch(() => setError(true));
+  }, []);
+  return (
+    <>
+      <nav><NavLink to="/">Home</NavLink> <NavLink to="/ask">Ask</NavLink></nav>
+      {!list && !error && <p className="loading">Wait</p>}
+      {error && <p className="error">Sorry</p>}
+      <Routes>
+        <Route path="/" element={<boats.List list={list ?? []} />} />
+        <Route path="/boats/:id" element={<Boat list={list ?? []} />} />
+        <Route path="/ask" element={<Ask />} />
+        <Route path="*" element={<h1>Nothing here</h1>} />
+      </Routes>
+    </>
+  );
+}
+function Boat({ list }) {
+  const { id } = useParams();
+  const [on, setOn] = useState(localStorage.getItem('on') === id);
+  const mark = () => { localStorage.setItem('on', id); setOn(true); };
+  return <><h1>{list.find((b) => b.id === Number(id))?.name}</h1><button className={on ? 'on' : ''} onClick={mark}>Mark</button></>;
+}
+function Ask() {
+  const name = useRef(null);
+  const go = useNavigate();
+  const [value, setValue] = useState('');
+  const [busy, setBusy] = useState(false);
+  const send = async (event) => {
+    event.preventDefault();
+    if (!value) return name.current.focus();
+    setBusy(true);
+    await fetch('/api/asks', { method: 'POST', body: JSON.stringify({ name: value }) });
+    go('/boats/2');
+  };
+  return <form onSubmit={send} noValidate><label htmlFor="n">Name</label><input id="n" ref={name} value={value} onChange={(e) => setValue(e.target.value)} /><button disabled={busy}>Send</button></form>;
+}`,
+  'boats.jsx': `import { Link } from 'react-router';
+export const List = ({ list }) => <><h1>Boats</h1><div className="boats">{list.map((b) => <article key={b.id}><h2>{b.name}</h2><Link to={'/boats/' + b.id}>More</Link></article>)}</div></>;`,
+};
+const names = { kind: 'list', at: 'article h2', contains: ['Tern', 'Gull'] };
+const seen = (at: string, is = true) => ({ kind: 'visible', at, is });
+const reactChecks: Record<string, ProjectCheck[]> = {
+  draws: [{ kind: 'load', then: [names, seen('.loading, .error', false)] }],
+  style: [{ kind: 'row', at: 'article', count: 2, gap: 20 }],
+  narrow: [{ kind: 'fits', width: 375, after: [{ open: '/ask' }] }],
+  slow: [{ kind: 'load', server: 'slow', then: [seen('.loading')] }],
+  down: [{ kind: 'load', server: 'down', then: [seen('.error')] }],
+  error: [{ kind: 'load', server: 'error', then: [seen('.error')] }],
+  empty: [
+    {
+      kind: 'load',
+      server: 'empty',
+      then: [{ kind: 'count', at: 'article', max: 0 }, seen('.error', false)],
+    },
+  ],
+  link: [
+    {
+      kind: 'play',
+      do: [{ click: 'article a', nth: 2 }],
+      then: [{ kind: 'text', at: 'h1', is: 'Gull' }],
+    },
+  ],
+  address: [
+    {
+      kind: 'play',
+      do: [{ open: '/boats/1' }],
+      then: [{ kind: 'text', at: 'h1', is: 'Tern' }],
+    },
+  ],
+  active: [
+    { kind: 'count', at: 'nav .active', min: 1, max: 1, rendered: true },
+  ],
+  labelled: [
+    { kind: 'labelled', at: 'form', rendered: true, after: [{ open: '/ask' }] },
+  ],
+  refresh: [
+    {
+      kind: 'play',
+      do: [{ open: '/boats/2' }, { click: 'button' }, { reload: true }],
+      then: [{ kind: 'count', at: 'button.on', min: 1 }],
+    },
+  ],
+  focus: [
+    {
+      kind: 'play',
+      do: [{ open: '/ask' }, { submit: 'form' }],
+      then: [{ kind: 'focused', at: '#n' }],
+    },
+  ],
+  busy: [
+    {
+      kind: 'play',
+      do: [
+        { open: '/ask' },
+        { type: 'Nour', in: '#n' },
+        { submit: 'form', wait: 5 },
+      ],
+      then: [{ kind: 'count', at: 'button:disabled', min: 1 }],
+    },
+  ],
+  sends: [
+    {
+      kind: 'play',
+      do: [
+        { open: '/ask' },
+        { type: 'Nour', in: '#n' },
+        { submit: 'form' },
+        { wait: 200 },
+      ],
+      then: [
+        {
+          kind: 'sent',
+          method: 'POST',
+          to: '/api/asks',
+          has: { name: 'nour' },
+        },
+        { kind: 'text', at: 'h1', is: 'Gull' },
+      ],
+    },
+  ],
+};
+
+test('a React project runs in the frame: its files, router, data, refresh and requests', async ({
+  page,
+}) => {
+  const asked: string[] = [];
+  page.on('request', (request) => asked.push(request.url()));
+  await page.setContent('<div></div>');
+  expect(await missed(page, react, reactChecks)).toEqual([]);
+  const without = {
+    ...react,
+    'App.jsx': react['App.jsx']!.replace(
+      'if (!r.ok) throw',
+      'if (r.none) throw',
+    )
+      .replace("localStorage.setItem('on', id);", '')
+      .replace('name.current.focus()', 'undefined')
+      .replace('disabled={busy}', '')
+      .replace("'POST'", "'PUT'"),
+    'main.jsx': react['main.jsx']!.replace("import './style.css';", ''),
+  };
+  expect(await missed(page, without, reactChecks)).toEqual([
+    'style',
+    'error',
+    'refresh',
+    'focus',
+    'busy',
+    'sends',
+  ]);
+  expect(asked.filter((url) => url.startsWith('http'))).toEqual([]);
+});
+
+test('a React page that draws late is looked at only once it is still', async ({
+  page,
+}) => {
+  const late: Site = {
+    ...react,
+    'App.jsx': `import { useEffect, useState } from 'react';
+export default function App() {
+  const [data, setData] = useState([]);
+  const [step, setStep] = useState(0);
+  useEffect(() => { fetch('/data.json').then((r) => r.json()).then(setData); }, []);
+  useEffect(() => {
+    if (data.length === 0 || step === 6) return;
+    const next = setTimeout(() => setStep(step + 1), 50);
+    return () => clearTimeout(next);
+  }, [data, step]);
+  return <main><p>{step}</p>{step === 6 && <h1>Ready</h1>}</main>;
+}`,
+  };
+  expect(
+    await missed(page, late, {
+      late: [
+        {
+          kind: 'play',
+          do: [{ open: '/' }],
+          then: [{ kind: 'text', at: 'h1', is: 'Ready' }],
+        },
+      ],
+    }),
+  ).toEqual([]);
 });
