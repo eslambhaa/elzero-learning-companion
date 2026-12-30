@@ -591,8 +591,9 @@ export const pagesWake = {
     // re-taken for #41: the placement test in English
     // re-taken for #41 (the release gate test: migration 0046 is applied)
     // re-taken for #41: the placement projects
+    // re-taken for #41: the React placement projects (static guard)
     '../../api/':
-      '4e6068fbd88b4136b367d825cecab69d04a438412f274e62440a85380c1fbc72',
+      '10fd20229436815125847d08649aefadc0079adc3b82cd66e1b01f9c25540125',
     './dashboard/':
       '9a27a2ae201c54854e3af981780b245bd3fbc9d536e726c57dccbc8b3bfa4c87',
     // re-taken for 0044 (submission count labels)
